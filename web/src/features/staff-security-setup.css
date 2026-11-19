@@ -1,0 +1,78 @@
+.staff-security {
+  width: min(100%, 34rem);
+  margin: 3rem auto;
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.staff-security form,
+.staff-security-password,
+.staff-security label {
+  display: grid;
+  gap: 0.65rem;
+}
+.staff-security form {
+  gap: 1rem;
+}
+.staff-security-skip {
+  width: 100%;
+  margin-block-start: 0.75rem;
+}
+.staff-security p {
+  margin-block: 1rem;
+}
+.staff-security-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-block: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: 0.5rem;
+  background: var(--danger-soft);
+  color: #b91c1c;
+}
+[data-theme="dark"] .staff-security-error {
+  color: #fca5a5;
+}
+.staff-security-error svg {
+  flex-shrink: 0;
+  margin-block-start: 0.15rem;
+}
+.staff-security-status-retry {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.staff-security-status-retry p {
+  margin: 0;
+}
+.staff-security-help {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.staff-security .input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.staff-security textarea,
+.staff-security pre {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 390px) {
+  .staff-security {
+    margin-block: 1rem;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}

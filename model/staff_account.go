@@ -39,6 +39,11 @@ func (s *StaffAccount) apply(u *User) {
 	u.MustChangePassword, u.SecurityVersion = s.MustChangePassword, s.SecurityVersion
 	u.TOTPSecret, u.TOTPLastStep = s.TOTPSecret, s.TOTPLastStep
 	u.OTPFailures, u.OTPLockedUntil = s.OTPFailures, s.OTPLockedUntil
+	if s.MustChangePassword {
+		u.AdminPasswordChangedAt = 0
+	} else if u.AdminPasswordChangedAt == 0 {
+		u.AdminPasswordChangedAt = 1
+	}
 }
 
 func staffUser(tx *gorm.DB, id int64) (*User, error) {

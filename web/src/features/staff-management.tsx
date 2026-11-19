@@ -43,7 +43,7 @@ export function StaffLogout() {
             await staffAuth.logout();
             useSystemAccess.getState().setSession(null);
             cache.clear();
-            navigate("/admin/login", { replace: true });
+            navigate("/login", { replace: true });
           } catch {
             setError(true);
           } finally {

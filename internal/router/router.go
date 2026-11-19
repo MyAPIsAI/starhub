@@ -36,7 +36,7 @@ func New() http.Handler {
 
 	mux.HandleFunc("GET /api/localization", controller.GetLocalizationPolicy)
 	mux.Handle("PUT /api/user/language", middleware.UserAuth(http.HandlerFunc(controller.PutAccountLanguage)))
-	mux.Handle("PUT /api/admin/auth/language", middleware.StaffAuth(http.HandlerFunc(controller.PutAccountLanguage)))
+	mux.Handle("PUT /api/admin/auth/language", middleware.UserAuth(http.HandlerFunc(controller.PutAccountLanguage)))
 	// PRD exclusions remain unavailable to every identity, including Root.
 	retiredFeature := func(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusGone, "This feature is not available in this product")
@@ -69,13 +69,6 @@ func New() http.Handler {
 	staffPublic := func(handler http.HandlerFunc) http.Handler { return middleware.StaffNetwork(handler) }
 	mux.Handle("GET /api/admin/install", staffPublic(controller.StaffInstallationState))
 	mux.Handle("POST /api/admin/install", middleware.StaffNetwork(middleware.StaffLoginRateLimit(http.HandlerFunc(controller.InstallStaffRoot))))
-	mux.Handle("POST /api/admin/auth/login", middleware.StaffNetwork(middleware.StaffLoginRateLimit(http.HandlerFunc(controller.StaffLogin))))
-	mux.Handle("GET /api/admin/auth/state", staffPublic(controller.GetStaffAuthState))
-	mux.Handle("POST /api/admin/auth/password", staffPublic(controller.StaffChangePassword))
-	mux.Handle("POST /api/admin/auth/enroll", staffPublic(controller.StaffBeginEnrollment))
-	mux.Handle("POST /api/admin/auth/verify", staffPublic(controller.StaffVerifyOTP))
-	mux.Handle("POST /api/admin/auth/logout", staffPublic(controller.StaffLogout))
-	mux.Handle("GET /api/admin/auth/self", middleware.StaffAuth(http.HandlerFunc(controller.GetStaffSelf)))
 	mux.Handle("GET /api/admin/staff", middleware.AdminAuth(http.HandlerFunc(controller.ListStaffAccounts)))
 	mux.Handle("POST /api/admin/staff", middleware.AdminAuth(http.HandlerFunc(controller.CreateStaffAccount)))
 	mux.Handle("PUT /api/admin/staff/{id}", middleware.AdminAuth(http.HandlerFunc(controller.UpdateStaffAccount)))
@@ -97,6 +90,7 @@ func New() http.Handler {
 	mux.HandleFunc("GET /api/public/home", controller.GetPublicHome)
 
 	mux.HandleFunc("POST /api/user/login", controller.Login)
+	mux.HandleFunc("POST /api/user/login/2fa", controller.Verify2FALogin)
 	mux.HandleFunc("POST /api/user/register", controller.Register)
 	mux.Handle("POST /api/user/logout", middleware.UserAuth(http.HandlerFunc(controller.Logout)))
 	mux.Handle("POST /api/user/logout-current", middleware.UserAuth(http.HandlerFunc(controller.LogoutCurrent)))
@@ -107,6 +101,12 @@ func New() http.Handler {
 	mux.Handle("GET /api/user/session-state", middleware.UserAuth(http.HandlerFunc(controller.GetSessionState)))
 	mux.Handle("GET /api/user/profile-state", middleware.UserAuth(http.HandlerFunc(controller.GetProfileState)))
 	mux.Handle("GET /api/user/security-state", middleware.UserAuth(http.HandlerFunc(controller.GetUserSecurityState)))
+	mux.Handle("GET /api/user/2fa/status", middleware.UserAuth(http.HandlerFunc(controller.Get2FAStatus)))
+	mux.Handle("POST /api/user/2fa/setup", middleware.UserAuth(http.HandlerFunc(controller.Setup2FA)))
+	mux.Handle("POST /api/user/2fa/enable", middleware.UserAuth(http.HandlerFunc(controller.Enable2FA)))
+	mux.Handle("POST /api/user/2fa/skip", middleware.UserAuth(http.HandlerFunc(controller.Skip2FASetup)))
+	mux.Handle("POST /api/user/2fa/disable", middleware.UserAuth(http.HandlerFunc(controller.Disable2FA)))
+	mux.Handle("POST /api/user/2fa/backup-codes", middleware.UserAuth(http.HandlerFunc(controller.RegenerateBackupCodes)))
 	mux.Handle("GET /api/user/deactivation-state", middleware.UserAuth(http.HandlerFunc(controller.GetDeactivationState)))
 	mux.HandleFunc("POST /api/user/deactivation-receipt", controller.GetDeactivationReceipt)
 	mux.Handle("PUT /api/user/profile-state", middleware.UserAuth(middleware.PasswordVerificationRateLimit(http.HandlerFunc(controller.UpdateProfileState))))

@@ -79,6 +79,7 @@ export const canManagePlatform = ({
 export const useSystemAccess = create<{
   role: SystemRole;
   session: SessionIdentity;
+  securitySetupRequired: boolean;
   setRole: (role: SystemRole) => void;
   setSession: (
     user: {
@@ -89,17 +90,20 @@ export const useSystemAccess = create<{
       platform_admin?: boolean;
       account_kind?: "customer" | "staff";
       preferred_language?: string;
+      admin_security_required?: boolean;
     } | null,
   ) => void;
 }>((set) => ({
   role: ROLE_USER,
   session: { accountId: null, group: null, epoch: 0, username: null },
+  securitySetupRequired: false,
   setRole: (role) => set({ role }),
   // Only confirmed session events rotate this identity, never Demo profile edits.
   setSession: (user) => {
     bindAccountLanguage(user);
     set((state) => ({
       role: user?.role ?? ROLE_USER,
+      securitySetupRequired: user?.admin_security_required === true,
       session: {
         accountId: user?.id ?? null,
         group: user?.group ?? null,

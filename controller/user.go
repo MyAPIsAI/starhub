@@ -129,8 +129,14 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &req) {
 		return
 	}
-	user, err := model.GetUserByUsername(req.Username)
+	if locked, remaining := middleware.IsLocked(req.Username); locked {
+		common.ApiError(w, http.StatusTooManyRequests,
+			"account is temporarily locked due to repeated failures; try again in "+remaining.Round(time.Second).String())
+		return
+	}
+	user, err := model.GetLoginUserByUsername(req.Username)
 	if err != nil || !common.VerifyPassword(req.Password, user.Password) {
+		middleware.RecordLoginFailure(req.Username)
 		common.ApiError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
@@ -138,17 +144,16 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusForbidden, "user is disabled")
 		return
 	}
-	if user.AccountKind != "customer" || common.IsStaffRole(user.Role) {
-		common.ApiError(w, 403, "staff accounts must use the staff login")
+	if beginTwoFactor(w, r, user) {
 		return
 	}
+	middleware.RecordLoginSuccess(req.Username)
 	const sessionTTL = 7 * 24 * time.Hour
-	token := middleware.Sessions.CreateConfirmed(user, sessionTTL)
+	token := middleware.Sessions.CreateConfirmed(user, sessionTTL, clientIP(r), r.UserAgent())
 	if token == "" {
 		common.ApiError(w, http.StatusConflict, "account changed during login; retry sign-in")
 		return
 	}
-	middleware.ClearOtherPortalSession(w, r, "staff_session")
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session",
 		Value:    token,
@@ -206,10 +211,8 @@ func GetSelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := publicUser(user)
-	if user.AccountKind == "staff" && requestRole(r) == common.RoleUser {
-		data["role"] = common.RoleUser
-	}
 	data["request_count"] = requestCount
+	data["admin_security_required"] = middleware.StaffSecurityRequired(middleware.SessionToken(r), user)
 	common.ApiSuccess(w, data)
 }
 
@@ -351,21 +354,22 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 func publicUser(u *model.User) map[string]any {
 	return map[string]any{
-		"api_balance_nano":   model.APIBalanceNano(u).String(),
-		"platform_admin":     u.HasPlatformWorkspace(),
-		"account_kind":       u.AccountKind,
-		"id":                 u.ID,
-		"username":           u.Username,
-		"email":              u.Email,
-		"preferred_language": u.PreferredLanguage,
-		"role":               u.Role,
-		"status":             u.Status,
-		"quota":              u.Quota,
-		"used_quota":         u.UsedQuota,
-		"group":              u.Group,
-		"aff_code":           u.AffCode,
-		"inviter_id":         u.InviterID,
-		"created_at":         u.CreatedAt,
+		"api_balance_nano":               model.APIBalanceNano(u).String(),
+		"platform_admin":                 u.HasPlatformWorkspace(),
+		"account_kind":                   u.AccountKind,
+		"id":                             u.ID,
+		"username":                       u.Username,
+		"email":                          u.Email,
+		"preferred_language":             u.PreferredLanguage,
+		"role":                           u.Role,
+		"status":                         u.Status,
+		"quota":                          u.Quota,
+		"used_quota":                     u.UsedQuota,
+		"group":                          u.Group,
+		"aff_code":                       u.AffCode,
+		"inviter_id":                     u.InviterID,
+		"created_at":                     u.CreatedAt,
+		"admin_password_change_required": common.IsStaffRole(u.Role) && u.AdminPasswordChangedAt == 0,
 	}
 }
 
@@ -401,12 +405,19 @@ func UpdateSelf(w http.ResponseWriter, r *http.Request) {
 			common.ApiError(w, http.StatusBadRequest, "password must be 6-64 characters")
 			return
 		}
+		if common.IsStaffRole(user.Role) && common.VerifyPassword(pw, user.Password) {
+			common.ApiError(w, http.StatusBadRequest, "new password must differ from the current password")
+			return
+		}
 		hashed, err := common.HashPassword(pw)
 		if err != nil {
 			common.ApiError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		fields["password"] = hashed
+		if common.IsStaffRole(user.Role) {
+			fields["admin_password_changed_at"] = time.Now().Unix()
+		}
 	}
 	if req.Email != nil {
 		email := strings.TrimSpace(*req.Email)
@@ -423,6 +434,11 @@ func UpdateSelf(w http.ResponseWriter, r *http.Request) {
 	if err := model.UpdateUserFields(user.ID, fields); err != nil {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if passwordHash, ok := fields["password"].(string); ok {
+		currentToken := middleware.SessionToken(r)
+		middleware.Sessions.RemoveAllExcept(user.ID, currentToken)
+		middleware.Sessions.RefreshPasswordProof(currentToken, user, passwordHash)
 	}
 	// Return the updated public user so the caller can refresh state.
 	updated, err := model.GetUserByID(user.ID)

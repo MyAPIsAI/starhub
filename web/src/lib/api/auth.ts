@@ -5,8 +5,8 @@
 // client. credentials:"same-origin" in http.ts ensures the cookie is
 // sent with every request.
 //
-// Phone login, OTP, and password reset are NOT available on the
-// backend — only username+password login and register.
+// Phone login and password reset are not available on this backend. TOTP is
+// completed through the second step of the username+password login.
 
 import { apiGet, apiPost, type ApiRequestOptions } from "./http";
 
@@ -25,11 +25,19 @@ export interface AuthUser {
   aff_code: string;
   inviter_id: number;
   created_at: number;
+  admin_password_change_required?: boolean;
+  admin_security_required?: boolean;
 }
 
-interface LoginResponse {
+export interface LoginResponse {
   session: string;
   user: AuthUser;
+  "2fa_required"?: false;
+}
+
+export interface FactorChallenge {
+  "2fa_required": true;
+  username: string;
 }
 
 /** Backend accounts have no phone field; omit it to keep saved profiles valid. */
@@ -40,8 +48,18 @@ export function authUserProfile(user: AuthUser) {
 export function loginUser(
   username: string,
   password: string,
+): Promise<LoginResponse | FactorChallenge> {
+  return apiPost<LoginResponse | FactorChallenge>("/api/user/login", {
+    username,
+    password,
+  });
+}
+
+export function verifyLoginFactor(
+  username: string,
+  code: string,
 ): Promise<LoginResponse> {
-  return apiPost<LoginResponse>("/api/user/login", { username, password });
+  return apiPost<LoginResponse>("/api/user/login/2fa", { username, code });
 }
 
 export function registerUser(
@@ -57,11 +75,10 @@ export function getSelf(
   signal?: AbortSignal,
   portal: "customer" | "staff" = "customer",
 ): Promise<AuthUser> {
-  return apiGet<AuthUser>(
-    portal === "staff" ? "/api/admin/auth/self" : "/api/user/self",
-    signal,
-    { ...options, portal: portal === "staff" ? "staff" : "workspace" },
-  );
+  return apiGet<AuthUser>("/api/user/self", signal, {
+    ...options,
+    portal: portal === "staff" ? "staff" : "workspace",
+  });
 }
 
 export function logoutUser(): Promise<null> {

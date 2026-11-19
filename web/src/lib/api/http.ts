@@ -19,7 +19,7 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 /** Auth pages handle their own unauthorized responses to avoid redirect loops. */
-const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/admin/login"];
+const AUTH_PATHS = ["/login", "/register", "/forgot-password"];
 
 /** Listener notified once when the session is lost (401). The auth
  *  layer subscribes to clear local state and navigate to /login. */
@@ -76,7 +76,6 @@ export async function apiRequest<T>(
       (init.method ?? "GET").toUpperCase() === "GET") ||
     pathname === "/api/user/login" ||
     pathname === "/api/user/register" ||
-    pathname.startsWith("/api/admin/auth/") ||
     pathname === "/api/admin/install";
   const owner =
     pathname.startsWith("/api/") && !discoversIdentity

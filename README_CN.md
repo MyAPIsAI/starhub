@@ -67,7 +67,7 @@ node scripts/build-release.mjs
 
 Windows 11 的 PowerShell/CMD、Linux 和 macOS 的终端都使用同一条命令，无需 Bash 或 PowerShell 作为额外依赖。先安装 Node.js 24+（含 npm）和 Go 1.26+ 并加入 PATH；脚本可从任意工作目录通过完整路径调用。
 
-默认安装锁定依赖、验证前端、执行本机 Go build/vet/test，再生成 `release/starhub`（Windows 为 `release/starhub.exe`），包含控制台。运行后访问 `http://localhost:3000/`，自动进入控制台；首次通过部署 CLI 初始化内部 Root，再从 `/admin/login` 完成改密和双重验证。任何步骤失败都会返回非零退出码。
+默认安装锁定依赖、验证前端、执行本机 Go build/vet/test，再生成 `release/starhub`（Windows 为 `release/starhub.exe`），包含控制台。运行后访问 `http://localhost:3000/`，自动进入控制台；首次通过部署 CLI 初始化内部 Root，再从 `/login` 完成改密和双重验证。任何步骤失败都会返回非零退出码。
 
 指定目标或一次编译所有支持的平台：
 
@@ -188,13 +188,13 @@ Docker 部署可只读挂载该文件并传入 `--config /etc/starhub/config.yml
 
 ### 首次登录
 
-通过部署终端执行 `starhub staff init --username root`，从部署密钥机制提供 `STARHUB_STAFF_PASSWORD` 临时密码。通过公司网络或 VPN 打开 `/admin/login`，完成临时密码修改和验证器绑定后进入后台。不提供默认密码，只有密码的员工会话不能访问受保护接口。详见[员工访问与恢复](docs/staff-access.md)。
+通过部署终端执行 `starhub staff init --username root`，从部署密钥机制提供 `STARHUB_STAFF_PASSWORD` 临时密码。通过公司网络或 VPN 打开 `/login`，完成临时密码修改和验证器绑定后进入后台。不提供默认密码，只有密码的员工会话不能访问受保护接口。详见[员工访问与恢复](docs/staff-access.md)。
 
 ## 使用指南
 
 ### 1. 登录管理后台 API
 
-员工通过 `/api/admin/auth/login` 登录，再完成改密、验证器绑定及验证码验证。只有验证完成的 `staff_session` Cookie 能访问后台接口；待验证会话不能跳过步骤。`/admin/login` 提供完整浏览器流程。客户继续通过 `/api/user/login` 和独立的 `session` Cookie 登录。
+所有账号统一通过 `/api/user/login` 登录，并使用 HttpOnly 的 `session` Cookie。启用 2FA 的账号会先收到一次性挑战，再通过 `/api/user/login/2fa` 完成动态码验证。员工改密和验证器绑定使用同一组 `/api/user/*` 安全接口，完成后统一会话按角色访问后台接口。
 
 ### 2. 创建上游渠道(管理员)
 

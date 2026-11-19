@@ -16,28 +16,31 @@ func (u *User) HasPlatformWorkspace() bool {
 }
 
 type User struct {
-	PreferredLanguage  string `gorm:"size:8;not null;default:''" json:"preferred_language"`
-	ReservedQuota      int64  `gorm:"not null;default:0" json:"-"`
-	ControlRevision    int64  `gorm:"not null;default:0" json:"-"`
-	Phone              string `gorm:"size:32;not null;default:''" json:"-"`
-	ConcurrencyLimit   int    `gorm:"not null;default:50" json:"concurrency_limit"`
-	QuotaNanoRemainder int64  `gorm:"not null;default:0" json:"quota_nano_remainder"`
-	AccountKind        string `gorm:"not null;default:'customer';index;uniqueIndex:idx_users_realm_username" json:"account_kind"`
-	MustChangePassword bool   `gorm:"not null;default:false" json:"must_change_password"`
-	SecurityVersion    int64  `gorm:"not null;default:0" json:"-"`
-	TOTPSecret         string `gorm:"type:text;not null;default:''" json:"-"`
-	TOTPLastStep       int64  `gorm:"not null;default:0" json:"-"`
-	OTPFailures        int    `gorm:"not null;default:0" json:"-"`
-	OTPLockedUntil     int64  `gorm:"not null;default:0" json:"-"`
-	ID                 int64  `gorm:"primaryKey;autoIncrement" json:"id"`
-	Username           string `gorm:"uniqueIndex:idx_users_realm_username;size:64;not null" json:"username"`
-	Email              string `gorm:"size:64;not null;default:''" json:"email"`
-	Password           string `gorm:"size:256;not null;default:''" json:"-"`
-	Role               int    `gorm:"not null;default:1" json:"role"`
-	Status             int    `gorm:"not null;default:1" json:"status"`
-	Quota              int64  `gorm:"not null;default:0" json:"quota"`
-	UsedQuota          int64  `gorm:"not null;default:0" json:"used_quota"`
-	Group              string `gorm:"column:group;size:64;not null;default:'default'" json:"group"`
+	// AdminPasswordChangedAt records completion of the mandatory initial
+	// password change for administrative accounts.
+	AdminPasswordChangedAt int64  `gorm:"not null;default:0" json:"-"`
+	PreferredLanguage      string `gorm:"size:8;not null;default:''" json:"preferred_language"`
+	ReservedQuota          int64  `gorm:"not null;default:0" json:"-"`
+	ControlRevision        int64  `gorm:"not null;default:0" json:"-"`
+	Phone                  string `gorm:"size:32;not null;default:''" json:"-"`
+	ConcurrencyLimit       int    `gorm:"not null;default:50" json:"concurrency_limit"`
+	QuotaNanoRemainder     int64  `gorm:"not null;default:0" json:"quota_nano_remainder"`
+	AccountKind            string `gorm:"not null;default:'customer';index;uniqueIndex:idx_users_realm_username" json:"account_kind"`
+	MustChangePassword     bool   `gorm:"not null;default:false" json:"must_change_password"`
+	SecurityVersion        int64  `gorm:"not null;default:0" json:"-"`
+	TOTPSecret             string `gorm:"type:text;not null;default:''" json:"-"`
+	TOTPLastStep           int64  `gorm:"not null;default:0" json:"-"`
+	OTPFailures            int    `gorm:"not null;default:0" json:"-"`
+	OTPLockedUntil         int64  `gorm:"not null;default:0" json:"-"`
+	ID                     int64  `gorm:"primaryKey;autoIncrement" json:"id"`
+	Username               string `gorm:"uniqueIndex:idx_users_realm_username;size:64;not null" json:"username"`
+	Email                  string `gorm:"size:64;not null;default:''" json:"email"`
+	Password               string `gorm:"size:256;not null;default:''" json:"-"`
+	Role                   int    `gorm:"not null;default:1" json:"role"`
+	Status                 int    `gorm:"not null;default:1" json:"status"`
+	Quota                  int64  `gorm:"not null;default:0" json:"quota"`
+	UsedQuota              int64  `gorm:"not null;default:0" json:"used_quota"`
+	Group                  string `gorm:"column:group;size:64;not null;default:'default'" json:"group"`
 	// AffCode is the user's invite code (others register with it to become
 	// their invitees). Auto-generated on first read when empty.
 	AffCode string `gorm:"uniqueIndex;size:32;not null;default:''" json:"aff_code"`
@@ -57,9 +60,6 @@ func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.AccountKind == "staff" {
 		if !common.IsStaffRole(u.Role) {
 			return errors.New("invalid staff role")
-		}
-		if u.Password != "" || u.TOTPSecret != "" {
-			return errors.New("staff credentials must be stored in staff_accounts")
 		}
 	} else if u.AccountKind != "customer" || common.IsStaffRole(u.Role) {
 		return errors.New("invalid customer account role")
@@ -101,6 +101,27 @@ func GetUserByUsername(username string) (*User, error) {
 	return &u, nil
 }
 
+// GetLoginUserByUsername resolves either customer or staff identities for the
+// unified login endpoint. Customer-facing lookups continue to use
+// GetUserByUsername so registration and customer lists retain their realm
+// semantics.
+func GetLoginUserByUsername(username string) (*User, error) {
+	var identities []User
+	if err := DB.Where("username = ?", username).Order("account_kind DESC").Find(&identities).Error; err != nil {
+		return nil, err
+	}
+	if len(identities) == 0 {
+		return nil, ErrUserNotFound
+	}
+	if len(identities) > 1 {
+		return nil, errors.New("username belongs to multiple account realms")
+	}
+	if identities[0].AccountKind == "staff" {
+		return staffUser(DB, identities[0].ID)
+	}
+	return &identities[0], nil
+}
+
 func CreateUser(u *User) error {
 	if u.AccountKind == "staff" || (u.AccountKind == "" && common.IsStaffRole(u.Role)) {
 		return DB.Transaction(func(tx *gorm.DB) error { return createStaffIdentity(tx, u) })
@@ -123,10 +144,27 @@ func UpdateUserFields(id int64, fields map[string]any) error {
 		return err
 	}
 	if owner.AccountKind == "staff" {
-		for _, field := range []string{"username", "password", "account_kind", "role", "status", "must_change_password", "security_version", "totp_secret", "totp_last_step", "otp_failures", "otp_locked_until"} {
+		for _, field := range []string{"username", "account_kind", "role", "status", "must_change_password", "security_version", "totp_secret", "totp_last_step", "otp_failures", "otp_locked_until"} {
 			if _, exists := fields[field]; exists {
 				return errors.New("staff identity changes require staff account management")
 			}
+		}
+		if password, ok := fields["password"].(string); ok {
+			return DB.Transaction(func(tx *gorm.DB) error {
+				if err := tx.Model(&StaffAccount{}).Where("id = ?", id).Updates(map[string]any{"password": password, "must_change_password": false}).Error; err != nil {
+					return err
+				}
+				ownerFields := make(map[string]any, len(fields))
+				for field, value := range fields {
+					if field != "password" {
+						ownerFields[field] = value
+					}
+				}
+				if len(ownerFields) == 0 {
+					return nil
+				}
+				return tx.Model(&User{}).Where("id = ?", id).Updates(ownerFields).Error
+			})
 		}
 	}
 	return DB.Model(&User{}).Where("id = ?", id).Updates(fields).Error

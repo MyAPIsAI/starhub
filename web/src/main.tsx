@@ -42,6 +42,7 @@ import {
   useSessionRestore,
 } from "./lib/session-restore";
 import { Button } from "./components/ui/button";
+import StaffSecuritySetup from "./features/staff-security-setup";
 
 import CookieConsent from "./components/cookie-consent";
 
@@ -53,7 +54,6 @@ const StatusPage = lazy(() => import("./pages/status"));
 const DocsPage = lazy(() => import("./pages/docs/index"));
 const LegalPage = lazy(() => import("./pages/legal/published"));
 const ConsolePreview = lazy(() => import("./pages/console-preview"));
-const StaffLoginPage = lazy(() => import("./pages/staff-login-page"));
 const AdminPortal = lazy(() => import("./pages/admin"));
 const FinancePortal = lazy(() => import("./pages/finance"));
 
@@ -124,7 +124,7 @@ function RouteContext() {
 function AdminOnly({ children }: { children: React.ReactNode }) {
   const role = useSystemAccess((s) => s.role);
   if (!isStaff(role))
-    return <Navigate to="/admin/login?continue=admin" replace />;
+    return <Navigate to="/login?continue=admin" replace />;
   return <>{children}</>;
 }
 
@@ -144,6 +144,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   const { status, retry } = useSessionRestore();
   const language = usePreferences((s) => s.language);
   const isLoggedIn = useSystemAccess((s) => s.session.accountId !== null);
+  const securitySetupRequired = useSystemAccess((s) => s.securitySetupRequired);
   if (status === "unavailable") {
     const message = localizedMessage(
       "unable_to_check_your_session_please_retry_225504554f",
@@ -170,12 +171,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       <Navigate
         to={
           pathname.startsWith("/admin") || pathname === "/finance"
-            ? "/admin/login?continue=admin"
+            ? "/login?continue=admin"
             : "/"
         }
         replace
       />
     );
+  if (securitySetupRequired) return <StaffSecuritySetup />;
   return <>{children}</>;
 }
 
@@ -216,9 +218,9 @@ function App() {
         const login =
           window.location.pathname.startsWith("/admin") ||
           window.location.pathname === "/finance"
-            ? "/admin/login?continue=admin"
+            ? "/login?continue=admin"
             : wasStaff
-              ? "/admin/login"
+              ? "/login"
               : "/login";
         if (window.location.pathname !== login) {
           window.location.href = login;
@@ -259,7 +261,6 @@ function App() {
                   <Route path="/login" element={<BrandHome />} />
                   <Route path="/register" element={<BrandHome />} />
                   <Route path="/forgot-password" element={<BrandHome />} />
-                  <Route path="/admin/login" element={<StaffLoginPage />} />
 
                   {/* Console */}
                   <Route

@@ -188,13 +188,13 @@ An option update is validated and committed with a version before it is applied 
 
 ### First Login
 
-Initialize the first internal Root with `starhub staff init --username root`, supplying `STARHUB_STAFF_PASSWORD` through your deployment secret mechanism. Open `/admin/login` from an allowed company network or VPN, change the temporary password and enroll an authenticator. No default password or password-only staff session grants access. See [staff access and recovery](docs/staff-access.md).
+Initialize the first internal Root with `starhub staff init --username root`, supplying `STARHUB_STAFF_PASSWORD` through your deployment secret mechanism. Open `/login` from an allowed company network or VPN, change the temporary password and enroll an authenticator. No default password or password-only staff session grants access. See [staff access and recovery](docs/staff-access.md).
 
 ## Usage Guide
 
 ### 1. Log In to the Management API
 
-Staff authenticate through `/api/admin/auth/login`, then complete the password-change and authenticator enrollment/verification stages. The `staff_session` cookie grants management access only after verification; pending sessions cannot call protected APIs. The browser flow at `/admin/login` performs these stages. Customers continue to use `/api/user/login` and the separate `session` cookie.
+All accounts authenticate through `/api/user/login` and receive the HttpOnly `session` cookie. Accounts with 2FA first receive a bounded challenge and complete it through `/api/user/login/2fa`. Staff password changes and authenticator enrollment use the same `/api/user/*` security endpoints, after which the unified session can access the permitted staff APIs.
 
 ### 2. Create an Upstream Channel (admin)
 

@@ -6,9 +6,9 @@ The Channels and placement tab also exposes the server resource inventory, ident
 
 ## Personal workspace and back office
 
-Every staff account has a personal workspace. Staff sign-in at `/admin/login` opens that workspace by default. A direct request to the back office returns there after sign-in. The Workspace menu links directly to personal pages, and Platform management returns to the back office with the account's assigned staff role.
+Every staff account has a personal workspace. Staff sign in through the shared `/login` page, and a request to the back office returns there after sign-in. The Workspace menu links directly to personal pages, and Platform management returns to the back office with the account's assigned staff role.
 
-The personal workspace sends `X-StarHub-Portal: workspace`. With a verified staff cookie, the server checks the current account, company network, 2FA and security version, uses the existing owner ID, and gives personal endpoints the ordinary user role. This keeps keys, billing and session management scoped to their owner. Staff credentials and account deactivation remain under staff administration. Administrative requests use the staff role. A successful switch between customer and staff logins revokes the other portal's session in that browser.
+The personal workspace sends `X-StarHub-Portal: workspace`. With a verified unified session, the server checks the current account, company network, 2FA and security version, uses the existing owner ID, and gives personal endpoints the ordinary user role. This keeps keys, billing and session management scoped to their owner. Staff credentials and account deactivation remain under staff administration. Administrative requests use the staff role.
 
 ## Management pages
 
@@ -25,7 +25,7 @@ The legacy `/api/redemption`, `/api/user/redeem` and `/api/task-plugin` endpoint
 
 ## API contracts
 
-All administration endpoints require an enrolled staff session and an allowed network address; authorization is enforced on the server.
+All administration endpoints require an enrolled 2FA-backed unified session and an allowed network address; authorization is enforced on the server.
 
 | Endpoint | Access |
 | --- | --- |

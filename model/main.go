@@ -78,6 +78,12 @@ func InitDB(path string) error {
 	if err := migrateStaffIdentities(db); err != nil {
 		return fmt.Errorf("migrate staff identities: %w", err)
 	}
+	if err := db.AutoMigrate(&TwoFA{}, &TwoFABackupCode{}); err != nil {
+		return fmt.Errorf("migrate unified two-factor schema: %w", err)
+	}
+	if err := migrateLegacyStaffTwoFA(db); err != nil {
+		return fmt.Errorf("migrate legacy staff factors: %w", err)
+	}
 	if err := db.AutoMigrate(&APIChargeEvent{}); err != nil {
 		return fmt.Errorf("migrate API billing outbox: %w", err)
 	}

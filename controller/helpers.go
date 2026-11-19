@@ -36,3 +36,7 @@ func requestRole(r *http.Request) int {
 	v, _ := r.Context().Value(common.CtxRole).(int)
 	return v
 }
+
+func clientIP(r *http.Request) string {
+	return common.ClientIP(r)
+}

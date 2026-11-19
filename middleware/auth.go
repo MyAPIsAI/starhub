@@ -10,6 +10,7 @@ import (
 	"starhub/config"
 	"starhub/model"
 	"starhub/observability"
+	"starhub/service/authz"
 	"starhub/setting"
 )
 
@@ -24,6 +25,33 @@ func ExportDownloadAuth(next http.Handler) http.Handler {
 
 func userAuth(next http.Handler, privateFile bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The unified session cookie is the primary authentication path for both
+		// customer and staff accounts. Legacy staff-session handling below stays
+		// available only for old workspace callers during migration.
+		if token := SessionToken(r); token != "" {
+			if uid, ok := Sessions.Get(token); ok {
+				user, err := model.GetUserByID(uid)
+				if err == nil && user.Status == common.StatusEnabled {
+					if !Sessions.CurrentGeneration(token, user) {
+						Sessions.Remove(token)
+						common.ApiError(w, http.StatusUnauthorized, "session security state changed; sign in again")
+						return
+					}
+					if !guardSessionOwner(w, r, user.ID) {
+						return
+					}
+					if !staffSecurityReady(w, r, user) {
+						return
+					}
+					if privateFile {
+						w.Header().Set("Cache-Control", "private, no-store")
+					}
+					ctx := common.WithValues(r.Context(), common.CtxUserID, user.ID, common.CtxRole, user.Role)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+			}
+		}
 		staffToken := StaffSessionToken(r)
 		if state, ok := Sessions.StaffState(staffToken); ok && (r.Header.Get("X-StarHub-Portal") == "staff" || strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")) == staffToken) {
 			if privateFile {
@@ -72,7 +100,27 @@ func userAuth(next http.Handler, privateFile bool) http.Handler {
 }
 
 func AdminAuth(next http.Handler) http.Handler {
-	return StaffPermission(next)
+	unified := UserAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		role, _ := r.Context().Value(common.CtxRole).(int)
+		if !common.IsAdminRole(role) {
+			common.ApiError(w, http.StatusForbidden, "admin privilege required")
+			return
+		}
+		if !authz.CheckRequest(role, r) {
+			common.ApiError(w, http.StatusForbidden, "operation is not permitted for this role")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+	return StaffNetwork(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Keep already-issued staff_session cookies readable by internal callers
+		// during migration. New login and all browser routes use session.
+		if cookie, err := r.Cookie("staff_session"); err == nil && cookie.Value != "" {
+			StaffPermission(next).ServeHTTP(w, r)
+			return
+		}
+		unified.ServeHTTP(w, r)
+	}))
 }
 
 func TokenAuth(next http.Handler) http.Handler {

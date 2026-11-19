@@ -10,7 +10,12 @@ import { Input } from "../../components/ui/primitives";
 import { usePreferences } from "../../lib/preferences";
 import { useProductPreview } from "../../lib/product-preview";
 import { useSystemAccess } from "../../lib/system-access";
-import { authUserProfile, loginUser, registerUser } from "../../lib/api/auth";
+import {
+  authUserProfile,
+  loginUser,
+  registerUser,
+  verifyLoginFactor,
+} from "../../lib/api/auth";
 import { ApiError } from "../../lib/api/http";
 import { useSessionRestore } from "../../lib/session-restore";
 import "./auth-dialog.css";
@@ -45,6 +50,8 @@ export default function AuthDialog() {
       : "password";
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
+  const [factorCode, setFactorCode] = useState("");
+  const [factorRequired, setFactorRequired] = useState(false);
   const [username, setUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -69,6 +76,8 @@ export default function AuthDialog() {
     setBusy(false);
     setError("");
     setVisiblePasswords({});
+    setFactorCode("");
+    setFactorRequired(false);
   }, [mode, method]);
   useEffect(() => {
     const view = `${mode}/${policy}`;
@@ -239,9 +248,17 @@ export default function AuthDialog() {
         navigate("/login", { replace: true });
         return;
       } else {
-        // Login: password method only (phone not supported by backend).
-        const { user } = await loginUser(account, password);
+        // Staff and customer accounts share this password and TOTP flow.
+        const result = factorRequired
+          ? await verifyLoginFactor(account, factorCode)
+          : await loginUser(account, password);
         if (ticket !== operation.current) return;
+        if ("2fa_required" in result && result["2fa_required"] === true) {
+          setFactorRequired(true);
+          setFactorCode("");
+          return;
+        }
+        const { user } = result;
         useProductPreview
           .getState()
           .login(user.email ?? "", user.username, authUserProfile(user));
@@ -249,9 +266,12 @@ export default function AuthDialog() {
         completeSessionRestore();
       }
       setPassword("");
+      setFactorCode("");
+      setFactorRequired(false);
       setNewPassword("");
       setConfirmPassword("");
-      navigate("/console", {
+      const continueTarget = new URLSearchParams(location.search).get("continue");
+      navigate(continueTarget === "admin" ? "/admin" : "/console", {
         replace: true,
       });
     } catch (caught) {
@@ -541,47 +561,87 @@ export default function AuthDialog() {
                     )}
                     {mode === "login" && method === "password" && (
                       <>
-                        <div className="auth-field">
-                          <label htmlFor="auth-account">
-                            {c(...translatedMessage("account_b00965aefc"))}
-                          </label>
-                          <Input
-                            id="auth-account"
-                            type="text"
-                            autoComplete="username"
-                            value={account}
-                            onChange={(e) => {
-                              setAccount(e.target.value);
-                              setError("");
-                            }}
-                            required
-                            maxLength={254}
-                            placeholder={c(
-                              ...translatedMessage("username_52bf46ce51"),
+                        {!factorRequired ? (
+                          <>
+                            <div className="auth-field">
+                              <label htmlFor="auth-account">
+                                {c(...translatedMessage("account_b00965aefc"))}
+                              </label>
+                              <Input
+                                id="auth-account"
+                                type="text"
+                                autoComplete="username"
+                                value={account}
+                                onChange={(e) => {
+                                  setAccount(e.target.value);
+                                  setError("");
+                                }}
+                                required
+                                maxLength={254}
+                                placeholder={c(
+                                  ...translatedMessage("username_52bf46ce51"),
+                                )}
+                                dir="ltr"
+                              />
+                            </div>
+                            {passwordField(
+                              "auth-password",
+                              c(...translatedMessage("password_02b393215e")),
+                              password,
+                              setPassword,
                             )}
-                            dir="ltr"
-                          />
-                        </div>
-                        {passwordField(
-                          "auth-password",
-                          c(...translatedMessage("password_02b393215e")),
-                          password,
-                          setPassword,
+                            <div className="auth-helper-row">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  changeMode("reset");
+                                }}
+                              >
+                                {c(
+                                  ...translatedMessage(
+                                    "forgot_password_dabee5bde1",
+                                  ),
+                                )}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="auth-field">
+                              <label htmlFor="auth-factor-code">
+                                {c("验证器动态码", "Authenticator code", "رمز المصادقة")}
+                              </label>
+                              <Input
+                                id="auth-factor-code"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                value={factorCode}
+                                onChange={(e) => {
+                                  setFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                                  setError("");
+                                }}
+                                required
+                                minLength={6}
+                                maxLength={6}
+                                placeholder={c("输入 6 位动态码", "Enter the 6-digit code", "أدخل الرمز المكون من 6 أرقام")}
+                                dir="ltr"
+                              />
+                            </div>
+                            <div className="auth-helper-row">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFactorRequired(false);
+                                  setFactorCode("");
+                                  setError("");
+                                }}
+                              >
+                                {c("返回密码登录", "Back to password", "العودة إلى كلمة المرور")}
+                              </button>
+                            </div>
+                          </>
                         )}
-                        <div className="auth-helper-row">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              changeMode("reset");
-                            }}
-                          >
-                            {c(
-                              ...translatedMessage(
-                                "forgot_password_dabee5bde1",
-                              ),
-                            )}
-                          </button>
-                        </div>
                       </>
                     )}
                     {mode === "register" && (
@@ -664,7 +724,9 @@ export default function AuthDialog() {
                     >
                       {mode === "register"
                         ? c(...translatedMessage("create_account_7a5f6b2b53"))
-                        : c(...translatedMessage("log_in_432aa7fcba"))}
+                        : factorRequired
+                          ? c("验证并登录", "Verify and sign in", "تحقق وسجّل الدخول")
+                          : c(...translatedMessage("log_in_432aa7fcba"))}
                       <ArrowRight size={16} className="directional" />
                     </Button>
                   </form>
