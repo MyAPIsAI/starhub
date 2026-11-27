@@ -48,19 +48,20 @@ type ProductionCounts struct {
 	A int64 `json:"a"`
 }
 type ProductionHealth struct {
-	Contract          string    `json:"contract"`
-	TimingUnknown     int64     `json:"timing_unknown"`
-	N                 int64     `json:"n"`
-	HTTP429           int64     `json:"http429"`
-	HTTP5xx           int64     `json:"http5xx"`
-	FirstToken        int64     `json:"first_token"`
-	FirstTokenMissing int64     `json:"first_token_missing"`
-	StreamInterrupted int64     `json:"stream_interrupted"`
-	Retry             int64     `json:"retry"`
-	InputCap          int       `json:"input_cap"`
-	TTFTCount         int64     `json:"ttft_count"`
-	TTFTSum           int64     `json:"ttft_sum"`
-	Histogram         [14]int64 `json:"histogram"`
+	RequestModes      *ProductionRequestModes `json:"request_modes,omitempty"`
+	Contract          string                  `json:"contract"`
+	TimingUnknown     int64                   `json:"timing_unknown"`
+	N                 int64                   `json:"n"`
+	HTTP429           int64                   `json:"http429"`
+	HTTP5xx           int64                   `json:"http5xx"`
+	FirstToken        int64                   `json:"first_token"`
+	FirstTokenMissing int64                   `json:"first_token_missing"`
+	StreamInterrupted int64                   `json:"stream_interrupted"`
+	Retry             int64                   `json:"retry"`
+	InputCap          int                     `json:"input_cap"`
+	TTFTCount         int64                   `json:"ttft_count"`
+	TTFTSum           int64                   `json:"ttft_sum"`
+	Histogram         [14]int64               `json:"histogram"`
 }
 type ProductionEntry struct {
 	InputTokens    int64             `json:"input_tokens"`
@@ -235,7 +236,7 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	event := ProductionAttempt{AttemptMetadata: a.route, ID: uuid.NewString(), ChannelID: a.channelID, Model: meta.Model, StartedAt: a.start.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: outcome, Status: a.statusCode, InputTokens: a.inputTokens, OutputTokens: a.outputTokens, DurationMS: max(0, a.endedAt.Sub(a.start).Milliseconds()), Stream: meta.Stream, Retry: retry}
 	event.memoryBytes = estimate
 	event.InternalRequestID = meta.RequestID
-	if a.hasFirstToken {
+	if meta.Stream && a.hasFirstToken {
 		event.FirstContentMS = max(1, a.ttft.Milliseconds())
 	}
 	event.RequestedCapabilities = append([]string(nil), event.RequestedCapabilities...)
@@ -256,7 +257,7 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 		return
 	}
 	if !exists {
-		shard.entries = append(shard.entries, ProductionEntry{ChannelID: a.channelID, ModelName: meta.Model, Generation: a.route.Generation, Health: &ProductionHealth{Contract: "confirmed-production-health-v1", InputCap: 2000}})
+		shard.entries = append(shard.entries, ProductionEntry{ChannelID: a.channelID, ModelName: meta.Model, Generation: a.route.Generation, Health: &ProductionHealth{Contract: "confirmed-production-health-v1", InputCap: 2000, RequestModes: &ProductionRequestModes{Schema: 1}}})
 		index = len(shard.entries) - 1
 		shard.index[key] = index
 	}
@@ -285,17 +286,24 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	if retry {
 		h.Retry++
 	}
-	if a.hasFirstToken {
-		h.FirstToken++
-	} else if meta.Stream {
-		h.FirstTokenMissing++
+	modes := h.RequestModes
+	if meta.Stream {
+		modes.Stream++
+		if a.hasFirstToken {
+			modes.FirstToken++
+			h.FirstToken++
+		} else {
+			modes.FirstTokenMissing++
+			h.FirstTokenMissing++
+		}
+		if a.interrupted && a.hasFirstToken {
+			modes.StreamInterrupted++
+			h.StreamInterrupted++
+		}
 	} else {
-		h.TimingUnknown++
+		modes.Nonstream++
 	}
-	if a.interrupted && a.hasFirstToken {
-		h.StreamInterrupted++
-	}
-	if a.hasFirstToken && a.inputTokens > 0 && a.inputTokens <= 2000 && outcome == "success" {
+	if meta.Stream && a.hasFirstToken && a.inputTokens > 0 && a.inputTokens <= 2000 && outcome == "success" {
 		ms := max(1, a.ttft.Milliseconds())
 		h.TTFTCount++
 		h.TTFTSum += ms

@@ -89,6 +89,7 @@ func TestProductionRotationIsConcurrentAndRetrySnapshotsAreDetached(t *testing.T
 		}
 		if len(batch[i].Entries) > 0 {
 			batch[i].Entries[0].Health.N = 999999
+			batch[i].Entries[0].Health.RequestModes.Nonstream = 999999
 		}
 	}
 	after, _ := json.Marshal(ClosedProductionMinutes(now.Add(2 * time.Minute)))

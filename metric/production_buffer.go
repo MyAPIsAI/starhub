@@ -75,6 +75,10 @@ func (b *productionBuffer) snapshot() ProductionMinute {
 		e.RecentTTFT = append([]int64(nil), e.RecentTTFT...)
 		if e.Health != nil {
 			health := *e.Health
+			if health.RequestModes != nil {
+				modes := *health.RequestModes
+				health.RequestModes = &modes
+			}
 			e.Health = &health
 		}
 	}

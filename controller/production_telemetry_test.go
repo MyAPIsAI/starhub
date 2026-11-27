@@ -64,6 +64,24 @@ func TestProductionTelemetryCapturesRealRelayMetadataWithoutContent(t *testing.T
 	if a.Generation != model.ChannelEndpointGeneration(ch) || a.Capability != "chat" || a.Outcome != "success" || a.InputTokens != 10 || len(a.RequestedCapabilities) == 0 {
 		t.Fatalf("incomplete routing evidence: %+v", a)
 	}
+	if a.Stream || a.FirstContentMS != 0 {
+		t.Fatalf("nonstream response manufactured streaming timing: %+v", a)
+	}
+	minutes, err := model.ReadProductionTelemetry(now.Unix(), now.Unix())
+	if err != nil || len(minutes) != 1 {
+		t.Fatalf("minutes=%d error=%v", len(minutes), err)
+	}
+	var sealed metric.ProductionMinute
+	if err := json.Unmarshal([]byte(minutes[0].Payload), &sealed); err != nil {
+		t.Fatal(err)
+	}
+	if len(sealed.Entries) != 1 {
+		t.Fatalf("unexpected production entries: %+v", sealed.Entries)
+	}
+	h := sealed.Entries[0].Health
+	if h == nil || h.RequestModes == nil || h.RequestModes.Nonstream != 1 || h.RequestModes.Stream != 0 || h.FirstToken != 0 || h.FirstTokenMissing != 0 || h.StreamInterrupted != 0 || h.TimingUnknown != 0 || h.TTFTCount != 0 {
+		t.Fatalf("nonstream health requires streaming evidence: %+v", h)
+	}
 	for _, private := range []string{"private request content", "private response content", "private-provider-key", token.PlaintextKey(), logs[0].RequestID, "actual-provider-id"} {
 		if strings.Contains(rows[0].Payload, private) {
 			t.Fatal("private content entered telemetry")

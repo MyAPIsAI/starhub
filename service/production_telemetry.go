@@ -245,6 +245,9 @@ func buildProductionBucket(at int64, b metric.ProductionMinute, exists bool, now
 		stats := map[string]metric.PlatformMetric{}
 		latest := map[string]int64{}
 		for _, entry := range b.Entries {
+			if err := entry.Health.ValidateRequestModes(entry.Counts); err != nil {
+				return nil, fmt.Errorf("invalid production request modes: %w", err)
+			}
 			key := fmt.Sprintf("%d\x00%s", entry.ChannelID, entry.ModelName)
 			p := productionPart(at, entry.Generation)
 			p["production"], p["health"], p["complete"] = entry.Counts, entry.Health, true
