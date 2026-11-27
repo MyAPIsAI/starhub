@@ -24,7 +24,7 @@ type productionBuffer struct {
 }
 
 func newProductionBuffer(minute int64) *productionBuffer {
-	b := &productionBuffer{view: ProductionMinute{Minute: minute, BatchID: uuid.NewString(), Complete: true, Entries: []ProductionEntry{}, Attempts: []ProductionAttempt{}}}
+	b := &productionBuffer{view: ProductionMinute{ClassificationVersion: ProductionClassificationVersion, Minute: minute, BatchID: uuid.NewString(), Complete: true, Entries: []ProductionEntry{}, Attempts: []ProductionAttempt{}}}
 	for i := range b.shards {
 		b.shards[i].index = map[productionEntryKey]int{}
 	}

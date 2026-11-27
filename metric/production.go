@@ -76,13 +76,14 @@ type ProductionEntry struct {
 	Health         *ProductionHealth `json:"health,omitempty"`
 }
 type ProductionMinute struct {
-	TotalAttempts int64               `json:"attempt_count"`
-	Minute        int64               `json:"minute"`
-	BatchID       string              `json:"batch_id"`
-	Complete      bool                `json:"complete"`
-	Error         string              `json:"error,omitempty"`
-	Entries       []ProductionEntry   `json:"entries"`
-	Attempts      []ProductionAttempt `json:"attempts"`
+	ClassificationVersion string              `json:"classification_version,omitempty"`
+	TotalAttempts         int64               `json:"attempt_count"`
+	Minute                int64               `json:"minute"`
+	BatchID               string              `json:"batch_id"`
+	Complete              bool                `json:"complete"`
+	Error                 string              `json:"error,omitempty"`
+	Entries               []ProductionEntry   `json:"entries"`
+	Attempts              []ProductionAttempt `json:"attempts"`
 }
 
 type productionEntryKey struct {
@@ -224,15 +225,7 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	b.bytes.Add(estimate + entryBytes)
 	productionCollected.Add(1)
 	now := time.Now()
-	outcome := "failure"
-	if a.outcome == AttemptSuccess {
-		outcome = "success"
-	} else if a.outcome == AttemptUncertain {
-		outcome = "uncertain"
-	}
-	if !a.sent {
-		outcome = "unsent"
-	}
+	outcome, included := a.productionOutcome()
 	event := ProductionAttempt{AttemptMetadata: a.route, ID: uuid.NewString(), ChannelID: a.channelID, Model: meta.Model, StartedAt: a.start.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: outcome, Status: a.statusCode, InputTokens: a.inputTokens, OutputTokens: a.outputTokens, DurationMS: max(0, a.endedAt.Sub(a.start).Milliseconds()), Stream: meta.Stream, Retry: retry}
 	event.memoryBytes = estimate
 	event.InternalRequestID = meta.RequestID
@@ -248,7 +241,7 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	}
 	// Customer validation errors and uncertain outcomes remain in the attempt
 	// journal but cannot become confirmed provider failures or successes.
-	if outcome == "uncertain" || outcome == "unsent" || (a.outcome == AttemptClientError && a.statusCode != 401 && a.statusCode != 403 && a.statusCode != 404 && a.statusCode != 429) {
+	if !included {
 		if !exists {
 			b.entryCount.Add(-1)
 			b.bytes.Add(-entryBytes)

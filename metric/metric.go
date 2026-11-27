@@ -88,21 +88,22 @@ type RequestSpan struct {
 
 // AttemptSpan tracks one upstream attempt.
 type AttemptSpan struct {
-	sent          bool
-	route         AttemptMetadata
-	interrupted   bool
-	channelID     int64
-	start         time.Time
-	upstreamReqID string
-	headerTime    time.Duration // request send -> response headers
-	ttft          time.Duration // time to first token (headerTime when not streamed)
-	hasFirstToken bool
-	ended         bool
-	endedAt       time.Time
-	outcome       AttemptClass
-	statusCode    int
-	inputTokens   int64
-	outputTokens  int64
+	resourceResult ResourceResult
+	sent           bool
+	route          AttemptMetadata
+	interrupted    bool
+	channelID      int64
+	start          time.Time
+	upstreamReqID  string
+	headerTime     time.Duration // request send -> response headers
+	ttft           time.Duration // time to first token (headerTime when not streamed)
+	hasFirstToken  bool
+	ended          bool
+	endedAt        time.Time
+	outcome        AttemptClass
+	statusCode     int
+	inputTokens    int64
+	outputTokens   int64
 }
 
 func (a *AttemptSpan) ProviderRequestID() string {

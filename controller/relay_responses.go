@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/metric"
 	"starhub/middleware"
 	"starhub/model"
 	"starhub/relay"
@@ -161,6 +162,10 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 }
 
 type responseAccounting struct {
+	Error             *responseFailure `json:"error"`
+	IncompleteDetails *struct {
+		Reason string `json:"reason"`
+	} `json:"incomplete_details"`
 	Object string          `json:"object"`
 	ID     string          `json:"id"`
 	Status string          `json:"status"`
@@ -222,6 +227,11 @@ func relayResponsesJSON(flow *relayFlow, ch *model.Channel, resp *http.Response,
 	if !terminal {
 		return attemptResult{outcome: attemptUncertain, cause: errors.New("upstream returned a nonterminal foreground Response")}
 	}
+	resourceResult := responsesResourceResult(result)
+	if req.Compact && result.Object == "response.compaction" {
+		resourceResult = metric.ResourceSuccess
+	}
+	flow.attempt.RecordResourceResult(resourceResult)
 	usage, usageErr := dto.ParseResponsesUsage(body)
 	if usageErr != nil || usage == nil {
 		usage = responsesFallbackUsage(req, result.Output, "")
@@ -274,6 +284,8 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 			break
 		}
 		var event struct {
+			Error    *responseFailure   `json:"error"`
+			Code     string             `json:"code"`
 			Type     string             `json:"type"`
 			Delta    string             `json:"delta"`
 			Response responseAccounting `json:"response"`
@@ -295,10 +307,17 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 			terminalResponse = event.Response
 		case "error":
 			status, terminal = 2, true
+			terminalResponse = responseAccounting{Status: "failed", Error: event.Error}
+			if terminalResponse.Error == nil {
+				terminalResponse.Error = &responseFailure{Code: event.Code}
+			}
 		}
 		if terminal {
 			break
 		}
+	}
+	if terminal {
+		flow.attempt.RecordResourceResult(responsesResourceResult(terminalResponse))
 	}
 	if usage == nil {
 		usage = responsesFallbackUsage(req, output, text.String())

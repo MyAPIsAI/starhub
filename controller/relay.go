@@ -1112,6 +1112,8 @@ loop:
 				class = "credential_error"
 			case f.protection.verdict.Class == "model_unavailable":
 				class = "model_not_found"
+			case f.attempt.ResourceResult() == metric.ResourceFailure:
+				class = "upstream_unavailable"
 			case res.statusCode == 408 || res.statusCode == 504:
 				class = "upstream_timeout"
 			case res.statusCode >= 500:
@@ -1381,6 +1383,7 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 	if passthrough {
 		usage, content, herr := adaptor.HandlePassthroughResponse(flow.w, resp, flow.req.stream)
 		if errors.Is(herr, dto.ErrInvalidChatResponse) {
+			flow.attempt.RecordResourceResult(metric.ResourceFailure)
 			flow.protection.unsafe = true
 			return attemptResult{outcome: attemptUpstreamError, statusCode: resp.StatusCode, cause: herr}
 		}
@@ -1399,6 +1402,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
 			if errors.Is(err, dto.ErrInvalidChatResponse) {
+				flow.attempt.RecordResourceResult(metric.ResourceFailure)
 				flow.protection.unsafe = true
 			}
 			return attemptResult{outcome: attemptUpstreamError,
@@ -1421,6 +1425,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
 			if errors.Is(err, dto.ErrInvalidChatResponse) {
+				flow.attempt.RecordResourceResult(metric.ResourceFailure)
 				flow.protection.unsafe = true
 			}
 			return attemptResult{outcome: attemptUpstreamError,
@@ -1520,6 +1525,9 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		}
 	}
 	status := middleware.RecordRelayOutcome(flow.ctx, responseErr, flow.sw.responseCompleted)
+	if flow.sw.responseCompleted {
+		flow.attempt.RecordResourceResult(metric.ResourceSuccess)
+	}
 	if status != 1 && flow.req.stream {
 		flow.span.MarkStreamInterrupted()
 	}
@@ -1551,7 +1559,7 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		if observation := middleware.RequestObservation(flow.ctx); observation != nil {
 			observation.Outcome = 2
 		}
-		return attemptResult{outcome: attemptUpstreamError, cause: err}
+		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusOK, cause: err}
 	}
 	flow.settled = true
 	if status != 1 {

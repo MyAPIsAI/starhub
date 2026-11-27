@@ -13,6 +13,7 @@ import (
 
 	"starhub/common"
 	"starhub/internal/upstream"
+	"starhub/metric"
 	"starhub/middleware"
 	"starhub/model"
 	"starhub/service"
@@ -52,8 +53,21 @@ func (f *relayFlow) recordProtectedSkips(ids []int64) {
 func (f *relayFlow) observeUpstream(res attemptResult) (bool, string) {
 	p := upstream.CurrentPolicy()
 	v := f.protection.verdict
+	resourceResult := f.attempt.ResourceResult()
 	if v.Class == "" {
 		switch {
+		case resourceResult == metric.ResourceSuccess:
+			v.Class = "success"
+		case resourceResult == metric.ResourceFailure:
+			v = upstream.Verdict{Class: "protocol_failure", Scope: "interface"}
+		case resourceResult == metric.ResourceCustomerError:
+			v.Class = "request_rejected"
+		case resourceResult == metric.ResourceCancelled:
+			v.Class = "client_disconnected"
+		case resourceResult == metric.ResourceUnknown:
+			v.Class = "unknown"
+		case resourceResult == metric.ResourceLocalError:
+			v.Class = "local_error"
 		case f.sw.responseCompleted || res.outcome == attemptSuccess:
 			v.Class = "success"
 		case !f.protection.sent:
@@ -71,7 +85,7 @@ func (f *relayFlow) observeUpstream(res attemptResult) (bool, string) {
 		}
 	}
 	observation := middleware.RequestObservation(f.ctx)
-	if observation != nil && observation.Entry.FailureStage == "billing" && v.Class != "success" {
+	if observation != nil && observation.Entry.FailureStage == "billing" && v.Class != "success" && resourceResult == metric.ResourceUnspecified {
 		v = upstream.Verdict{Class: "local_error"}
 	}
 	retry, reason := upstream.RetryReason(p, v, upstream.RetryInput{
