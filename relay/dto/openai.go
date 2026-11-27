@@ -14,6 +14,7 @@ type openAIWireMessage struct {
 	Name       string               `json:"name,omitempty"`
 	ToolCalls  []openAIWireToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string               `json:"tool_call_id,omitempty"`
+	Refusal    *string              `json:"refusal,omitempty"`
 }
 
 type openAIUsage struct {
@@ -123,6 +124,7 @@ func parseOpenAIMessage(m openAIWireMessage) (ChatMessage, error) {
 	var parts []struct {
 		Type     string `json:"type"`
 		Text     string `json:"text"`
+		Refusal  string `json:"refusal"`
 		ImageURL *struct {
 			URL string `json:"url"`
 		} `json:"image_url"`
@@ -133,6 +135,8 @@ func parseOpenAIMessage(m openAIWireMessage) (ChatMessage, error) {
 	var sb strings.Builder
 	for _, p := range parts {
 		switch p.Type {
+		case "refusal":
+			sb.WriteString(p.Refusal)
 		case "text", "input_text", "output_text":
 			if p.Text != "" {
 				sb.WriteString(p.Text)
@@ -271,8 +275,9 @@ func openAIImageURL(img ImageInput) string {
 // into IR (first choice only; n>1 passthrough is served by the native path).
 func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
 	var resp struct {
-		ID      string `json:"id"`
-		Model   string `json:"model"`
+		Error   json.RawMessage `json:"error"`
+		ID      string          `json:"id"`
+		Model   string          `json:"model"`
 		Choices []struct {
 			Message *openAIWireMessage `json:"message"`
 			Delta   *openAIWireMessage `json:"delta"`
@@ -281,7 +286,23 @@ func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
 		Usage *openAIUsage `json:"usage"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: invalid JSON", ErrInvalidChatResponse)
+	}
+	if len(resp.Choices) == 0 || len(resp.Error) > 0 && strings.TrimSpace(string(resp.Error)) != "null" {
+		return nil, fmt.Errorf("%w: missing choices or upstream error", ErrInvalidChatResponse)
+	}
+	for _, choice := range resp.Choices {
+		message := choice.Message
+		if message == nil {
+			message = choice.Delta
+		}
+		finish := ""
+		if choice.Finish != nil {
+			finish = *choice.Finish
+		}
+		if err := validateOpenAIResponseMessage(message, finish); err != nil {
+			return nil, err
+		}
 	}
 	ir := &ChatResponse{ID: resp.ID, Model: resp.Model, Usage: resp.Usage.normalized()}
 	if len(resp.Choices) > 0 {
@@ -299,6 +320,9 @@ func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
 				return nil, err
 			}
 			ir.Text = msg.Text
+			if ir.Text == "" && src.Refusal != nil {
+				ir.Text = *src.Refusal
+			}
 			ir.ToolCalls = msg.ToolCalls
 		}
 	}

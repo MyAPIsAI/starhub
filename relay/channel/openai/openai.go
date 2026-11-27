@@ -112,7 +112,11 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 }
 
 func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, string, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	body, err := readChatResponseBody(resp)
+	if err != nil {
+		return nil, "", err
+	}
+	ir, err := dto.ParseOpenAIChatResponse(body)
 	if err != nil {
 		return nil, "", err
 	}
@@ -123,10 +127,6 @@ func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, st
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write(body); err != nil {
-		return nil, "", err
-	}
-	ir, err := dto.ParseOpenAIChatResponse(body)
-	if err != nil {
 		return nil, "", err
 	}
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
@@ -212,11 +212,19 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 
 // ParseChatResponse reads a non-stream OpenAI response into IR.
 func (Adaptor) ParseChatResponse(resp *http.Response) (*dto.ChatResponse, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	body, err := readChatResponseBody(resp)
 	if err != nil {
 		return nil, err
 	}
 	return dto.ParseOpenAIChatResponse(body)
+}
+
+func readChatResponseBody(resp *http.Response) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil || len(body) > maxResponseBytes {
+		return nil, fmt.Errorf("%w: incomplete or oversized response", dto.ErrInvalidChatResponse)
+	}
+	return body, nil
 }
 
 // StreamChatEvents wraps an OpenAI SSE stream into IR events.

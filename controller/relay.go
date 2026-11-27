@@ -1380,6 +1380,10 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 
 	if passthrough {
 		usage, content, herr := adaptor.HandlePassthroughResponse(flow.w, resp, flow.req.stream)
+		if errors.Is(herr, dto.ErrInvalidChatResponse) {
+			flow.protection.unsafe = true
+			return attemptResult{outcome: attemptUpstreamError, statusCode: resp.StatusCode, cause: herr}
+		}
 		return settleChatAttempt(flow, ch, ir, usage, content, herr)
 	}
 	return convertedChatAttempt(flow, ch, adaptor, ir, inbound, resp)
@@ -1394,8 +1398,12 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	if !flow.req.stream {
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
+			if errors.Is(err, dto.ErrInvalidChatResponse) {
+				flow.protection.unsafe = true
+			}
 			return attemptResult{outcome: attemptUpstreamError,
-				cause: fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
+				statusCode: resp.StatusCode,
+				cause:      fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
 		}
 		writeErr := relay.WriteChatResponse(flow.w, inbound, chatResp)
 		if writeErr == nil {
@@ -1412,8 +1420,12 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	if common.AssertJSONContentType(resp.Header.Get("Content-Type")) {
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
+			if errors.Is(err, dto.ErrInvalidChatResponse) {
+				flow.protection.unsafe = true
+			}
 			return attemptResult{outcome: attemptUpstreamError,
-				cause: fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
+				statusCode: resp.StatusCode,
+				cause:      fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
 		}
 		emitter := relay.NewChatStreamEmitter(flow.w, inbound, flow.req.modelName)
 		if chatResp.Text != "" {
