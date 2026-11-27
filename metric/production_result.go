@@ -15,7 +15,7 @@ const (
 	ResourceLocalError
 )
 
-const ProductionClassificationVersion = "responses-terminal-v1"
+const ProductionClassificationVersion = "responses-observed-v1"
 
 func (a *AttemptSpan) ResourceResult() ResourceResult {
 	if a == nil {

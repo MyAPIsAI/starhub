@@ -111,7 +111,7 @@ func recordPlatformAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	// Header latency is not a first content event. Never label it as streaming TTFT.
 	if a.hasFirstToken {
 		row.FirstTokenCount++
-	} else if meta.Stream {
+	} else if meta.Stream && !a.contentTimingUnknown {
 		row.FirstTokenMissingCount++
 	}
 	// The platform's schema 2 admits successful, reported inputs up to 2K.

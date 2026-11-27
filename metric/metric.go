@@ -88,22 +88,24 @@ type RequestSpan struct {
 
 // AttemptSpan tracks one upstream attempt.
 type AttemptSpan struct {
-	resourceResult ResourceResult
-	sent           bool
-	route          AttemptMetadata
-	interrupted    bool
-	channelID      int64
-	start          time.Time
-	upstreamReqID  string
-	headerTime     time.Duration // request send -> response headers
-	ttft           time.Duration // time to first token (headerTime when not streamed)
-	hasFirstToken  bool
-	ended          bool
-	endedAt        time.Time
-	outcome        AttemptClass
-	statusCode     int
-	inputTokens    int64
-	outputTokens   int64
+	resourceResult       ResourceResult
+	sent                 bool
+	sentAt               time.Time
+	contentTimingUnknown bool
+	route                AttemptMetadata
+	interrupted          bool
+	channelID            int64
+	start                time.Time
+	upstreamReqID        string
+	headerTime           time.Duration // request send -> response headers
+	ttft                 time.Duration // time to first token (headerTime when not streamed)
+	hasFirstToken        bool
+	ended                bool
+	endedAt              time.Time
+	outcome              AttemptClass
+	statusCode           int
+	inputTokens          int64
+	outputTokens         int64
 }
 
 func (a *AttemptSpan) ProviderRequestID() string {
@@ -122,7 +124,7 @@ func (a *AttemptSpan) RecordUsage(input, output int64) {
 
 // FirstContentLatency excludes header-only streaming attempts from EWMA.
 func (a *AttemptSpan) FirstContentLatency(stream bool) time.Duration {
-	if a == nil || (stream && !a.hasFirstToken) {
+	if a == nil || (stream && (!a.hasFirstToken || a.contentTimingUnknown)) {
 		return 0
 	}
 	if a.hasFirstToken {
@@ -169,11 +171,35 @@ func (a *AttemptSpan) RecordHeaders(upstreamReqID string) {
 // sets the TTFT; this refines it to the true client-perceived first
 // token. It is a no-op after the first call.
 func (a *AttemptSpan) RecordFirstToken() {
-	if a.hasFirstToken {
+	if a.hasFirstToken || a.contentTimingUnknown {
 		return
 	}
 	a.hasFirstToken = true
 	a.ttft = time.Since(a.start)
+}
+
+// RecordFirstContentAt measures upstream receipt from the actual send boundary,
+// before parsing and downstream writes add their own latency.
+func (a *AttemptSpan) RecordFirstContentAt(at time.Time) {
+	if a == nil || a.ended || a.hasFirstToken || a.contentTimingUnknown {
+		return
+	}
+	start := a.sentAt
+	if start.IsZero() {
+		start = a.start
+	}
+	if !at.Before(start) {
+		// Consecutive reads can share one clock tick, especially on Windows.
+		a.hasFirstToken, a.ttft = true, max(time.Nanosecond, at.Sub(start))
+	}
+}
+
+// MarkContentTimingUnknown distinguishes unobservable content from missing
+// content. A later supported event cannot repair an earlier observation gap.
+func (a *AttemptSpan) MarkContentTimingUnknown() {
+	if a != nil && !a.ended && !a.hasFirstToken {
+		a.contentTimingUnknown = true
+	}
 }
 
 // EndAttempt finalizes the attempt and pushes a sample to the channel

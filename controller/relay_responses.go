@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -233,6 +234,9 @@ func relayResponsesJSON(flow *relayFlow, ch *model.Channel, resp *http.Response,
 	}
 	flow.attempt.RecordResourceResult(resourceResult)
 	usage, usageErr := dto.ParseResponsesUsage(body)
+	if usageErr == nil && usage != nil {
+		flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+	}
 	if usageErr != nil || usage == nil {
 		usage = responsesFallbackUsage(req, result.Output, "")
 		if status != 1 && usage.CompletionTokens == 0 {
@@ -260,17 +264,16 @@ func (f nativeStreamForwarder) Write(p []byte) (int, error) {
 }
 
 func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Response, req *dto.ResponsesRequest, capture *responseReferenceCapture) attemptResult {
-	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if mediaType != "text/event-stream" {
+		flow.attempt.MarkContentTimingUnknown()
 		return relayResponsesJSON(flow, ch, resp, req, capture)
 	}
 	flow.w.Header().Add("Trailer", "X-StarHub-Response-Reference")
 	flow.w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 	flow.w.Header().Set("Cache-Control", "no-cache")
 	flow.w.Header().Set("X-Accel-Buffering", "no")
-	// Tee raw bytes so comments, IDs, retries, extension events and numeric
-	// precision survive. Parsing is an accounting observer, not a serializer.
-	reader := channel.NewSSEByteReader(io.TeeReader(io.LimitReader(resp.Body, maxModeResponseBytes+1), nativeStreamForwarder{flow.w}))
-	defer reader.Release()
+	reader := channel.NewRawSSEReader(resp.Body, maxModeResponseBytes, maxModeResponseBytes)
 	var usage *relay.Usage
 	var output json.RawMessage
 	var terminalResponse responseAccounting
@@ -278,46 +281,102 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 	status, terminal := 2, false
 	var streamErr error
 	for {
-		frame, err := reader.Next()
-		if err != nil {
-			streamErr = err
-			break
-		}
-		var event struct {
-			Error    *responseFailure   `json:"error"`
-			Code     string             `json:"code"`
-			Type     string             `json:"type"`
-			Delta    string             `json:"delta"`
-			Response responseAccounting `json:"response"`
-		}
-		if err := json.Unmarshal(frame.Data, &event); err != nil {
-			continue
-		}
-		switch event.Type {
-		case "response.output_text.delta", "response.function_call_arguments.delta", "response.custom_tool_call_input.delta", "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
-			text.WriteString(event.Delta)
-		}
-		if parsed, err := dto.ParseResponsesUsage(frame.Data); err == nil && parsed != nil {
-			usage = parsed
-		}
-		switch event.Type {
-		case "response.completed", "response.incomplete", "response.failed", "response.cancelled":
-			status, terminal = responseOutcome(event.Response.Status)
-			output = append(json.RawMessage(nil), event.Response.Output...)
-			terminalResponse = event.Response
-		case "error":
-			status, terminal = 2, true
-			terminalResponse = responseAccounting{Status: "failed", Error: event.Error}
-			if terminalResponse.Error == nil {
-				terminalResponse.Error = &responseFailure{Code: event.Code}
+		frame, readErr := reader.Next()
+		receivedAt := time.Now()
+		streamErr = readErr
+		if readErr == nil && frame.Data != nil {
+			var event struct {
+				Error    *responseFailure   `json:"error"`
+				Code     string             `json:"code"`
+				Type     string             `json:"type"`
+				Delta    json.RawMessage    `json:"delta"`
+				Response responseAccounting `json:"response"`
+			}
+			if err := json.Unmarshal(frame.Data, &event); err != nil {
+				streamErr = fmt.Errorf("invalid Responses SSE data: %w", err)
+			} else {
+				if event.Type == "" {
+					streamErr = errors.New("Responses SSE event has no type")
+				}
+				switch event.Type {
+				case "response.output_text.delta", "response.function_call_arguments.delta", "response.custom_tool_call_input.delta", "response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.refusal.delta":
+					var delta string
+					if err := json.Unmarshal(event.Delta, &delta); err != nil {
+						streamErr = fmt.Errorf("invalid Responses content delta: %w", err)
+					} else if delta != "" {
+						flow.attempt.RecordFirstContentAt(receivedAt)
+						text.WriteString(delta)
+					}
+				default:
+					if strings.HasSuffix(event.Type, ".delta") {
+						flow.attempt.MarkContentTimingUnknown()
+					}
+				}
+				if parsed, err := dto.ParseResponsesUsage(frame.Data); err == nil && parsed != nil {
+					usage = parsed
+					flow.attempt.RecordUsage(parsed.PromptTokens, parsed.CompletionTokens)
+				}
+				switch event.Type {
+				case "response.completed", "response.incomplete", "response.failed", "response.cancelled":
+					status, terminal = responseOutcome(event.Response.Status)
+					if !terminal || event.Type != "response."+event.Response.Status || event.Response.ID == "" {
+						terminal = false
+						streamErr = errors.New("invalid Responses terminal event")
+					}
+					output = append(json.RawMessage(nil), event.Response.Output...)
+					terminalResponse = event.Response
+				case "error":
+					status, terminal = 2, true
+					terminalResponse = responseAccounting{Status: "failed", Error: event.Error}
+					if terminalResponse.Error == nil {
+						terminalResponse.Error = &responseFailure{Code: event.Code}
+					}
+				}
+				if terminal {
+					flow.attempt.RecordResourceResult(responsesResourceResult(terminalResponse))
+					if status == 1 {
+						// Empty or unsupported output has no reliable first-content time.
+						flow.attempt.MarkContentTimingUnknown()
+					}
+				}
 			}
 		}
-		if terminal {
+		if streamErr != nil && flow.ctx.Err() == nil {
+			flow.attempt.RecordResourceResult(metric.ResourceFailure)
+		}
+		// Forward only original bytes, after observing the current event. Earlier
+		// writes can still delay subsequent reads through synchronous backpressure.
+		if len(frame.Raw) > 0 {
+			_, writeErr := (nativeStreamForwarder{flow.w}).Write(frame.Raw)
+			if writeErr == nil {
+				writeErr = flow.sw.writeError
+			}
+			if writeErr != nil {
+				streamErr = writeErr
+				flow.attempt.RecordResourceResult(metric.ResourceCancelled)
+				break
+			}
+		}
+		if terminal || streamErr != nil {
 			break
 		}
 	}
-	if terminal {
-		flow.attempt.RecordResourceResult(responsesResourceResult(terminalResponse))
+	if !terminal {
+		status = 2
+		terminalResponse = responseAccounting{}
+		if flow.ctx.Err() != nil || flow.sw.writeError != nil {
+			flow.attempt.RecordResourceResult(metric.ResourceCancelled)
+		} else {
+			// A foreground stream must contain a valid terminal event. Keep the
+			// control outcome uncertain to forbid retrying an executed request.
+			flow.attempt.RecordResourceResult(metric.ResourceFailure)
+		}
+	}
+	if flow.attempt.ResourceResult() == metric.ResourceFailure {
+		flow.span.MarkStreamInterrupted()
+	}
+	if terminal && streamErr == nil {
+		flow.sw.RecordResponseComplete()
 	}
 	if usage == nil {
 		usage = responsesFallbackUsage(req, output, text.String())
@@ -327,8 +386,8 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 	}
 	flow.w.Header().Set("X-StarHub-Response-Reference", observeResponseReference(flow, capture, terminalResponse, usage))
 	settleNativeUsage(flow, ch, usage, status)
-	if !terminal {
-		return attemptResult{outcome: attemptUncertain, cause: fmt.Errorf("Responses stream ended before a terminal event: %w", streamErr), usage: usage}
+	if !terminal || streamErr != nil {
+		return attemptResult{outcome: attemptUncertain, statusCode: resp.StatusCode, cause: fmt.Errorf("Responses stream stopped: %w", streamErr), usage: usage}
 	}
 	outcome := attemptSuccess
 	if status != 1 {

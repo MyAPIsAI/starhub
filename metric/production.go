@@ -150,8 +150,9 @@ func (a *AttemptSpan) SetRouteMetadata(meta AttemptMetadata) {
 }
 
 func (a *AttemptSpan) MarkSent() {
-	if a != nil {
+	if a != nil && !a.sent {
 		a.sent = true
+		a.sentAt = time.Now()
 	}
 }
 
@@ -282,7 +283,10 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	modes := h.RequestModes
 	if meta.Stream {
 		modes.Stream++
-		if a.hasFirstToken {
+		if a.contentTimingUnknown {
+			modes.TimingUnknown++
+			h.TimingUnknown++
+		} else if a.hasFirstToken {
 			modes.FirstToken++
 			h.FirstToken++
 		} else {
