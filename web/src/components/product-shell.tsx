@@ -61,7 +61,6 @@ export function PublicHeader() {
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const home = pathname === "/" || pathname === "/preview/home";
   const text = (zh: string, en: string, ar: string) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
   const accountCenter = text("账号中心", "Account center", "مركز الحساب");
@@ -126,7 +125,6 @@ export function PublicHeader() {
     );
   };
   const links = [
-    { to: "/", label: t("pHome"), active: home },
     {
       to: "/models",
       label: t("navModels"),

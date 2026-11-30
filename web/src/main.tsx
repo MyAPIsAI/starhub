@@ -40,6 +40,7 @@ import { Button } from "./components/ui/button";
 import StaffSecuritySetup from "./features/staff-security-setup";
 import { ManualCopyDialog } from "./components/manual-copy-dialog";
 import { loginReturnURL } from "./lib/auth-return";
+import { PublicFooter } from "./components/public-footer";
 
 const DesignSystem = lazy(() => import("./pages/design-system"));
 const BrandHome = lazy(() => import("./pages/brand-home"));
@@ -303,6 +304,7 @@ function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            <PublicFooter />
             <ManualCopyDialog />
           </BrowserRouter>
 

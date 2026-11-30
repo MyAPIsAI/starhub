@@ -14,7 +14,7 @@
 }
 .veyra-public-header-inner {
   width: min(1280px, calc(100% - 64px));
-  min-height: 84px;
+  min-height: 72px;
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -25,7 +25,7 @@
   color: var(--public-header-ink);
 }
 .veyra-public-header .product-wordmark {
-  font-size: 23px;
+  font-size: 20px;
   letter-spacing: -0.035em;
 }
 .veyra-public-header .product-brand .brand-mark {

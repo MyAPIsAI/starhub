@@ -12,7 +12,6 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  ProductBrand,
   PublicHeader,
   Quickstart,
 } from "../components/product-shell";
@@ -708,19 +707,7 @@ export default function BrandHome() {
           </section>
         </HomePortal>
       </main>
-      <footer className="xy-footer xy-width">
-        <div>
-          <ProductBrand compact />
-          <p>{c.copyright}</p>
-        </div>
-        <nav>
-          <Link to="/docs">{c.docs}</Link>
-          <Link to="/legal/privacy">{c.privacy}</Link>
-          <Link to="/legal/terms">{c.terms}</Link>
-          <Link to="/design-system">{c.system}</Link>
-        </nav>
-        <small>{c.demo}</small>
-      </footer>
+
       <Quickstart open={quickstart} onOpenChange={setQuickstart} />
       <AuthDialog />
       <Modal
