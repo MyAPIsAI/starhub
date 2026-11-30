@@ -1,8 +1,5 @@
 /* Shared public pages: generous spacing, quiet surfaces, a single clear accent. */
 .public-refined {
-  --brand: #2454d8;
-  --brand-hover: #2454df;
-  --brand-soft: #eef3ff;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
@@ -900,9 +897,6 @@
   height: 44px !important;
 }
 [data-theme="dark"] .public-refined {
-  --brand: #7c9fff;
-  --brand-hover: #99b4ff;
-  --brand-soft: #1c2b4e;
 }
 [data-theme="dark"] .public-refined .catalog-card:hover {
   border-color: #465e8c;

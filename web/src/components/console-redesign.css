@@ -1,8 +1,5 @@
 /* Workspace redesign: calm canvas, clear hierarchy and purposeful blue accents. */
 .xy-console {
-  --brand: #2454d8;
-  --brand-hover: #2158e9;
-  --brand-soft: #edf3ff;
   --canvas: #f6f8fc;
   --surface: #fff;
   --surface-raised: #fff;
@@ -31,9 +28,6 @@
   --muted: #a4b4ca;
   --border: #2b3444;
   --border-strong: #39465c;
-  --brand: #82a6ff;
-  --brand-hover: #a0bcff;
-  --brand-soft: #263753;
   --success: #62d6ab;
   --success-soft: #1e3a34;
 }

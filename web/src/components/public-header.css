@@ -1,7 +1,7 @@
 .veyra-public-header {
   --public-header-ink: #182235;
   --public-header-muted: #647083;
-  --public-header-blue: #2454d8;
+  --public-header-blue: var(--brand);
   --public-header-surface: #fff;
   --public-header-line: #e9edf3;
   position: relative;
@@ -101,7 +101,7 @@
   padding: 0 15px;
   border: 1px solid transparent;
   border-radius: 9px;
-  background: linear-gradient(180deg, #477bff, #2c61ed);
+  background: #514fe0;
   color: #fff;
   font-size: 13px;
   font-weight: 550;
@@ -109,7 +109,7 @@
   box-shadow: 0 3px 7px #3264f520;
 }
 .veyra-public-console:hover {
-  background: #2859de;
+  background: #403bc4;
 }
 .veyra-public-menu,
 .veyra-public-mobile-actions {
@@ -118,9 +118,9 @@
 [data-theme="dark"] .veyra-public-header {
   --public-header-ink: #e7edf9;
   --public-header-muted: #9ba8bc;
-  --public-header-blue: #87a8ff;
-  --public-header-surface: #0e1523;
-  --public-header-line: #253047;
+  --public-header-blue: #a6a3ff;
+  --public-header-surface: #111114;
+  --public-header-line: #332e3f;
 }
 @media (max-width: 1100px) {
   .veyra-public-header-inner {

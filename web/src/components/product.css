@@ -1,6 +1,5 @@
 /* Brand system v0.2: measured routes, editorial space, task-first workspaces. */
 :root {
-  --brand: #2855d9;
   --neutral-12: #182131;
   --text-hero: clamp(2.375rem, 3.8vw, 4rem);
   --text-editorial: clamp(1.75rem, 2.8vw, 2.625rem);
@@ -28,7 +27,6 @@
 }
 [data-theme="dark"] {
   --neutral-12: #eef2f8;
-  --brand: #87a8ff;
   --ink-surface: #101b2c;
   --ink-line: #2b3a50;
 }

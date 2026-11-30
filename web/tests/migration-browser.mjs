@@ -95,6 +95,10 @@ try {
       );
       await page.screenshot({ path: `${out}/home-${language}-${width}.png` });
       assert.deepEqual(errors, []);
+      await page.goto(base + "/design-system");
+      await page.locator(".button-primary").first().waitFor();
+      await page.screenshot({path: `${out}/controls-${language}-${width}.png`});
+      assert.deepEqual(errors, []);
       await page.close();
       console.log(`PASS public layout ${language}/${width}`);
     }
