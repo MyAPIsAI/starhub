@@ -3,7 +3,7 @@ import { PageTabs } from "../components/page-tabs";
 import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
 import { ConfigurationSync } from "../features/configuration-sync";
 import { RouteRedirect } from "../components/route-redirect";
-import { consoleSection } from "../lib/workspace-routes";
+import { consoleSection, workspaceManagementPaths } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
 import { quotaMoneyNano } from "../lib/money";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -146,6 +146,9 @@ function ResultPill({ failed }: { failed: boolean }) {
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
+  const managementSection=entry.pathname.replace(/^\/console\//, "");
+  const managementTarget=Object.hasOwn(workspaceManagementPaths, managementSection) ? workspaceManagementPaths[managementSection] : undefined;
+  if(managementTarget) return <RouteRedirect to={managementTarget} />;
   const aliases: Record<string,string> = {"/console/requests":"/console/usage/logs", "/console/exports":"/console/usage/exports", "/console/service-quality":"/console/quality"};
   if (aliases[entry.pathname]) return <RouteRedirect to={aliases[entry.pathname]} />;
   if (entry.pathname === "/console/settings") return <RouteRedirect to="/console/account" />;
@@ -779,7 +782,7 @@ function ConsoleWorkspace() {
               {systemNavigation.map(({ path, label, Icon }) => (
                 <Link
                   key={path}
-                  to={path === "gateway-settings" ? "/console/system/gateway" : path === "upstream-health" ? "/console/system/upstream" : path === "configuration-sync" ? "/console/system/sync" : `/console/${path}`}
+                  to={path === "gateway-settings" ? "/console/system/gateway" : path === "upstream-health" ? "/console/system/upstream" : path === "configuration-sync" ? "/console/system/sync" : workspaceManagementPaths[path] ?? `/console/${path}`}
 
                   className={`xy-nav-link ${section === path ? "is-active" : ""}`}
                   aria-current={section === path ? "page" : undefined}
@@ -807,7 +810,7 @@ function ConsoleWorkspace() {
           )}
         </div>
       )}
-      <main className="xy-main">
+      <main className="xy-main" data-console-section={section}>
         {["usage","requests","exports"].includes(section ?? "") && <PageTabs label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")} items={[
           {id:"usage",label:c("用量分析", "Usage analytics", "تحليل الاستخدام"),pathname:"/console/usage"},
           {id:"requests",label:c("调用明细", "Request logs", "سجلات الطلبات"),pathname:"/console/usage/logs"},

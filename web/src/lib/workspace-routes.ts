@@ -1,3 +1,7 @@
+export const workspaceManagementPaths: Record<string,string> = {
+  "model-pricing": "/console/system/models",
+};
+
 const consolePages: Record<string, string> = {
   "": "",
   keys: "keys",
@@ -25,6 +29,8 @@ const consolePages: Record<string, string> = {
 };
 
 export function consoleSection(pathname: string): string | null {
+  const managed=Object.entries(workspaceManagementPaths).find(([,path])=>path===pathname.replace(/\/$/, ""));
+  if(managed) return managed[0];
   if (!/^\/(?:preview\/)?console(?:\/|$)/.test(pathname)) return null;
   const page = pathname.replace(/^\/(?:preview\/)?console\/?/, "").replace(/\/$/, "");
   return Object.hasOwn(consolePages, page) ? consolePages[page] : null;

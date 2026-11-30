@@ -466,3 +466,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-13：后台财务（已完成）
 
 后台财务迁入 /console/system/finance；保留独立 /finance 及财务角色访问边界，后台财务仍需管理员。桌面与阿语窄屏旧入口、刷新和选中状态通过并查看截图。本项提交主题：Migrate admin finance while retaining the finance role portal。
+
+### A23-14：工作台标准模型与价格（已完成）
+
+标准模型定价页迁入 /console/system/models，旧 model-pricing 保留参数兼容；原模型标识迁移与价格组件不变。类型检查及桌面/阿语窄屏旧入口、刷新、选中状态通过并查看截图。本项提交主题：Move workspace standard model pricing into administration。

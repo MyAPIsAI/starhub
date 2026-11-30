@@ -1,3 +1,4 @@
+import { workspaceManagementPaths } from "../lib/workspace-routes";
 import { Link, useLocation } from "react-router-dom";
 import { adminDestination, adminTabForPath, legacyAdminTab, type AdminTab } from "../lib/admin-routes";
 import { usePreferences } from "../lib/preferences";
@@ -19,7 +20,7 @@ export function ManagementNavigation() {
     <Link className="xy-nav-link" to="/console"><ArrowLeft size={18}/>{text("客户工作台", "Customer workspace", "مساحة عمل العميل")}</Link>
     {groups.map(group=><div key={group.label}><span className="xy-nav-label xy-nav-divider">{group.label}</span>{group.items.map(([id,label])=><Link key={id} className={`xy-nav-link ${active===id?"is-active":""}`} aria-current={active===id?"page":undefined} to={adminDestination(id,{search:""})}><LayoutDashboard size={17}/><span>{label}</span></Link>)}</div>)}
     <span className="xy-nav-label xy-nav-divider">{text("工作台管理", "Workspace management", "إدارة مساحة العمل")}</span>
-    {[["/console/model-pricing",text("标准模型与价格", "Standard models", "النماذج القياسية")],["/console/service-groups",text("服务分组", "Service groups", "مجموعات الخدمة")],["/console/channels",text("渠道管理", "Channels", "القنوات")]].map(([path,label])=><Link key={path} className="xy-nav-link" to={path}><Settings size={17}/>{label}</Link>)}
+    {[["/console/model-pricing",text("标准模型与价格", "Standard models", "النماذج القياسية")],["/console/service-groups",text("服务分组", "Service groups", "مجموعات الخدمة")],["/console/channels",text("渠道管理", "Channels", "القنوات")]].map(([legacy,label])=>{const path=workspaceManagementPaths[legacy.replace("/console/","")] ?? legacy;return <Link key={path} className={`xy-nav-link ${location.pathname===path?"is-active":""}`} aria-current={location.pathname===path?"page":undefined} to={path}><Settings size={17}/>{label}</Link>;})}
     <span className="xy-nav-label xy-nav-divider">{text("网关运维", "Gateway operations", "عمليات البوابة")}</span>
     {[["/console/system/upstream",text("上游运行状态", "Upstream health", "حالة المنبع")],["/console/system/sync",text("配置同步", "Synchronization", "المزامنة")],...(role===ROLE_ROOT?[["/console/system/gateway",text("网关配置", "Gateway settings", "إعدادات البوابة")]]:[])].map(([path,label])=><Link key={path} className={`xy-nav-link ${location.pathname===path?"is-active":""}`} aria-current={location.pathname===path?"page":undefined} to={path}><Activity size={17}/>{label}</Link>)}
   </>;
