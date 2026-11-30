@@ -617,3 +617,22 @@
     gap: 10px;
   }
 }
+
+.key-card-filters { display:flex; flex-wrap:wrap; gap:12px; margin-block-end:20px; }
+.key-card-filters input { flex:1; min-width:180px; }
+.key-card-filters select { width:auto; }
+.key-card-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; border:0; background:transparent; }
+.key-card-grid .key-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px 12px; padding:24px; border:1px solid var(--border); border-radius:16px; background:var(--surface); align-items:start; }
+.key-card-grid .key-list-identity { grid-column:1; grid-row:1; }
+.key-card-grid .key-list-state { grid-column:2; grid-row:1; }
+.key-card-grid .key-name-button { font-size:17px; }
+.key-card-grid .key-list-group { grid-column:1/-1; grid-row:2; display:flex; gap:12px; align-items:center; }
+.key-card-grid .key-mobile-label { display:block; color:var(--muted); font-size:13px; }
+.key-card-grid .key-list-quota { grid-column:1/-1; grid-row:3; width:100%; padding:18px; border-radius:10px; background:var(--subtle); }
+.key-card-grid .key-quota-values strong { font-size:23px; }
+.key-card-grid .key-quota-track { height:6px; }
+.key-card-grid .key-card-last-used { grid-column:1/-1; grid-row:4; display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; }
+.key-card-grid .key-list-actions { grid-column:1/-1; grid-row:5; display:flex; flex-wrap:wrap; gap:12px; justify-content:flex-start; border-top:1px solid var(--border); padding-top:14px; }
+.key-card-grid .key-more { margin-inline-start:auto; }
+@media(max-width:1000px) { .key-card-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:480px) { .key-card-grid .key-list-row { padding:18px; } .key-card-grid .key-list-identity { grid-column:1/-1; } .key-card-grid .key-list-state { grid-column:1/-1; grid-row:2; } .key-card-grid .key-list-group { grid-row:3; } .key-card-grid .key-list-quota { grid-row:4; } .key-card-grid .key-card-last-used { grid-row:5; } .key-card-grid .key-list-actions { grid-row:6; } }

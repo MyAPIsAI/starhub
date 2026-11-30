@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -296,6 +297,10 @@ export default function KeyList({
   const { i18n } = useTranslation();
   const text: Text = (zh, en, ar) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const visibleKeys = keys.filter(item => (status === "all" || item.active === (status === "active")) && `${item.name} ${item.id} ${item.tier}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section className="key-manager">
       <header className="key-manager-header">
@@ -314,6 +319,12 @@ export default function KeyList({
           {text("创建密钥", "Create key", "إنشاء مفتاح")}
         </Button>
       </header>
+      <div className="key-card-filters">
+        <input type="search" className="input" aria-label={text("搜索密钥", "Search keys", "البحث في المفاتيح")} placeholder={text("按名称、标识或分组搜索", "Search name, ID or group", "ابحث بالاسم أو المعرف أو المجموعة")} value={query} onChange={event=>setQuery(event.target.value)} />
+        <select className="select-trigger" aria-label={text("密钥状态", "Key status", "حالة المفتاح")} value={status} onChange={event=>setStatus(event.target.value)}>
+          <option value="all">{text("全部状态", "All statuses", "جميع الحالات")}</option><option value="active">{text("已启用", "Enabled", "مفعّل")}</option><option value="inactive">{text("已停用或过期", "Disabled or expired", "معطل أو منتهي")}</option>
+        </select>
+      </div>
       {!keys.length ? (
         <div className="key-list-empty">
           <KeyRound size={28} />
@@ -331,28 +342,15 @@ export default function KeyList({
         </div>
       ) : (
         <div
-          className="key-list-table"
-          role="table"
+          className="key-list-table key-card-grid"
+          role="list"
           aria-label={text(
             "访问密钥列表",
             "API key list",
             "قائمة مفاتيح الوصول",
           )}
         >
-          <div className="key-list-head" role="row">
-            {[
-              text("密钥", "Key", "المفتاح"),
-              text("服务分组", "Service group", "مجموعة الخدمة"),
-              text("状态", "Status", "الحالة"),
-              text("消费额度", "Spending limit", "حد الإنفاق"),
-              text("操作", "Actions", "الإجراءات"),
-            ].map((label) => (
-              <div key={label} role="columnheader">
-                {label}
-              </div>
-            ))}
-          </div>
-          {keys.map((item) => {
+          {visibleKeys.map((item) => {
             const quota = keyQuotaSummary(item, new Date(now).toISOString());
             const visible = Boolean(
               visibleKeyIds[item.id] && revealedKeyIds[item.id] > now,
@@ -362,9 +360,9 @@ export default function KeyList({
                 className="key-list-row"
                 data-key-id={item.id}
                 key={item.id}
-                role="row"
+                role="listitem"
               >
-                <div className="key-list-identity" role="cell">
+                <div className="key-list-identity">
                   <button
                     type="button"
                     className="key-name-button"
@@ -422,13 +420,13 @@ export default function KeyList({
                     </div>
                   </div>
                 </div>
-                <div className="key-list-group" role="cell">
+                <div className="key-list-group">
                   <span className="key-mobile-label">
                     {text("服务分组", "Service group", "مجموعة الخدمة")}
                   </span>
                   <TierBadge id={item.tier} />
                 </div>
-                <div className="key-list-state" role="cell">
+                <div className="key-list-state">
                   <KeyStatus
                     item={item}
                     exhausted={quota.exhausted}
@@ -440,7 +438,7 @@ export default function KeyList({
                 </div>
                 <div
                   className="key-list-quota"
-                  role="cell"
+                 
                   data-key-action="quota"
                 >
                   <div className="key-quota-values" dir="ltr">
@@ -477,7 +475,10 @@ export default function KeyList({
                     )}
                   </div>
                 </div>
-                <div className="key-list-actions" role="cell">
+                <div className="key-card-last-used"><span>{text("最后使用", "Last used", "آخر استخدام")}</span><span>{item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString(i18n.language) : text("尚无记录", "Not recorded", "غير مسجل")}</span></div>
+                <div className="key-list-actions">
+                  <Button size="small" variant="ghost" data-key-action="usage" onClick={()=>onDetails(item)}>{text("查看用量", "Usage", "الاستخدام")}</Button>
+                  <Button size="small" variant="ghost" data-key-action="debug" disabled={!item.active} onClick={()=>navigate(`/console/playground?key=${encodeURIComponent(item.id)}`)}>{text("调试", "Test", "اختبار")}</Button>
                   <Button
                     size="small"
                     variant="secondary"
@@ -509,6 +510,7 @@ export default function KeyList({
           })}
         </div>
       )}
+      {keys.length>0 && visibleKeys.length===0 && <p role="status">{text("没有匹配的密钥。", "No matching keys.", "لا توجد مفاتيح مطابقة.")}</p>}
       <p className="key-list-footnote">
         {text(
           `${keys.length} 把密钥 · 消费金额来自服务端结算`,
