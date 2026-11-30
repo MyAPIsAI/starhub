@@ -77,6 +77,7 @@ func RequestLog(next http.Handler) http.Handler {
 			}
 		}
 		w.Header().Set("X-StarHub-Request-Id", id)
+		w.Header().Set("X-Request-Id", id)
 		observation := &RequestLogObservation{Stage: "admission", Entry: model.Log{
 			RequestID: id, RequestPath: boundedLogText(r.URL.Path, 256), RequestObserved: true,
 			AdmittedAt: started.Unix(), Protocol: "OpenAI",
@@ -199,6 +200,9 @@ func (w *requestLogWriter) WriteHeader(status int) {
 		return
 	}
 	w.status = status
+	if status >= 400 {
+		common.ClearRelayRouteHeaders(w.Header())
+	}
 	w.ResponseWriter.WriteHeader(status)
 }
 func (w *requestLogWriter) Write(data []byte) (int, error) {

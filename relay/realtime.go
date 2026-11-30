@@ -267,8 +267,14 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Upgrade the client.
+	vendor := ""
+	if meta, found, err := model.GetModelMeta(modelName); err == nil && found {
+		vendor = meta.Vendor
+	}
+	common.SetRelayRouteHeaders(w.Header(), modelName, vendor, sent > 1 || upstreamChannel.RuntimeStage != model.RoutingNormal)
 	client, err := WSAccept(w, r)
 	if err != nil {
+		common.ClearRelayRouteHeaders(w.Header())
 		span.EndAttempt(servingAttempt, metric.AttemptClientError, 400)
 		// No upgrade happened: the client still sees an HTTP error.
 		common.RelayError(w, http.StatusBadRequest, "invalid_request_error", "invalid_upgrade",

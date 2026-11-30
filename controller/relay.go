@@ -63,6 +63,9 @@ func newStatusWriter(w http.ResponseWriter) *statusWriter {
 
 func (w *statusWriter) WriteHeader(code int) {
 	if !w.wrote {
+		if code >= 400 {
+			common.ClearRelayRouteHeaders(w.Header())
+		}
 		w.status = code
 		w.wrote = true
 	}
@@ -688,11 +691,7 @@ func (f *relayFlow) begin(ch *model.Channel) {
 	} else {
 		f.vendor = ""
 	}
-	for _, prefix := range []string{"X-MyAPIs-", "X-Veyra-"} {
-		f.w.Header().Set(prefix+"Actual-Model", f.req.modelName)
-		f.w.Header().Set(prefix+"Provider", f.vendor)
-		f.w.Header().Set(prefix+"Fallback", strconv.FormatBool(f.modelFallback || len(f.trail) > 0 || ch.RuntimeStage != model.RoutingNormal))
-	}
+	common.SetRelayRouteHeaders(f.w.Header(), f.req.modelName, f.vendor, f.modelFallback || len(f.trail) > 0 || ch.RuntimeStage != model.RoutingNormal)
 	f.skipUnsent(ch.ID)
 	f.trail = append(f.trail, strconv.FormatInt(ch.ID, 10))
 	f.lastChannelID = ch.ID

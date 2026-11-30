@@ -34,6 +34,7 @@ func RequestID(next http.Handler) http.Handler {
 			id = GenerateRequestID()
 		}
 		w.Header().Set("X-StarHub-Request-Id", id)
+		w.Header().Set("X-Request-Id", id)
 		ctx := context.WithValue(r.Context(), ctxRequestIDKey{}, id)
 		ctx = common.WithValues(ctx, common.CtxRequestID, id)
 		next.ServeHTTP(w, r.WithContext(ctx))

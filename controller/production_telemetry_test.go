@@ -47,6 +47,9 @@ func TestProductionTelemetryCapturesRealRelayMetadataWithoutContent(t *testing.T
 	if err != nil || count != 1 || logs[0].UpstreamRequestID != "actual-provider-id" || logs[0].UsageSource != "upstream" {
 		t.Fatalf("missing provenance: %+v %v", logs, err)
 	}
+	if w.Header().Get("X-Request-Id") != logs[0].RequestID || w.Header().Get("X-Request-Id") != w.Header().Get("X-StarHub-Request-Id") || w.Header().Get("X-Actual-Model") != "telemetry-model" || w.Header().Get("X-Model-Vendor") == "" || w.Header().Get("X-Fallback") != "false" {
+		t.Fatalf("response routing headers: %v", w.Header())
+	}
 	if err := service.FlushProductionTelemetry(now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}

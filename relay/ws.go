@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"starhub/common"
 	"strings"
 	"time"
 )
@@ -84,8 +85,22 @@ func WSAccept(w http.ResponseWriter, r *http.Request) (*WSConn, error) {
 	resp := "HTTP/1.1 101 Switching Protocols\r\n" +
 		"Upgrade: websocket\r\n" +
 		"Connection: Upgrade\r\n" +
-		"Sec-WebSocket-Accept: " + WSAcceptKey(key) + "\r\n\r\n"
+		"Sec-WebSocket-Accept: " + WSAcceptKey(key) + "\r\n"
 	if _, err := buf.WriteString(resp); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	headers := http.Header{}
+	for _, name := range append([]string{"X-Request-Id", "X-StarHub-Request-Id"}, common.RelayRouteHeaderNames...) {
+		for _, value := range w.Header().Values(name) {
+			headers.Add(name, value)
+		}
+	}
+	if err := headers.Write(buf); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if _, err := buf.WriteString("\r\n"); err != nil {
 		conn.Close()
 		return nil, err
 	}
