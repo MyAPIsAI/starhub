@@ -391,6 +391,10 @@ try {
     assert.equal(saved.rules["repair-b"].windows[0].prices.cache_write_1h_per_m,"4");
     const models = await api("GET", "/api/plaza/models?group=default");
     assert.equal(models.items.find(item => item.id === "repair-b").pricing.cache_write_1h_per_m,4);
+    await page.goto(base + "/console/model-pricing?model=repair-b");
+    await page.getByRole("heading",{name:"独立时段单价（覆盖常规词元基准）",exact:true}).waitFor();
+    await page.getByText("$2.5/1M",{exact:true}).waitFor();
+    await page.getByText("$4/1M",{exact:true}).waitFor();
   }
   if (phase === "readability") {
     await page.goto(base + "/models");
