@@ -396,6 +396,26 @@ try {
     await page.getByText("$2.5/1M",{exact:true}).waitFor();
     await page.getByText("$4/1M",{exact:true}).waitFor();
   }
+  if (phase === "public-readability") {
+    for (const config of [{language:"zh",theme:"light",width:1440},{language:"en",theme:"light",width:390},{language:"ar",theme:"dark",width:390}]) {
+      const anonymous=await browser.newContext({viewport:{width:config.width,height:1000},reducedMotion:"reduce"});
+      const publicPage=await anonymous.newPage();
+      for(const route of ["/","/login","/status"]){
+        await publicPage.goto(base+route);
+        await publicPage.locator("main").first().waitFor();
+        await publicPage.waitForTimeout(400);
+        await publicPage.evaluate(async config=>{const {usePreferences}=await import("/src/lib/preferences.ts");usePreferences.getState().setLanguage(config.language);usePreferences.getState().setTheme(config.theme)},config);
+        await publicPage.waitForTimeout(200);
+        if(route==="/login")await publicPage.getByRole("dialog").waitFor();
+        assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),route+" overflow");
+        const scan=await new AxeBuilder({page:publicPage}).withRules(["color-contrast"]).analyze();
+        if(scan.violations.length)console.log("CONTRAST",route,config.language,JSON.stringify(scan.violations.flatMap(item=>item.nodes.map(node=>({target:node.target,summary:node.failureSummary})))));
+        assert.deepEqual(scan.violations.map(item=>item.id),[],route+" contrast");
+        await publicPage.screenshot({path:`test-results/platform-repairs/public-readability-${route.slice(1)||"home"}-${config.language}.png`});
+      }
+      await anonymous.close();
+    }
+  }
   if (phase === "readability") {
     await page.goto(base + "/models");
     for (const config of [{language:"zh",theme:"light",width:1440},{language:"en",theme:"light",width:390},{language:"ar",theme:"dark",width:390}]) {

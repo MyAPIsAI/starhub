@@ -1624,7 +1624,7 @@ export function ModelPricingAdmin({
                 <tr key={change.id}>
                   <td
                     className="mono"
-                    style={{ padding: "8px 10px", fontSize: 12 }}
+                    style={{ padding: "8px 10px", fontSize: 13 }}
                   >
                     v{change.version}
                   </td>
@@ -1633,7 +1633,7 @@ export function ModelPricingAdmin({
                     className="mono"
                     style={{
                       padding: "8px 10px",
-                      fontSize: 11,
+                      fontSize: 13,
                       maxWidth: 200,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -1647,7 +1647,7 @@ export function ModelPricingAdmin({
                     className="mono"
                     style={{
                       padding: "8px 10px",
-                      fontSize: 11,
+                      fontSize: 13,
                       maxWidth: 200,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -1659,7 +1659,7 @@ export function ModelPricingAdmin({
                   </td>
                   <td
                     className="mono"
-                    style={{ padding: "8px 10px", fontSize: 12 }}
+                    style={{ padding: "8px 10px", fontSize: 13 }}
                   >
                     {new Date(change.created_at * 1000).toLocaleString()}
                   </td>

@@ -162,7 +162,7 @@ export function ModelRequestTrend({ model }: { model: string }) {
                     dataKey="date"
                     tickFormatter={(date: string) => date.slice(5)}
                     minTickGap={24}
-                    tick={{ fill: "var(--muted)", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 13 }}
                   />
                   <YAxis
                     allowDecimals={false}
@@ -175,7 +175,7 @@ export function ModelRequestTrend({ model }: { model: string }) {
                           ? (value: number) => `${value}%`
                           : undefined
                     }
-                    tick={{ fill: "var(--muted)", fontSize: 11 }}
+                    tick={{ fill: "var(--muted)", fontSize: 13 }}
                   />
                   <Tooltip
                     labelFormatter={(date) => `${date} (UTC)`}

@@ -1323,7 +1323,7 @@ function ConsoleWorkspace() {
                               background: "var(--surface)",
                               border: "1px solid var(--border)",
                               borderRadius: 10,
-                              fontSize: 12,
+                              fontSize: 13,
                               boxShadow: "0 8px 32px #16264a12",
                             }}
                             formatter={(value: number) => [
@@ -2320,7 +2320,7 @@ function ConsoleWorkspace() {
                               background: "var(--success-soft)",
                               color: "var(--success)",
                               fontWeight: 600,
-                              fontSize: 11,
+                              fontSize: 13,
                             }}
                           >
                             {exp.status.toUpperCase()}
@@ -2556,7 +2556,7 @@ function ConsoleWorkspace() {
               max="31"
               step="1"
             />
-            <span style={{ fontSize: 11, color: "var(--muted)" }}>
+            <span style={{ fontSize: 13, color: "var(--muted)" }}>
               {c(
                 "每份文件最多包含 31 天的数据",
                 "Up to 31 days per export file",

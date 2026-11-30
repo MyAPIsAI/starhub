@@ -866,7 +866,7 @@
 .xy-code-card em {
   display: inline-block;
   width: 27px;
-  color: #51627b;
+  color: #a4b4ca;
   font-size: 13px;
   font-style: normal;
   user-select: none;
@@ -1030,7 +1030,7 @@
   display: flex;
   gap: 27px;
   font-size: 13px;
-  color: #788395;
+  color: var(--home-muted);
   padding-top: 10px;
 }
 .xy-footer > small {
@@ -1800,14 +1800,14 @@
 }
 /* Keep decorative layers out of the interaction path and secondary copy readable. */
 .xy-home {
-  --home-muted: #67758a;
+  --home-muted: #53657d;
 }
 .xy-hero-art {
   pointer-events: none;
 }
 .xy-eyebrow,
 .xy-section-kicker {
-  color: #65758d;
+  color: var(--home-muted);
 }
 .xy-hero-note,
 .xy-provider-heading,
@@ -1817,7 +1817,7 @@
 .xy-section-note,
 .xy-footer p,
 .xy-footer > small {
-  color: #6d7b90;
+  color: var(--home-muted);
 }
 .xy-float-card > div > span {
   color: #697a91;
@@ -1843,7 +1843,7 @@
 }
 .xy-model-spec > span {
   font-size: 13px;
-  color: #6b7b90;
+  color: var(--home-muted);
 }
 .xy-model-vendor {
   font-size: 13px;
@@ -1863,7 +1863,7 @@
 .xy-preview-chart > div:first-child > span,
 .xy-axis,
 .xy-chart-days {
-  color: #6c7c92;
+  color: var(--home-muted);
   font-size: 13px;
 }
 .xy-preview-wallet > p {
@@ -1931,4 +1931,11 @@
   color: var(--home-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.xy-preview-metrics small,
+.xy-preview-chart > div:first-child > span,
+.xy-axis,
+.xy-chart-days {
+  color: #53657d;
 }

@@ -58,7 +58,7 @@
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .public-status-badge[data-state="operational"] {
   background: var(--success-soft);
@@ -76,7 +76,7 @@
   margin-block: 20px;
 }
 .public-status-stats dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -110,7 +110,7 @@
   justify-content: space-between;
   gap: 8px;
   direction: ltr;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 6px;
 }
 .public-status-card summary {
@@ -124,7 +124,7 @@
 .public-status-history table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
 }
 .public-status-history th,
 .public-status-history td {

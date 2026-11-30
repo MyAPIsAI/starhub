@@ -441,7 +441,7 @@ export default function AdminPortal() {
             asChild
             size="small"
             variant="secondary"
-            style={{ height: 28, fontSize: 12 }}
+            style={{ height: 28, fontSize: 13 }}
           >
             <Link to="/console">{t("pConsole")}</Link>
           </Button>
@@ -764,7 +764,7 @@ export default function AdminPortal() {
                       <td style={{ padding: "10px 14px" }}>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 13,
                             padding: "2px 8px",
                             borderRadius: 4,
                             fontWeight: 600,
@@ -802,7 +802,7 @@ export default function AdminPortal() {
                       <td style={{ padding: "10px 14px" }}>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 13,
                             padding: "2px 6px",
                             background: "var(--subtle)",
                             borderRadius: 3,
@@ -1558,7 +1558,7 @@ export default function AdminPortal() {
                     >
                       <td
                         className="mono"
-                        style={{ padding: "10px 14px", fontSize: 12 }}
+                        style={{ padding: "10px 14px", fontSize: 13 }}
                       >
                         {new Date(log.created_at * 1000).toLocaleString()}
                       </td>
@@ -1568,7 +1568,7 @@ export default function AdminPortal() {
                       <td
                         style={{
                           padding: "10px 14px",
-                          fontSize: 12,
+                          fontSize: 13,
                         }}
                       >
                         {log.method}
@@ -1577,7 +1577,7 @@ export default function AdminPortal() {
                         className="mono"
                         style={{
                           padding: "10px 14px",
-                          fontSize: 12,
+                          fontSize: 13,
                           color: "var(--secondary)",
                         }}
                       >
@@ -1586,7 +1586,7 @@ export default function AdminPortal() {
                       <td style={{ padding: "10px 14px" }}>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 13,
                             padding: "2px 8px",
                             borderRadius: 4,
                             fontWeight: 600,
@@ -1607,7 +1607,7 @@ export default function AdminPortal() {
                         className="mono"
                         style={{
                           padding: "10px 14px",
-                          fontSize: 12,
+                          fontSize: 13,
                           color: "var(--muted)",
                         }}
                       >
@@ -1823,7 +1823,7 @@ export default function AdminPortal() {
                       <td style={{ padding: "10px 14px" }}>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 13,
                             padding: "2px 8px",
                             borderRadius: 4,
                             fontWeight: 600,
@@ -1846,7 +1846,7 @@ export default function AdminPortal() {
                         className="mono"
                         style={{
                           padding: "10px 14px",
-                          fontSize: 12,
+                          fontSize: 13,
                           color: "var(--muted)",
                         }}
                       >
@@ -1856,7 +1856,7 @@ export default function AdminPortal() {
                         className="mono"
                         style={{
                           padding: "10px 14px",
-                          fontSize: 12,
+                          fontSize: 13,
                           color: "var(--muted)",
                         }}
                       >
@@ -2685,7 +2685,7 @@ export default function AdminPortal() {
                 <div>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 13,
                       padding: "2px 8px",
                       borderRadius: 4,
                       fontWeight: 600,
@@ -2711,7 +2711,7 @@ export default function AdminPortal() {
                 <div>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 13,
                       padding: "2px 8px",
                       borderRadius: 4,
                       fontWeight: 600,

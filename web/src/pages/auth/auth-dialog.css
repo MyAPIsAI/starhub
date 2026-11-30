@@ -51,7 +51,7 @@
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--auth-muted);
@@ -83,7 +83,7 @@
 }
 .auth-dialog-header > p {
   margin: 7px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--auth-muted);
 }
@@ -109,7 +109,7 @@
   padding: 6px 8px;
   border: 0;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--auth-muted);
   background: transparent;
@@ -132,7 +132,7 @@
   min-width: 0;
 }
 .auth-field > label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .auth-field .input {
@@ -178,14 +178,14 @@
   height: 44px;
   min-width: 112px;
   padding-inline: 12px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 9px;
 }
 .auth-dialog .phone-code-input > .button {
   height: 44px;
   min-block-size: 44px;
   padding-inline: 12px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 9px;
 }
 .auth-dialog .phone-code-error {
@@ -218,7 +218,7 @@
 .auth-code-hint {
   margin: 0;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.75;
 }
 .auth-code-hint strong {
@@ -240,7 +240,7 @@
   background: none;
   padding: 0;
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   cursor: pointer;
 }
@@ -252,7 +252,7 @@
 }
 .auth-helper-row > span {
   color: var(--auth-muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .auth-consent {
   display: flex;
@@ -262,7 +262,7 @@
 }
 .auth-consent-text {
   min-width: 0;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--auth-muted);
   line-height: 1.8;
 }
@@ -288,7 +288,7 @@
   cursor: pointer;
 }
 .auth-consent button {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
   white-space: nowrap;
 }
@@ -307,7 +307,7 @@
   align-items: center;
   gap: 6px;
   color: var(--auth-muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 21px;
 }
 .auth-dialog-footer {
@@ -320,7 +320,7 @@
   border-top: 1px solid var(--border);
   background: var(--subtle);
   color: var(--auth-muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .auth-dialog-footer > svg {
@@ -333,13 +333,13 @@
   background: var(--danger-soft);
   color: var(--danger);
   border-radius: 9px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .auth-lock {
   margin: -8px 0 0;
   color: var(--danger);
-  font-size: 12px;
+  font-size: 13px;
 }
 .auth-human {
   display: flex;
@@ -349,7 +349,7 @@
   background: var(--subtle);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--auth-muted);
   cursor: pointer;
 }
@@ -363,7 +363,7 @@
 .auth-registration-note {
   margin: -4px 0;
   color: var(--auth-muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .auth-back {
@@ -379,7 +379,7 @@
   border-radius: 9px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .auth-notice svg {
@@ -391,7 +391,7 @@
   margin: 22px 0 8px;
 }
 .auth-policy p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--auth-muted);
   line-height: 1.9;
   margin: 0;
@@ -414,7 +414,7 @@
   margin-bottom: 12px;
 }
 .auth-unavailable p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--auth-muted);
   margin: 0 0 24px;
@@ -487,7 +487,7 @@
 
 .auth-field-hint {
   margin: 0;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--auth-muted);
 }

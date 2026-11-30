@@ -252,7 +252,7 @@ export function ArkImageProbe({
                 </option>
               ))}
             </select>
-            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 12 }}>
               {text(
                 "手工配置的模型或 Endpoint ID（推理接入点标识）需确认支持图片生成。",
                 "Confirm that manually configured models or Endpoint IDs support image generation.",
