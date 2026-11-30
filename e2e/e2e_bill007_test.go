@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"starhub/model"
@@ -39,7 +40,7 @@ func TestBILL007RechargeThenConsume(t *testing.T) {
 		"id":             env.rootID,
 		"quota":          0,
 		"expected_quota": userBefore.Quota,
-	"reason": "test setup",
+		"reason":         "test setup",
 	})
 	if res.Status != 200 {
 		t.Fatalf("set user quota to 0 failed: %d %s", res.Status, res.Body)
@@ -49,7 +50,7 @@ func TestBILL007RechargeThenConsume(t *testing.T) {
 		t.Fatalf("user quota should be 0, got %d", userZero.Quota)
 	}
 
-	// 2. Verify relay call with 0 quota is rejected (insufficient_quota).
+	// 2. Verify relay call with zero account funds uses the balance contract.
 	chatBody := map[string]any{
 		"model":    "gpt-bill-007",
 		"messages": []map[string]string{{"role": "user", "content": "hi"}},
@@ -62,8 +63,8 @@ func TestBILL007RechargeThenConsume(t *testing.T) {
 		"priority": 10,
 	})
 	res = doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, chatBody)
-	if res.Status != 403 {
-		t.Fatalf("relay with 0 quota should be rejected (403), got %d: %s", res.Status, res.Body)
+	if res.Status != 402 || !strings.Contains(res.Body, "insufficient_balance") {
+		t.Fatalf("relay with zero account funds should return 402/insufficient_balance, got %d: %s", res.Status, res.Body)
 	}
 
 	// 3. Admin "recharges" the user via PUT /api/user quota (admin path).
@@ -88,7 +89,7 @@ func TestBILL007RechargeThenConsume(t *testing.T) {
 		"id":             env.rootID,
 		"quota":          rechargeAmount,
 		"expected_quota": userZero.Quota, // 0
-	"reason": "test setup",
+		"reason":         "test setup",
 	})
 	if res.Status != 200 {
 		t.Fatalf("admin top-up failed: %d %s", res.Status, res.Body)

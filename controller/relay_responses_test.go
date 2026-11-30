@@ -235,7 +235,7 @@ func TestResponsesNoQuotaDoesNotPinOrDispatch(t *testing.T) {
 	if err := model.DB.Model(&model.RoutingChain{}).Count(&count).Error; err != nil {
 		t.Fatal(err)
 	}
-	if rec.Code != 403 || count != 0 {
+	if rec.Code != 402 || !strings.Contains(rec.Body.String(), "insufficient_balance") || count != 0 {
 		t.Fatalf("unfunded request admitted: %d %s chains=%d", rec.Code, rec.Body, count)
 	}
 }

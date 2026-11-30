@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -89,13 +90,14 @@ func TestBILL005ConcurrentPreConsume(t *testing.T) {
 	wg.Wait()
 
 	// 1. Exactly one request must succeed (200), the other must be
-	//    rejected (403 with insufficient_quota).
+	//    rejected by the exhausted account or API key budget.
 	var ok, rejected, other int
 	for _, r := range results {
 		switch {
 		case r.Status == 200:
 			ok++
-		case r.Status == 403:
+		case r.Status == 402 && strings.Contains(r.Body, "insufficient_balance"),
+			r.Status == 403 && strings.Contains(r.Body, "token_quota_exhausted"):
 			rejected++
 		default:
 			other++

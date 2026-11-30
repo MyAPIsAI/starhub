@@ -1303,7 +1303,8 @@ func TestP2ConcurrentPreConsumeNoOverdraft(t *testing.T) {
 		switch {
 		case r.Status == 200:
 			ok++
-		case r.Status == 403 && strings.Contains(r.Body, "insufficient_quota"):
+		case r.Status == 402 && strings.Contains(r.Body, "insufficient_balance"),
+			r.Status == 403 && strings.Contains(r.Body, "token_quota_exhausted"):
 			rejected++
 		default:
 			other++

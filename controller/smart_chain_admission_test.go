@@ -24,7 +24,7 @@ func TestSmartChainAdmissionAfterValidationAndQuota(t *testing.T) {
 		want      int
 		pins      int64
 	}{
-		{"insufficient quota", 0, 8, false, 403, 0},
+		{"insufficient balance", 0, 8, false, 402, 0},
 		{"invalid request", 1000000, -1, false, 400, 0},
 		{"concurrent conflict", 1000000, 8, true, 409, 1},
 		{"admitted request", 1000000, 8, false, 200, 1},
@@ -70,6 +70,9 @@ func TestSmartChainAdmissionAfterValidationAndQuota(t *testing.T) {
 			handler.ServeHTTP(rec, r)
 			if rec.Code != tc.want {
 				t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.want, rec.Body)
+			}
+			if tc.quota == 0 && !strings.Contains(rec.Body.String(), "insufficient_balance") {
+				t.Fatalf("missing balance business code: %s", rec.Body)
 			}
 			var count int64
 			if err := model.DB.Model(&model.RoutingChain{}).Count(&count).Error; err != nil || count != tc.pins {

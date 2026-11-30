@@ -211,7 +211,10 @@ func TestExportRequestsContentUserIsolation(t *testing.T) {
 			if res.Status != http.StatusOK || res.Body != string(stored.Content) {
 				t.Fatalf("download differs from persisted export: %d %q", res.Status, res.Body)
 			}
-			rows, err := csv.NewReader(strings.NewReader(res.Body)).ReadAll()
+			if !strings.HasPrefix(res.Body, "\ufeff") {
+				t.Fatal("new CSV export is missing its UTF-8 BOM")
+			}
+			rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(res.Body, "\ufeff"))).ReadAll()
 			rows = legacyExportPrefix(rows)
 			if err != nil {
 				t.Fatalf("invalid CSV: %v", err)

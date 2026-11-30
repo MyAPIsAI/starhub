@@ -119,13 +119,16 @@ func TestConcurrentTaskSettlement(t *testing.T) {
 				t.Fatalf("log API changed terminal status or charge: %+v", page)
 			}
 			days, err := model.SummarizeLogsByDay(user.ID, 0)
-			var successes, failures int64
-			if tc.logStatus != 1 {
-				failures = 1
-			} else {
+			var successes, failures, cancellations int64
+			switch tc.logStatus {
+			case 1:
 				successes = 1
+			case 2:
+				failures = 1
+			case 3:
+				cancellations = 1
 			}
-			if err != nil || len(days) != 1 || days[0].Requests != 1 || days[0].SuccessCount != successes || days[0].FailedCount != failures || days[0].Quota != tc.actual {
+			if err != nil || len(days) != 1 || days[0].Requests != 1 || days[0].SuccessCount != successes || days[0].FailedCount != failures || days[0].CancelledCount != cancellations || days[0].Quota != tc.actual {
 				t.Fatalf("terminal request classified incorrectly: %+v err=%v", days, err)
 			}
 			afterUser, err := model.GetUserByID(user.ID)
