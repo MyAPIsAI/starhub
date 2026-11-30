@@ -64,8 +64,8 @@ function GatewayWorkspace() {
         return <Link key={id} to={{search:next.toString()}} aria-current={active===id?"page":undefined}>{label}</Link>;
       })}
     </nav>
-    <div hidden={active!=="limits"}><GatewayLimits /></div>
+    <RetainedSection active={active==="limits"}><GatewayLimits /></RetainedSection>
     <RetainedSection active={active==="traffic"}><ChannelTrafficSettings /></RetainedSection>
-    <div hidden={active!=="protection"}><UpstreamProtectionSettings /></div>
+    <RetainedSection active={active==="protection"}><UpstreamProtectionSettings /></RetainedSection>
   </div>;
 }

@@ -322,12 +322,25 @@ function validStatusCodes(value: string) {
     });
 }
 
+export function readUpstreamSnapshot(data: Snapshot) {
+  if (!data || !Number.isSafeInteger(data.version) || data.version < 0 || !Array.isArray(data.history))
+    throw new Error("Invalid upstream policy response");
+  const policy = {retry_status_codes: "", no_retry_status_codes: "400", ordinary_fallback: true, fallback_interval_seconds: 30, ...JSON.parse(data.value)} as Policy;
+  if (!["enabled", "retry", "ordinary_fallback"].every(key => typeof policy[key] === "boolean") ||
+      !fields.every(([key,,,,min,max]) => Number.isInteger(policy[key]) && Number(policy[key]) >= min && Number(policy[key]) <= max) ||
+      typeof policy.retry_status_codes !== "string" || typeof policy.no_retry_status_codes !== "string" ||
+      !validStatusCodes(policy.retry_status_codes) || !validStatusCodes(policy.no_retry_status_codes) ||
+      Number(policy.max_open_seconds) < Number(policy.open_seconds))
+    throw new Error("Invalid upstream policy values");
+  return {...data, policy};
+}
+
 export function UpstreamProtectionSettings() {
   const { text } = useSettingsText();
   const identity = useSessionQueryIdentity();
   const query = useQuery({
     queryKey: ["upstream-policy", ...identity],
-    queryFn: ({ signal }) => apiGet<Snapshot>("/api/option/upstream", signal),
+    queryFn: async ({ signal }) => readUpstreamSnapshot(await apiGet<Snapshot>("/api/option/upstream", signal)),
     retry: false,
   });
   const client = useQueryClient();
@@ -337,17 +350,7 @@ export function UpstreamProtectionSettings() {
   } | null>(null);
   const [notice, setNotice] = useState("");
   const data = query.data;
-  const values: Policy | null =
-    draft?.values ??
-    (data
-      ? ({
-          retry_status_codes: "",
-          no_retry_status_codes: "400",
-          ordinary_fallback: true,
-          fallback_interval_seconds: 30,
-          ...JSON.parse(data.value),
-        } as Policy)
-      : null);
+  const values: Policy | null = draft?.values ?? data?.policy ?? null;
   const save = useMutation({
     mutationFn: (input: NonNullable<typeof draft>) =>
       apiPut<{ applied: boolean }>("/api/option/upstream", {
@@ -643,7 +646,7 @@ export function UpstreamProtectionSettings() {
                 </time>{" "}
                 · {text("操作人", "Actor", "المنفذ")} {entry.actor_id}
                 <pre className="upstream-history">
-                  {JSON.stringify(JSON.parse(entry.new_value), null, 2)}
+                  {entry.new_value}
                 </pre>
               </li>
             ))}

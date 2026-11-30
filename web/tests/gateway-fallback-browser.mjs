@@ -149,6 +149,10 @@ try {
     await page.screenshot({ path: `${out}/${language}-${width}.png` });
     await panel.locator('button[type="submit"]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${language}-${width}-actions.png` });
+    await page.route(url=>url.pathname==='/api/option/upstream',route=>route.fulfill({json:{success:true,data:{version:1,value:"{invalid",history:[]}}}));
+    await page.reload();
+    await page.locator('.upstream-panel [role="alert"]').waitFor();
+    assert.equal(await page.locator('.upstream-panel form').count(),0);
     assert.deepEqual(errors, []);
     console.log(
       `PASS ${language} ${width}: keyboard toggle, save, reload, layout`,
