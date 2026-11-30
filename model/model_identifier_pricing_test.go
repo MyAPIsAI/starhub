@@ -132,3 +132,70 @@ func TestModelIdentifierPriceConflictsRejectStaleAndRollBack(t *testing.T) {
 		t.Fatal("partial migration escaped rollback")
 	}
 }
+
+func TestModelIdentifierRetainsLegacyExpressionsWithoutWeakeningWrites(t *testing.T) {
+	for _, sourceLegacy := range []bool{false, true} {
+		t.Run(fmt.Sprint(sourceLegacy), func(t *testing.T) {
+			identifierFixture(t)
+			source := "0.01"
+			if sourceLegacy {
+				source = "true ? 0.01 : old_source_var"
+			}
+			expressions := map[string]string{"typo": source, "unrelated-bad": "true ? 0.01 : typo_tokens"}
+			raw, _ := json.Marshal(expressions)
+			if err := DB.Save(&Option{Key: setting.OptionKeyModelPriceExpr, Value: string(raw)}).Error; err != nil {
+				t.Fatal(err)
+			}
+			if err := LoadOptionsToSettings(); err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			plan, err := PreviewModelIdentifier(ctx, "typo", "corrected")
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := CorrectModelIdentifier(ctx, "typo", "corrected", plan.Digest, 1)
+			if err != nil || !result.Committed || !result.PricingReady {
+				t.Fatalf("migration: %+v %v", result, err)
+			}
+			value, _, err := GetOption(setting.OptionKeyModelPriceExpr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var actual map[string]string
+			if err := json.Unmarshal([]byte(value), &actual); err != nil {
+				t.Fatal(err)
+			}
+			delete(expressions, "typo")
+			expressions["corrected"] = source
+			if !reflect.DeepEqual(expressions, actual) {
+				t.Fatalf("rules changed: %+v", actual)
+			}
+			if _, err := SaveOption(setting.OptionKeyModelPriceExpr, value, 1); err == nil {
+				t.Fatal("normal save accepted legacy variables")
+			}
+			if err := setting.UpdatePricing(setting.OptionKeyModelPriceExpr, value); err == nil {
+				t.Fatal("live update accepted legacy variables")
+			}
+		})
+	}
+}
+
+func TestModelIdentifierLegacyExpressionChangeInvalidatesReview(t *testing.T) {
+	identifierFixture(t)
+	raw := `{"typo":"0.01","unrelated-bad":"true ? 0.01 : old_var"}`
+	if err := DB.Save(&Option{Key: setting.OptionKeyModelPriceExpr, Value: raw}).Error; err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PreviewModelIdentifier(context.Background(), "typo", "corrected")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = `{"typo":"0.01","unrelated-bad":"true ? 0.02 : old_var"}`
+	if err := DB.Save(&Option{Key: setting.OptionKeyModelPriceExpr, Value: raw}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CorrectModelIdentifier(context.Background(), "typo", "corrected", plan.Digest, 1); !errors.Is(err, ErrModelIdentifierConflict) {
+		t.Fatalf("stale rule accepted: %v", err)
+	}
+}

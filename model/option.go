@@ -143,7 +143,12 @@ func saveOptionTx(tx *gorm.DB, key, value string, actorID, expectedVersion int64
 	if err != nil {
 		return 0, err
 	}
-	value = normalized
+	return saveNormalizedOptionTx(tx, key, normalized, actorID, expectedVersion)
+}
+
+// saveNormalizedOptionTx is used only after a caller validates its write contract.
+func saveNormalizedOptionTx(tx *gorm.DB, key, normalized string, actorID, expectedVersion int64) (int64, error) {
+	value := normalized
 	if err := lockOptionRevisionTx(tx); err != nil {
 		return 0, err
 	}
@@ -160,7 +165,7 @@ func saveOptionTx(tx *gorm.DB, key, value string, actorID, expectedVersion int64
 		return 0, err
 	}
 	var old Option
-	err = tx.Where(map[string]any{"key": key}).First(&old).Error
+	err := tx.Where(map[string]any{"key": key}).First(&old).Error
 	if err != nil && err != gorm.ErrRecordNotFound {
 		return 0, err
 	}

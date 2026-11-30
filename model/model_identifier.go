@@ -352,7 +352,13 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 		if err != nil {
 			return nil, nil, err
 		}
-		normalized, err := setting.NormalizeOption(key, string(encoded))
+		// This map is derived only by moving the reviewed source key above.
+		// Preserve unchanged legacy expressions; normal option writes stay strict.
+		normalize := setting.NormalizeOption
+		if key == setting.OptionKeyModelPriceExpr {
+			normalize = setting.NormalizeStoredOption
+		}
+		normalized, err := normalize(key, string(encoded))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -553,7 +559,9 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 		result.Committed = true
 		result.PricingVersion = state.OptionVersion
 		for _, key := range optionOrder {
-			version, err := saveOptionTx(tx, key, state.NewOptions[key], actorID, -1)
+			// readIdentifierState has validated these exact derived values in
+			// this transaction and included them in the reviewed digest.
+			version, err := saveNormalizedOptionTx(tx, key, state.NewOptions[key], actorID, -1)
 			if err != nil {
 				return err
 			}
