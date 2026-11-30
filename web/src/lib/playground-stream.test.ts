@@ -6,6 +6,12 @@ function response(text: string) {
  return new Response(new ReadableStream({start(controller) {for(const byte of bytes) controller.enqueue(new Uint8Array([byte])); controller.close();}}), {headers:{"Content-Type":"text/event-stream"}});
 }
 describe("playground stream evidence", () => {
+ it("requires matching Responses terminal type and status", async () => {
+  for (const [type,status,complete] of [["response.completed","completed",true],["response.completed","failed",false],["response.failed","completed",false],["response.incomplete","incomplete",false]] as const) {
+   const frames='data: {"type":"response.output_text.delta","delta":"answer"}\n\ndata: '+JSON.stringify({type,response:{status,model:"native",usage:{input_tokens:7,output_tokens:2}}})+'\n\n';
+   expect(await readGatewayStream(response(frames),"Responses",()=>{})).toEqual({content:"answer",actualModel:"native",inputTokens:7,outputTokens:2,complete});
+  }
+ });
  it("keeps Anthropic deltas and requires message_stop", async () => {
   const frames = [
    {type:"message_start",message:{model:"claude",usage:{input_tokens:7}}},

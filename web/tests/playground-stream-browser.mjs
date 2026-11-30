@@ -4,17 +4,18 @@ import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 const protocol=process.env.STREAM_PROTOCOL || 'OpenAI';
 const server=await createServer({plugins:[{name:'stream-fixture',configureServer(server){server.middlewares.use(async(req,res,next)=>{
- if(!['/chat/completions','/messages'].some(path=>req.url?.endsWith(path)) || req.method!=='POST') return next();
+ if(!['/chat/completions','/messages','/responses'].some(path=>req.url?.endsWith(path)) || req.method!=='POST') return next();
  let raw='';for await(const chunk of req)raw+=chunk;
  const input=JSON.parse(raw);assert.equal(input.stream,true);
- const prompt=input.messages.at(-1).content;
+ const prompt=(input.messages ?? input.input).at(-1).content;
  res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache'});
  if(protocol==='Anthropic') res.write('data: '+JSON.stringify({type:'message_start',message:{model:'fixture',usage:{input_tokens:7}}})+'\n\n');
- res.write('data: '+JSON.stringify(protocol==='Anthropic'?{type:'content_block_delta',delta:{type:'text_delta',text:'Partial 世界'}}:{model:'fixture',choices:[{index:0,delta:{content:'Partial 世界'}}]})+'\n\n');
+ res.write('data: '+JSON.stringify(protocol==='Responses'?{type:'response.output_text.delta',delta:'Partial 世界'}:protocol==='Anthropic'?{type:'content_block_delta',delta:{type:'text_delta',text:'Partial 世界'}}:{model:'fixture',choices:[{index:0,delta:{content:'Partial 世界'}}]})+'\n\n');
  if(prompt==='hold') {req.on('close',()=>res.end());return;}
  setTimeout(()=>{
  if(prompt==='error') {res.end('data: {"error":{"message":"fixture stream failure"}}\n\n');return;}
  if(prompt==='early') {res.end();return;}
+ if(protocol==='Responses') {res.end('data: '+JSON.stringify({type:'response.completed',response:{status:'completed',model:'fixture',usage:{input_tokens:7,output_tokens:2}}})+'\n\n');return;}
  if(protocol==='Anthropic') {res.end('data: '+JSON.stringify({type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:2}})+'\n\ndata: {"type":"message_stop"}\n\n');return;}
  res.end('data: '+JSON.stringify({choices:[{index:0,finish_reason:'stop'}],usage:{prompt_tokens:7,completion_tokens:2}})+'\n\ndata: [DONE]\n\n');
  },150);
@@ -34,7 +35,7 @@ try {
   else if(path==='/api/token/owned-choices')data={schema:'owned_token_choices_v1',guarded_actions:true,user_id:owner,revision:'b'.repeat(64),choices:[{group:'default',model:'fixture',protocols:['OpenAI','Anthropic','Responses','Gemini']}],groups:[{group:'default',ratio:1,state:'available'}]};
   else if(path==='/api/token/owned')data=[1,2].map(id=>({id,user_id:owner,name:`Key ${id}`,key:'sk-fixture****mask',status:1,group:'default',expired_time:0,remain_quota:1000,used_quota:0,unlimited_quota:true,model_limits:'fixture',allow_ips:'',auto_groups:'',created_at:1,management_revision:'a'.repeat(64)}));
   else if(/^\/api\/playground\/\d+\/status$/.test(path))data={user_id:owner,token_id:Number(path.split('/')[3]),unlocked:true};
-  else if(['/chat/completions','/messages'].some(suffix=>path.endsWith(suffix))) return route.continue();
+  else if(['/chat/completions','/messages','/responses'].some(suffix=>path.endsWith(suffix))) return route.continue();
   else return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
   return route.fulfill({json:{success:true,data}});
  });

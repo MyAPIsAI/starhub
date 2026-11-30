@@ -45,7 +45,7 @@ export async function* sseEvents(body: ReadableStream<Uint8Array>) {
 }
 
 export async function readGatewayStream(response: Response, protocol: DemoProtocol, onProgress: (state: StreamSnapshot) => void): Promise<StreamSnapshot> {
-  if (!["OpenAI", "Anthropic"].includes(protocol)) throw Error("Unsupported streaming protocol");
+  if (!["OpenAI", "Anthropic", "Responses"].includes(protocol)) throw Error("Unsupported streaming protocol");
   if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw Error("Expected an event stream");
   const state: StreamSnapshot = {content: "", inputTokens: null, outputTokens: null, complete: false};
   let finishReason = "";
@@ -58,6 +58,23 @@ export async function readGatewayStream(response: Response, protocol: DemoProtoc
     }
     const data = object(JSON.parse(frame.data));
     if (data.error || frame.event === "error") throw Error(typeof object(data.error).message === "string" ? object(data.error).message as string : "Upstream stream error");
+    if (protocol === "Responses") {
+      const type = data.type ?? frame.event;
+      const payload = object(data.response);
+      if (typeof payload.model === "string") state.actualModel = payload.model;
+      if (type === "response.output_text.delta" && typeof data.delta === "string") state.content += data.delta;
+      if (state.content.length > 4_194_304) throw Error("Stream response exceeds the display limit");
+      if (["response.completed", "response.incomplete", "response.failed", "response.cancelled"].includes(String(type))) {
+        const usage = object(payload.usage);
+        state.inputTokens = count(usage.input_tokens);
+        state.outputTokens = count(usage.output_tokens);
+        state.complete = type === "response.completed" && payload.status === "completed" && !payload.error;
+        onProgress({...state});
+        return state;
+      }
+      onProgress({...state});
+      continue;
+    }
     if (protocol === "Anthropic") {
       const type = data.type ?? frame.event;
       if (type === "message_start") {

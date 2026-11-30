@@ -522,3 +522,7 @@ B01-01 已提交批量日志接口；本步接入可空时间，非法时间保�
 ### B03-03：Anthropic 流式调试（已完成）
 
 接入 message_start、文本 delta、累计用量和 message_stop；缺终止事件不算成功，max_tokens/tool_use 等非完整文本终态不加入上下文。复用停止与会话保护。类型检查、5 项解析测试及四语 HTTP 分段成功/早断/错误/停止回归通过，已查看截图。本项提交主题：Support Anthropic streaming with verified message completion。
+
+### B03-04：Responses 流式调试（已完成）
+
+接入 output_text.delta 与 completed/incomplete/failed/cancelled 终态；只有事件类型和 response.status 同时为完成才作为完整成功，保留实际用量并处理矛盾终态。类型检查、6 项解析测试及四语 HTTP 分段成功/早断/错误/停止回归通过。本项提交主题：Support Responses streams with matching terminal status。
