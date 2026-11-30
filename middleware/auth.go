@@ -120,7 +120,7 @@ func tokenAuth(next http.Handler, readOnly, control bool) http.Handler {
 		}
 		if key == "" {
 			writeRelayRequestError(w, r, http.StatusUnauthorized,
-				"authentication_error", "missing_bearer_key",
+				"authentication_error", "invalid_api_key",
 				"missing Authorization: Bearer header")
 			return
 		}
