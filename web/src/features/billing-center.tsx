@@ -57,7 +57,7 @@ export function billingStatus(status: string, c: CopyFn) {
   const labels: Record<string, [string, string, string]> = {
     pending: ["待支付", "Awaiting payment", "بانتظار الدفع"],
     processing: ["支付确认中", "Confirming payment", "تأكيد الدفع"],
-    paid: ["已到账", "Credited", "تمت الإضافة"],
+    paid: ["模拟已到账", "Simulated credit added", "تمت إضافة الرصيد المحاكى"],
     expired: ["已过期", "Expired", "منتهي"],
     failed: ["支付失败", "Payment failed", "فشل الدفع"],
     cancelled: ["已取消", "Cancelled", "ملغى"],
@@ -80,9 +80,9 @@ function Status({ order, c }: { order: RechargeOrder; c: CopyFn }) {
       <i />
       {order.status === "paid" && order.late_payment
         ? c(
-            "已到账 · 延迟确认",
-            "Credited · confirmed late",
-            "تمت الإضافة · تأكيد متأخر",
+            "模拟已到账 · 延迟确认",
+            "Simulated credit · confirmed late",
+            "رصيد محاكى · تأكيد متأخر",
           )
         : billingStatus(order.status, c)}
     </span>
@@ -285,9 +285,9 @@ function BillingCenterView({
   const description = (item: LedgerEntry) =>
     item.type === "recharge"
       ? c(
-          "在线充值到账",
-          "Online top-up credited",
-          "تمت إضافة الشحن عبر الإنترنت",
+          "模拟充值入演示钱包",
+          "Simulated top-up to demo wallet",
+          "شحن محاكى للمحفظة التجريبية",
         )
       : item.type === "call_summary"
         ? item.trace_id
