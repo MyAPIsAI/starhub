@@ -61,6 +61,8 @@ export function NativeKeyForm({
     [region, setRegion] = useState(item?.quotaRegion ?? ""),
     [ips, setIps] = useState(item?.ipWhitelist?.join("\n") ?? ""),
     [error, setError] = useState(""),
+    [modelSearch, setModelSearch] = useState(""),
+    [submitted, setSubmitted] = useState(false),
     [operation, setOperation] = useState(""),
     [receipt, setReceipt] = useState(""),
     [created, setCreated] = useState<Token | null>(null),
@@ -117,6 +119,7 @@ export function NativeKeyForm({
       )
     : undefined;
   async function submit() {
+    setSubmitted(true);
     if (
       pending.current ||
       operation ||
@@ -387,6 +390,7 @@ export function NativeKeyForm({
                   value={effectiveGroup}
                   onChange={(e) => {
                     setGroup(e.target.value);
+                    setModelSearch("");
                     setModels(
                       e.target.value === item?.tier
                         ? (item.allowedModels ?? null)
@@ -406,7 +410,7 @@ export function NativeKeyForm({
                   ))}
                 </select>
               </label>
-              <div>
+              <div aria-describedby="native-model-help">
                 <p>
                   {c(
                     "明确授权的模型",
@@ -414,6 +418,58 @@ export function NativeKeyForm({
                     "النماذج المسموحة صراحةً",
                   )}
                 </p>
+                <p id="native-model-help">
+                  {c(
+                    `已选 ${selected.length} 个。全选仅授权当前模型，不自动授权未来新增模型。`,
+                    `${selected.length} selected. Select all authorizes current models only, not future additions.`,
+                    `تم اختيار ${selected.length}. اختيار الكل يسمح بالنماذج الحالية فقط، دون الإضافات المستقبلية.`,
+                  )}
+                </p>
+                {!preservingAutoGroup && (
+                  <>
+                    <Input
+                      aria-label={c(
+                        "搜索授权模型",
+                        "Search authorized models",
+                        "البحث في النماذج المسموحة",
+                      )}
+                      placeholder={c(
+                        "搜索模型名称",
+                        "Search model name",
+                        "ابحث عن اسم النموذج",
+                      )}
+                      value={modelSearch}
+                      onChange={(e) => setModelSearch(e.target.value)}
+                    />
+                    <div className="cm-actions">
+                      <Button
+                        size="small"
+                        onClick={() => setModels([...available])}
+                      >
+                        {c(
+                          "选择当前全部模型",
+                          "Select all current models",
+                          "اختيار كل النماذج الحالية",
+                        )}
+                      </Button>
+                      <Button size="small" onClick={() => setModels([])}>
+                        {c("清空选择", "Clear selection", "مسح الاختيار")}
+                      </Button>
+                    </div>
+                  </>
+                )}
+                {submitted &&
+                  policyChanged &&
+                  (!selected.length ||
+                    selected.some((m) => !available.includes(m))) && (
+                    <p role="alert" style={{ color: "var(--danger, #b42318)" }}>
+                      {c(
+                        "请至少选择一个当前分组可用的模型。",
+                        "Select at least one available model in this group.",
+                        "اختر نموذجًا متاحًا واحدًا على الأقل في هذه المجموعة.",
+                      )}
+                    </p>
+                  )}
                 {preservingAutoGroup && (
                   <p role="status">
                     {c(
@@ -423,33 +479,34 @@ export function NativeKeyForm({
                     )}
                   </p>
                 )}
-                {(preservingAutoGroup
-                  ? (item.allowedModels ?? [])
-                  : available
-                ).map((m) => (
-                  <label
-                    key={m}
-                    style={{
-                      display: "flex",
-                      gap: ".5rem",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(m)}
-                      disabled={preservingAutoGroup}
-                      onChange={(e) =>
-                        setModels(
-                          e.target.checked
-                            ? [...selected, m]
-                            : selected.filter((x) => x !== m),
-                        )
-                      }
-                    />
-                    <span>{m}</span>
-                  </label>
-                ))}
+                {(preservingAutoGroup ? (item.allowedModels ?? []) : available)
+                  .filter((m) =>
+                    m.toLowerCase().includes(modelSearch.trim().toLowerCase()),
+                  )
+                  .map((m) => (
+                    <label
+                      key={m}
+                      style={{
+                        display: "flex",
+                        gap: ".5rem",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(m)}
+                        disabled={preservingAutoGroup}
+                        onChange={(e) =>
+                          setModels(
+                            e.target.checked
+                              ? [...selected, m]
+                              : selected.filter((x) => x !== m),
+                          )
+                        }
+                      />
+                      <span>{m}</span>
+                    </label>
+                  ))}
               </div>
               <label>
                 {period === "never"

@@ -1,0 +1,46 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+
+const base = process.env.VEYRA_URL || "http://127.0.0.1:5198";
+const browser = await chromium.launch({ headless: true, channel: "chrome" });
+const phase = process.argv[2] || "keys";
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+await context.addInitScript(() => localStorage.setItem("xy-language", "zh"));
+const api = async (method, route, data) => {
+  const response = await context.request.fetch(base + route, { method, data });
+  const body = await response.json();
+  assert.equal(response.status(), 200, JSON.stringify(body));
+  assert.equal(body.success, true, JSON.stringify(body));
+  return body.data;
+};
+try {
+  await api("POST", "/api/user/login", { username: "root", password: "RepairChanged93" }).catch(async () => {
+    await api("POST", "/api/user/login", { username: "root", password: "RepairFixture92" });
+    await api("PUT", "/api/user/self", { current_password: "RepairFixture92", new_password: "RepairChanged93" });
+    await api("POST", "/api/user/2fa/skip");
+    await api("PUT", "/api/option", { key: "ip_rate_limit", value: "10000" });
+    await api("POST", "/api/channel", { name: "Repair fixture", type: 1, key: "fixture-only", models: "repair-a,repair-b", group: "default", status: 1 });
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await mkdir("test-results/platform-repairs", { recursive: true });
+  if (phase === "keys") {
+    await page.goto(base + "/console/keys?create=1");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "清空选择", exact: true }).click();
+    await dialog.getByRole("button", { name: "创建密钥", exact: true }).click();
+    await dialog.getByText("请至少选择一个当前分组可用的模型。", { exact: true }).waitFor();
+    await dialog.getByLabel("搜索授权模型").fill("repair-b");
+    assert.equal(await dialog.locator('input[type="checkbox"]').count(), 1);
+    await dialog.getByRole("button", { name: "选择当前全部模型", exact: true }).click();
+    await dialog.getByText("已选 2 个。", { exact: false }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/key-models-desktop.png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "test-results/platform-repairs/key-models-mobile.png" });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  assert.deepEqual(errors, []);
+  console.log(`PASS platform repair ${phase}`);
+} finally { await browser.close(); }
