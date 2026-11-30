@@ -17,6 +17,10 @@ import "./standard-models.css";
 import { formatTokenCount } from "../lib/token-count";
 import { TokenCountInput } from "../components/token-count-input";
 import { ModelPriceSummary } from "./model-price-summary";
+import {
+  OfficialReferenceImport,
+  OfficialReferenceSource,
+} from "./official-reference-import";
 
 const DemoModelPricing = lazy(() =>
   import("./model-pricing-admin").then((module) => ({
@@ -269,6 +273,22 @@ export function StandardModels({ role: _role }: { role: number }) {
               "مرجع رسمي لكل طلب بالدولار",
             ),
           ],
+          [
+            "official_cache_write_5m_per_m",
+            text(
+              "官方5分钟缓存写入 USD/百万",
+              "Official 5m cache write USD/M",
+              "كتابة رسمية 5 دقائق دولار/مليون",
+            ),
+          ],
+          [
+            "official_cache_write_1h_per_m",
+            text(
+              "官方1小时缓存写入 USD/百万",
+              "Official 1h cache write USD/M",
+              "كتابة رسمية ساعة دولار/مليون",
+            ),
+          ],
         ] as const
       ).map(([key, label]) => (
         <div key={key}>
@@ -300,6 +320,7 @@ export function StandardModels({ role: _role }: { role: number }) {
           </p>
         </div>
         <div className="cm-actions">
+          <OfficialReferenceImport />
           <Button
             disabled={query.isFetching}
             onClick={() => {
@@ -438,6 +459,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                       )}
                     </h3>
                     {reference(current)}
+                    <OfficialReferenceSource meta={current} />
                   </section>
                 </div>
               </>

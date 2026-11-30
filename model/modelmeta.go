@@ -50,11 +50,14 @@ type ModelMeta struct {
 	// price — the plaza shows a discount badge only when both the platform
 	// price and a non-zero official price exist. Leaving them NULL is the
 	// honest default: no badge beats a fabricated discount.
-	OfficialInputPerM      *float64 `json:"official_input_per_m"`
-	OfficialOutputPerM     *float64 `json:"official_output_per_m"`
-	OfficialCacheReadPerM  *float64 `json:"official_cache_read_per_m"`
-	OfficialCacheWritePerM *float64 `json:"official_cache_write_per_m"`
-	OfficialPerRequest     *float64 `json:"official_per_request"`
+	OfficialInputPerM        *float64 `json:"official_input_per_m"`
+	OfficialOutputPerM       *float64 `json:"official_output_per_m"`
+	OfficialCacheReadPerM    *float64 `json:"official_cache_read_per_m"`
+	OfficialCacheWritePerM   *float64 `json:"official_cache_write_per_m"`
+	OfficialCacheWrite5mPerM *float64 `json:"official_cache_write_5m_per_m"`
+	OfficialCacheWrite1hPerM *float64 `json:"official_cache_write_1h_per_m"`
+	OfficialReference        string   `gorm:"type:text;not null;default:''" json:"official_reference"`
+	OfficialPerRequest       *float64 `json:"official_per_request"`
 
 	// PerRequestUSD is the platform list price per call, for models billed
 	// per call rather than per token. Display only: the authoritative per-call

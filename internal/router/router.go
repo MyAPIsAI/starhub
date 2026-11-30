@@ -225,6 +225,8 @@ func New() http.Handler {
 	// degrades gracefully for any model that has none.
 	mux.Handle("GET /api/plaza/meta", middleware.AdminAuth(http.HandlerFunc(controller.ListModelMeta)))
 	mux.Handle("GET /api/plaza/meta/configuration", middleware.AdminAuth(http.HandlerFunc(controller.GetModelMetadataCatalog)))
+	mux.Handle("POST /api/plaza/meta/official-import", middleware.AdminAuth(http.HandlerFunc(controller.OfficialReferenceImport)))
+	mux.Handle("PUT /api/plaza/meta/official-import", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.OfficialReferenceImport))))
 	mux.Handle("PUT /api/plaza/meta", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpsertModelMeta))))
 	mux.Handle("DELETE /api/plaza/meta/{model...}", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.DeleteModelMeta))))
 

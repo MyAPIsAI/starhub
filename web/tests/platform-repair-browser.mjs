@@ -296,6 +296,32 @@ try {
     await page.getByRole("link", { name: "进入控制台", exact: true }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/vendor-logos.png", fullPage: true });
   }
+  if (phase === "official-import") {
+    const billingBefore = await api("GET", "/api/option/pricing");
+    await page.goto(base + "/console/model-pricing");
+    await page.getByRole("button",{name:"导入官方参考数据",exact:true}).click();
+    const dialog = page.getByRole("dialog");
+    const snapshot = {source_url:"https://provider.example/pricing",currency:"CNY",unit:"per_million_tokens",conditions:"Isolated fixture reference, not an actual provider quote.",retrieved_at:"2026-01-01T00:00:00Z",models:[{model:"repair-b",prices:{input_per_m:"2.1",output_per_m:"6.1",cache_write_5m_per_m:"2.6",cache_write_1h_per_m:"4.1"},limits:{context_length:131072,max_input:131072,max_output:8192}}]};
+    await dialog.getByLabel("官方快照JSON",{exact:true}).fill(JSON.stringify(snapshot,null,2));
+    await dialog.getByRole("button",{name:"预览导入差异",exact:true}).click();
+    await dialog.getByRole("alert").filter({hasText:"only USD"}).waitFor();
+    snapshot.currency="USD";
+    await dialog.getByLabel("官方快照JSON",{exact:true}).fill(JSON.stringify(snapshot,null,2));
+    await dialog.getByRole("button",{name:"预览导入差异",exact:true}).click();
+    await dialog.getByRole("button",{name:"确认导入参考数据",exact:true}).waitFor();
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.screenshot({path:"test-results/platform-repairs/official-import-mobile.png"});
+    await dialog.getByRole("button",{name:"确认导入参考数据",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+    const catalog = await api("GET", "/api/plaza/meta/configuration");
+    const meta = catalog.models.find(item=>item.model==="repair-b");
+    assert.equal(meta.official_cache_write_1h_per_m,4.1);
+    assert.equal(JSON.parse(meta.official_reference).source_url,snapshot.source_url);
+    assert.deepEqual(await api("GET", "/api/option/pricing"),billingBefore);
+    await page.goto(base + "/console/model-pricing?model=repair-b");
+    await page.getByRole("link",{name:"官方参考来源",exact:true}).waitFor();
+  }
   if (phase === "cache-ttl") {
     const initial = await api("GET", "/api/option/time-token-pricing");
     delete initial.rules["repair-b"];

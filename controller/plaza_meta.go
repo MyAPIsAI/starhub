@@ -152,6 +152,8 @@ func validateModelMeta(m *model.ModelMeta) error {
 		{m.OfficialOutputPerM, "official_output_per_m"},
 		{m.OfficialCacheReadPerM, "official_cache_read_per_m"},
 		{m.OfficialCacheWritePerM, "official_cache_write_per_m"},
+		{m.OfficialCacheWrite5mPerM, "official_cache_write_5m_per_m"},
+		{m.OfficialCacheWrite1hPerM, "official_cache_write_1h_per_m"},
 		{m.OfficialPerRequest, "official_per_request"},
 		{m.PerRequestUSD, "per_request_usd"},
 	} {

@@ -89,6 +89,9 @@ func mutateModelMetadata(ctx context.Context, meta *ModelMeta, removed string, e
 			return ErrModelMetadataConflict
 		}
 		if meta != nil {
+			if err := retainOfficialReference(tx, meta); err != nil {
+				return err
+			}
 			if err := tx.Save(meta).Error; err != nil {
 				return err
 			}

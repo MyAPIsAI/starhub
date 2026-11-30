@@ -13,13 +13,21 @@ const nullablePrices = [
   "official_output_per_m",
   "official_cache_read_per_m",
   "official_cache_write_per_m",
+  "official_cache_write_5m_per_m",
+  "official_cache_write_1h_per_m",
   "official_per_request",
   "per_request_usd",
 ] as const;
 export function readModelMetadata(value: unknown): ModelMeta {
   if (!value || typeof value !== "object")
     throw Error("Invalid model metadata");
-  const row: Record<string, unknown> = { max_input: 0, ...(value as Record<string, unknown>) };
+  const row: Record<string, unknown> = {
+    max_input: 0,
+    official_cache_write_5m_per_m: null,
+    official_cache_write_1h_per_m: null,
+    official_reference: "",
+    ...(value as Record<string, unknown>),
+  };
   if (
     stringFields.some((key) => typeof row[key] !== "string") ||
     !(row.model as string).trim() ||
