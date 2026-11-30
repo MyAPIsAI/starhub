@@ -1,3 +1,4 @@
+import { RouteRedirect, PreviewConsoleRedirect } from "./components/route-redirect";
 import React, { useEffect, useRef, lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import {
@@ -252,11 +253,11 @@ function App() {
                 {/* Console */}
                 <Route
                   path="/service-quality"
-                  element={<Navigate to="/console/service-quality" replace />}
+                  element={<RouteRedirect to="/console/service-quality" />}
                 />
                 <Route
                   path="/smart-routing"
-                  element={<Navigate to="/console/smart-routing" replace />}
+                  element={<RouteRedirect to="/console/smart-routing" />}
                 />
                 <Route
                   path="/console/*"
@@ -268,11 +269,7 @@ function App() {
                 />
                 <Route
                   path="/preview/console/*"
-                  element={
-                    <RequireAuth>
-                      <ConsolePreview />
-                    </RequireAuth>
-                  }
+                  element={<PreviewConsoleRedirect />}
                 />
 
                 {/* Operations back office (M9): reachable only as the system admin. */}

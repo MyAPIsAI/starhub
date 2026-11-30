@@ -1,3 +1,4 @@
+import { consoleSection } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
 import { quotaMoneyNano } from "../lib/money";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -159,9 +160,7 @@ function ConsoleWorkspace() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const section = location.pathname
-    .replace(/^\/(?:preview\/)?console\/?/, "")
-    .split("/")[0];
+  const section = consoleSection(location.pathname);
   const session = useSystemAccess((s) => s.session);
   const sessionScope = sessionQueryIdentity({ session, role });
   const isCurrentSession = () =>
@@ -798,6 +797,7 @@ function ConsoleWorkspace() {
         </div>
       )}
       <main className="xy-main">
+        {section === null && <section className="xy-card" style={{padding:28}}><h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1><Link to="/console">{t("pOverview")}</Link></section>}
         {(section === "overview" || section === "usage") &&
           usageQuery.isError && (
             <p role="alert">

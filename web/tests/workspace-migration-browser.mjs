@@ -37,6 +37,15 @@ try {
     if(role===10||role===100)assert.equal(await page.locator('.myapis-workspace').getAttribute('data-management'),'true');
     else await page.waitForURL(base+'/console');
     await page.screenshot({path:`${out}/admin-${role}-${width}.png`});
+    if(role===100 && width===1440) {
+      await page.goto(base+'/preview/console/keys?create=1#details');
+      await page.waitForURL(base+'/console/keys?create=1#details');
+      await page.goto(base+'/console/usage/logs?status=failed&page=2');
+      await page.locator('.myapis-workspace').waitFor();
+      assert.equal(await page.locator('main').getByText('页面不存在',{exact:true}).count(),0);
+      await page.goto(base+'/console/usage/unknown');
+      await page.getByRole('heading',{name:'页面不存在'}).waitFor();
+    }
     assert.deepEqual(errors,[]);
     await page.close();console.log(`PASS workspace role=${role} width=${width}`);
   }

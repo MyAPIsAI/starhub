@@ -1,0 +1,32 @@
+const consolePages: Record<string, string> = {
+  "": "",
+  keys: "keys",
+  connect: "connect",
+  playground: "playground",
+  usage: "usage",
+  "usage/logs": "requests",
+  "usage/exports": "exports",
+  requests: "requests",
+  exports: "exports",
+  billing: "billing",
+  "billing/recharge": "billing",
+  settings: "settings",
+  account: "settings",
+  "service-quality": "service-quality",
+  quality: "service-quality",
+  "smart-routing": "smart-routing",
+  "model-pricing": "model-pricing",
+  channels: "channels",
+  "service-groups": "service-groups",
+  "gateway-settings": "gateway-settings",
+};
+
+export function consoleSection(pathname: string): string | null {
+  if (!/^\/(?:preview\/)?console(?:\/|$)/.test(pathname)) return null;
+  const page = pathname.replace(/^\/(?:preview\/)?console\/?/, "").replace(/\/$/, "");
+  return Object.hasOwn(consolePages, page) ? consolePages[page] : null;
+}
+
+export function destination(location: { search: string; hash: string }, pathname: string) {
+  return { pathname, search: location.search, hash: location.hash };
+}
