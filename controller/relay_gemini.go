@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"starhub/model"
 	"starhub/relay"
@@ -149,21 +150,47 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 	flow.w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
 	flow.w.Header().Set("Cache-Control", "no-cache")
 	flow.w.Header().Set("X-Accel-Buffering", "no")
-	limited := &io.LimitedReader{R: resp.Body, N: maxModeResponseBytes + 1}
-	reader := channel.NewSSEByteReader(io.TeeReader(limited, nativeStreamForwarder{flow.w}))
-	defer reader.Release()
+	reader := channel.NewRawSSEReader(resp.Body, maxModeResponseBytes, maxModeResponseBytes)
 	var usage *relay.Usage
 	var output int64
 	status, terminal := 2, false
 	var streamErr error
 	for {
 		frame, err := reader.Next()
+		receivedAt := time.Now()
+		var chunk geminiAccounting
+		parsed := err == nil && json.Unmarshal(frame.Data, &chunk) == nil
+		if parsed && len(chunk.Candidates) > 0 {
+			var content struct {
+				Parts []struct {
+					Text         string          `json:"text"`
+					FunctionCall json.RawMessage `json:"functionCall"`
+				} `json:"parts"`
+			}
+			if json.Unmarshal(chunk.Candidates[0].Content, &content) == nil {
+				for _, part := range content.Parts {
+					if part.Text != "" || len(part.FunctionCall) > 0 && string(part.FunctionCall) != "null" {
+						flow.attempt.RecordFirstContentAt(receivedAt)
+						break
+					}
+				}
+			}
+		}
+		if len(frame.Raw) > 0 {
+			_, writeErr := (nativeStreamForwarder{flow.w}).Write(frame.Raw)
+			if writeErr == nil {
+				writeErr = flow.sw.writeError
+			}
+			if writeErr != nil {
+				streamErr = writeErr
+				break
+			}
+		}
 		if err != nil {
 			streamErr = err
 			break
 		}
-		var chunk geminiAccounting
-		if err := json.Unmarshal(frame.Data, &chunk); err != nil {
+		if !parsed {
 			continue
 		}
 		output += geminiFallbackOutput(chunk)
@@ -176,9 +203,6 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 			}
 			terminal = true
 		}
-	}
-	if limited.N == 0 {
-		streamErr = errors.New("Gemini stream exceeded the response limit")
 	}
 	if !errors.Is(streamErr, io.EOF) || !terminal {
 		status = 2

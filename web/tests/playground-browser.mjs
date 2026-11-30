@@ -472,7 +472,7 @@ try {
     await expect(page.locator(".verify-conversation summary")).toContainText("1");
     await expect.poll(async () => {
       const logs = (await api("GET", "/api/log")).items.filter(row=>row.token_id===streamToken.id && (protocol === "Responses" ? row.request_path?.endsWith("/responses") : row.protocol===protocol && !row.request_path?.endsWith("/responses")));
-      return logs.some(row=>BigInt(row.quota_nano ?? "0")>0n);
+      return logs.some(row=>BigInt(row.quota_nano ?? "0")>0n && row.first_content_ms>0 && row.request_group==="default" && row.request_mode==="stream");
     }, {timeout:15000,message:`Missing charged ${protocol} log`}).toBe(true);
     report.checks.push(`${protocol} stream passes the real session-owned relay and authoritative usage ledger`);
   }
