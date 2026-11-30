@@ -1,3 +1,4 @@
+import { GatewayHistory } from "./gateway-history";
 import { Link, useSearchParams } from "react-router-dom";
 import { RetainedSection } from "../components/retained-section";
 import { ShieldCheck } from "lucide-react";
@@ -51,6 +52,7 @@ function GatewayWorkspace() {
     ["traffic", text("渠道流量分配", "Channel traffic", "توزيع حركة القنوات")],
     ["protection", text("重试与上游保护", "Retry and protection", "إعادة المحاولة والحماية")],
   ];
+  tabs.push(["history", text("变更记录", "Change history", "سجل التغييرات")]);
   const active = tabs.some(([id]) => id === selected) ? selected : "limits";
   return <div className="gateway-settings">
     <header className="gateway-heading"><div>
@@ -64,6 +66,8 @@ function GatewayWorkspace() {
         return <Link key={id} to={{search:next.toString()}} aria-current={active===id?"page":undefined}>{label}</Link>;
       })}
     </nav>
+    <div className="gateway-shortcuts"><Link to="/console/system/upstream">{text("上游运行状态", "Upstream health", "حالة المنبع")}</Link><Link to="/console/system/sync">{text("配置同步", "Configuration synchronization", "مزامنة الإعدادات")}</Link></div>
+    {active==="history" && <GatewayHistory />}
     <RetainedSection active={active==="limits"}><GatewayLimits /></RetainedSection>
     <RetainedSection active={active==="traffic"}><ChannelTrafficSettings /></RetainedSection>
     <RetainedSection active={active==="protection"}><UpstreamProtectionSettings /></RetainedSection>

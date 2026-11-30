@@ -1,3 +1,5 @@
+import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
+import { ConfigurationSync } from "../features/configuration-sync";
 import { RouteRedirect } from "../components/route-redirect";
 import { consoleSection } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
@@ -650,6 +652,8 @@ function ConsoleWorkspace() {
   const activeSection =
     navigation.find((item) => item.path === section) || navigation[0];
   const systemNavigation = [
+    {path:"upstream-health", label:c("运维 · 上游状态", "Operations · Upstream", "العمليات · المنبع"), Icon: Activity},
+    {path:"configuration-sync", label:c("运维 · 配置同步", "Operations · Synchronization", "العمليات · المزامنة"), Icon: Settings},
     {
       path: "model-pricing",
       label: c("标准模型", "Standard models", "النماذج القياسية"),
@@ -771,7 +775,7 @@ function ConsoleWorkspace() {
               {systemNavigation.map(({ path, label, Icon }) => (
                 <Link
                   key={path}
-                  to={path === "gateway-settings" ? "/console/system/gateway" : `/console/${path}`}
+                  to={path === "gateway-settings" ? "/console/system/gateway" : path === "upstream-health" ? "/console/system/upstream" : path === "configuration-sync" ? "/console/system/sync" : `/console/${path}`}
 
                   className={`xy-nav-link ${section === path ? "is-active" : ""}`}
                   aria-current={section === path ? "page" : undefined}
@@ -826,6 +830,8 @@ function ConsoleWorkspace() {
             </p>
           )}
         {section === "gateway-settings" && <GatewaySettings />}
+        {isSystemAdmin && section === "upstream-health" && <div className="gateway-settings"><UpstreamHealth /><UpstreamEvents /></div>}
+        {isSystemAdmin && section === "configuration-sync" && <ConfigurationSync />}
         {systemSection && !isSystemAdmin && (
           <section className="xy-card" style={{ padding: 28 }}>
             <ShieldCheck size={28} />
@@ -838,9 +844,9 @@ function ConsoleWorkspace() {
             </h1>
             <p>
               {c(
-                "当前为普通用户演示账户，无法查看或修改系统定价与分组。可在右下角演示控制中切换身份进行验证。",
-                "The customer demo account cannot view or edit system pricing or groups. Use the demo control to test another role.",
-                "لا يمكن للمستخدم عرض أو تعديل الأسعار والمجموعات. يمكن تغيير الهوية من أداة العرض.",
+                "当前账号没有访问此管理页面的权限。",
+                "Your account does not have access to this management page.",
+                "لا يملك حسابك صلاحية الوصول إلى صفحة الإدارة هذه.",
               )}
             </p>
             <Button asChild variant="secondary">

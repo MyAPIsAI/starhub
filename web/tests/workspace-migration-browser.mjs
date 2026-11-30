@@ -13,12 +13,14 @@ try {
   await server.listen();
   const base=`http://127.0.0.1:${server.httpServer.address().port}`;
   browser=await chromium.launch({channel:"chrome",headless:true});
-  for (const role of [1,5,10,100]) for(const width of [1440,390]) {
+  for (const role of (process.env.TEST_ROLES?.split(",").map(Number) ?? [1,5,10,100])) for(const width of [1440,390]) {
     const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"});
+    const apiPaths=[];
     const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     await page.addInitScript(({width})=>{localStorage.setItem('xy-language',width===390?'ar':'zh');localStorage.setItem('xy-theme',width===390?'dark':'light')},{width});
     await page.route(url=>url.pathname.startsWith('/api/'),route=>{
       const path=new URL(route.request().url()).pathname;
+      apiPaths.push(path);
       let data;
       if(path==='/api/user/self')data={id:1,username:'fixture',email:'',role,status:1,quota:0,used_quota:0,group:'default',aff_code:'',inviter_id:0,created_at:1};
       else if(['/api/token','/api/user','/api/channel'].includes(path))data=[];
@@ -39,8 +41,17 @@ try {
     await page.screenshot({path:`${out}/admin-${role}-${width}.png`});
     await page.goto(base+'/console/gateway-settings?tab=limits#policy');
     await page.waitForURL(base+'/console/system/gateway?tab=limits#policy');
-    await page.locator('.gateway-settings').waitFor();
+    await page.locator('.gateway-settings').first().waitFor();
     if(role!==100) assert.equal(await page.locator('.gateway-settings form').count(),0);
+    apiPaths.length=0;
+    await page.goto(base+'/console/system/upstream');
+    await page.locator('.myapis-workspace').waitFor();
+    if(role===10 || role===100) await page.locator('.upstream-panel').first().waitFor();
+    else assert.equal(apiPaths.includes('/api/upstream/health'),false);
+    await page.goto(base+'/console/system/sync');
+    await page.locator('.myapis-workspace').waitFor();
+    if(role===10 || role===100) await page.locator('.configuration-sync').first().waitFor();
+    else assert.equal(await page.locator('.configuration-sync').count(),0);
     if(role===100 && width===1440) {
       await page.goto(base+'/preview/console/keys?create=1#details');
       await page.waitForURL(base+'/console/keys?create=1#details');

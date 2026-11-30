@@ -149,7 +149,13 @@ try {
     await page.screenshot({ path: `${out}/${language}-${width}.png` });
     await panel.locator('button[type="submit"]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${language}-${width}-actions.png` });
-    await page.route(url=>url.pathname==='/api/option/upstream',route=>route.fulfill({json:{success:true,data:{version:1,value:"{invalid",history:[]}}}));
+    await page.locator('.gateway-tabs a[href*="tab=history"]').click();
+    const historySelect=page.locator('.gateway-panel select:visible');
+    await historySelect.selectOption('traffic');
+    await page.waitForURL(/history=traffic/);
+    assert.equal(await historySelect.inputValue(),'traffic');
+    await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
+    await page.route(url=>url.pathname==='/api/option/upstream' ,route=>route.fulfill({json:{success:true,data:{version:1,value:"{invalid",history:[]}}}));
     await page.reload();
     await page.locator('.upstream-panel [role="alert"]').waitFor();
     assert.equal(await page.locator('.upstream-panel form').count(),0);

@@ -224,3 +224,6 @@
 .gateway-tabs a { padding:10px 14px; border-radius:var(--radius-md); color:var(--muted); font-size:13px; }
 .gateway-tabs a[aria-current="page"] { color:var(--brand); background:var(--brand-soft); font-weight:600; }
 .gateway-tabs a:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+
+.gateway-shortcuts { display:flex; flex-wrap:wrap; gap:20px; color:var(--brand); font-size:13px; }
+.gateway-history pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:650px; }

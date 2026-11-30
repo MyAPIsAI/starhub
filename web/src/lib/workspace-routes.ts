@@ -20,6 +20,8 @@ const consolePages: Record<string, string> = {
   "service-groups": "service-groups",
   "gateway-settings": "gateway-settings",
   "system/gateway": "gateway-settings",
+  "system/upstream": "upstream-health",
+  "system/sync": "configuration-sync",
 };
 
 export function consoleSection(pathname: string): string | null {
