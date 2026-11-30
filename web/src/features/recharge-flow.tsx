@@ -42,9 +42,18 @@ import {
   adaptRechargeOrder,
 } from "../lib/api/billing";
 import type { RechargeOrder } from "../lib/billing";
+import { ApiError } from "../lib/api/http";
 import "../components/recharge-flow.css";
 
 const messages = {
+  loadingOrder: ["正在读取订单…", "Loading order…", "جارٍ تحميل الطلب…"],
+  loadError: ["订单暂时无法读取", "Order unavailable", "تعذر تحميل الطلب"],
+  loadErrorHint: [
+    "请重试读取订单，当前无法确认订单状态。",
+    "Retry to confirm the order status.",
+    "أعد المحاولة للتحقق من حالة الطلب.",
+  ],
+  retry: ["重试", "Retry", "إعادة المحاولة"],
   fundingSource: ["资金来源", "Funding source", "مصدر الأموال"],
   quotaConversion: ["API 配额兑换", "API quota conversion", "تحويل رصيد API"],
   conversionUnavailable: [
@@ -70,7 +79,11 @@ const messages = {
     "Choose a payment result to explore the recharge flow.",
     "اختر نتيجة دفع لتجربة عملية الشحن.",
   ],
-  successTitle: ["模拟充值成功", "Simulated credit added", "تمت إضافة الرصيد المحاكى"],
+  successTitle: [
+    "模拟充值成功",
+    "Simulated credit added",
+    "تمت إضافة الرصيد المحاكى",
+  ],
   successIntro: [
     "模拟金额已加入演示钱包，不会增加真实 API 调用余额。",
     "Simulated credit was added to the demo wallet. Real API funds are unchanged.",
@@ -85,7 +98,11 @@ const messages = {
   amountStep: ["选择金额", "Amount", "المبلغ"],
   paymentStep: ["确认支付", "Payment", "الدفع"],
   creditedStep: ["余额到账", "Credited", "إضافة الرصيد"],
-  currentBalance: ["演示钱包余额", "Demo wallet balance", "رصيد المحفظة التجريبية"],
+  currentBalance: [
+    "演示钱包余额",
+    "Demo wallet balance",
+    "رصيد المحفظة التجريبية",
+  ],
   amountLabel: ["充值金额", "Recharge amount", "مبلغ الشحن"],
   customLabel: [
     "或输入其他金额",
@@ -122,7 +139,11 @@ const messages = {
     "أكمل الدفع في صفحة الدفع التجريبية المحلية.",
   ],
   creditedAmount: ["模拟到账金额", "Simulated credit", "الرصيد المحاكى المضاف"],
-  expectedCredit: ["预计模拟到账", "Expected simulated credit", "الرصيد المحاكى المتوقع"],
+  expectedCredit: [
+    "预计模拟到账",
+    "Expected simulated credit",
+    "الرصيد المحاكى المتوقع",
+  ],
   fee: ["额外手续费", "Additional fees", "رسوم إضافية"],
   noFee: ["无", "None", "لا توجد"],
   payable: ["模拟支付金额", "Simulated payment", "مبلغ الدفع المحاكى"],
@@ -170,7 +191,11 @@ const messages = {
   disputed: ["订单待核实", "Order under review", "الطلب قيد المراجعة"],
   orderNumber: ["充值订单号", "Recharge order", "رقم طلب الشحن"],
   account: ["到账账户", "Credit destination", "الحساب المستفيد"],
-  prepaid: ["演示钱包（不可调用）", "Demo wallet (not API funds)", "محفظة تجريبية لاستخدام غير فعلي"],
+  prepaid: [
+    "演示钱包（不可调用）",
+    "Demo wallet (not API funds)",
+    "محفظة تجريبية لاستخدام غير فعلي",
+  ],
   validUntil: ["有效期至", "Valid until", "صالح حتى"],
   remaining: ["付款剩余时间", "Time left to pay", "الوقت المتبقي للدفع"],
   keepOrder: [
@@ -396,7 +421,23 @@ function RechargeFlowView({
   const previousStage = useRef("");
   const submitted = useRef(false);
   const formId = useId();
-  const order = polledOrder ?? orders.find((item) => item.id === activeId);
+  const order = singleOrderQuery.error
+    ? undefined
+    : (polledOrder ?? orders.find((item) => item.id === activeId));
+  const orderMissing =
+    singleOrderQuery.error instanceof ApiError &&
+    singleOrderQuery.error.status === 404;
+  const orderLoadError = Boolean(
+    activeId && singleOrderQuery.error && !orderMissing,
+  );
+  const isOrderLoading = Boolean(
+    activeId &&
+    !order &&
+    !singleOrderQuery.error &&
+    singleOrderQuery.isPending &&
+    Number.isSafeInteger(activeNumericId) &&
+    activeNumericId! > 0,
+  );
   const validAmount = validateRechargeAmount(amount);
   const isWaiting =
     order?.status === "pending" || order?.status === "processing";
@@ -573,30 +614,38 @@ function RechargeFlowView({
           : "failedReason";
   const title = isSetup
     ? "title"
-    : !order
-      ? "missing"
-      : order.status === "disputed"
-        ? "disputed"
-        : isPaid
-          ? "successTitle"
-          : isWaiting
-            ? cashier
-              ? "cashierTitle"
-              : "orderTitle"
-            : "incompleteTitle";
+    : isOrderLoading
+      ? "loadingOrder"
+      : orderLoadError
+        ? "loadError"
+        : !order
+          ? "missing"
+          : order.status === "disputed"
+            ? "disputed"
+            : isPaid
+              ? "successTitle"
+              : isWaiting
+                ? cashier
+                  ? "cashierTitle"
+                  : "orderTitle"
+                : "incompleteTitle";
   const description = isSetup
     ? "intro"
-    : !order
-      ? "missingHint"
-      : order.status === "disputed"
-        ? "disputedReason"
-        : isPaid
-          ? "successIntro"
-          : isWaiting
-            ? cashier
-              ? "cashierIntro"
-              : "orderIntro"
-            : "incompleteIntro";
+    : isOrderLoading
+      ? "loadingOrder"
+      : orderLoadError
+        ? "loadErrorHint"
+        : !order
+          ? "missingHint"
+          : order.status === "disputed"
+            ? "disputedReason"
+            : isPaid
+              ? "successIntro"
+              : isWaiting
+                ? cashier
+                  ? "cashierIntro"
+                  : "orderIntro"
+                : "incompleteIntro";
 
   return (
     <RechargePageLayout
@@ -621,6 +670,13 @@ function RechargeFlowView({
                 <ArrowRight className="directional" size={15} />
               </Button>
             </>
+          ) : isOrderLoading || orderLoadError ? (
+            <Button
+              disabled={isOrderLoading || singleOrderQuery.isFetching}
+              onClick={() => void singleOrderQuery.refetch()}
+            >
+              {t("retry")}
+            </Button>
           ) : isWaiting ? (
             <>
               <Button onClick={onExit}>
@@ -665,7 +721,15 @@ function RechargeFlowView({
         aria-label={t(title)}
         className="rf-flow"
         data-testid="recharge-flow"
-        data-stage={isSetup ? "amount" : (order?.status ?? "missing")}
+        data-stage={
+          isSetup
+            ? "amount"
+            : isOrderLoading
+              ? "loading"
+              : orderLoadError
+                ? "error"
+                : (order?.status ?? "missing")
+        }
       >
         <ol className="rf-steps" aria-label={t("title")}>
           {(["amountStep", "paymentStep", "creditedStep"] as const).map(
@@ -827,6 +891,11 @@ function RechargeFlowView({
               <p className="rf-hint rf-center">{t("createHint")}</p>
             </aside>
           </form>
+        ) : isOrderLoading || orderLoadError ? (
+          <div className="rf-result" role={orderLoadError ? "alert" : "status"}>
+            <h3>{t(isOrderLoading ? "loadingOrder" : "loadError")}</h3>
+            {orderLoadError && <p>{t("loadErrorHint")}</p>}
+          </div>
         ) : !order ? (
           <div className="rf-result">
             <span className="rf-result-symbol is-failed">

@@ -205,6 +205,13 @@ export function useCreateRechargeOrder() {
       billingRequest(scope, () =>
         apiPost<RechargeOrder>("/api/recharge", input),
       ),
+    onSuccess: (order) => {
+      if (!currentBillingScope(scope)) return;
+      queryClient.setQueryData(
+        [...RECHARGE_KEY, scope, "single", order.id],
+        order,
+      );
+    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: RECHARGE_KEY });
     },
