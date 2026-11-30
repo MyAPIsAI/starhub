@@ -296,6 +296,51 @@ try {
     await page.getByRole("link", { name: "进入控制台", exact: true }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/vendor-logos.png", fullPage: true });
   }
+  if (phase === "model-identifier") {
+    const oldModel=`repair-typo-${Date.now()}`,newModel=oldModel.replace("typo","corrected");
+    const channel=await api("POST","/api/channel",{name:"Identifier fixture",type:1,key:"fixture-only",models:oldModel,group:"default",status:1});
+    const key=await api("POST","/api/token",{name:"Identifier fixture",group:"default",model_limits:oldModel,unlimited_quota:true});
+    const prices=await api("GET","/api/option/pricing");
+    await api("PUT","/api/option/pricing",{expected_version:prices.version,options:prices.options.map(item=>item.key==="model_ratio"||item.key==="completion_ratio"?{...item,value:JSON.stringify({...JSON.parse(item.value),[oldModel]:item.key==="model_ratio"?2:4})}:item)});
+    await page.goto(base+`/console/model-pricing?model=${oldModel}`);
+    await page.getByRole("button",{name:"编辑元数据",exact:true}).click();
+    const edit=page.getByRole("dialog");
+    await edit.getByLabel("模型显示名称（不改变API标识）",{exact:true}).fill("Visible fixture model");
+    await edit.getByRole("button",{name:"预览元数据变更",exact:true}).click();
+    await edit.getByRole("button",{name:"确认服务器元数据",exact:true}).click();
+    await edit.waitFor({state:"hidden"});
+    await page.getByRole("button",{name:"纠正模型标识",exact:true}).click();
+    const dialog=page.getByRole("dialog");
+    await dialog.getByLabel("新的模型标识",{exact:true}).fill("repair-a");
+    await dialog.getByRole("button",{name:"检查关联范围",exact:true}).click();
+    await dialog.getByRole("alert").filter({hasText:"target model already exists"}).waitFor();
+    await dialog.getByLabel("新的模型标识",{exact:true}).fill(newModel);
+    await dialog.getByRole("button",{name:"检查关联范围",exact:true}).click();
+    await dialog.getByRole("button",{name:"确认迁移模型标识",exact:true}).waitFor();
+    assert.equal(await dialog.getByRole("button",{name:"确认迁移模型标识",exact:true}).isDisabled(),true);
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.screenshot({path:"test-results/platform-repairs/model-identifier-mobile.png"});
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button",{name:"确认迁移模型标识",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+    await page.waitForURL(`**/console/model-pricing?model=${newModel}`);
+    const updated=await api("GET","/api/option/pricing");
+    assert.equal(JSON.parse(updated.options.find(item=>item.key==="model_ratio").value)[newModel],2);
+    assert.equal(JSON.parse(updated.options.find(item=>item.key==="completion_ratio").value)[newModel],4);
+    assert.equal(JSON.parse(updated.options.find(item=>item.key==="model_ratio").value)[oldModel],undefined);
+    const catalog=await api("GET","/api/plaza/meta/configuration");
+    assert.ok(catalog.models.some(item=>item.model===newModel));
+    assert.ok(!catalog.models.some(item=>item.model===oldModel));
+    assert.equal(catalog.models.find(item=>item.model===newModel).display_name,"Visible fixture model");
+    const publicModels=await api("GET","/api/plaza/models?group=default");
+    assert.equal(publicModels.items.find(item=>item.id===newModel).name,"Visible fixture model");
+    const tokens=await api("GET","/api/token");
+    const updatedKey=tokens.find(item=>item.id===key.id);
+    assert.equal(updatedKey.model_limits,oldModel+","+newModel);
+    const choices=await api("GET","/api/token/owned-choices?expected_user_id=1");
+    assert.ok(choices.choices.some(item=>item.model===newModel));
+  }
   if (phase === "official-import") {
     const billingBefore = await api("GET", "/api/option/pricing");
     await page.goto(base + "/console/model-pricing");

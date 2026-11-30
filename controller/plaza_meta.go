@@ -132,6 +132,9 @@ func modelMetadataError(w http.ResponseWriter, err error) {
 // the plaza never has to defend against negative prices or a discount that
 // would render as a negative savings figure.
 func validateModelMeta(m *model.ModelMeta) error {
+	if len(m.DisplayName) > 256 {
+		return errPlaza("display_name must not exceed 256 bytes")
+	}
 	if m.ContextLength < 0 || m.MaxOutput < 0 || m.MaxInput < 0 {
 		return errPlaza("context_length, max_input and max_output must not be negative")
 	}

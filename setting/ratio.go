@@ -161,6 +161,20 @@ func mergeRatioDefaults(defaults, overrides map[string]float64) map[string]float
 	return defaults
 }
 
+// BuiltinModelRatios lets identifier migrations preserve implicit prices when
+// the old name has no explicit database override.
+func BuiltinModelRatios(model string) (float64, float64) {
+	input, ok := defaultModelRatio()[model]
+	if !ok {
+		input = FallbackModelRatio
+	}
+	output, ok := defaultCompletionRatio()[model]
+	if !ok {
+		output = FallbackCompletionRatio
+	}
+	return input, output
+}
+
 func SnapshotRatio(key string) (string, error) {
 	mu.RLock()
 	defer mu.RUnlock()

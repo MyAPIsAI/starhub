@@ -17,6 +17,7 @@ import "./standard-models.css";
 import { formatTokenCount } from "../lib/token-count";
 import { TokenCountInput } from "../components/token-count-input";
 import { ModelPriceSummary } from "./model-price-summary";
+import { ModelIdentifierCorrection } from "./model-identifier-correction";
 import {
   OfficialReferenceImport,
   OfficialReferenceSource,
@@ -99,7 +100,7 @@ export function StandardModels({ role: _role }: { role: number }) {
   const rows = data?.models ?? [],
     current = rows.find((row) => row.model === selected),
     filtered = rows.filter((row) =>
-      `${row.model} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
+      `${row.model} ${row.display_name ?? ""} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     );
@@ -203,10 +204,22 @@ export function StandardModels({ role: _role }: { role: number }) {
   const fields: [
     keyof Pick<
       ModelMeta,
-      "vendor" | "vendor_display" | "tags" | "compatible_groups"
+      | "display_name"
+      | "vendor"
+      | "vendor_display"
+      | "tags"
+      | "compatible_groups"
     >,
     string,
   ][] = [
+    [
+      "display_name",
+      text(
+        "模型显示名称（不改变API标识）",
+        "Display name (keeps API ID)",
+        "اسم العرض (لا يغير معرف API)",
+      ),
+    ],
     ["vendor", text("厂商标识", "Vendor ID", "معرّف المورّد")],
     [
       "vendor_display",
@@ -417,6 +430,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                 <h2>
                   <bdi>{current.model}</bdi>
                 </h2>
+                {current.display_name && <p>{current.display_name}</p>}
                 <p>{current.vendor_display || current.vendor || "—"}</p>
                 <p>{current.description || "—"}</p>
                 <p>
@@ -460,6 +474,10 @@ export function StandardModels({ role: _role }: { role: number }) {
                     </h3>
                     {reference(current)}
                     <OfficialReferenceSource meta={current} />
+                    <ModelIdentifierCorrection
+                      model={current.model}
+                      onCorrected={selectModel}
+                    />
                   </section>
                 </div>
               </>
@@ -538,6 +556,11 @@ export function StandardModels({ role: _role }: { role: number }) {
                             onClick={() => selectModel(row.model)}
                           >
                             <bdi>{row.model}</bdi>
+                            {row.display_name && (
+                              <small style={{ display: "block" }}>
+                                {row.display_name}
+                              </small>
+                            )}
                           </button>
                         </td>
                         <td>{row.vendor_display || row.vendor || "—"}</td>
@@ -762,7 +785,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                 <label key={key}>
                   {label}
                   <input
-                    value={draft.row[key]}
+                    value={draft.row[key] ?? ""}
                     maxLength={
                       key === "vendor"
                         ? 64

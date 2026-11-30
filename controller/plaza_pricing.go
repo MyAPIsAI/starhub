@@ -282,6 +282,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		if m != nil {
+			row.Name = firstNonEmpty(m.DisplayName, name)
 			row.Vendor = firstNonEmpty(m.Vendor, inferVendorSlug(name))
 			row.VendorDisplay = firstNonEmpty(m.VendorDisplay, inferVendorDisplay(name))
 			row.Description = m.Description

@@ -27,7 +27,8 @@ import (
 // length). The plaza is a projection over the channel graph, so a missing
 // metadata row must never hide a model that can actually be served.
 type ModelMeta struct {
-	Model string `gorm:"primaryKey;size:128" json:"model"`
+	Model       string `gorm:"primaryKey;size:128" json:"model"`
+	DisplayName string `gorm:"size:256;not null;default:''" json:"display_name"`
 	// Automatic placeholders do not independently publish unavailable models to the plaza.
 	AutoRegistered bool `gorm:"not null;default:false" json:"-"`
 

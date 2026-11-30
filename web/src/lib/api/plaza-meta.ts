@@ -15,6 +15,7 @@ import {
 // --- Backend response type (mirrors model/modelmeta.go:27-73) ---
 
 export interface ModelMeta {
+  display_name?: string;
   official_reference?: string;
   official_cache_write_5m_per_m?: number | null;
   official_cache_write_1h_per_m?: number | null;

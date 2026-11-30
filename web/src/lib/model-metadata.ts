@@ -1,6 +1,7 @@
 import type { ModelMeta } from "./api/plaza-meta";
 
 const stringFields = [
+  "display_name",
   "model",
   "vendor",
   "vendor_display",
@@ -23,6 +24,7 @@ export function readModelMetadata(value: unknown): ModelMeta {
     throw Error("Invalid model metadata");
   const row: Record<string, unknown> = {
     max_input: 0,
+    display_name: "",
     official_cache_write_5m_per_m: null,
     official_cache_write_1h_per_m: null,
     official_reference: "",
