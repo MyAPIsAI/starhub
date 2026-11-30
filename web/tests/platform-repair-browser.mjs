@@ -22,6 +22,7 @@ try {
     await api("PUT", "/api/option", { key: "ip_rate_limit", value: "10000" });
     await api("POST", "/api/channel", { name: "Repair fixture", type: 1, key: "fixture-only", models: "repair-a,repair-b", group: "default", status: 1 });
   });
+  await api("POST", "/api/user/2fa/skip");
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -38,8 +39,18 @@ try {
     await dialog.getByText("已选 2 个。", { exact: false }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/key-models-desktop.png" });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
     await page.screenshot({ path: "test-results/platform-repairs/key-models-mobile.png" });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
+  if (phase === "key-status") {
+    const key = await api("POST", "/api/token", { name: "Disabled fixture", group: "default", model_limits: "repair-a", unlimited_quota: true });
+    await api("PUT", `/api/token/${key.id}`, { id: key.id, status: 2 });
+    await page.goto(base + "/console/keys");
+    const status = page.locator(".key-status-pill.is-disabled").first();
+    await status.waitFor();
+    assert.equal(await status.evaluate((node) => getComputedStyle(node).color), "rgb(180, 35, 24)");
+    await page.screenshot({ path: "test-results/platform-repairs/disabled-key.png" });
   }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);

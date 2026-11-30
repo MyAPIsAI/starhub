@@ -153,8 +153,11 @@
   background: var(--success-soft);
 }
 .key-status-pill.is-disabled {
-  color: var(--secondary);
-  background: var(--subtle);
+  color: #b42318;
+  background: var(--danger-soft);
+}
+[data-theme="dark"] .key-status-pill.is-disabled {
+  color: #fda29b;
 }
 .key-quota-exhausted {
   color: var(--danger);
