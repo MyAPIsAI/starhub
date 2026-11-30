@@ -222,6 +222,18 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: "test-results/platform-repairs/inventory-mobile.png" });
   }
+  if (phase === "model-prices") {
+    await api("PUT", "/api/option", { key: "model_ratio", value: '{"repair-a":2}' });
+    await api("PUT", "/api/option", { key: "completion_ratio", value: '{"repair-a":4}' });
+    await api("PUT", "/api/plaza/meta", { model: "repair-a", vendor: "fixture", vendor_display: "Fixture", context_length: 1048576, max_output: 131072, official_input_per_m: 3, official_output_per_m: 12 });
+    await page.goto(base + "/console/model-pricing?model=repair-a");
+    await page.getByRole("heading", { name: "平台计费基准价", exact: true }).waitFor();
+    await page.getByText("$2", { exact: true }).waitFor();
+    await page.getByText("$8", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "官方参考价", exact: true }).waitFor();
+    await page.getByText("最大输入", { exact: true }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/model-price-comparison.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

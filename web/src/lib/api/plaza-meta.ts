@@ -22,6 +22,7 @@ export interface ModelMeta {
   tags: string;
   context_length: number;
   max_output: number;
+  max_input?: number;
   official_input_per_m: number | null;
   official_output_per_m: number | null;
   official_cache_read_per_m: number | null;

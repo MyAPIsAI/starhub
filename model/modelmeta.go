@@ -42,6 +42,7 @@ type ModelMeta struct {
 	// ContextLength / MaxOutput are in tokens. Zero means "unknown" and the
 	// plaza omits the field rather than printing a misleading 0.
 	ContextLength int64 `gorm:"not null;default:0" json:"context_length"`
+	MaxInput      int64 `gorm:"not null;default:0" json:"max_input"`
 	MaxOutput     int64 `gorm:"not null;default:0" json:"max_output"`
 
 	// Official* are the upstream list prices in USD per 1M tokens. They are

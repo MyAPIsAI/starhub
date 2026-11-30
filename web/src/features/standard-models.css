@@ -32,6 +32,20 @@
   gap: 10px;
   margin: 12px 0;
 }
+.sm-limits,
+.sm-price-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 12px 0;
+}
+.sm-limits dd { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
+.sm-price-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sm-price-comparison section { min-width: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.sm-price-comparison h3 { font-size: 16px; }
+@media (max-width: 640px) {
+  .sm-limits, .sm-price-comparison { grid-template-columns: 1fr; }
+}
 .sm-references > div {
   display: flex;
   gap: 12px;

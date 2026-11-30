@@ -19,11 +19,11 @@ const nullablePrices = [
 export function readModelMetadata(value: unknown): ModelMeta {
   if (!value || typeof value !== "object")
     throw Error("Invalid model metadata");
-  const row = value as Record<string, unknown>;
+  const row: Record<string, unknown> = { max_input: 0, ...(value as Record<string, unknown>) };
   if (
     stringFields.some((key) => typeof row[key] !== "string") ||
     !(row.model as string).trim() ||
-    ["context_length", "max_output"].some(
+    ["context_length", "max_input", "max_output"].some(
       (key) =>
         typeof row[key] !== "number" ||
         !Number.isSafeInteger(row[key]) ||
@@ -108,6 +108,7 @@ export function emptyModelMetadata(): ModelMeta {
     description: "",
     tags: "",
     context_length: 0,
+    max_input: 0,
     max_output: 0,
     official_input_per_m: null,
     official_output_per_m: null,

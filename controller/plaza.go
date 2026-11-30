@@ -181,6 +181,7 @@ func PlazaGetModel(w http.ResponseWriter, r *http.Request) {
 	// rather than fabricated when no operator has published them.
 	if meta != nil {
 		detail["max_output"] = meta.MaxOutput
+		detail["max_input"] = meta.MaxInput
 		detail["meta"] = map[string]any{
 			"score":       meta.Score,
 			"sort_weight": meta.SortWeight,

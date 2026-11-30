@@ -16,6 +16,7 @@ import "../components/catalog-management.css";
 import "./standard-models.css";
 import { formatTokenCount } from "../lib/token-count";
 import { TokenCountInput } from "../components/token-count-input";
+import { ModelPriceSummary } from "./model-price-summary";
 
 const DemoModelPricing = lazy(() =>
   import("./model-pricing-admin").then((module) => ({
@@ -112,9 +113,11 @@ export function StandardModels({ role: _role }: { role: number }) {
         draft.row.model.length > 0 &&
         draft.row.model.length <= 128 &&
         !/[\u0000-\u001f\u007f]/.test(draft.row.model) &&
-        [draft.row.context_length, draft.row.max_output].every(
-          (v) => Number.isSafeInteger(v) && v >= 0,
-        ) &&
+        [
+          draft.row.context_length,
+          draft.row.max_output,
+          draft.row.max_input ?? 0,
+        ].every((v) => Number.isSafeInteger(v) && v >= 0) &&
         Number.isSafeInteger(draft.row.sort_weight) &&
         (!!draft.original ||
           !rows.some((row) => row.model === draft.row.model))));
@@ -321,11 +324,7 @@ export function StandardModels({ role: _role }: { role: number }) {
       </header>
       <div className="cm-actions">
         <Link to="/admin?tab=pricing">
-          {text(
-            "模型计费定价",
-            "Model billing prices",
-            "أسعار فوترة النماذج",
-          )}
+          {text("模型计费定价", "Model billing prices", "أسعار فوترة النماذج")}
         </Link>
         <Link to="/console/channels">
           {text(
@@ -403,24 +402,44 @@ export function StandardModels({ role: _role }: { role: number }) {
                   {text("能力标签", "Capability tags", "وسوم القدرات")}:{" "}
                   <bdi>{current.tags || "—"}</bdi>
                 </p>
-                <p>
-                  {text(
-                    "上下文 / 最大输出（0 表示未知）",
-                    "Context / max output (0 means unknown)",
-                    "السياق / أقصى إخراج (الصفر يعني غير معروف)",
-                  )}
-                  :{" "}
-                  <bdi>
-                    <span title={`${current.context_length} tokens`}>
-                      {formatTokenCount(current.context_length)}
-                    </span>{" "}
-                    /{" "}
-                    <span title={`${current.max_output} tokens`}>
-                      {formatTokenCount(current.max_output)}
-                    </span>
-                  </bdi>
-                </p>
-                {reference(current)}
+                <dl className="sm-limits">
+                  {[
+                    [
+                      text("上下文上限", "Context limit", "حد السياق"),
+                      current.context_length,
+                    ],
+                    [
+                      text("最大输入", "Max input", "أقصى إدخال"),
+                      current.max_input ?? 0,
+                    ],
+                    [
+                      text("最大输出", "Max output", "أقصى إخراج"),
+                      current.max_output,
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd title={`${value} tokens`}>
+                        {value
+                          ? formatTokenCount(Number(value))
+                          : text("未知", "Unknown", "غير معروف")}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="sm-price-comparison">
+                  <ModelPriceSummary model={current.model} />
+                  <section>
+                    <h3>
+                      {text(
+                        "官方参考价",
+                        "Official reference prices",
+                        "الأسعار الرسمية المرجعية",
+                      )}
+                    </h3>
+                    {reference(current)}
+                  </section>
+                </div>
               </>
             ) : (
               <p>
@@ -753,6 +772,14 @@ export function StandardModels({ role: _role }: { role: number }) {
                     ),
                   ],
                   [
+                    "max_input",
+                    text(
+                      "最大输入（0 表示未知）",
+                      "Max input (0 means unknown)",
+                      "أقصى إدخال (الصفر يعني غير معروف)",
+                    ),
+                  ],
+                  [
                     "max_output",
                     text(
                       "最大输出（0 表示未知）",
@@ -772,12 +799,12 @@ export function StandardModels({ role: _role }: { role: number }) {
                     <input
                       type="number"
                       step="1"
-                      value={draft.row[key]}
+                      value={draft.row[key] ?? 0}
                       onChange={(e) => patch({ [key]: Number(e.target.value) })}
                     />
                   ) : (
                     <TokenCountInput
-                      value={draft.row[key]}
+                      value={draft.row[key] ?? 0}
                       onChange={(value) => patch({ [key]: value })}
                     />
                   )}
