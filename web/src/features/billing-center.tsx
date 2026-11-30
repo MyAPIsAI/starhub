@@ -408,16 +408,7 @@ function BillingCenterView({
         </section>
 
         {/* Redemption code input */}
-        <section
-          className="bc-redeem-card"
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-lg)",
-            padding: "var(--space-4)",
-            marginBottom: "var(--space-4)",
-          }}
-        >
+        <section className="bc-redeem-card">
           <div
             style={{
               display: "flex",
@@ -510,9 +501,16 @@ function BillingCenterView({
               <span>
                 {c("累计结算消费", "Lifetime spending", "الإنفاق التراكمي")}
               </span>
-              <strong dir="ltr">
+              <strong
+                dir="ltr"
+                title={
+                  balanceKnown
+                    ? formatMoney(walletQuery.data!.spent_nano, "detail")
+                    : ""
+                }
+              >
                 {balanceKnown
-                  ? formatMoney(walletQuery.data!.spent_nano, "detail")
+                  ? formatMoney(walletQuery.data!.spent_nano, "total")
                   : "—"}
               </strong>
             </div>
@@ -525,9 +523,16 @@ function BillingCenterView({
               <span>
                 {c("在途预扣", "Pending reservations", "الحجوزات المعلقة")}
               </span>
-              <strong dir="ltr">
+              <strong
+                dir="ltr"
+                title={
+                  balanceKnown
+                    ? formatMoney(walletQuery.data!.reserved_nano, "detail")
+                    : ""
+                }
+              >
                 {balanceKnown
-                  ? formatMoney(walletQuery.data!.reserved_nano, "detail")
+                  ? formatMoney(walletQuery.data!.reserved_nano, "total")
                   : "—"}
               </strong>
             </div>
@@ -540,30 +545,16 @@ function BillingCenterView({
             )}
           </p>
         </section>
-        <section className="bc-protection-card">
-          <span className="bc-protection-icon">
-            <BellRing size={20} />
+        <div className="bc-balance-alert">
+          <BellRing size={16} />
+          <span>
+            {c(
+              "低余额提醒：余额低于 $5 时显示充值提醒。",
+              "Low-balance alert: a reminder appears below $5.",
+              "تنبيه الرصيد: يظهر تذكير عندما يقل الرصيد عن 5 دولارات.",
+            )}
           </span>
-          <h2>{c("低余额提醒", "Balance protection", "تنبيه الرصيد")}</h2>
-          <p>
-            {c(
-              "余额低于 $5 时，控制台会提醒你及时充值。",
-              "The console alerts you when your balance drops below $5.",
-              "تنبهك اللوحة عندما يقل الرصيد عن 5 دولارات.",
-            )}
-          </p>
-          <div>
-            <span>{c("提醒阈值", "Alert threshold", "حد التنبيه")}</span>
-            <strong dir="ltr">$5.00</strong>
-          </div>
-          <small>
-            {c(
-              "调用需要足够的 API 余额及有效密钥授权。",
-              "Calls require sufficient API funds and valid key authorization.",
-              "تتطلب الطلبات رصيد واجهة كافيًا وتفويض مفتاح صالحًا.",
-            )}
-          </small>
-        </section>
+        </div>
       </div>
       <div className="bc-demo-note">
         <Info size={14} />

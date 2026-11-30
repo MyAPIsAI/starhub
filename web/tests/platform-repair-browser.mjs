@@ -272,6 +272,17 @@ try {
     await dialog.locator('.channel-probe-result[data-ok="true"]').waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/channel-probe-protocol.png" });
   }
+  if (phase === "billing-layout") {
+    await page.goto(base + "/console/billing");
+    await page.getByLabel("兑换码", { exact: true }).waitFor();
+    assert.equal(await page.locator(".bc-protection-card").count(), 0);
+    assert.equal(await page.locator(".bc-wallet-card").evaluate(node => getComputedStyle(node).borderTopWidth), "0px");
+    await page.screenshot({ path: "test-results/platform-repairs/billing-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: "test-results/platform-repairs/billing-mobile.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }
