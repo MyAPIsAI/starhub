@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +34,7 @@ func ReceiveRoutingSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	common.WriteJSON(w, http.StatusOK, map[string]any{"success": true, "protection_receipt": map[string]any{
 		"snapshot_version": body.Snapshot.SnapshotVersion, "checksum": body.Snapshot.Checksum, "applied": true, "shared": true,
+		"scope": "database_and_serving_process", "instance_id": model.RoutingNodeID(), "fleet_loaded": false,
 	}})
 }
 
@@ -60,8 +60,13 @@ func ResourceRoutingPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func ResourceRoutingStatus(w http.ResponseWriter, r *http.Request) {
+	syncStatus, err := model.RoutingSynchronizationStatus(r.Context(), time.Now())
+	if err != nil {
+		common.ApiError(w, 500, "routing synchronization status unavailable")
+		return
+	}
 	if r.URL.Path == "/api/metric/routing/policy-status" {
-		common.ApiSuccess(w, map[string]any{"instances": []any{model.RoutingPolicyInstanceStatus(time.Now())}, "error": ""})
+		common.ApiSuccess(w, map[string]any{"instances": []any{model.RoutingPolicyInstanceStatus(time.Now())}, "synchronization": syncStatus, "error": ""})
 		return
 	}
 	version, age, ready := model.RoutingSnapshotStatus()
@@ -85,7 +90,7 @@ func ResourceRoutingStatus(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "event count unavailable")
 		return
 	}
-	common.ApiSuccess(w, map[string]any{"instance_id": os.Getenv("NODE_NAME"), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance"})
+	common.ApiSuccess(w, map[string]any{"instance_id": model.RoutingNodeID(), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance", "synchronization": syncStatus})
 }
 
 func ResourcePlatformMetrics(w http.ResponseWriter, r *http.Request) {

@@ -126,6 +126,7 @@ func main() {
 	run(service.RunProductionTelemetry)
 	run(service.RunProductionAttemptDelivery)
 	run(service.RunResourcePlatform)
+	run(service.RunRoutingSnapshotSync)
 	run(service.RunResourceObservations)
 	run(service.RunResourceEventDelivery)
 	run(service.RunLocalRoutingProbes)

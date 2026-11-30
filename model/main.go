@@ -178,7 +178,7 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := db.Model(&RoutingChain{}).Where("expires_at = 0").UpdateColumn("expires_at", time.Now().Add(RoutingChainTTL).Unix()).Error; err != nil {
 		return fmt.Errorf("initialize routing chain expiry: %w", err)
 	}
-	if err := migrate(&RoutingSnapshotRecord{}, &ResourceCredential{}, &PlatformCatalogRecord{}, &RoutingGroupPolicy{}, &LocalRoutingState{}, &ResourceEventOutbox{}, &ResourceObservationWork{}); err != nil {
+	if err := migrate(&RoutingSnapshotRecord{}, &RoutingInstanceHeartbeat{}, &ResourceCredential{}, &PlatformCatalogRecord{}, &RoutingGroupPolicy{}, &LocalRoutingState{}, &ResourceEventOutbox{}, &ResourceObservationWork{}); err != nil {
 		return fmt.Errorf("migrate resource platform state: %w", err)
 	}
 	if err := migrate(&ResourceFailureStream{}); err != nil {

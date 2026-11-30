@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"os"
 	"sort"
 	"strconv"
 	"sync"
@@ -92,6 +91,7 @@ var routingSnapshotState struct {
 	rejectedError   string
 	rejectedVersion string
 	rejectedAt      time.Time
+	reloadError     string
 }
 
 func ResetRoutingSnapshot() {
@@ -103,6 +103,7 @@ func ResetRoutingSnapshot() {
 	routingSnapshotState.rejectedError = ""
 	routingSnapshotState.rejectedVersion = ""
 	routingSnapshotState.rejectedAt = time.Time{}
+	routingSnapshotState.reloadError = ""
 }
 
 func (s RouteSnapshot) PolicyChecksum() string {
@@ -272,17 +273,18 @@ func ApplyRoutingSnapshot(s RouteSnapshot, now time.Time) (applyErr error) {
 func RoutingPolicyInstanceStatus(now time.Time) map[string]any {
 	routingSnapshotState.RLock()
 	defer routingSnapshotState.RUnlock()
-	version, fingerprint := "", ""
+	version, fingerprint, checksum := "", "", ""
 	stale := true
 	if s := routingSnapshotState.snapshot; s != nil {
 		version, fingerprint = s.SnapshotVersion, s.PolicyFingerprint
+		checksum = s.Checksum
 		stale = now.Sub(s.PublishedAt) > 3*time.Minute
 	}
-	return map[string]any{"instance_id": os.Getenv("NODE_NAME"), "policy_fingerprint": fingerprint,
+	return map[string]any{"instance_id": RoutingNodeID(), "policy_fingerprint": fingerprint, "checksum": checksum,
 		"snapshot_version": version, "loaded_at": routingSnapshotState.loadedAt, "observed_at": now,
-		"stale": stale, "last_error": "", "last_rejected_error": routingSnapshotState.rejectedError,
+		"stale": stale, "last_error": routingSnapshotState.reloadError, "last_rejected_error": routingSnapshotState.rejectedError,
 		"last_rejected_version": routingSnapshotState.rejectedVersion, "last_rejected_at": routingSnapshotState.rejectedAt,
-		"shared": true, "snapshot_ttl_seconds": 180, "reload_interval_seconds": 0}
+		"shared": false, "scope": "serving_process", "snapshot_ttl_seconds": 180, "reload_interval_seconds": 5}
 }
 
 func RoutingSnapshotStatus() (version string, age time.Duration, ready bool) {
