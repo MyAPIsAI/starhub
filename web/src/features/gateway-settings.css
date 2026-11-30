@@ -219,3 +219,8 @@
     flex-basis: 100%;
   }
 }
+
+.gateway-tabs { display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid var(--border); padding-block-end:12px; }
+.gateway-tabs a { padding:10px 14px; border-radius:var(--radius-md); color:var(--muted); font-size:13px; }
+.gateway-tabs a[aria-current="page"] { color:var(--brand); background:var(--brand-soft); font-weight:600; }
+.gateway-tabs a:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }

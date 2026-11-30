@@ -96,6 +96,10 @@ try {
     await page.goto(
       `http://127.0.0.1:${vite.httpServer.address().port}/console/gateway-settings`,
     );
+    await page.locator('#gateway-ip_rate_limit').waitFor();
+    await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
+    await page.locator("#gateway-ip_rate_limit").waitFor({state:"hidden"});
+    await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
     const panel = page.locator(".upstream-panel");
     const toggle = panel.locator('input[type="checkbox"]').first();
     await toggle.waitFor({ timeout: 10000 }).catch(async (error) => {
