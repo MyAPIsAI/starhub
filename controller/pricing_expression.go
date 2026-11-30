@@ -47,7 +47,11 @@ func PreviewPricingExpression(w http.ResponseWriter, r *http.Request) {
 		variables[key] = value
 	}
 	variables["total_tokens"] = variables["prompt_tokens"] + variables["completion_tokens"]
-	if err := billingexpr.Validate(input.Expression); err != nil {
+	names := make([]string, 0, len(allowed))
+	for name := range allowed {
+		names = append(names, name)
+	}
+	if err := billingexpr.ValidateVariables(input.Expression, names...); err != nil {
 		common.ApiError(w, 400, err.Error())
 		return
 	}

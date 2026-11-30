@@ -319,7 +319,7 @@ func parseModelPriceExpr(value string) (map[string]string, error) {
 		if k == "" {
 			return nil, fmt.Errorf("empty expression key")
 		}
-		if err := billingexpr.Validate(expr); err != nil {
+		if err := billingexpr.ValidateVariables(expr, billingexpr.PricingVariables()...); err != nil {
 			return nil, fmt.Errorf("invalid expression for %q: %w", k, err)
 		}
 	}

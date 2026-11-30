@@ -92,6 +92,8 @@ func TestModelPriceExprValidation(t *testing.T) {
 		`{"m":"1 +"}`,     // syntax error
 		`{"m":"hack(1)"}`, // non-whitelisted function
 		`{"m":"min()"}`,   // arity error
+		`{"m":"prompt_tokens <= 1000 ? 0.01 : typo_tokens * 0.000002"}`,
+		`{"m":"false ? unknown_variable : 0.01"}`,
 	}
 	for _, value := range bad {
 		if err := UpdatePricing(OptionKeyModelPriceExpr, value); err == nil {

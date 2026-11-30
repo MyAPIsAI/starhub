@@ -12,6 +12,9 @@ func TestPricingExpressionPreviewExplainsInvalidSyntaxAndVariables(t *testing.T)
 		`{"expression":"1 / 0","mode":"text","variables":{}}`,
 		`{"expression":"-1","mode":"text","variables":{}}`,
 		`{"expression":"prompt_tokens","mode":"text","variables":{"p":1}}`,
+		`{"expression":"prompt_tokens <= 1000 ? 0.01 : typo_tokens * 0.000002","mode":"text","variables":{"prompt_tokens":1000}}`,
+		`{"expression":"true ? 0.01 : seconds","mode":"text","variables":{}}`,
+		`{"expression":"true ? 0.01 : count","mode":"video","variables":{}}`,
 	} {
 		result := call(PreviewPricingExpression, testRequest{method: "POST", target: "/preview", body: body})
 		if result.Code != 400 {

@@ -33,6 +33,40 @@ func Validate(expr string) error {
 	return walkCalls(root)
 }
 
+// ValidateVariables checks every branch against a caller's complete variable contract.
+func ValidateVariables(expr string, variables ...string) error {
+	root, err := parse(expr)
+	if err != nil {
+		return err
+	}
+	if err := walkCalls(root); err != nil {
+		return err
+	}
+	allowed := make(map[string]bool, len(variables))
+	for _, variable := range variables {
+		allowed[variable] = true
+	}
+	return walkVariables(root, allowed)
+}
+
+func walkVariables(n *node, allowed map[string]bool) error {
+	if n.kind == ndVar && n.ident != "true" && n.ident != "false" && !allowed[n.ident] {
+		return fmt.Errorf("unknown variable %q", n.ident)
+	}
+	for _, child := range n.args {
+		if err := walkVariables(child, allowed); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// PricingVariables is the union accepted by stored model pricing rules.
+// Each runtime path must additionally validate its own available subset.
+func PricingVariables() []string {
+	return []string{"prompt_tokens", "completion_tokens", "total_tokens", "count", "size", "quality", "seconds", "n", "task_status"}
+}
+
 func walkCalls(n *node) error {
 	if n == nil {
 		return nil
@@ -64,6 +98,16 @@ func walkCalls(n *node) error {
 func Eval(expr string, vars map[string]float64) (float64, error) {
 	root, err := parse(expr)
 	if err != nil {
+		return 0, err
+	}
+	if err := walkCalls(root); err != nil {
+		return 0, err
+	}
+	allowed := make(map[string]bool, len(vars))
+	for variable := range vars {
+		allowed[variable] = true
+	}
+	if err := walkVariables(root, allowed); err != nil {
 		return 0, err
 	}
 	ev := &evaluator{vars: vars}

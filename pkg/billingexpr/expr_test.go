@@ -150,6 +150,23 @@ func TestValidateMatchesEval(t *testing.T) {
 	}
 }
 
+func TestVariableContractsInspectUnexecutedBranches(t *testing.T) {
+	for _, expr := range []string{"true ? 0.01 : typo_tokens", "false ? typo_tokens : 0.01", "true ? 0.01 : hack(1)", "false ? floor(1, 2) : 0.01"} {
+		if err := ValidateVariables(expr, "prompt_tokens"); err == nil {
+			t.Fatalf("hidden invalid branch accepted by validation: %s", expr)
+		}
+		if _, err := Eval(expr, map[string]float64{"prompt_tokens": 1000}); err == nil {
+			t.Fatalf("hidden invalid branch accepted at runtime: %s", expr)
+		}
+	}
+	if err := ValidateVariables("true ? count : prompt_tokens", "count", "prompt_tokens"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateVariables("true ? count : prompt_tokens", "prompt_tokens"); err == nil {
+		t.Fatal("image variable accepted on a text-only path")
+	}
+}
+
 func TestMaxLengthLimit(t *testing.T) {
 	long := strings.Repeat("1+", 300) + "1" // 601 chars, valid otherwise
 	if len(long) <= MaxExprLength {
