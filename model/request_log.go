@@ -130,6 +130,7 @@ func mergeRequestObservation(bill, observation *Log) {
 	bill.AdmissionRejected = observation.AdmissionRejected
 	bill.UpstreamAttempts, bill.HTTPStatus = observation.UpstreamAttempts, observation.HTTPStatus
 	bill.RequestPath = observation.RequestPath
+	bill.RequestGroup, bill.CallType, bill.RequestMode = observation.RequestGroup, observation.CallType, observation.RequestMode
 	if observation.UsageSource != "" && (bill.UsageSource == "" || observation.UsageSource != "unknown") {
 		bill.UsageSource = observation.UsageSource
 	}

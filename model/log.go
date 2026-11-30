@@ -39,6 +39,9 @@ func utcMidnight() int64 {
 }
 
 type Log struct {
+	RequestGroup    string `gorm:"size:64;not null;default:''" json:"request_group"`
+	CallType        string `gorm:"size:32;not null;default:''" json:"call_type"`
+	RequestMode     string `gorm:"size:16;not null;default:''" json:"request_mode"`
 	RoutingEvidence string `gorm:"type:text;not null;default:''" json:"-"`
 	BusinessDaySnapshot
 	RequestObserved            bool   `gorm:"not null;default:false" json:"request_observed"`

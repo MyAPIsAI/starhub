@@ -31,7 +31,7 @@ func TestRequestObservationAndSettlementMergeInEitherOrderAndConcurrently(t *tes
 					t.Fatal(err)
 				}
 				observe := func() {
-					entry := &Log{UserID: user.ID, TokenID: token.ID, RequestID: "same-request", Model: "fixture", Status: 1, RequestObserved: true, HTTPStatus: 200, UpstreamAttempts: 1, RequestPath: "/v1/responses", RoutingEvidence: "route-fixture", UsageSource: "upstream"}
+					entry := &Log{RequestGroup: "historical-group", CallType: "responses", RequestMode: "stream", UserID: user.ID, TokenID: token.ID, RequestID: "same-request", Model: "fixture", Status: 1, RequestObserved: true, HTTPStatus: 200, UpstreamAttempts: 1, RequestPath: "/v1/responses", RoutingEvidence: "route-fixture", UsageSource: "upstream"}
 					if err := FinalizeRequestLog(entry); err != nil {
 						t.Error(err)
 					}
@@ -64,6 +64,9 @@ func TestRequestObservationAndSettlementMergeInEitherOrderAndConcurrently(t *tes
 					t.Fatalf("rows=%+v total=%d err=%v", rows, total, err)
 				}
 				row := rows[0]
+				if row.RequestGroup != "historical-group" || row.CallType != "responses" || row.RequestMode != "stream" {
+					t.Fatalf("lost request dimensions: %+v", row)
+				}
 				if row.PromptTokens != 2000 || row.BillingEvidence != "frozen" || row.PriceVersion != 7 || row.Quota != 30 || row.RequestPath != "/v1/responses" || row.HTTPStatus != 200 || row.RoutingEvidence != "route-fixture" || !row.RequestObserved || row.Status != 2 || row.ErrorCode != "pricing_expression_failed" {
 					t.Fatalf("lost facts: %+v", row)
 				}

@@ -361,6 +361,11 @@ func newRelayFlow(ctx context.Context, w http.ResponseWriter, req relayRequest, 
 	if observation := middleware.RequestObservation(ctx); observation != nil {
 		observation.Entry.UserID, observation.Entry.TokenID, observation.Entry.TokenName = req.userID, req.tokenID, req.tokenName
 		observation.Entry.Model, observation.Entry.RequestedModel, observation.Entry.Protocol = req.modelName, req.requestedModel, req.protocol
+		observation.Entry.CallType = mode
+		observation.Entry.RequestMode = "nonstream"
+		if req.stream {
+			observation.Entry.RequestMode = "stream"
+		}
 	}
 	var cancel context.CancelFunc
 	if setting.IsCommercialMode() {
@@ -1009,6 +1014,7 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 	f.captureRoutingTrace(ch, true, "", 0)
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
 		observation.Entry.UpstreamAttempts++
+		observation.Entry.RequestGroup = f.currentGroup
 		observation.Stage = "upstream"
 	}
 	resp, err := upstreamHTTPClient.Do(req)
