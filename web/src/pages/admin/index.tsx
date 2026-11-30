@@ -1,3 +1,4 @@
+import { BusinessReport } from "../../features/business-report";
 import { ManagementNavigation } from "../../components/management-navigation";
 import { legacyAdminTab, type AdminTab } from "../../lib/admin-routes";
 import { WorkspaceLayout } from "../../components/workspace-layout";
@@ -725,6 +726,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 "يشمل إجمالي الطلبات ومعدل النجاح جميع سجلات الاستدعاء المحفوظة لكل المستخدمين، بما فيها الاستدعاءات الفاشلة والملغاة.",
               )}
             </p>
+            <BusinessReport />
             {metricsQuery.isError && (
               <div role="alert" style={{ marginBottom: "var(--space-4)" }}>
                 {text(
@@ -798,7 +800,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                     marginBottom: 4,
                   }}
                 >
-                  {text("活跃用户", "Active users", "المستخدمون النشطون")}
+                  {text("当前启用账号", "Enabled accounts", "الحسابات المفعلة")}
                 </div>
                 <div
                   className="mono"
@@ -807,10 +809,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                     fontWeight: "var(--weight-bold)",
                   }}
                 >
-                  {(
-                    usersQuery.data?.filter((u) => userIsActive(u.status))
-                      .length ?? 0
-                  ).toLocaleString()}
+                  {usersQuery.isError || !usersQuery.data ? "—" : usersQuery.data.filter((u) => userIsActive(u.status)).length.toLocaleString()}
                 </div>
               </div>
               <div
@@ -837,7 +836,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                     fontWeight: "var(--weight-bold)",
                   }}
                 >
-                  {channelsQuery.data?.length ?? 0}
+                  {channelsQuery.isError || !channelsQuery.data ? "—" : channelsQuery.data.length}
                 </div>
               </div>
               <div
@@ -1052,7 +1051,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   >
                     <span>
                       {text("渠道列表", "Channels", "القنوات")} (
-                      {channelsQuery.data?.length ?? 0})
+                      {channelsQuery.isError || !channelsQuery.data ? "—" : channelsQuery.data.length})
                     </span>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <Button
