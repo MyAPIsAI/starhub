@@ -29,7 +29,7 @@ export function validateDemoRequest(request: DemoRequest): boolean {
     request &&
     typeof request.model === "string" &&
     request.model.trim() &&
-    ["OpenAI", "Anthropic", "Gemini"].includes(request.protocol) &&
+    ["OpenAI", "Anthropic", "Gemini", "Responses"].includes(request.protocol) &&
     (!request.capability ||
       ["text", "code", "vision", "reasoning"].includes(request.capability)) &&
     Number.isFinite(request.temperature) &&
@@ -153,6 +153,15 @@ export function geminiRequestPayload(request: DemoRequest) {
       : {}),
   };
 }
+export function responsesRequestPayload(request: DemoRequest) {
+  return {
+    model: request.model,
+    input: request.messages,
+    max_output_tokens: request.max_tokens,
+    temperature: request.temperature,
+    stream: false,
+  };
+}
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`;
 export function buildCurlRequest(
   request: DemoRequest,
@@ -165,7 +174,7 @@ export function buildCurlRequest(
       ? `${baseUrl.replace(/\/v1\/?$/, "")}/v1/messages`
       : protocol === "Gemini"
         ? `${baseUrl.replace(/\/v1\/?$/, "")}/v1beta/models/${encodeURIComponent(request.model)}:generateContent`
-        : `${baseUrl.replace(/\/$/, "")}/chat/completions`;
+        : `${baseUrl.replace(/\/$/, "")}/${protocol === "Responses" ? "responses" : "chat/completions"}`;
   let body: unknown = requestPayload(request);
   if (protocol === "Anthropic")
     body = {
@@ -181,6 +190,7 @@ export function buildCurlRequest(
         : {}),
     };
   if (protocol === "Gemini") body = geminiRequestPayload(request);
+  if (protocol === "Responses") body = responsesRequestPayload(request);
   const safeKey = /[•●*]/.test(key) ? "$MYAPIS_API_KEY" : key;
   const header =
     protocol === "Anthropic"

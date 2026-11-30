@@ -62,6 +62,10 @@ func newPlaygroundFixture(t *testing.T) *playgroundFixture {
 			t.Error("unexpected upstream credential")
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v1/responses" {
+			fmt.Fprint(w, `{"id":"resp-fixture","object":"response","status":"completed","model":"playground-model","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Playground OK"}]}],"usage":{"input_tokens":7,"output_tokens":3,"total_tokens":10}}`)
+			return
+		}
 		fmt.Fprint(w, `{"id":"chatcmpl-fixture","object":"chat.completion","model":"playground-model","choices":[{"index":0,"message":{"role":"assistant","content":"Playground OK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":3,"total_tokens":10}}`)
 	}))
 	t.Cleanup(upstream.Close)
@@ -122,6 +126,7 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 	f.unlock(t)
 	for _, tc := range []struct{ action, body string }{
 		{"chat/completions", playgroundChatBody},
+		{"responses", `{"model":"playground-model","input":"Hi","max_output_tokens":32}`},
 		{"messages", playgroundChatBody},
 		{"gemini/playground-model:generateContent", `{"contents":[{"role":"user","parts":[{"text":"Hi"}]}],"generationConfig":{"maxOutputTokens":32}}`},
 	} {
@@ -130,7 +135,7 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 			t.Fatalf("%s: %d %s", tc.action, w.Code, w.Body)
 		}
 	}
-	if f.hits.Load() != 3 {
+	if f.hits.Load() != 4 {
 		t.Fatalf("upstream calls: %d", f.hits.Load())
 	}
 	token, _ := model.GetTokenByID(f.token.ID)
@@ -138,8 +143,8 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 		t.Fatal("relay did not settle usage")
 	}
 	var logs []model.Log
-	model.DB.Find(&logs)
-	if len(logs) != 3 {
+	model.DB.Where("channel_id > 0 AND status = 1").Find(&logs)
+	if len(logs) != 4 {
 		t.Fatalf("usage logs: %d", len(logs))
 	}
 	body := strings.Replace(playgroundChatBody, "playground-model", "unauthorized-model", 1)
@@ -156,7 +161,7 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session); w.Code != 403 || !strings.Contains(w.Body.String(), "token_quota_exhausted") {
 		t.Fatalf("quota: %d %s", w.Code, w.Body)
 	}
-	if f.hits.Load() != 3 {
+	if f.hits.Load() != 4 {
 		t.Fatal("rejected calls reached upstream")
 	}
 }

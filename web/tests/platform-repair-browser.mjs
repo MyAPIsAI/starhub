@@ -140,6 +140,22 @@ try {
     assert.match(await ledger.getByRole("link", { name: "调用编号：log_42", exact: true }).getAttribute("href"), /range=all&query=log_42&trace=log_42/);
     await page.screenshot({ path: "test-results/platform-repairs/ledger-call.png", fullPage: true });
   }
+  if (phase === "responses") {
+    const key = await api("POST", "/api/token", { name: "Responses fixture", group: "default", model_limits: "repair-a", unlimited_quota: true });
+    await page.route(`**/api/playground/${key.id}/status`, (route) => route.fulfill({ json: { success: true, data: { user_id: 1, token_id: key.id, unlocked: true } } }));
+    await page.route(`**/api/playground/${key.id}/responses`, (route) => {
+      const body = route.request().postDataJSON();
+      assert.equal(body.model, "repair-a");
+      assert.ok(Array.isArray(body.input));
+      assert.equal(body.messages, undefined);
+      return route.fulfill({ json: { id: "resp-fixture", status: "completed", model: "repair-a", output: [{ type: "message", content: [{ type: "output_text", text: "Responses 浏览器验证成功" }] }], usage: { input_tokens: 7, output_tokens: 3 } } });
+    });
+    await page.goto(base + `/console/playground?key=${key.id}&model=repair-a&protocol=Responses`);
+    await page.getByRole("button", { name: "发送请求", exact: true }).click();
+    await page.getByText("Responses 浏览器验证成功", { exact: true }).waitFor();
+    assert.match(await page.locator("pre").last().textContent(), /\/v1\/responses/);
+    await page.screenshot({ path: "test-results/platform-repairs/responses-playground.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

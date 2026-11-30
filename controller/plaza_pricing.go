@@ -364,7 +364,16 @@ func plazaProtocols(channelTypes []int, tags []string) []string {
 			continue
 		}
 		if _, err := relay.GetChatAdaptor(channelType); err == nil {
-			return []string{"OpenAI", "Anthropic"}
+			protocols := []string{"OpenAI", "Anthropic"}
+			if containsString(tags, "responses") {
+				for _, kind := range channelTypes {
+					if kind == channel.ChannelTypeOpenAI {
+						protocols = append(protocols, "Responses")
+						break
+					}
+				}
+			}
+			return protocols
 		}
 	}
 	return []string{}

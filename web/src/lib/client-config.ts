@@ -13,7 +13,7 @@ export type ConnectionTool = ClientTarget | "cc-switch";
 export const clientProtocols: Record<ClientTarget, DemoProtocol | null> = {
   openai: "OpenAI",
   "claude-code": "Anthropic",
-  codex: null,
+  codex: "Responses",
 };
 export function getClientModels(
   key: KeyModelPolicy,

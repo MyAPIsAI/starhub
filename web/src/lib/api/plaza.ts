@@ -271,7 +271,8 @@ export function plazaToDirectoryModel(row: PlazaRow): PlazaDirectoryModel {
       (protocol): protocol is DirectoryModel["protocols"][number] =>
         protocol === "OpenAI" ||
         protocol === "Anthropic" ||
-        protocol === "Gemini",
+        protocol === "Gemini" ||
+        protocol === "Responses",
     ),
     pricing: row.pricing,
     availableGroups: row.available_groups,

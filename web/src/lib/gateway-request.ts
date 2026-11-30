@@ -1,5 +1,9 @@
 import type { DemoRequest } from "./request-contract";
-import { requestPayload, geminiRequestPayload } from "./request-contract";
+import {
+  requestPayload,
+  geminiRequestPayload,
+  responsesRequestPayload,
+} from "./request-contract";
 import { validDemoSecret } from "./client-config";
 
 /** Build only protocols actually registered by the gateway. */
@@ -13,7 +17,10 @@ export function buildGatewayRequest(request: DemoRequest, secret: string) {
       : request.protocol === "Gemini"
         ? "x-goog-api-key"
         : "Authorization"
-  ] = request.protocol === "OpenAI" ? `Bearer ${secret}` : secret;
+  ] =
+    request.protocol === "OpenAI" || request.protocol === "Responses"
+      ? `Bearer ${secret}`
+      : secret;
   return call;
 }
 
@@ -39,6 +46,8 @@ export function buildRelayRequest(request: DemoRequest) {
     };
   } else if (request.protocol === "Gemini") {
     body = geminiRequestPayload(request);
+  } else if (request.protocol === "Responses") {
+    body = responsesRequestPayload(request);
   }
   if (request.capability) headers["X-MyAPIs-Capability"] = request.capability;
   if (request.chainId) headers["X-MyAPIs-Chain-Id"] = request.chainId;
@@ -50,7 +59,9 @@ export function buildRelayRequest(request: DemoRequest) {
         ? "/v1/messages"
         : request.protocol === "Gemini"
           ? `/v1beta/models/${encodeURIComponent(request.model)}:generateContent`
-          : "/v1/chat/completions",
+          : request.protocol === "Responses"
+            ? "/v1/responses"
+            : "/v1/chat/completions",
     init: { method: "POST", headers, body: JSON.stringify(body) },
   };
 }

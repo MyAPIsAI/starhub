@@ -23,6 +23,7 @@ import {
 } from "../lib/system-access";
 import { resolveVendor } from "../lib/api/usage";
 import { findClientModel } from "../lib/client-config";
+import { readResponsesGatewayResponse } from "../lib/responses-response";
 import {
   usePlaygroundGrant,
   unlockPlaygroundKey,
@@ -307,14 +308,20 @@ export default function Playground({
         snapshot.protocol === "Gemini"
           ? readGeminiGatewayResponse(data)
           : undefined;
-      const content = gemini
-        ? gemini.content
-        : snapshot.protocol === "Anthropic"
-          ? (data?.content ?? [])
-              .filter((block: { type: string }) => block.type === "text")
-              .map((block: { text: string }) => block.text)
-              .join("")
-          : (data?.choices?.[0]?.message?.content ?? "");
+      const responses =
+        snapshot.protocol === "Responses"
+          ? readResponsesGatewayResponse(data)
+          : undefined;
+      const content = responses
+        ? responses.content
+        : gemini
+          ? gemini.content
+          : snapshot.protocol === "Anthropic"
+            ? (data?.content ?? [])
+                .filter((block: { type: string }) => block.type === "text")
+                .map((block: { text: string }) => block.text)
+                .join("")
+            : (data?.choices?.[0]?.message?.content ?? "");
       const inputTokens =
         gemini?.inputTokens ??
         data?.usage?.prompt_tokens ??
@@ -331,14 +338,16 @@ export default function Playground({
         time: new Date().toISOString(),
         model: snapshot.model,
         vendor: resolveVendor(snapshot.model),
-        status: gemini?.status ?? "success",
+        status: responses?.status ?? gemini?.status ?? "success",
         cost_nano: "0",
         duration_ms: Math.round(performance.now() - started),
         key_id: credential,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
-        error_code: gemini?.errorCode ?? "",
-        error_message: gemini?.errorCode ? `Gemini: ${gemini.errorCode}` : "",
+        error_code: responses?.errorCode ?? gemini?.errorCode ?? "",
+        error_message:
+          responses?.errorMessage ||
+          (gemini?.errorCode ? `Gemini: ${gemini.errorCode}` : ""),
         requested_model: snapshot.model,
         actual_model: gemini
           ? gemini.actualModel
@@ -555,6 +564,9 @@ export default function Playground({
                         "Anthropic (messages)",
                         "Anthropic (الرسائل)",
                       )}
+                    </option>
+                    <option value="Responses">
+                      OpenAI Responses (/v1/responses)
                     </option>
                     <option value="Gemini">
                       {c(

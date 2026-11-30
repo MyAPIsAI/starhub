@@ -288,6 +288,7 @@ func New() http.Handler {
 								http.HandlerFunc(handler)))))))
 	}
 	mux.Handle("POST /api/playground/{id}/chat/completions", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundOpenAI, controller.RelayChat), "/v1/chat/completions")))
+	mux.Handle("POST /api/playground/{id}/responses", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundOpenAI, controller.RelayResponses), "/v1/responses")))
 	mux.Handle("POST /api/playground/{id}/messages", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundClaude, controller.RelayClaudeChat), "/v1/messages")))
 	mux.Handle("POST /api/playground/{id}/gemini/{method}", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundGemini, controller.RelayGemini), "/v1beta/models/")))
 	mux.Handle("POST /v1/chat/completions", relayChain(dto.InboundOpenAI, controller.RelayChat))

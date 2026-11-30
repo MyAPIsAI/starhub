@@ -65,6 +65,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  request_path?: string;
   request_id?: string;
   http_status?: number;
   failure_stage?: string;
@@ -229,10 +230,11 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
       log.usage_source === "admission_estimate"
         ? log.usage_source
         : undefined,
-    protocol:
+    protocol: log.request_path?.replace(/\/$/, "").endsWith("/responses") ? "Responses" :
       log.protocol === "OpenAI" ||
       log.protocol === "Anthropic" ||
-      log.protocol === "Gemini"
+      log.protocol === "Gemini" ||
+      log.protocol === "Responses"
         ? log.protocol
         : undefined,
     vendor: resolveVendor(log.model),
@@ -262,7 +264,7 @@ export interface PreviewRequestLike {
   actual_model: string;
   channel_id?: string;
   usage_source?: "upstream" | "admission_estimate";
-  protocol?: "OpenAI" | "Anthropic" | "Gemini";
+  protocol?: "OpenAI" | "Anthropic" | "Gemini" | "Responses";
   outcome?: "success" | "failed" | "cancelled";
   vendor: string;
   status: "success" | "failed";

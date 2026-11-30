@@ -17,7 +17,7 @@ export interface ModelItem {
   contextLength: number; // in tokens
   contextDisplay: string; // e.g. "128k"
   pricing: ModelPricing;
-  protocols: ("OpenAI" | "Anthropic" | "Gemini")[];
+  protocols: ("OpenAI" | "Anthropic" | "Gemini" | "Responses")[];
   description: {
     en: string;
     zh: string;
