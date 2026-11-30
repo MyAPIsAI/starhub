@@ -32,8 +32,9 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 		{"Gemini", "/v1beta/models/expr-terminal:generateContent", `{"contents":[{"parts":[{"text":"ping"}]}],"generationConfig":{"maxOutputTokens":16}}`, `{"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":2000,"candidatesTokenCount":1}}`, 25, dto.InboundGemini, RelayGemini},
 		{"Image", "/v1/images/generations", `{"model":"expr-terminal","prompt":"ping","n":1,"size":"1024x1024"}`, `{"data":[{"url":"https://example.test/image.png"}],"usage":{"input_tokens":2000,"output_tokens":1,"total_tokens":2001}}`, 1, dto.InboundOpenAI, RelayImageGenerations},
 	} {
-		for _, storageFailure := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/storageFailure=%t", tc.name, storageFailure), func(t *testing.T) {
+		for _, storageMode := range []int{0, 1, 2} {
+			storageFailure := storageMode != 0
+			t.Run(fmt.Sprintf("%s/storageMode=%d", tc.name, storageMode), func(t *testing.T) {
 				newTestDB(t)
 				var hits atomic.Int64
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,9 +56,10 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 				}
 				user := newUser(t, "expression-terminal", common.RoleUser, 1000000)
 				token := mustToken(t, user.ID, 1000000)
+				var logCreates atomic.Int64
 				if storageFailure {
 					model.DB.Callback().Create().Before("gorm:create").Register("expression:fail-log", func(tx *gorm.DB) {
-						if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "Log" {
+						if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "Log" && (storageMode == 1 || logCreates.Add(1) == 1) {
 							tx.AddError(errors.New("fixture log storage unavailable"))
 						}
 					})

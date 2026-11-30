@@ -321,7 +321,7 @@ func settleNanoQuota(userID, tokenID int64, delta, actual int64, entry *Log, cla
 		assignReservationDay(&settled, reservation)
 		at := time.Unix(reservation.AdmittedAt, 0).UTC()
 		settled.AdmissionDay = time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC).Unix()
-		if err := tx.Create(&settled).Error; err != nil {
+		if err := persistSettlementLog(tx, &settled); err != nil {
 			return err
 		}
 		reservation.CompletedAt = time.Now().Unix()

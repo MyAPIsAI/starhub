@@ -86,35 +86,80 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 // FinalizeRequestLog enriches the billing row without changing its monetary facts.
 // Requests that never reached settlement receive a separate, uncharged row.
 func FinalizeRequestLog(entry *Log) error {
-	var existing Log
-	err := DB.Where("request_id = ?", entry.RequestID).First(&existing).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		if entry.UsageSource == "" {
-			entry.UsageSource = "unknown"
+	return DB.Transaction(func(tx *gorm.DB) error {
+		// Use the same user write lock as settlement before looking up a row.
+		if entry.UserID > 0 {
+			if err := tx.Model(&User{}).Where("id = ?", entry.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
+				return err
+			}
 		}
-		return InsertLog(entry)
+		var existing Log
+		err := tx.Where("request_id = ? AND user_id = ? AND token_id = ?", entry.RequestID, entry.UserID, entry.TokenID).First(&existing).Error
+		if entry.RequestID == "" || errors.Is(err, gorm.ErrRecordNotFound) {
+			if entry.UsageSource == "" {
+				entry.UsageSource = "unknown"
+			}
+			prepareLog(entry)
+			return tx.Create(entry).Error
+		}
+		if err != nil {
+			return err
+		}
+		mergeRequestObservation(&existing, entry)
+		return tx.Save(&existing).Error
+	})
+}
+
+// mergeRequestObservation never replaces monetary or frozen metering fields.
+func mergeRequestObservation(bill, observation *Log) {
+	if bill.FailureStage != "billing" {
+		status := observation.Status
+		if bill.Status != 1 && status == 1 {
+			status = bill.Status
+		}
+		bill.Status = status
+		bill.FailureStage, bill.ErrorCode, bill.ErrorMessage = observation.FailureStage, observation.ErrorCode, observation.ErrorMessage
+		if status != 1 && bill.ErrorCode == "" {
+			bill.FailureStage, bill.ErrorCode, bill.ErrorMessage = "response", "request_failed", "Request did not complete."
+		}
+	}
+	bill.RoutingEvidence = observation.RoutingEvidence
+	bill.UpstreamRequestID = observation.UpstreamRequestID
+	bill.RoutingFallback = bill.RoutingFallback || observation.RoutingFallback
+	bill.RequestObserved = true
+	bill.AdmissionRejected = observation.AdmissionRejected
+	bill.UpstreamAttempts, bill.HTTPStatus = observation.UpstreamAttempts, observation.HTTPStatus
+	bill.RequestPath = observation.RequestPath
+	if observation.UsageSource != "" && (bill.UsageSource == "" || observation.UsageSource != "unknown") {
+		bill.UsageSource = observation.UsageSource
+	}
+}
+
+// persistSettlementLog joins a prior uncharged observation inside the money
+// transaction. The user write lock serializes it with FinalizeRequestLog.
+func persistSettlementLog(tx *gorm.DB, entry *Log) error {
+	if entry.RequestID == "" {
+		return tx.Create(entry).Error
+	}
+	var existing Log
+	err := tx.Where("request_id = ? AND user_id = ? AND token_id = ?", entry.RequestID, entry.UserID, entry.TokenID).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return tx.Create(entry).Error
 	}
 	if err != nil {
 		return err
 	}
-	status := entry.Status
-	if existing.Status != 1 && status == 1 {
-		status = existing.Status
+	if !existing.RequestObserved || existing.QuotaReservationID != "" || existing.BillingEvidence != "" || existing.Quota != 0 || existing.QuotaRemainderNano != 0 {
+		return ErrMoneyConflict
 	}
-	if status != 1 && entry.ErrorCode == "" {
-		entry.FailureStage, entry.ErrorCode, entry.ErrorMessage = "response", "request_failed", "Request did not complete."
+	var linked int64
+	if err := tx.Model(&MoneyEntry{}).Where("log_id = ?", existing.ID).Count(&linked).Error; err != nil {
+		return err
 	}
-	updates := map[string]any{
-		"routing_evidence":    entry.RoutingEvidence,
-		"upstream_request_id": entry.UpstreamRequestID,
-		"routing_fallback":    existing.RoutingFallback || entry.RoutingFallback,
-		"request_observed":    true, "admission_rejected": entry.AdmissionRejected,
-		"upstream_attempts": entry.UpstreamAttempts, "http_status": entry.HTTPStatus,
-		"failure_stage": entry.FailureStage, "error_code": entry.ErrorCode,
-		"error_message": entry.ErrorMessage, "request_path": entry.RequestPath, "status": status,
+	if linked != 0 {
+		return ErrMoneyConflict
 	}
-	if entry.UsageSource != "" {
-		updates["usage_source"] = entry.UsageSource
-	}
-	return DB.Model(&Log{}).Where("id = ?", existing.ID).Updates(updates).Error
+	mergeRequestObservation(entry, &existing)
+	entry.ID = existing.ID
+	return tx.Save(entry).Error
 }

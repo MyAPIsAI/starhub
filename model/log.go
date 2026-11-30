@@ -98,6 +98,11 @@ type Log struct {
 }
 
 func InsertLog(l *Log) error {
+	prepareLog(l)
+	return DB.Create(l).Error
+}
+
+func prepareLog(l *Log) {
 	if l.BusinessDate == "" {
 		at := l.AdmittedAt
 		if at == 0 {
@@ -115,7 +120,6 @@ func InsertLog(l *Log) error {
 			l.AdmissionDay = utcMidnight()
 		}
 	}
-	return DB.Create(l).Error
 }
 
 // InsertFailedLog records a failed request without touching quota. It

@@ -276,7 +276,7 @@ func settleQuota(userID, tokenID int64, tokenUnlimited bool, delta, actual int64
 			if settled.BusinessDate == "" {
 				settled.BusinessDaySnapshot = legacyBusinessDay(settled.AdmittedAt)
 			}
-			if err := tx.Create(&settled).Error; err != nil {
+			if err := persistSettlementLog(tx, &settled); err != nil {
 				return err
 			}
 			if err := queueAffiliateRebate(tx, &settled); err != nil {
