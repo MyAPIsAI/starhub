@@ -231,7 +231,7 @@ A23 是任务组，正式实施时应按账号管理、标准模型、服务分�
 | B05 | 服务质量：确定成功率分母与分桶 → 完善请求级采集 → 分组/模型聚合 → 目标判定及详情 | 先确定历史数据处理方案 | 高 | 已完成 |
 | B06 | 经营看板：定义活跃、新增、付费口径 → 汇总接口 → 排名接口 → 展示 | A23对应页面；复用B04适用的数据定义 | 中～高 | 已完成 |
 | B07 | 余额历史及对账：确定权威账本和截止时间 → 逐日查询 → 差异明细 → 页面与导出 | A21、A23财务页面；明确与B04时间口径的关系 | 高 | 已完成 |
-| B08 | 完整业务验收 | B01～B07已拆分完成；无数据项不得以样例数填充 | 高 | 待实施 |
+| B08 | 完整业务验收 | B01～B07已拆分完成；无数据项不得以样例数填充 | 高 | 已完成 |
 
 B01～B07 都是任务组，箭头间的步骤可继续拆成独立小任务；每个协议、每个聚合维度均可单独交付。历史记录若没有首词时间、当时分组等证据，应返回未知或标明覆盖范围，不能使用当前配置回填出“真实历史”。
 
@@ -606,3 +606,84 @@ B05-01～03 已完成采集、聚合及原生协议实测；本步接入个人�
 ### B08-06：新增统计与流式模块格式整理（已完成）
 
 按仓库 Prettier 配置整理本轮新增的经营、质量、财务、用量及流式会话模块，使后续维护和审查可读。完整前端单元再次 91 文件、1034 项通过（4 项既有跳过），生产构建通过，保留既有大包提示。本项提交主题：Format reporting and streaming modules for maintenance。
+
+### B08：完整业务验收（已完成）
+
+A01～A24、B01～B07 全部实施完成。最后一轮前端完整单元 91 文件、1034 项通过，4 项既有跳过；类型检查与生产构建通过（仍有大包提示）。Go build/vet 通过；全量 go test ./... 有 31 个顶层失败，与实施前基线一致，无新增失败，比较记录为 tmp/migration-final-go-test-comparison.json。全量运行后的金额/截止边界小修已补充定向 Go 测试并通过。最终浏览器覆盖四角色工作台、网关草稿/保存/历史/深链接、四语旧路由、密钥、模型广场、账单；新增用量、质量、经营与财务分别四语双尺寸通过，管理缓存失败回归通过，四协议真实转发/首内容/扣费与原会话隔离检查通过。各页视觉截图已按小任务查看，历史未知、模拟支付和未发布目标继续显式保留。本轮不把既有 31 项失败描述为测试全绿；详细运行日志保存在 tmp，交接已更新并归档旧版。本项提交主题：Record completed frontend migration and final verification evidence。
+
+## 六、本轮本地提交索引
+
+以下按实施顺序列出本轮规划、实现、修复及验证提交；每项详细状态和证据见第五节。最终验收与交接记录随本节所在提交保存。
+
+| 提交 | 内容 |
+|---|---|
+| `60d4c99` | Document frontend migration routes and authorization boundaries |
+| `74fe04b` | Align shared branding with the MyAPIs reference |
+| `dfd7fe7` | Unify reference colors across public and console themes |
+| `ecd4b47` | Share reference navigation and footer across public pages |
+| `6f7010c` | Rebuild the reference homepage around real catalog data |
+| `8376b1e` | Add accessible model ribbons and workflow transitions |
+| `3d624ef` | Share the workspace shell across customer and admin pages |
+| `cfc8185` | Resolve workspace pages by full paths and preserve legacy navigation |
+| `43f1b29` | Move gateway settings into the operations workspace |
+| `9e8fbd4` | Extract request limits into a gateway section |
+| `6e95e8c` | Retain independent channel traffic drafts across gateway sections |
+| `670e647` | Isolate upstream policy loading and validate configuration snapshots |
+| `ac99a2a` | Add operations pages and categorized gateway history |
+| `19a5b48` | Protect gateway drafts during client-side navigation |
+| `2bc51b2` | Route documentation articles by slug with legacy link compatibility |
+| `58e7deb` | Organize account settings into profile security and device sections |
+| `2bb69d8` | Unify usage logs and exports under one workspace navigation |
+| `e39505e` | Present API keys as searchable cards with preserved security actions |
+| `ad25cb4` | Group native key forms for clearer authorization and spending controls |
+| `6ee5927` | Restore a standalone playground and migrate connection test links |
+| `b634d9d` | Add server-backed catalog filters pagination and availability cards |
+| `0819b73` | Restyle billing summaries around the authoritative wallet |
+| `c95d8d2` | Align recharge amount selection and summary with the workspace theme |
+| `4da7704` | Migrate analytics into grouped administration navigation |
+| `0e9588d` | Migrate account administration to its workspace route |
+| `17d6e50` | Migrate model metadata administration to the workspace |
+| `7d674f2` | Migrate resource pricing administration to its workspace route |
+| `286ea93` | Migrate platform channel administration without merging channel surfaces |
+| `6dacd36` | Migrate administration service groups to a dedicated route |
+| `069eb49` | Migrate resource publication into the management workspace |
+| `1acc25a` | Migrate task plugins while preserving existing management capabilities |
+| `f2a745f` | Migrate platform configuration and region settings to the workspace |
+| `cb399fb` | Migrate incident management to the operations workspace |
+| `982ad85` | Migrate audit logs into system administration |
+| `8429e88` | Migrate redemption management into the system workspace |
+| `43ea6fb` | Migrate admin finance while retaining the finance role portal |
+| `979c469` | Move workspace standard model pricing into administration |
+| `7039356` | Move workspace service groups into management routes |
+| `760691f` | Move workspace channels into management routes |
+| `388dafd` | Preserve legacy console model catalog links |
+| `fc1b647` | Link resource placements to scoped gateway traffic settings |
+| `7aa9494` | Group upstream protection controls by operational purpose |
+| `87d44bb` | Update regression fixtures for migrated catalog and playground |
+| `2f05a1a` | Expose batch-derived last request times for owned keys |
+| `6e70699` | Display and sort keys by recorded last use |
+| `6383682` | Add isolated opt-in conversation context to the playground |
+| `ac3fbc6` | Parse incremental OpenAI streams with explicit terminal evidence |
+| `c15cb6f` | Enable cancellable OpenAI streaming in the playground |
+| `6be99ab` | Support Anthropic streaming with verified message completion |
+| `309b63c` | Support Responses streams with matching terminal status |
+| `5f8e574` | Support native Gemini streams and late usage frames |
+| `7e0bbf5` | Verify all playground streaming protocols through the real gateway |
+| `8d0dd90` | Capture request-time dimensions for usage reporting |
+| `f33fe13` | Add exact multidimensional usage reports and shared log filters |
+| `0432a69` | Connect multidimensional usage reports to matching request filters |
+| `84be6d4` | Export request details with the report filters and historical dimensions |
+| `7f8352a` | Persist request-level first content timing without header fallbacks |
+| `8394d6c` | Add explicit business activity and consumption reporting |
+| `9596199` | Display account activity with explicit business definitions |
+| `913519a` | Aggregate observed quality by historical group and actual model |
+| `7f24eea` | Observe native Gemini stream content before forwarding |
+| `f43444c` | Display observed quality breakdown and matching request details |
+| `145f79d` | Expose read-only historical balances and saved reconciliation evidence |
+| `b670351` | Show daily canonical balances and reconciliation revisions |
+| `80c8f29` | Align playground draft tests with scoped conversation storage |
+| `e7f830e` | Reject malformed historical amounts and preserve unknown reconciliation evidence |
+| `dd9f823` | Hide stale administration records after failed reads |
+| `5300385` | Keep report detail filters visible and exactly scoped |
+| `1f9726b` | Freeze historical finance cutoffs at the read snapshot |
+| `c32b243` | Format reporting and streaming modules for maintenance |
