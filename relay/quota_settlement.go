@@ -26,7 +26,7 @@ func SettlementOwnsReservation(err error) bool {
 func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int64, entry *model.Log) error {
 	intent, err := model.RecordQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry)
 	if err != nil {
-		return &SettlementError{Cause: err}
+		return &SettlementError{Recorded: model.QuotaSettlementRecorded(err), Cause: err}
 	}
 	settled, claimed, err := model.ApplyQuotaSettlement(intent.ID)
 	if err != nil {

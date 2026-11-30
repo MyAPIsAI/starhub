@@ -2,7 +2,9 @@ package model
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
+	"starhub/common"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -107,5 +109,68 @@ func TestQuotaSettlementRefundAfterTokenDeletion(t *testing.T) {
 	after, _ := GetUserByID(user.ID)
 	if after.Quota != 970 || after.UsedQuota != 30 {
 		t.Fatalf("owner refund lost: %+v", after)
+	}
+}
+
+func TestReservationAnchorOwnsRefundAndRetainsFirstFrozenBill(t *testing.T) {
+	for _, nano := range []bool{false, true} {
+		t.Run(fmt.Sprint(nano), func(t *testing.T) {
+			newTestDB(t)
+			user, token := newBillingUser(t, 1000)
+			id := "anchored-refund"
+			pre := int64(80)
+			unit := ""
+			if nano {
+				id = common.NewNanoReservationID()
+				pre *= common.NanoPerLegacyQuota
+				unit = common.MoneyUnitNano
+			}
+			if err := ReserveQuota(user.ID, token.ID, false, pre, id); err != nil {
+				t.Fatal(err)
+			}
+			failure := errors.New("intent storage unavailable")
+			callback := "test:anchor-intent-failure"
+			DB.Callback().Create().Before("gorm:create").Register(callback, func(tx *gorm.DB) {
+				if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "QuotaSettlement" {
+					tx.AddError(failure)
+				}
+			})
+			entry := &Log{QuotaReservationID: id, AmountUnit: unit, Model: "first", Status: 2, PromptTokens: 2000, BillingEvidence: "original-frozen-evidence"}
+			if _, err := RecordQuotaSettlement(user.ID, token.ID, false, -pre, 0, entry); !QuotaSettlementRecorded(err) || !errors.Is(err, failure) {
+				t.Fatalf("lost durable ownership or cause: %v", err)
+			}
+			anchors, err := ListUnmaterializedQuotaSettlements(10)
+			if err != nil || len(anchors) != 1 {
+				t.Fatalf("anchors: %+v %v", anchors, err)
+			}
+			if err := ReleaseQuota(user.ID, token.ID, false, pre, id); !errors.Is(err, ErrQuotaReservation) {
+				t.Fatalf("direct refund took frozen reservation: %v", err)
+			}
+			if err := ReserveQuota(user.ID, token.ID, false, 1, id); !errors.Is(err, ErrQuotaReservation) {
+				t.Fatalf("top-up changed frozen reservation: %v", err)
+			}
+			DB.Callback().Create().Remove(callback)
+			replacement := *entry
+			replacement.Model = "replacement"
+			replacement.BillingEvidence = "changed"
+			intent, err := RecordQuotaSettlement(user.ID, token.ID, false, 0, pre, &replacement)
+			if err != nil || intent.Actual != 0 {
+				t.Fatalf("replaced terminal price: %+v %v", intent, err)
+			}
+			if _, _, err := ApplyQuotaSettlement(intent.ID); err != nil {
+				t.Fatal(err)
+			}
+			after, _ := GetUserByID(user.ID)
+			if after.Quota != 1000 || after.UsedQuota != 0 {
+				t.Fatalf("refund failed: %+v", after)
+			}
+			logs, total, err := ListLogs(user.ID, 1, 10, "")
+			if err != nil || total != 1 || logs[0].Model != "first" || logs[0].PromptTokens != 2000 || logs[0].BillingEvidence != "original-frozen-evidence" {
+				t.Fatalf("lost original facts: %+v %v", logs, err)
+			}
+			if err := VerifyMoneyLedger(user.ID); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

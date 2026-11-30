@@ -49,6 +49,9 @@ type QuotaReservation struct {
 	AdmittedAt  int64
 	CompletedAt int64 `gorm:"index;not null;default:0"`
 	Released    bool
+	// SettlementSnapshot is a terminal recovery anchor, never request content.
+	// Empty means admission is still in flight or its terminal outcome is unknown.
+	SettlementSnapshot string `gorm:"type:text;not null;default:''" json:"-"`
 }
 
 func tokenPeriodic(t *Token) bool { return t.QuotaPeriod == "daily" || t.QuotaPeriod == "monthly" }
@@ -360,7 +363,7 @@ func reserveTokenAdmission(tx *gorm.DB, userID, tokenID int64, unlimited bool, a
 		}
 	} else if err != nil {
 		return err
-	} else if reservation.UserID != userID || reservation.TokenID != tokenID || reservation.CompletedAt != 0 {
+	} else if reservation.UserID != userID || reservation.TokenID != tokenID || reservation.CompletedAt != 0 || reservation.SettlementSnapshot != "" {
 		return ErrQuotaReservation
 	}
 	if amount > math.MaxInt64-reservation.Amount {
@@ -451,6 +454,10 @@ func releaseTokenAdmission(tx *gorm.DB, userID, tokenID, amount int64, id string
 		}
 		return ErrQuotaReservation
 	}
+	if r.SettlementSnapshot != "" {
+		return ErrQuotaReservation
+	}
+
 	var token Token
 	err := tx.First(&token, "id = ? AND user_id = ?", tokenID, userID).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {

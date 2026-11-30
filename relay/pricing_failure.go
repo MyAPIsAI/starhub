@@ -43,7 +43,7 @@ func settlePricingFailure(userID, tokenID int64, unlimited bool, preQuota int64,
 	markPricingFailure(entry)
 	intent, err := model.RecordQuotaSettlement(userID, tokenID, unlimited, -preQuota, 0, entry)
 	if err != nil {
-		return errors.Join(ErrPricingExpression, err)
+		return &PricingSettlementError{Recorded: model.QuotaSettlementRecorded(err), Cause: err}
 	}
 	_, _, err = model.ApplyQuotaSettlement(intent.ID)
 	return &PricingSettlementError{IntentID: intent.ID, Recorded: true, Cause: err}

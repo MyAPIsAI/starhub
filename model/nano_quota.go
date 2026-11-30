@@ -53,7 +53,7 @@ func reserveNanoQuota(tx *gorm.DB, userID, tokenID int64, unlimited bool, amount
 		}
 	} else if err != nil {
 		return err
-	} else if reservation.UserID != userID || reservation.TokenID != tokenID || reservation.CompletedAt != 0 {
+	} else if reservation.UserID != userID || reservation.TokenID != tokenID || reservation.CompletedAt != 0 || reservation.SettlementSnapshot != "" {
 		return ErrQuotaReservation
 	}
 	target := amount
@@ -136,6 +136,10 @@ func releaseNanoQuota(tx *gorm.DB, userID, tokenID, amount int64, id string) err
 		}
 		return ErrQuotaReservation
 	}
+	if reservation.SettlementSnapshot != "" {
+		return ErrQuotaReservation
+	}
+
 	var token Token
 	err = tx.First(&token, "id = ? AND user_id = ?", tokenID, userID).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {

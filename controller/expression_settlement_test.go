@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"starhub/model"
 	"starhub/relay"
 	"starhub/relay/dto"
+	"starhub/service"
 	"starhub/setting"
 )
 
@@ -32,7 +34,7 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 		{"Gemini", "/v1beta/models/expr-terminal:generateContent", `{"contents":[{"parts":[{"text":"ping"}]}],"generationConfig":{"maxOutputTokens":16}}`, `{"candidates":[{"content":{"parts":[{"text":"OK"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":2000,"candidatesTokenCount":1}}`, 25, dto.InboundGemini, RelayGemini},
 		{"Image", "/v1/images/generations", `{"model":"expr-terminal","prompt":"ping","n":1,"size":"1024x1024"}`, `{"data":[{"url":"https://example.test/image.png"}],"usage":{"input_tokens":2000,"output_tokens":1,"total_tokens":2001}}`, 1, dto.InboundOpenAI, RelayImageGenerations},
 	} {
-		for _, storageMode := range []int{0, 1, 2} {
+		for _, storageMode := range []int{0, 1, 2, 3} {
 			storageFailure := storageMode != 0
 			t.Run(fmt.Sprintf("%s/storageMode=%d", tc.name, storageMode), func(t *testing.T) {
 				newTestDB(t)
@@ -59,7 +61,7 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 				var logCreates atomic.Int64
 				if storageFailure {
 					model.DB.Callback().Create().Before("gorm:create").Register("expression:fail-log", func(tx *gorm.DB) {
-						if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "Log" && (storageMode == 1 || logCreates.Add(1) == 1) {
+						if tx.Statement.Schema != nil && ((tx.Statement.Schema.Name == "Log" && storageMode != 3 && (storageMode == 1 || logCreates.Add(1) == 1)) || (tx.Statement.Schema.Name == "QuotaSettlement" && storageMode == 3)) {
 							tx.AddError(errors.New("fixture log storage unavailable"))
 						}
 					})
@@ -79,7 +81,12 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 					t.Fatal(err)
 				}
 				if storageFailure {
-					if len(pending) != 1 || !strings.Contains(pending[0].Payload, "pricing_expression_failed") {
+					if storageMode == 3 {
+						anchors, err := model.ListUnmaterializedQuotaSettlements(10)
+						if err != nil || len(pending) != 0 || len(anchors) != 1 || !strings.Contains(anchors[0].SettlementSnapshot, "pricing_expression_failed") {
+							t.Fatalf("missing reservation recovery anchor: %+v %+v %v", pending, anchors, err)
+						}
+					} else if len(pending) != 1 || !strings.Contains(pending[0].Payload, "pricing_expression_failed") {
 						t.Fatalf("missing durable refund: %+v", pending)
 					}
 					after, _ := model.GetUserByID(user.ID)
@@ -94,7 +101,9 @@ func TestExpressionTerminalFailureRefundsFrozenBillAcrossProtocols(t *testing.T)
 						t.Fatal(err)
 					}
 					for i := 0; i < 2; i++ {
-						if err := relay.RetryQuotaSettlement(pending[0].ID); err != nil {
+						if storageMode == 3 {
+							service.RetryPendingQuotaSettlementsOnce(context.Background())
+						} else if err := relay.RetryQuotaSettlement(pending[0].ID); err != nil {
 							t.Fatal(err)
 						}
 					}

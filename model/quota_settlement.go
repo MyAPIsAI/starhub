@@ -9,14 +9,16 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // QuotaSettlement freezes a completed synchronous request's bill before the
 // money transaction. Payload contains accounting metadata only, never prompts.
 type QuotaSettlement struct {
-	ID             int64 `gorm:"primaryKey;autoIncrement"`
-	UserID         int64 `gorm:"not null"`
-	TokenID        int64 `gorm:"not null"`
+	ReservationID  string `gorm:"size:64;not null;default:'';index"`
+	ID             int64  `gorm:"primaryKey;autoIncrement"`
+	UserID         int64  `gorm:"not null"`
+	TokenID        int64  `gorm:"not null"`
 	TokenUnlimited bool
 	Delta          int64
 	Actual         int64
@@ -51,11 +53,119 @@ func RecordQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual 
 	if err != nil {
 		return nil, err
 	}
-	intent := &QuotaSettlement{UserID: userID, TokenID: tokenID, TokenUnlimited: unlimited, Delta: delta, Actual: actual, Payload: string(payload)}
+	intent := &QuotaSettlement{ReservationID: entry.QuotaReservationID, UserID: userID, TokenID: tokenID, TokenUnlimited: unlimited, Delta: delta, Actual: actual, Payload: string(payload)}
+	if intent.ReservationID != "" {
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			intent, err = stageQuotaSettlement(intent)
+			if err == nil || errors.Is(err, ErrQuotaReservation) {
+				break
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		return materializeQuotaSettlement(intent)
+	}
 	if err := DB.Create(intent).Error; err != nil {
 		return nil, err
 	}
 	return intent, nil
+}
+
+// StagedSettlementError means the reservation owns a durable frozen bill even
+// though creating its settlement row must be retried.
+type StagedSettlementError struct {
+	ReservationID string
+	Cause         error
+}
+
+func (e *StagedSettlementError) Error() string { return e.Cause.Error() }
+func (e *StagedSettlementError) Unwrap() error { return e.Cause }
+func QuotaSettlementRecorded(err error) bool {
+	var staged *StagedSettlementError
+	return errors.As(err, &staged)
+}
+
+func stageQuotaSettlement(intent *QuotaSettlement) (*QuotaSettlement, error) {
+	staged := *intent
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&User{}).Where("id = ?", intent.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
+			return err
+		}
+		var reservation QuotaReservation
+		if err := tx.First(&reservation, "id = ?", intent.ReservationID).Error; err != nil {
+			return err
+		}
+		if reservation.UserID != intent.UserID || reservation.TokenID != intent.TokenID || reservation.Amount != intent.Actual-intent.Delta || reservation.Released {
+			return ErrQuotaReservation
+		}
+		if reservation.SettlementSnapshot != "" {
+			prior, err := decodeReservationSettlement(&reservation)
+			if err != nil {
+				return err
+			}
+			staged = *prior
+			return nil
+		}
+		if reservation.CompletedAt != 0 {
+			return ErrQuotaReservation
+		}
+		staged.CreatedAt = time.Now().Unix()
+		raw, err := json.Marshal(staged)
+		if err != nil {
+			return err
+		}
+		return tx.Model(&QuotaReservation{}).Where("id = ?", reservation.ID).UpdateColumn("settlement_snapshot", string(raw)).Error
+	})
+	if err != nil {
+		return intent, err
+	}
+	return &staged, nil
+}
+
+func materializeQuotaSettlement(intent *QuotaSettlement) (*QuotaSettlement, error) {
+	// The nonempty reservation index arbitrates concurrent foreground/recovery
+	// writers. Old unreserved intents retain their historical behavior.
+	intent.ID = 0
+	createErr := DB.Clauses(clause.OnConflict{DoNothing: true}).Create(intent).Error
+	var stored QuotaSettlement
+	err := DB.Where("reservation_id = ?", intent.ReservationID).First(&stored).Error
+	if err == nil {
+		return &stored, nil
+	}
+	return nil, &StagedSettlementError{ReservationID: intent.ReservationID, Cause: errors.Join(createErr, err)}
+}
+
+func MaterializeQuotaSettlement(reservationID string) (*QuotaSettlement, error) {
+	var reservation QuotaReservation
+	if err := DB.First(&reservation, "id = ?", reservationID).Error; err != nil {
+		return nil, err
+	}
+
+	intent, err := decodeReservationSettlement(&reservation)
+	if err != nil {
+		return nil, err
+	}
+	return materializeQuotaSettlement(intent)
+}
+
+func decodeReservationSettlement(reservation *QuotaReservation) (*QuotaSettlement, error) {
+	var intent QuotaSettlement
+	if reservation.SettlementSnapshot == "" || json.Unmarshal([]byte(reservation.SettlementSnapshot), &intent) != nil || intent.ID != 0 || intent.CompletedAt != 0 || intent.ReservationID != reservation.ID || intent.UserID != reservation.UserID || intent.TokenID != reservation.TokenID || intent.Actual < 0 || intent.Delta > intent.Actual || intent.Delta < intent.Actual-math.MaxInt64 || intent.Actual-intent.Delta != reservation.Amount || reservation.Released {
+		return nil, ErrQuotaReservation
+	}
+	var entry Log
+	if json.Unmarshal([]byte(intent.Payload), &entry) != nil || entry.UserID != intent.UserID || entry.TokenID != intent.TokenID || entry.QuotaReservationID != reservation.ID {
+		return nil, ErrQuotaReservation
+	}
+	return &intent, nil
+}
+
+func ListUnmaterializedQuotaSettlements(limit int) ([]QuotaReservation, error) {
+	var reservations []QuotaReservation
+	err := DB.Where("completed_at = 0 AND settlement_snapshot <> ''").Where("NOT EXISTS (SELECT 1 FROM quota_settlements qs WHERE qs.reservation_id = quota_reservations.id)").Order("admitted_at, id").Limit(limit).Find(&reservations).Error
+	return reservations, err
 }
 
 func ListPendingQuotaSettlements(limit int) ([]QuotaSettlement, error) {

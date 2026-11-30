@@ -123,6 +123,9 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&TokenQuotaPeriod{}, &QuotaReservation{}); err != nil {
 		return fmt.Errorf("migrate token quota periods: %w", err)
 	}
+	if err := createNonemptyUniqueIndex(db, &QuotaSettlement{}, "quota_settlements", "idx_quota_settlement_reservation", "reservation_id"); err != nil {
+		return fmt.Errorf("migrate settlement reservation identity: %w", err)
+	}
 	if err := migrate(&MoneyAccount{}, &MoneyEntry{}, &TokenUsageBaseline{}); err != nil {
 		return fmt.Errorf("migrate exact monetary journal: %w", err)
 	}

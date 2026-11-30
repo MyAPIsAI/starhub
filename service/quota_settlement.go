@@ -10,6 +10,19 @@ import (
 
 // RetryPendingQuotaSettlementsOnce resumes durable synchronous bills.
 func RetryPendingQuotaSettlementsOnce(ctx context.Context) {
+	reservations, err := model.ListUnmaterializedQuotaSettlements(200)
+	if err != nil {
+		log.Printf("list frozen reservation settlements failed: %v", err)
+	} else {
+		for _, reservation := range reservations {
+			if ctx.Err() != nil {
+				return
+			}
+			if _, err := model.MaterializeQuotaSettlement(reservation.ID); err != nil {
+				log.Printf("materialize reservation settlement %s failed: %v", reservation.ID, err)
+			}
+		}
+	}
 	intents, err := model.ListPendingQuotaSettlements(200)
 	if err != nil {
 		log.Printf("list pending quota settlements failed: %v", err)
