@@ -175,7 +175,7 @@ export default function Playground({
     setUnlocking(false);
   }, [keyId]);
   const request: DemoRequest = {
-    stream: stream && protocol === "OpenAI",
+    stream: stream && ["OpenAI", "Anthropic"].includes(protocol),
     model,
     messages: [
       ...(system ? [{ role: "system" as const, content: system }] : []),
@@ -831,7 +831,7 @@ export default function Playground({
                   />
                 </Field>
               </details>
-              {protocol === "OpenAI" && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
+              {["OpenAI", "Anthropic"].includes(protocol) && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
               <div className="verify-send">
                 <span>
                   {!unlocked

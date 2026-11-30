@@ -6,6 +6,15 @@ function response(text: string) {
  return new Response(new ReadableStream({start(controller) {for(const byte of bytes) controller.enqueue(new Uint8Array([byte])); controller.close();}}), {headers:{"Content-Type":"text/event-stream"}});
 }
 describe("playground stream evidence", () => {
+ it("keeps Anthropic deltas and requires message_stop", async () => {
+  const frames = [
+   {type:"message_start",message:{model:"claude",usage:{input_tokens:7}}},
+   {type:"content_block_delta",delta:{type:"text_delta",text:"answer"}},
+   {type:"message_delta",delta:{stop_reason:"end_turn"},usage:{output_tokens:2}},
+  ].map(frame=>'data: '+JSON.stringify(frame)+'\n\n').join('');
+  await expect(readGatewayStream(response(frames),"Anthropic",()=>{})).rejects.toThrow("terminal event");
+  expect(await readGatewayStream(response(frames+'data: {"type":"message_stop"}\n\n'),"Anthropic",()=>{})).toEqual({content:"answer",actualModel:"claude",inputTokens:7,outputTokens:2,complete:true});
+ });
  it("decodes fragmented UTF-8, CRLF, comments and multiline data", async () => {
   const frames=[]; for await(const frame of sseEvents(response(': ping\r\nevent: token\r\ndata: 世\r\ndata: 界\r\n\r\n').body!)) frames.push(frame);
   expect(frames).toEqual([{event:"token",data:"世\n界"}]);

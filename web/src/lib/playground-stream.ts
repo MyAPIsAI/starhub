@@ -45,12 +45,12 @@ export async function* sseEvents(body: ReadableStream<Uint8Array>) {
 }
 
 export async function readGatewayStream(response: Response, protocol: DemoProtocol, onProgress: (state: StreamSnapshot) => void): Promise<StreamSnapshot> {
-  if (protocol !== "OpenAI") throw Error("Unsupported streaming protocol");
+  if (!["OpenAI", "Anthropic"].includes(protocol)) throw Error("Unsupported streaming protocol");
   if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw Error("Expected an event stream");
   const state: StreamSnapshot = {content: "", inputTokens: null, outputTokens: null, complete: false};
   let finishReason = "";
   for await (const frame of sseEvents(response.body)) {
-    if (frame.data === "[DONE]") {
+    if (protocol === "OpenAI" && frame.data === "[DONE]") {
       if (!finishReason) throw Error("Stream ended without a finish reason");
       state.complete = finishReason === "stop";
       onProgress({...state});
@@ -58,6 +58,31 @@ export async function readGatewayStream(response: Response, protocol: DemoProtoc
     }
     const data = object(JSON.parse(frame.data));
     if (data.error || frame.event === "error") throw Error(typeof object(data.error).message === "string" ? object(data.error).message as string : "Upstream stream error");
+    if (protocol === "Anthropic") {
+      const type = data.type ?? frame.event;
+      if (type === "message_start") {
+        const message = object(data.message);
+        if (typeof message.model === "string") state.actualModel = message.model;
+        const usage = object(message.usage);
+        state.inputTokens = count(usage.input_tokens);
+        state.outputTokens = count(usage.output_tokens);
+      }
+      const delta = object(data.delta);
+      if (type === "content_block_delta" && delta.type === "text_delta" && typeof delta.text === "string") state.content += delta.text;
+      if (type === "message_delta") {
+        if (typeof delta.stop_reason === "string") finishReason = delta.stop_reason;
+        state.outputTokens = count(object(data.usage).output_tokens) ?? state.outputTokens;
+      }
+      if (type === "message_stop") {
+        if (!finishReason) throw Error("Stream ended without a finish reason");
+        state.complete = ["end_turn", "stop_sequence"].includes(finishReason);
+        onProgress({...state});
+        return state;
+      }
+      if (state.content.length > 4_194_304) throw Error("Stream response exceeds the display limit");
+      onProgress({...state});
+      continue;
+    }
     if (typeof data.model === "string") state.actualModel = data.model;
     const usage = object(data.usage);
     state.inputTokens = count(usage.prompt_tokens) ?? state.inputTokens;

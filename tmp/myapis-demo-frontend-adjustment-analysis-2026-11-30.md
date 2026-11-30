@@ -518,3 +518,7 @@ B01-01 已提交批量日志接口；本步接入可空时间，非法时间保�
 ### B03-02：OpenAI 流式接入及停止（已完成）
 
 调试台增加 OpenAI 流式开关与停止接收，实时显示片段；早断、上游错误和用户停止保留已接收文本，不添加成功历史，不自动重试或假定退款，用量缺失显示未知。导出同步包含 stream 与 curl -N。类型检查、协议与解析 17 项测试通过（2 项既有跳过），四语真实 HTTP 分段浏览器验证成功、早断、错误和停止，已查看截图。本项提交主题：Enable cancellable OpenAI streaming in the playground。另：B01 后端全量回归结束，31 个顶层失败与既有基线一致，无新增失败，比较记录见 tmp/migration-go-test-comparison.json。
+
+### B03-03：Anthropic 流式调试（已完成）
+
+接入 message_start、文本 delta、累计用量和 message_stop；缺终止事件不算成功，max_tokens/tool_use 等非完整文本终态不加入上下文。复用停止与会话保护。类型检查、5 项解析测试及四语 HTTP 分段成功/早断/错误/停止回归通过，已查看截图。本项提交主题：Support Anthropic streaming with verified message completion。
