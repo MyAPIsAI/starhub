@@ -4,6 +4,7 @@ import (
 	"context"
 	"gorm.io/gorm"
 	"testing"
+	"time"
 )
 
 func TestFinanceHistoryCutoffsUnknownOpeningAndReadOnly(t *testing.T) {
@@ -56,6 +57,14 @@ func TestFinanceHistoryCutoffsUnknownOpeningAndReadOnly(t *testing.T) {
 	report, err = ReadFinanceHistory(context.Background(), user.ID, 86400, 259200)
 	if err != nil || report.ChronologyVerified || report.Days[1].Closing != nil {
 		t.Fatalf("clock reversal hidden: %+v %v", report, err)
+	}
+	now := time.Now().Unix()
+	if err := DB.Model(&MoneyEntry{}).Where("user_id = ? AND sequence = 3", user.ID).Update("created_at", now+60).Error; err != nil {
+		t.Fatal(err)
+	}
+	report, err = ReadFinanceHistory(context.Background(), user.ID, now/86400*86400, (now/86400+1)*86400)
+	if err != nil || report.ChronologyVerified || len(report.Entries) != 0 || report.Days[0].Closing != nil || report.Days[0].Cutoff != report.ReadAt+1 {
+		t.Fatalf("future posting crossed read cutoff: %+v %v", report, err)
 	}
 }
 

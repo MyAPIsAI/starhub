@@ -54,6 +54,7 @@ func ReadFinanceHistory(ctx context.Context, userID, from, until int64) (*Financ
 		if err := tx.Select("id").First(&user, userID).Error; err != nil {
 			return err
 		}
+		result.ReadAt = time.Now().Unix()
 		var head MoneyAccount
 		err := tx.First(&head, "user_id = ?", userID).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -86,14 +87,14 @@ func ReadFinanceHistory(ctx context.Context, userID, from, until int64) (*Financ
 					return err
 				}
 			}
-			if entry.CreatedAt < lastTime || entry.CreatedAt <= 0 {
+			if entry.CreatedAt < lastTime || entry.CreatedAt <= 0 || entry.CreatedAt > result.ReadAt {
 				result.ChronologyVerified = false
 			}
 			lastTime = entry.CreatedAt
 			if entry.CreatedAt < from {
 				previous = &HistoricalBalance{entry.Sequence, entry.AvailableAfterNano, entry.ReservedAfterNano, entry.SpentAfterNano}
 			}
-			if entry.CreatedAt >= from && entry.CreatedAt < until {
+			if entry.CreatedAt >= from && entry.CreatedAt < min(until, result.ReadAt+1) {
 				if len(result.Entries) >= MaxExportRows {
 					rows.Close()
 					return ErrExportTooLarge
