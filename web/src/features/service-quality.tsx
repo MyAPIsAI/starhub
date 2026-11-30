@@ -1,3 +1,4 @@
+import { QualityReport } from "./quality-report";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -614,6 +615,7 @@ export default function ServiceQuality() {
 
   return (
     <div className="sq-page">
+      <QualityReport />
       {selectedId && (
         <nav
           className="sq-detail-breadcrumb"

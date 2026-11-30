@@ -16,3 +16,7 @@
 .usage-exact-window { overflow-wrap:anywhere; }
 .usage-report progress::-webkit-progress-value { background:var(--accent,#514fe0); }
 .usage-report progress::-moz-progress-bar { background:var(--accent,#514fe0); }
+
+.quality-report-row { padding: 1rem; margin-block: .75rem; border: 1px solid var(--border); border-radius: .75rem; overflow-wrap: anywhere; }
+.quality-report-row summary { cursor: pointer; font-weight: 600; }
+.quality-report-row p { margin-block: .75rem; }
