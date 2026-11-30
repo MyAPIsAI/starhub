@@ -6,6 +6,11 @@
   margin: auto;
   color: var(--text);
 }
+.resource-inventory > div:not([hidden]) {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
 .resource-inventory > header,
 .ri-actions,
 .ri-pagination {

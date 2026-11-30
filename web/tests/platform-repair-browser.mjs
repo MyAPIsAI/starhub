@@ -195,9 +195,32 @@ try {
     await page.locator(".server-token-pricing").getByRole("link", { name: "配置同步", exact: true }).click();
     await page.waitForURL("**/admin?tab=configuration");
     await page.goto(base + "/console/channels");
+    await page.getByRole("button", { name: "发布与绑定", exact: true }).click();
     await page.getByRole("link", { name: "管理渠道", exact: true }).first().click();
     await page.waitForURL("**/admin?tab=channels");
     await page.getByRole("button", { name: "新建渠道", exact: true }).waitFor();
+  }
+  if (phase === "inventory-layout") {
+    const catalog = await api("GET", "/api/resource");
+    await api("PUT", "/api/resource", { expected_revision: catalog.revision, snapshot: { id: "repair-inventory", sequence: (catalog.snapshot?.sequence ?? 0) + 1, publishedAt: new Date().toISOString(), source: "repair-fixture", channels: [{ id: "fixture", name: "Fixture supplier", provider: "", enabled: true }], instances: [{ id: "repair-resource", channelId: "fixture", upstreamModel: "repair-a", canonicalModel: "repair-a", protocols: ["OpenAI"], capabilities: ["text"], contextLength: 1048576, region: "", status: "available", latencyMs: 12 }] } });
+    await page.goto(base + "/console/channels");
+    await page.getByRole("button", { name: "资源详情", exact: true }).click();
+    await page.getByRole("dialog").getByText("1048576", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#gateway-publication").isVisible(), false);
+    await page.getByRole("button", { name: "发布与绑定", exact: true }).click();
+    await page.locator("#gateway-publication").waitFor({ state: "visible" });
+    assert.ok(page.url().includes("view=publication"));
+    await page.getByRole("button", { name: "故障与恢复", exact: true }).click();
+    await page.locator("#gateway-publication").waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#gateway-publication").isVisible(), false);
+    await page.getByRole("button", { name: "资源清单", exact: true }).click();
+    await page.screenshot({ path: "test-results/platform-repairs/inventory-layout.png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: "test-results/platform-repairs/inventory-mobile.png" });
   }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
