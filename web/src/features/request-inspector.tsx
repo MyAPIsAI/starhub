@@ -18,7 +18,7 @@ import { copyText } from "./code-example";
 import "../components/demo-scenarios.css";
 import { PricingSnapshot } from "../components/pricing-snapshot";
 import { FrozenBillingDetails } from "../components/frozen-billing-details";
-import { useSystemAccess, isAdmin } from "../lib/system-access";
+import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 
 const errors: Record<string, [string, string, string]> = {
@@ -131,6 +131,11 @@ export default function RequestInspector({
   const ledger = (ledgerQuery.data ?? []).map(adaptLedgerEntry) as any[];
   const setOutage = useProductPreview((s) => s.demoSetUpstreamOutage);
   const role = useSystemAccess((s) => s.role);
+  const accountID = useSystemAccess((s) => s.session.accountId);
+  const ledgerOwner = record?.owner_id;
+  const canReadLedger = Boolean(
+    ledgerOwner && (ledgerOwner === accountID || role === ROLE_ROOT),
+  );
   // M6 §3.5：详情抽屉不向客户显示渠道或资源实例。仅运营视角（非 customer）可见内部来源标识。
   const isOps = isAdmin(role);
   const failed = record?.status !== "success";
@@ -604,9 +609,9 @@ export default function RequestInspector({
             <div>
               <dt>{text("关联账本流水", "Ledger entry", "قيد السجل")}</dt>
               <dd>
-                {record.source === "api" ? (
+                {record.source === "api" && canReadLedger ? (
                   <Link
-                    to={`/console/billing?log=${record.trace_id.replace(/^log_/, "")}`}
+                    to={`/console/billing?log=${record.trace_id.replace(/^log_/, "")}&owner=${ledgerOwner}`}
                     onClick={onClose}
                   >
                     {text(
@@ -615,6 +620,12 @@ export default function RequestInspector({
                       "عرض قيود الدفتر المرتبطة",
                     )}
                   </Link>
+                ) : record.source === "api" ? (
+                  text(
+                    "当前权限无法查看此账号账本",
+                    "Your role cannot view this account's ledger",
+                    "لا تسمح صلاحيتك بعرض دفتر هذا الحساب",
+                  )
                 ) : entry ? (
                   <Link
                     to={`/console/billing?trace=${encodeURIComponent(record.trace_id)}`}

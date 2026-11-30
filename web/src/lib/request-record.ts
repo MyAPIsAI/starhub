@@ -2,6 +2,7 @@
  *  extracted to break the type dependency chain from lib/billing.ts
  *  and lib/product-preview.ts to the mock data module. */
 export interface RequestRecord {
+  owner_id?: number;
   billing_details?: import("./billing-details").BillingDetails;
   token_billing?: import("./api/usage").TokenBillingFact[];
   trace_id: string;

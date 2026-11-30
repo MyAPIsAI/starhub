@@ -62,3 +62,25 @@ func TestMoneyReconciliationReportsNanoProjectionDriftAsConflict(t *testing.T) {
 	w := call(MoneyReconciliation, testRequest{method: "GET", target: "/api/wallet/reconciliation?user_id=" + itoa(user.ID), userID: root.ID, role: root.Role})
 	expectStatus(t, w, 409)
 }
+
+func TestMoneyLedgerCrossAccountRequiresRootAndPreservesOwner(t *testing.T) {
+	newTestDB(t)
+	root := newUser(t, "ledger-root", common.RoleRoot, 0)
+	admin := newUser(t, "ledger-admin", common.RoleAdmin, 0)
+	owner := newUser(t, "ledger-owner", common.RoleUser, 0)
+	for _, actor := range []*model.User{root, admin, owner} {
+		w := call(MoneyLedger, testRequest{target: fmt.Sprintf("/api/ledger/v2?user_id=%d&log_id=1", owner.ID), userID: actor.ID, role: actor.Role})
+		if actor.ID == admin.ID {
+			expectStatus(t, w, 403)
+			continue
+		}
+		expectStatus(t, w, 200)
+		var result struct {
+			UserID int64 `json:"user_id"`
+		}
+		decodeData(t, w, &result)
+		if result.UserID != owner.ID {
+			t.Fatal("ledger owner changed to the viewer")
+		}
+	}
+}

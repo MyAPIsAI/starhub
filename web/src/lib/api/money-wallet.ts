@@ -132,21 +132,28 @@ export function useSpendableWallet() {
     },
   });
 }
-export function useMoneyLedger(page: number, logID?: number) {
+export function useMoneyLedger(page: number, logID?: number, ownerID?: number) {
   const identity = useSessionQueryIdentity(),
     size = 10;
   return useQuery({
-    queryKey: ["ledger", "v2", identity, page, logID],
+    queryKey: ["ledger", "v2", identity, page, logID, ownerID],
     enabled: identity[1] !== null,
     retry: false,
     queryFn: async ({ signal }) => {
       assertTokenSession(identity);
+      const owner = ownerID ?? identity[1]!;
+      if (!Number.isSafeInteger(owner) || owner <= 0)
+        throw Error("Invalid ledger owner");
+      if (owner !== identity[1] && identity[3] !== ROLE_ROOT)
+        throw Error(
+          "Root authorization is required for another account's ledger",
+        );
       const value = await apiGet<MoneyLedgerPage>(
-        `/api/ledger/v2?page=${page}&page_size=${size}${logID ? `&log_id=${logID}` : ""}`,
+        `/api/ledger/v2?page=${page}&page_size=${size}&user_id=${owner}${logID ? `&log_id=${logID}` : ""}`,
         signal,
       );
       assertTokenSession(identity);
-      return validateMoneyLedger(value, identity[1]!, page, size);
+      return validateMoneyLedger(value, owner, page, size);
     },
   });
 }

@@ -225,6 +225,7 @@ export function resolveVendor(modelId: string): string {
 export function adaptLogRow(log: LogRow): PreviewRequestLike {
   return {
     trace_id: callReference(log.id),
+    owner_id: log.user_id,
     source: "api",
     request_id: log.request_id || undefined,
     http_status: log.http_status || undefined,
@@ -271,6 +272,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  owner_id?: number;
   billing_details?: BillingDetails;
   pricing_revision?: string;
   token_billing?: TokenBillingFact[];

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSystemAccess } from "../lib/system-access";
 import { useMoneyLedger, useMoneyLedgerExport } from "../lib/api/money-wallet";
 import { formatMoney } from "../lib/money";
 import { Button } from "../components/ui/button";
@@ -11,9 +12,15 @@ export default function MoneyLedger({ text }: { text: Text }) {
   const [params] = useSearchParams();
   const rawLog = Number(params.get("log"));
   const logID = Number.isSafeInteger(rawLog) && rawLog > 0 ? rawLog : undefined;
+  const owner = params.has("owner") ? Number(params.get("owner")) : undefined;
+  const account = useSystemAccess((s) => s.session.accountId);
+  const foreign = owner !== undefined && owner !== account;
   const [page, setPage] = useState(1),
-    query = useMoneyLedger(page, logID),
+    query = useMoneyLedger(page, logID, owner),
     exportLedger = useMoneyLedgerExport();
+  useEffect(() => {
+    setPage(1);
+  }, [owner, logID]);
   const data = query.error ? undefined : query.data;
   const labels: Record<string, string> = {
     opening: text("期初余额", "Opening balance", "الرصيد الافتتاحي"),
@@ -48,7 +55,16 @@ export default function MoneyLedger({ text }: { text: Text }) {
         <div className="money-ledger-actions">
           <Button
             size="small"
-            disabled={exportLedger.isPending}
+            disabled={exportLedger.isPending || foreign}
+            title={
+              foreign
+                ? text(
+                    "仅支持导出当前登录账号",
+                    "Export supports the signed-in account only",
+                    "التصدير متاح للحساب الحالي فقط",
+                  )
+                : undefined
+            }
             onClick={() => exportLedger.mutate()}
           >
             {text(
@@ -66,11 +82,22 @@ export default function MoneyLedger({ text }: { text: Text }) {
           </Button>
         </div>
       </header>
+      {owner !== undefined && (
+        <p>
+          {text("账本所属账号", "Ledger owner", "مالك الدفتر")}: #{owner}
+        </p>
+      )}
       {logID && (
         <p>
           {text("调用编号", "Call ID", "معرّف الاستدعاء")}：
           {callReference(logID)} ·{" "}
-          <Link to="/console/billing">
+          <Link
+            to={
+              owner !== undefined
+                ? `/console/billing?owner=${owner}`
+                : "/console/billing"
+            }
+          >
             {text("查看全部流水", "View all entries", "عرض كل القيود")}
           </Link>
         </p>
