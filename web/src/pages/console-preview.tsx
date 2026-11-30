@@ -65,10 +65,6 @@ import type { CopyOptions } from "../lib/clipboard";
 import { formatMoney } from "../lib/money";
 import {
   useProductPreview,
-  periodRequests,
-  summarizeRequests,
-  breakdownByModel,
-  activityFor,
   type PreviewKey,
   type PreviewRequest,
 } from "../lib/product-preview";
@@ -272,7 +268,6 @@ function ConsoleWorkspace() {
   const walletQuery = useSpendableWallet();
   const balanceKnown = Boolean(walletQuery.data && !walletQuery.error);
   const balance = balanceKnown ? walletQuery.data!.balance_nano : "0";
-  const requests = useProductPreview((s) => s.requests);
   // Exports come from the backend /api/export endpoints.
   const exportsQuery = useExports();
   const createExportMut = useCreateExport();
@@ -281,7 +276,9 @@ function ConsoleWorkspace() {
   const [days, setDays] = useState<"7" | "30">("7");
   const usageQuery = useUserUsage(days === "7" ? 7 : 30);
   const logsQuery = useLogs(1, 5);
-  const backendLogs: LogRow[] = logsQuery.data?.items ?? [];
+  const backendLogs: LogRow[] = logsQuery.error
+    ? []
+    : (logsQuery.data?.items ?? []);
   // Backend filtering and pagination for the requests page.
   const requestPage = useBackendRequests(20);
   const { rows: backendRequests, refetch: refreshRequests } = requestPage;
@@ -458,67 +455,39 @@ function ConsoleWorkspace() {
   // Deactivate modal
   const [deactivateOpen, setDeactivateOpen] = useState(false);
 
-  // Overview metrics derived from the backend usage summary
-  // (GET /api/user/usage). Falls back to demo store data when the
-  // query is loading or errors so the overview degrades gracefully.
-  const usageItems = usageQuery.data?.items ?? [];
-  // periodRows from demo store — used as fallback for model breakdown
-  // and latency when the backend usage API has no data.
-  const periodRows = useMemo(() => {
-    return periodRequests(requests, days === "7" ? 7 : 30);
-  }, [requests, days]);
-  const chartActivity = useMemo(() => {
-    if (usageItems.length) {
-      return usageItems.map((item) => ({
-        date: item.date.slice(5, 10).replace("-", "/"),
-        requests: item.requests,
-        // The chart and tooltip expect USD (small numbers like 0.0042),
-        // not nano-USD. Convert quota -> USD.
-        cost: Number(quotaMoneyNano(item.quota_nano, item.quota)) / 1e9,
-        // The backend usage API has no latency; default to 0 so the
-        // latency chart shows a flat line instead of crashing.
-        latency: 0,
-      }));
-    }
-    // Fallback to demo data.
-    return activityFor(
-      periodRequests(requests, days === "7" ? 7 : 30),
-      days === "7" ? 7 : 30,
-    );
-  }, [usageItems, requests, days]);
-
-  const summary = useMemo(() => {
-    if (usageItems.length) {
-      const totalRequests = usageItems.reduce((sum, i) => sum + i.requests, 0);
-      const totalNano = usageItems.reduce(
-        (sum, i) => sum + BigInt(quotaMoneyNano(i.quota_nano, i.quota)),
+  const usageKnown = !usageQuery.isPending && !usageQuery.isError;
+  const usageItems = usageKnown ? (usageQuery.data?.items ?? []) : [];
+  const metricUnavailable = usageQuery.isPending ? t("loading") : "—";
+  const chartActivity = usageItems.map((item) => ({
+    date: item.date.slice(5, 10).replace("-", "/"),
+    requests: item.requests,
+    cost: Number(quotaMoneyNano(item.quota_nano, item.quota)) / 1e9,
+    latency: null,
+  }));
+  const totalRequests = usageItems.reduce((sum, row) => sum + row.requests, 0);
+  const summary = {
+    count: totalRequests,
+    cost: usageItems
+      .reduce(
+        (sum, row) => sum + BigInt(quotaMoneyNano(row.quota_nano, row.quota)),
         0n,
-      );
-      const totalSuccess = usageItems.reduce(
-        (sum, i) => sum + (i.success_count ?? 0),
-        0,
-      );
-      return {
-        count: totalRequests,
-        cost: totalNano.toString(),
-        // Compute the real success rate from the backend's per-day
-        // success_count. Falls back to 100% when success_count is 0
-        // (old logs without the status field).
-        success:
-          totalRequests > 0
-            ? totalSuccess > 0
-              ? Number(((totalSuccess / totalRequests) * 100).toFixed(2))
-              : 100
-            : 0,
-      };
-    }
-    // Fallback to demo data.
-    return summarizeRequests(periodRequests(requests, days === "7" ? 7 : 30));
-  }, [usageItems, requests, days]);
+      )
+      .toString(),
+    success:
+      totalRequests > 0
+        ? Number(
+            (
+              (usageItems.reduce((sum, row) => sum + row.success_count, 0) /
+                totalRequests) *
+              100
+            ).toFixed(2),
+          )
+        : 0,
+  };
 
   const modelRows = useMemo(() => {
-    // Use backend by_model when available; fall back to demo store.
-    const byModel = usageQuery.data?.by_model;
+    // Aggregate only confirmed backend data.
+    const byModel = usageKnown ? usageQuery.data?.by_model : undefined;
     if (byModel && byModel.length > 0) {
       const buckets = new Map<
         string,
@@ -548,8 +517,8 @@ function ConsoleWorkspace() {
         }))
         .sort((a, b) => b.count - a.count);
     }
-    return breakdownByModel(periodRequests(requests, days === "7" ? 7 : 30));
-  }, [usageQuery.data, requests, days]);
+    return [];
+  }, [usageQuery.data, usageKnown]);
 
   const isLowBalance = balanceKnown && BigInt(balance) < 5000000000n; // < $5.00
   const isZeroBalance = balanceKnown && BigInt(balance) <= 0n;
@@ -719,30 +688,21 @@ function ConsoleWorkspace() {
   ];
   const systemSection = systemNavigation.find((item) => item.path === section);
   const activeKeyCount = keys.filter((key) => key.active).length;
-  const overviewMetric =
-    chartMetric === "cost"
+  const overviewMetric = !usageKnown
+    ? metricUnavailable
+    : chartMetric === "cost"
       ? formatMoney(summary.cost, "total")
       : chartMetric === "latency"
-        ? `${periodRows.length ? Math.round(periodRows.reduce((total, row) => total + row.duration_ms, 0) / periodRows.length) : 0} ms`
+        ? "—"
         : summary.count.toLocaleString();
-  // Model breakdown: use backend by_model when available, else demo.
-  const byModel = usageQuery.data?.by_model ?? [];
-  const modelBreakdown = byModel.length
-    ? Object.entries(
-        byModel.reduce<Record<string, number>>((acc, item) => {
-          acc[item.model] = (acc[item.model] || 0) + item.requests;
-          return acc;
-        }, {}),
-      ).sort((a, b) => b[1] - a[1])
-    : Object.entries(
-        periodRows.reduce<Record<string, number>>((acc, row) => {
-          acc[row.vendor] = (acc[row.vendor] || 0) + 1;
-          return acc;
-        }, {}),
-      ).sort((a, b) => b[1] - a[1]);
-  const breakdownTotal = byModel.length
-    ? byModel.reduce((sum, item) => sum + item.requests, 0)
-    : periodRows.length;
+  const byModel = usageKnown ? (usageQuery.data?.by_model ?? []) : [];
+  const modelBreakdown = Object.entries(
+    byModel.reduce<Record<string, number>>((acc, item) => {
+      acc[item.model] = (acc[item.model] || 0) + item.requests;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+  const breakdownTotal = byModel.reduce((sum, item) => sum + item.requests, 0);
   const modelShares = modelBreakdown.map(([, count]) =>
     Math.floor((count / (breakdownTotal || 1)) * 100),
   );
@@ -973,6 +933,30 @@ function ConsoleWorkspace() {
           </div>
         )}
         <main className="xy-main">
+          {(section === "overview" || section === "usage") &&
+            usageQuery.isError && (
+              <p role="alert">
+                {c(
+                  "用量读取失败，请重试。",
+                  "Usage could not be loaded. Retry.",
+                  "تعذر تحميل الاستخدام. أعد المحاولة.",
+                )}{" "}
+                <Button onClick={() => void usageQuery.refetch()}>
+                  {t("retry")}
+                </Button>
+              </p>
+            )}
+          {(section === "overview" || section === "usage") &&
+            usageKnown &&
+            summary.count === 0 && (
+              <p role="status">
+                {c(
+                  "当前周期暂无真实调用记录。",
+                  "No real requests in this period.",
+                  "لا توجد طلبات فعلية خلال هذه الفترة.",
+                )}
+              </p>
+            )}
           {section === "gateway-settings" && <GatewaySettings />}
           {systemSection && !isSystemAdmin && (
             <section className="xy-card" style={{ padding: 28 }}>
@@ -1150,7 +1134,9 @@ function ConsoleWorkspace() {
                 {[
                   {
                     label: c("请求总量", "Total requests", "إجمالي الطلبات"),
-                    value: summary.count.toLocaleString(),
+                    value: usageKnown
+                      ? summary.count.toLocaleString()
+                      : metricUnavailable,
                     note: c(
                       `近 ${days} 天累计调用`,
                       `Requests in the last ${days} days`,
@@ -1162,7 +1148,9 @@ function ConsoleWorkspace() {
                   },
                   {
                     label: c("累计消费", "Total spend", "إجمالي الإنفاق"),
-                    value: formatMoney(summary.cost, "total"),
+                    value: usageKnown
+                      ? formatMoney(summary.cost, "total")
+                      : metricUnavailable,
                     note: c(
                       "按实际用量计费",
                       "Pay only for what you use",
@@ -1174,7 +1162,11 @@ function ConsoleWorkspace() {
                   },
                   {
                     label: c("请求成功率", "Success rate", "معدل النجاح"),
-                    value: summary.count ? `${summary.success}%` : "—",
+                    value: !usageKnown
+                      ? metricUnavailable
+                      : summary.count
+                        ? `${summary.success}%`
+                        : "—",
                     note: c(
                       "所选周期内成功请求占比",
                       "Successful requests this period",
@@ -1422,7 +1414,7 @@ function ConsoleWorkspace() {
                           <div className="xy-share-track">
                             <i
                               style={{
-                                width: `${(count / (periodRows.length || 1)) * 100}%`,
+                                width: `${(count / (breakdownTotal || 1)) * 100}%`,
                                 background: [
                                   "#2e68fa",
                                   "#8062e7",
@@ -2011,7 +2003,9 @@ function ConsoleWorkspace() {
                     className="mono"
                     style={{ fontSize: "var(--text-2xl)", fontWeight: 700 }}
                   >
-                    {summary.count.toLocaleString()}
+                    {usageKnown
+                      ? summary.count.toLocaleString()
+                      : metricUnavailable}
                   </div>
                 </div>
                 <div
@@ -2039,7 +2033,9 @@ function ConsoleWorkspace() {
                       color: "var(--brand)",
                     }}
                   >
-                    {formatMoney(summary.cost, "total")}
+                    {usageKnown
+                      ? formatMoney(summary.cost, "total")
+                      : metricUnavailable}
                   </div>
                 </div>
                 <div
@@ -2067,7 +2063,11 @@ function ConsoleWorkspace() {
                       color: "var(--success)",
                     }}
                   >
-                    {summary.count ? `${summary.success}%` : "—"}
+                    {!usageKnown
+                      ? metricUnavailable
+                      : summary.count
+                        ? `${summary.success}%`
+                        : "—"}
                   </div>
                 </div>
                 <div
@@ -2091,9 +2091,7 @@ function ConsoleWorkspace() {
                     className="mono"
                     style={{ fontSize: "var(--text-2xl)", fontWeight: 700 }}
                   >
-                    {periodRows.length
-                      ? `${Math.round(periodRows.reduce((total, row) => total + row.duration_ms, 0) / periodRows.length)}ms`
-                      : "—"}
+                    {c("暂无统计", "Not available", "غير متاح")}
                   </div>
                 </div>
               </div>

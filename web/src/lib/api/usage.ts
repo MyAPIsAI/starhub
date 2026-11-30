@@ -16,6 +16,7 @@ import {
 } from "../request-history";
 import { apiGet } from "./http";
 import { catalogModels } from "../../config/models";
+import { useSessionQueryIdentity } from "../system-access";
 
 // --- Types matching the backend DailyUsage struct (model/log.go) ---
 
@@ -118,28 +119,33 @@ export interface LogPageSummary {
 // --- Hooks ---
 
 export function useUserUsage(days: number = 7) {
+  const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: ["user-usage", days] as const,
+    queryKey: ["user-usage", identity, days] as const,
+    enabled: identity[1] !== null,
     queryFn: ({ signal }) =>
       apiGet<UsageResponse>(`/api/user/usage?days=${days}`, signal),
   });
 }
 
 export function useTokenUsage(tokenId: number, days: number = 7) {
+  const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: ["token-usage", tokenId, days] as const,
+    queryKey: ["token-usage", identity, tokenId, days] as const,
     queryFn: ({ signal }) =>
       apiGet<UsageResponse>(
         `/api/user/usage?days=${days}&token_id=${tokenId}`,
         signal,
       ),
-    enabled: tokenId > 0,
+    enabled: identity[1] !== null && tokenId > 0,
   });
 }
 
 export function useLogs(page: number = 1, pageSize: number = 20) {
+  const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: ["logs", page, pageSize] as const,
+    queryKey: ["logs", identity, page, pageSize] as const,
+    enabled: identity[1] !== null,
     queryFn: ({ signal }) =>
       apiGet<LogsResponse>(`/api/log?p=${page}&page_size=${pageSize}`, signal),
   });
@@ -286,6 +292,7 @@ export interface PreviewRequestLike {
  * Returns adapted PreviewRequest-compatible objects.
  */
 export function useBackendRequests(pageSize: number = 20) {
+  const identity = useSessionQueryIdentity();
   const [params] = useSearchParams();
   const rawPage = Number(params.get("page"));
   const page =
@@ -321,14 +328,14 @@ export function useBackendRequests(pageSize: number = 20) {
   if (params.get("query")?.trim())
     search.set("query", params.get("query")!.trim());
   const query = useQuery({
-    queryKey: ["logs", "filtered", search.toString()],
+    queryKey: ["logs", "filtered", identity, search.toString()],
     queryFn: async ({ signal }) => {
       const data = await apiGet<LogsResponse>(`/api/log?${search}`, signal);
       if (data.filtering_supported !== true)
         throw new Error("request_log_filters_unavailable");
       return data;
     },
-    enabled: !bounds.error,
+    enabled: identity[1] !== null && !bounds.error,
   });
   const { isLoading, error, refetch } = query;
   const data = bounds.error || error ? undefined : query.data;
