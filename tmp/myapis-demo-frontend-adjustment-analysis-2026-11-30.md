@@ -434,3 +434,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-05：平台渠道管理（已完成）
 
 后台渠道页迁入 /console/system/platform-channels，与工作台渠道管理区分保留。旧 channels 及 resources#channels 的参数映射由同一函数处理，原渠道创建动作消费逻辑保留。桌面与阿语窄屏访问及刷新检查通过并查看截图。本项提交主题：Migrate platform channel administration without merging channel surfaces。
+
+### A23-06：后台服务分组（已完成）
+
+后台分组页迁入 /console/system/admin-groups，保留现有可见性、倍率和目录配置能力及旧地址。桌面与阿语窄屏旧入口、刷新及选中状态通过并查看截图。本项提交主题：Migrate administration service groups to a dedicated route。
