@@ -27,18 +27,20 @@ type ModelIdentifierChange struct {
 	CreatedAt int64  `gorm:"autoCreateTime"`
 }
 type ModelIdentifierPreview struct {
-	OldModel          string   `json:"old_model"`
-	NewModel          string   `json:"new_model"`
-	Digest            string   `json:"digest"`
-	Channels          int      `json:"channels"`
-	Tokens            int      `json:"tokens"`
-	Regions           int      `json:"regions"`
-	Placements        int      `json:"placements"`
-	InventoryModels   int      `json:"inventory_models"`
-	RoutingChains     int64    `json:"routing_chains"`
-	PricingOptions    []string `json:"pricing_options"`
-	RepublishChannels []string `json:"republish_channels"`
-	AffinityReview    bool     `json:"affinity_review"`
+	PricingPolicy     string                         `json:"pricing_policy,omitempty"`
+	PricingConflicts  []ModelIdentifierPriceConflict `json:"pricing_conflicts,omitempty"`
+	OldModel          string                         `json:"old_model"`
+	NewModel          string                         `json:"new_model"`
+	Digest            string                         `json:"digest"`
+	Channels          int                            `json:"channels"`
+	Tokens            int                            `json:"tokens"`
+	Regions           int                            `json:"regions"`
+	Placements        int                            `json:"placements"`
+	InventoryModels   int                            `json:"inventory_models"`
+	RoutingChains     int64                          `json:"routing_chains"`
+	PricingOptions    []string                       `json:"pricing_options"`
+	RepublishChannels []string                       `json:"republish_channels"`
+	AffinityReview    bool                           `json:"affinity_review"`
 }
 type identifierToken struct {
 	ID              int64
@@ -46,6 +48,14 @@ type identifierToken struct {
 	SmartCandidates string
 	Revision        int64
 }
+type ModelIdentifierPriceConflict struct {
+	Option string          `json:"option"`
+	Source json.RawMessage `json:"source"`
+	Target json.RawMessage `json:"target"`
+}
+
+const IdentifierPreserveSourcePricing = "preserve_source"
+
 type identifierRegion struct {
 	ID            string
 	AllowedModels string
@@ -305,9 +315,7 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 				return nil, nil, fmt.Errorf("invalid stored model pricing map")
 			}
 		}
-		if _, exists := entries[next]; exists {
-			return nil, nil, fmt.Errorf("target model already has pricing configuration")
-		}
+		target, targetExists := entries[next]
 		value, exists := entries[old]
 		if !exists && (key == setting.OptionKeyModelRatio || key == setting.OptionKeyCompletionRatio) {
 			base := baseInput
@@ -317,11 +325,22 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 			value, _ = json.Marshal(base)
 			exists = true
 		}
-		if !exists {
+		if targetExists {
+			source := value
+			if !exists {
+				source = json.RawMessage("null")
+			}
+			preview.PricingConflicts = append(preview.PricingConflicts, ModelIdentifierPriceConflict{Option: key, Source: source, Target: target})
+			preview.PricingPolicy = IdentifierPreserveSourcePricing
+		}
+		if !exists && !targetExists {
 			continue
 		}
 		delete(entries, old)
-		entries[next] = value
+		delete(entries, next)
+		if exists {
+			entries[next] = value
+		}
 		encoded, err := json.Marshal(entries)
 		if err != nil {
 			return nil, nil, err
@@ -333,6 +352,16 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 		state.NewOptions[key] = normalized
 		preview.PricingOptions = append(preview.PricingOptions, key)
 	}
+	projected := map[string]string{}
+	for key, value := range values {
+		projected[key] = value
+	}
+	for key, value := range state.NewOptions {
+		projected[key] = value
+	}
+	if err := setting.ValidateTokenPriceModes(projected); err != nil {
+		return nil, nil, err
+	}
 	// Do not let request counters invalidate the review. Only configuration
 	// fields, policy versions and the affected durable references are hashed.
 	channelFacts := []any{}
@@ -343,7 +372,7 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 			Capabilities map[string]string
 		}{ch.ID, ch.Models, ch.ModelCapabilities})
 	}
-	facts := []any{old, next, state.Meta, state.MetadataRevision, state.ChannelRevision, state.OptionVersion, channelFacts, state.Tokens, state.Regions, state.Catalog, state.Placements, state.Owners, state.Routes, state.Disables, state.Chains, state.Options, state.NewOptions}
+	facts := []any{old, next, preview.PricingPolicy, state.Meta, state.MetadataRevision, state.ChannelRevision, state.OptionVersion, channelFacts, state.Tokens, state.Regions, state.Catalog, state.Placements, state.Owners, state.Routes, state.Disables, state.Chains, state.Options, state.NewOptions}
 	encoded, err := json.Marshal(facts)
 	if err != nil {
 		return nil, nil, err
@@ -363,7 +392,17 @@ func PreviewModelIdentifier(ctx context.Context, old, next string) (*ModelIdenti
 	return preview, err
 }
 
-func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actorID int64) (*ModelIdentifierPreview, error) {
+func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actorID int64, pricingPolicy ...string) (*ModelIdentifierPreview, error) {
+	policy := ""
+	if len(pricingPolicy) > 1 {
+		return nil, ErrModelIdentifierConflict
+	}
+	if len(pricingPolicy) == 1 {
+		policy = pricingPolicy[0]
+	}
+	if policy != "" && policy != IdentifierPreserveSourcePricing {
+		return nil, ErrModelIdentifierConflict
+	}
 	if len(digest) != 64 || actorID <= 0 {
 		return nil, ErrModelIdentifierConflict
 	}
@@ -392,6 +431,9 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 			if json.Unmarshal([]byte(prior.Impact), &preview) != nil {
 				return ErrModelIdentifierConflict
 			}
+			if preview.PricingPolicy != policy {
+				return ErrModelIdentifierConflict
+			}
 			result = &preview
 			return nil
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -401,7 +443,7 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 		if err != nil {
 			return err
 		}
-		if preview.Digest != digest {
+		if preview.Digest != digest || preview.PricingPolicy != policy {
 			return ErrModelIdentifierConflict
 		}
 		result = preview
@@ -490,7 +532,17 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 				return err
 			}
 		}
-		for _, key := range preview.PricingOptions {
+		// Remove conflicting target windows before adding a source per-call mode.
+		// When migrating token windows, remove target per-call modes first instead.
+		optionOrder := append([]string(nil), preview.PricingOptions...)
+		var tokenWindows map[string]struct {
+			Windows []json.RawMessage `json:"windows"`
+		}
+		_ = json.Unmarshal([]byte(state.NewOptions[setting.OptionKeyModelTimeTokenPrices]), &tokenWindows)
+		if len(tokenWindows[next].Windows) == 0 && slices.Contains(optionOrder, setting.OptionKeyModelTimeTokenPrices) {
+			optionOrder = append([]string{setting.OptionKeyModelTimeTokenPrices}, slices.DeleteFunc(optionOrder, func(key string) bool { return key == setting.OptionKeyModelTimeTokenPrices })...)
+		}
+		for _, key := range optionOrder {
 			if _, err := saveOptionTx(tx, key, state.NewOptions[key], actorID, -1); err != nil {
 				return err
 			}

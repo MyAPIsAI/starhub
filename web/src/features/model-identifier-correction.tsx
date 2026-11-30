@@ -11,6 +11,8 @@ import {
 import { useSettingsText } from "./settings-text";
 
 type Plan = {
+  pricing_policy?: "preserve_source";
+  pricing_conflicts?: { option: string; source: unknown; target: unknown }[];
   old_model: string;
   new_model: string;
   digest: string;
@@ -56,6 +58,7 @@ function CorrectionEditor({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [ack, setAck] = useState(false);
+  const [priceAck, setPriceAck] = useState(false);
   const submit = async () => {
     setBusy(true);
     setError("");
@@ -70,7 +73,9 @@ function CorrectionEditor({
         body: JSON.stringify({
           old_model: model,
           new_model: next,
-          ...(plan ? { digest: plan.digest } : {}),
+          ...(plan
+            ? { digest: plan.digest, pricing_policy: plan.pricing_policy ?? "" }
+            : {}),
         }),
       });
       if (
@@ -110,11 +115,13 @@ function CorrectionEditor({
       } else {
         setPlan(result);
         setAck(false);
+        setPriceAck(false);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
       setPlan(null);
       setAck(false);
+      setPriceAck(false);
     } finally {
       setBusy(false);
     }
@@ -128,6 +135,7 @@ function CorrectionEditor({
           setError("");
           setNext("");
           setAck(false);
+          setPriceAck(false);
         }}
       >
         {text("纠正模型标识", "Correct model ID", "تصحيح معرف النموذج")}
@@ -161,7 +169,13 @@ function CorrectionEditor({
             )}
             <Button
               variant="primary"
-              disabled={busy || !next || next === model || (!!plan && !ack)}
+              disabled={
+                busy ||
+                !next ||
+                next === model ||
+                (!!plan &&
+                  (!ack || (!!plan.pricing_conflicts?.length && !priceAck)))
+              }
               onClick={() => void submit()}
             >
               {plan
@@ -226,6 +240,71 @@ function CorrectionEditor({
               )}
               : <bdi>{plan.pricing_options.join(", ") || "—"}</bdi>
             </p>
+            {!!plan.pricing_conflicts?.length && (
+              <section
+                aria-label={text(
+                  "目标价格冲突",
+                  "Target price conflicts",
+                  "تعارض أسعار الهدف",
+                )}
+              >
+                <h3>
+                  {text(
+                    "目标价格冲突",
+                    "Target price conflicts",
+                    "تعارض أسعار الهدف",
+                  )}
+                </h3>
+                <p>
+                  {text(
+                    "目标只有价格配置，尚未被模型或权限引用。以下价格可能来自内置默认值或人工配置；本次明确保留来源模型的当前计费规则，覆盖目标冲突项。空来源表示删除该目标覆盖项。",
+                    "The target has prices but no model or permission references. Prices may be built-in or manually configured. This migration preserves the source billing rules and replaces conflicting target entries. A null source removes that target override.",
+                    "توجد أسعار للهدف دون مراجع هوية أو صلاحيات. قد تكون افتراضية أو يدوية. يحافظ الترحيل على قواعد المصدر ويستبدل التعارضات؛ تعني القيمة الفارغة حذف تجاوز الهدف.",
+                  )}
+                </p>
+                {plan.pricing_conflicts.map((conflict) => (
+                  <div key={conflict.option}>
+                    <bdi>{conflict.option}</bdi>
+                    <p>{text("目标已有", "Existing target", "الهدف الحالي")}</p>
+                    <pre
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {JSON.stringify(conflict.target, null, 2)}
+                    </pre>
+                    <p>
+                      {text(
+                        "来源有效配置（迁移后采用）",
+                        "Source rules (used after migration)",
+                        "قواعد المصدر بعد الترحيل",
+                      )}
+                    </p>
+                    <pre
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {JSON.stringify(conflict.source, null, 2)}
+                    </pre>
+                  </div>
+                ))}
+                <label style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={priceAck}
+                    onChange={(event) => setPriceAck(event.target.checked)}
+                  />
+                  {text(
+                    "我确认以来源模型规则替换以上目标价格冲突项。",
+                    "I confirm replacing these target price conflicts with the source model rules.",
+                    "أؤكد استبدال تعارضات أسعار الهدف بقواعد نموذج المصدر.",
+                  )}
+                </label>
+              </section>
+            )}
             {plan.republish_channels.length > 0 && (
               <p role="alert">
                 {text(
