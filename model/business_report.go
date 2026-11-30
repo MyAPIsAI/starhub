@@ -1,0 +1,90 @@
+package model
+
+import (
+	"context"
+	"errors"
+	"gorm.io/gorm"
+	"math/big"
+	"sort"
+	"strconv"
+)
+
+type BusinessRank struct {
+	UserID     int64  `json:"user_id"`
+	Username   string `json:"username"`
+	AmountNano string `json:"amount_nano"`
+	amount     big.Int
+}
+type BusinessReport struct {
+	From                      int64          `json:"from"`
+	Until                     int64          `json:"until"`
+	ActiveAccounts            int64          `json:"active_accounts"`
+	NewAccounts               int64          `json:"new_accounts"`
+	ConsumingAccounts         int64          `json:"consuming_accounts"`
+	VerifiedPayingAccounts    *int64         `json:"verified_paying_accounts"`
+	VerifiedPaymentsAvailable bool           `json:"verified_payments_available"`
+	CollectedNano             string         `json:"collected_nano"`
+	Rankings                  []BusinessRank `json:"rankings"`
+}
+
+func ReadBusinessReport(ctx context.Context, from, until int64) (*BusinessReport, error) {
+	if from < 0 || until <= from || until-from > 31*86400 {
+		return nil, errors.New("invalid business report window")
+	}
+	result := &BusinessReport{From: from, Until: until, Rankings: []BusinessRank{}}
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&Log{}).Where("created_at >= ? AND created_at < ? AND user_id > 0", from, until).Distinct("user_id").Count(&result.ActiveAccounts).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&User{}).Where("created_at >= ? AND created_at < ?", from, until).Count(&result.NewAccounts).Error; err != nil {
+			return err
+		}
+		money, err := readGroupedLogMoney(tx.Model(&Log{}).Where("created_at >= ? AND created_at < ? AND user_id > 0", from, until), "user_id")
+		if err != nil {
+			return err
+		}
+		total := new(big.Int)
+		for key, amount := range money {
+			total.Add(total, &amount.Charged)
+			if amount.Charged.Sign() <= 0 {
+				continue
+			}
+			id, err := strconv.ParseInt(key, 10, 64)
+			if err != nil {
+				return err
+			}
+			result.ConsumingAccounts++
+			result.Rankings = append(result.Rankings, BusinessRank{UserID: id, AmountNano: amount.Charged.String(), amount: amount.Charged})
+		}
+		result.CollectedNano = total.String()
+		sort.Slice(result.Rankings, func(i, j int) bool {
+			a, b := &result.Rankings[i], &result.Rankings[j]
+			cmp := a.amount.Cmp(&b.amount)
+			if cmp == 0 {
+				return a.UserID < b.UserID
+			}
+			return cmp > 0
+		})
+		result.Rankings = result.Rankings[:min(20, len(result.Rankings))]
+		if len(result.Rankings) > 0 {
+			ids := make([]int64, 0, len(result.Rankings))
+			for _, row := range result.Rankings {
+				ids = append(ids, row.UserID)
+			}
+			var users []User
+			if err := tx.Select("id, username").Where("id IN ?", ids).Find(&users).Error; err != nil {
+				return err
+			}
+			names := map[int64]string{}
+			for _, user := range users {
+				names[user.ID] = user.Username
+			}
+			for i := range result.Rankings {
+				result.Rankings[i].Username = names[result.Rankings[i].UserID]
+			}
+		}
+		// The current payment workflow is simulated; it cannot certify paying accounts.
+		return nil
+	})
+	return result, err
+}
