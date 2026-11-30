@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { RetainedSection } from "../components/retained-section";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { ROLE_ROOT, useSystemAccess, useSessionQueryIdentity } from "../lib/system-access";
@@ -64,7 +65,7 @@ function GatewayWorkspace() {
       })}
     </nav>
     <div hidden={active!=="limits"}><GatewayLimits /></div>
-    <div hidden={active!=="traffic"}><ChannelTrafficSettings /></div>
+    <RetainedSection active={active==="traffic"}><ChannelTrafficSettings /></RetainedSection>
     <div hidden={active!=="protection"}><UpstreamProtectionSettings /></div>
   </div>;
 }
