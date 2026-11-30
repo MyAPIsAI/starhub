@@ -6,6 +6,12 @@ function response(text: string) {
  return new Response(new ReadableStream({start(controller) {for(const byte of bytes) controller.enqueue(new Uint8Array([byte])); controller.close();}}), {headers:{"Content-Type":"text/event-stream"}});
 }
 describe("playground stream evidence", () => {
+ it("reads Gemini usage after the finish frame and excludes thoughts", async () => {
+  const frames=[{candidates:[{content:{parts:[{text:"private",thought:true},{text:"answer"}]},finishReason:"STOP"}],modelVersion:"gemini"},{usageMetadata:{promptTokenCount:7,candidatesTokenCount:2,thoughtsTokenCount:1}}].map(data=>'data: '+JSON.stringify(data)+'\n\n').join('');
+  expect(await readGatewayStream(response(frames),"Gemini",()=>{})).toEqual({content:"answer",inputTokens:7,outputTokens:3,actualModel:"gemini",complete:true});
+  expect((await readGatewayStream(response(frames.replace('STOP','MAX_TOKENS')),"Gemini",()=>{})).complete).toBe(false);
+  await expect(readGatewayStream(response('data: {"candidates":[]}\n\n'),"Gemini",()=>{})).rejects.toThrow();
+ });
  it("requires matching Responses terminal type and status", async () => {
   for (const [type,status,complete] of [["response.completed","completed",true],["response.completed","failed",false],["response.failed","completed",false],["response.incomplete","incomplete",false]] as const) {
    const frames='data: {"type":"response.output_text.delta","delta":"answer"}\n\ndata: '+JSON.stringify({type,response:{status,model:"native",usage:{input_tokens:7,output_tokens:2}}})+'\n\n';

@@ -175,7 +175,7 @@ export default function Playground({
     setUnlocking(false);
   }, [keyId]);
   const request: DemoRequest = {
-    stream: stream && ["OpenAI", "Anthropic", "Responses"].includes(protocol),
+    stream: stream && ["OpenAI", "Anthropic", "Responses", "Gemini"].includes(protocol),
     model,
     messages: [
       ...(system ? [{ role: "system" as const, content: system }] : []),
@@ -381,7 +381,8 @@ export default function Playground({
         0;
       const complete = snapshot.protocol === "OpenAI" ? data?.choices?.[0]?.finish_reason === "stop"
         : snapshot.protocol === "Anthropic" ? ["end_turn", "stop_sequence"].includes(data?.stop_reason)
-        : (responses?.status ?? gemini?.status) === "success";
+        : snapshot.protocol === "Gemini" ? data?.candidates?.[0]?.finishReason === "STOP" && !data?.error && !data?.promptFeedback?.blockReason
+        : responses?.status === "success";
       if (complete && typeof content === "string" && content) {
         updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: content}]);
       }
@@ -831,7 +832,7 @@ export default function Playground({
                   />
                 </Field>
               </details>
-              {["OpenAI", "Anthropic", "Responses"].includes(protocol) && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
+              {["OpenAI", "Anthropic", "Responses", "Gemini"].includes(protocol) && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
               <div className="verify-send">
                 <span>
                   {!unlocked
@@ -1009,9 +1010,9 @@ export default function Playground({
             </summary>
             <p className="verify-hint">
               {c(
-                "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用原生 generateContent（内容生成）接口。",
-                "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses native generateContent.",
-                "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة generateContent الأصلية.",
+                "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
+                "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
+                "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
               )}
             </p>
             <Button

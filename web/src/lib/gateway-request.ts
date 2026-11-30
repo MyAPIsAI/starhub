@@ -58,7 +58,7 @@ export function buildRelayRequest(request: DemoRequest) {
       request.protocol === "Anthropic"
         ? "/v1/messages"
         : request.protocol === "Gemini"
-          ? `/v1beta/models/${encodeURIComponent(request.model)}:generateContent`
+          ? `/v1beta/models/${encodeURIComponent(request.model)}:${request.stream ? "streamGenerateContent?alt=sse" : "generateContent"}`
           : request.protocol === "Responses"
             ? "/v1/responses"
             : "/v1/chat/completions",

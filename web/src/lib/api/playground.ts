@@ -81,7 +81,7 @@ export async function sendPlaygroundRequest(
   const call = buildRelayRequest(request);
   const suffix =
     request.protocol === "Gemini"
-      ? `/gemini/${encodeURIComponent(request.model)}:generateContent`
+      ? `/gemini/${encodeURIComponent(request.model)}:${request.stream ? "streamGenerateContent?alt=sse" : "generateContent"}`
       : call.endpoint.slice(3);
   const response = await fetch(`/api/playground/${tokenID}${suffix}`, {
     ...call.init,

@@ -526,3 +526,7 @@ B01-01 已提交批量日志接口；本步接入可空时间，非法时间保�
 ### B03-04：Responses 流式调试（已完成）
 
 接入 output_text.delta 与 completed/incomplete/failed/cancelled 终态；只有事件类型和 response.status 同时为完成才作为完整成功，保留实际用量并处理矛盾终态。类型检查、6 项解析测试及四语 HTTP 分段成功/早断/错误/停止回归通过。本项提交主题：Support Responses streams with matching terminal status。
+
+### B03-05：Gemini 原生流式调试（已完成）
+
+调试及导出使用 streamGenerateContent?alt=sse，解析原生文本、终止原因与后续用量帧，过滤 thought 文本；等待 EOF 且具有明确 STOP 才形成完整上下文，截断/拦截保持不完整。同步收紧非流式 Gemini 历史完整性判断。类型检查、20 项协议/解析单元通过（2 项既有跳过），四语 HTTP 分段成功/早断/错误/停止通过。本项提交主题：Support native Gemini streams and late usage frames。

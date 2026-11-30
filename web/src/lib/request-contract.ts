@@ -175,7 +175,7 @@ export function buildCurlRequest(
     protocol === "Anthropic"
       ? `${baseUrl.replace(/\/v1\/?$/, "")}/v1/messages`
       : protocol === "Gemini"
-        ? `${baseUrl.replace(/\/v1\/?$/, "")}/v1beta/models/${encodeURIComponent(request.model)}:generateContent`
+        ? `${baseUrl.replace(/\/v1\/?$/, "")}/v1beta/models/${encodeURIComponent(request.model)}:${request.stream ? "streamGenerateContent?alt=sse" : "generateContent"}`
         : `${baseUrl.replace(/\/$/, "")}/${protocol === "Responses" ? "responses" : "chat/completions"}`;
   let body: unknown = requestPayload(request);
   if (protocol === "Anthropic")
