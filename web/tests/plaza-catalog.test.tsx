@@ -166,7 +166,11 @@ function renderPage({
               url.searchParams.get("vendor") ?? "",
               filters.vendors,
             ) || undefined,
-          page_size: 200,
+          tags: url.searchParams.get("tag") || undefined,
+          available_only: url.searchParams.get("available") === "1" ? 1 : undefined,
+          sort: url.searchParams.get("sort") || "recommended",
+          page: Number(url.searchParams.get("page")) || 1,
+          page_size: 24,
         },
       ];
   if (error) {
@@ -191,7 +195,7 @@ function renderPage({
             items,
             total: items.length,
             page: 1,
-            page_size: 200,
+            page_size: 24,
             group,
           },
     );

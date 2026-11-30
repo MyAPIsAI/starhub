@@ -69,7 +69,7 @@ describe("connection links respect authorized smart options", () => {
       expect(html).toContain('value="review" selected=""');
       expect(html).toContain('value="myapis-auto" selected=""');
       expect(html).toContain("export OPENAI_MODEL=&#x27;myapis-auto&#x27;");
-      expect(html).toContain('id="connection-test"');
+      expect(html).toContain("打开调试台");
       expect(html).toContain("测试连接");
       expect(html).not.toContain("export OPENAI_API_KEY=&#x27;sk-review");
     },
