@@ -45,6 +45,17 @@
   height: 32px;
   color: var(--brand);
 }
+.product-brand-lockup {
+  display: grid;
+  gap: 3px;
+  line-height: 1;
+}
+.product-brand-byline {
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
 .product-wordmark {
   font-size: var(--text-xl);
   font-weight: 650;

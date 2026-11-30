@@ -36,12 +36,17 @@ import {
 export function ProductBrand({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   return (
-    <Link to="/" className="product-brand" aria-label={t("pHome")}>
+    <Link
+      to="/"
+      className="product-brand"
+      data-compact={compact}
+      aria-label={t("pHome")}
+    >
       <BrandMark />
-      <span className="product-wordmark">{t("pBrand")}</span>
-      {!compact && (
-        <span className="product-brand-caption">{t("pPlatform")}</span>
-      )}
+      <span className="product-brand-lockup" dir="ltr">
+        <span className="product-wordmark">{t("pBrand")}</span>
+        <small className="product-brand-byline">by Shine AI</small>
+      </span>
     </Link>
   );
 }
