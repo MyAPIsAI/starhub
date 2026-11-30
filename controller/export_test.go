@@ -670,6 +670,9 @@ func TestAdminCanListAllExports(t *testing.T) {
 }
 
 func legacyExportPrefix(rows [][]string) [][]string {
+	if len(rows) > 0 && len(rows[0]) > 0 {
+		rows[0][0] = strings.TrimPrefix(rows[0][0], "\uFEFF")
+	}
 	for i := range rows {
 		width := 10
 		if len(rows) > 0 && len(rows[0]) > 0 && rows[0][0] == "Date" {

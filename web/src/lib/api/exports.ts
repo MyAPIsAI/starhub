@@ -7,6 +7,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "./http";
+import { usePreferences } from "../preferences";
 
 export interface ExportRecord {
   id: number;
@@ -31,9 +32,10 @@ export function useExports() {
 
 export function useCreateExport() {
   const queryClient = useQueryClient();
+  const language = usePreferences((state) => state.language);
   return useMutation({
     mutationFn: (input: { type: string; range_days: number }) =>
-      apiPost<ExportRecord>("/api/export", input),
+      apiPost<ExportRecord>("/api/export", { ...input, language }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: EXPORTS_KEY });
     },
