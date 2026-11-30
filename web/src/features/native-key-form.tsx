@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Modal } from "../components/ui/overlay";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
-import { useTokenChoices } from "../lib/api/token-choices";
+import { useTokenChoices, type TokenChoices } from "../lib/api/token-choices";
 import {
   useCreateToken,
   useUpdateToken,
@@ -46,10 +46,14 @@ export function NativeKeyForm({
     { keys } = useBackendKeys();
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
-  const choices = query.isError ? undefined : query.data,
-    initialRevision = useRef<string>();
-  if (!initialRevision.current && choices)
-    initialRevision.current = choices.revision;
+  const [reviewedChoices, setReviewedChoices] = useState<
+    TokenChoices | undefined
+  >(query.data);
+  if (!reviewedChoices && query.data && !query.isError)
+    setReviewedChoices(query.data);
+  const choices = query.isError ? undefined : reviewedChoices;
+  const choicesChanged =
+    !!choices && !!query.data && choices.revision !== query.data.revision;
   const [name, setName] = useState(item?.name ?? ""),
     [group, setGroup] = useState(item?.tier ?? initialGroup ?? ""),
     [models, setModels] = useState<string[] | null>(
@@ -126,7 +130,8 @@ export function NativeKeyForm({
       pending.current ||
       operation ||
       !choices ||
-      !initialRevision.current ||
+      choicesChanged ||
+      query.isFetching ||
       query.isError
     )
       return;
@@ -214,7 +219,7 @@ export function NativeKeyForm({
           ? {}
           : { period_quota_limit_nano: periodLimit }),
         ...(remain === undefined ? {} : { remain_quota_nano: remain }),
-        choices_revision: initialRevision.current,
+        choices_revision: choices.revision,
       };
       if (item) {
         await update.mutateAsync({
@@ -296,7 +301,14 @@ export function NativeKeyForm({
           {!created && !receipt && (
             <Button
               variant="primary"
-              disabled={busy || !choices || query.isError || !!operation}
+              disabled={
+                busy ||
+                !choices ||
+                query.isError ||
+                query.isFetching ||
+                choicesChanged ||
+                !!operation
+              }
               onClick={() => void submit()}
             >
               {item
@@ -334,6 +346,43 @@ export function NativeKeyForm({
         </div>
       ) : (
         <div>
+          {choicesChanged && (
+            <div role="alert">
+              <p>
+                {c(
+                  "服务器分组或模型选项已变化，提交已暂停。确认使用最新选项后，仅保留当前分组中仍可用的已选模型，不自动授权新增模型。请重新检查分组与模型后提交。",
+                  "Server groups or model choices changed. Submission is paused. Confirm the latest choices to retain only selected models still available in this group; new models are not added. Review the group and models before submitting.",
+                  "تغيرت مجموعات الخادم أو النماذج، وأُوقف الإرسال. أكد الخيارات الأحدث للاحتفاظ بالنماذج المحددة والمتاحة في المجموعة فقط، دون إضافة نماذج جديدة. راجع المجموعة والنماذج قبل الإرسال.",
+                )}
+              </p>
+              <Button
+                disabled={busy || query.isFetching || !!operation}
+                onClick={() => {
+                  if (!query.data || query.isError || pending.current) return;
+                  const latest = query.data;
+                  setModels(
+                    selected.filter((model) =>
+                      latest.choices.some(
+                        (choice) =>
+                          choice.group === effectiveGroup &&
+                          choice.model === model,
+                      ),
+                    ),
+                  );
+                  setGroup(effectiveGroup);
+                  setReviewedChoices(latest);
+                  setError("");
+                  setSubmitted(false);
+                }}
+              >
+                {c(
+                  "确认使用最新分组与模型选项",
+                  "Confirm latest group and model choices",
+                  "تأكيد أحدث خيارات المجموعة والنماذج",
+                )}
+              </Button>
+            </div>
+          )}
           {initialModel && (
             <p>
               {c("接入示例模型：", "Example model: ", "نموذج المثال: ")}
