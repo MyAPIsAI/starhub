@@ -98,7 +98,7 @@
 .traffic-history {
   margin-block-start: 20px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .traffic-history summary {
   cursor: pointer;

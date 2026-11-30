@@ -43,7 +43,7 @@
 .usage-summary span {
   display: block;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
 }
 .usage-summary strong {
   display: block;
@@ -92,7 +92,7 @@
   width: 32%;
 }
 .usage-keys td {
-  font-size: 12px;
+  font-size: 13px;
 }
 .usage-keys td p {
   margin-block: 6px 0;
@@ -101,7 +101,7 @@
 .usage-note {
   margin-block: 20px 0;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
 }
 @media (max-width: 640px) {

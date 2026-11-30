@@ -22,7 +22,7 @@
   gap: 6px;
   align-items: center;
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   margin-bottom: 12px;
 }
@@ -107,7 +107,7 @@
 .access-field small,
 .access-muted {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .access-inline-label {
@@ -158,7 +158,7 @@
 }
 .access-config-fields dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .access-config-fields dd {
   margin: 0;
@@ -175,7 +175,7 @@
   overflow: auto;
   direction: ltr;
   text-align: left;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   max-height: 340px;
 }
@@ -239,17 +239,17 @@
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--brand);
   background: var(--brand-soft);
   white-space: nowrap;
 }
 .access-model-protocols {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .access-result-count {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin-inline-start: auto;
   align-self: center;
@@ -262,7 +262,7 @@
   gap: 5px;
 }
 .catalog-card-bottom small:last-child {
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .access-model-detail {
@@ -309,7 +309,7 @@
 }
 .access-facts small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .access-facts strong {
   font-size: 15px;
@@ -326,7 +326,7 @@
   font-size: 25px;
 }
 .access-price-estimate span {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
   color: var(--muted);
 }
@@ -379,7 +379,7 @@
     gap: 12px;
   }
   .access-steps span {
-    font-size: 11px;
+    font-size: 13px;
   }
   .access-actions .button {
     white-space: normal;

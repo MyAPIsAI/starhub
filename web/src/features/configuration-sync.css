@@ -42,7 +42,7 @@
   border-block: 1px solid var(--border);
 }
 .configuration-sync-versions dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .configuration-sync-versions dd {
@@ -51,7 +51,7 @@
 }
 .configuration-sync-versions small {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
 }
 .configuration-sync-notice,
 .configuration-sync-empty {
@@ -71,7 +71,7 @@
   width: 100%;
   min-width: 580px;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   text-align: start;
 }
 .configuration-sync-table th,

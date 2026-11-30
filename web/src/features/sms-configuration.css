@@ -30,14 +30,14 @@
 .sms-config-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .sms-config-clear {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 640px) {
   .sms-config-grid {

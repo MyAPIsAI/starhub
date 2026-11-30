@@ -625,7 +625,7 @@ export default function ModelSquare() {
                     fontWeight: rankType === tab.id ? 600 : 400,
                     background:
                       rankType === tab.id ? "var(--brand)" : "var(--subtle)",
-                    color: rankType === tab.id ? "#fff" : "var(--secondary)",
+                    color: rankType === tab.id ? "var(--on-brand)" : "var(--secondary)",
                     border: "none",
                     borderRadius: "var(--radius-sm)",
                     cursor: "pointer",

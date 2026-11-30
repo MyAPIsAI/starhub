@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 
 const base = process.env.VEYRA_URL || "http://127.0.0.1:5198";
 const browser = await chromium.launch({ headless: true, channel: "chrome" });
@@ -294,6 +295,27 @@ try {
     await page.waitForFunction(() => [...document.querySelectorAll(".vendor-mark img")].every(image => image.complete && image.naturalWidth > 0));
     await page.getByRole("link", { name: "进入控制台", exact: true }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/vendor-logos.png", fullPage: true });
+  }
+  if (phase === "readability") {
+    await page.goto(base + "/models");
+    for (const config of [{language:"zh",theme:"light",width:1440},{language:"en",theme:"light",width:390},{language:"ar",theme:"dark",width:390}]) {
+      await page.evaluate(async config => { const { usePreferences } = await import("/src/lib/preferences.ts"); usePreferences.getState().setLanguage(config.language); usePreferences.getState().setTheme(config.theme); }, config);
+      await page.setViewportSize({ width: config.width, height: 1000 });
+      for (const [name,route] of [["models","/models"],["keys","/console/keys"],["metadata","/console/model-pricing"],["billing","/console/billing"],["pricing","/admin?tab=pricing"]]) {
+        await page.goto(base + route);
+        await page.locator("main").first().waitFor();
+        await page.waitForTimeout(400);
+        await page.evaluate(async config => { const { usePreferences } = await import("/src/lib/preferences.ts"); usePreferences.getState().setLanguage(config.language); usePreferences.getState().setTheme(config.theme); }, config);
+        await page.waitForTimeout(200);
+        assert.equal(await page.locator("html").getAttribute("lang"), config.language);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}/${config.language} overflow`);
+        const scan = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+        if (scan.violations.length) console.log("CONTRAST",name,config.language,JSON.stringify(scan.violations.flatMap(item => item.nodes.map(node => ({target:node.target,summary:node.failureSummary})))));
+        assert.deepEqual(scan.violations.map(item => item.id), [], `${name}/${config.language} contrast`);
+        await page.screenshot({ path: `test-results/platform-repairs/readability-${name}-${config.language}.png` });
+        console.log("PASS layout",name,config.language,config.theme,config.width);
+      }
+    }
   }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);

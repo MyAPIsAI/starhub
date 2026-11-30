@@ -15,7 +15,7 @@
   align-items: center;
   gap: 7px;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.05em;
   margin-bottom: 11px;
@@ -28,7 +28,7 @@
 }
 .sq-heading p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 9px;
   line-height: 1.8;
 }
@@ -39,7 +39,7 @@
 }
 .sq-heading-actions .button {
   height: 36px;
-  font-size: 11px;
+  font-size: 13px;
   border-radius: 8px;
 }
 .sq-demo-banner {
@@ -53,7 +53,7 @@
   padding: 12px 16px;
   color: var(--muted);
   background: var(--surface);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .sq-demo-banner > span {
@@ -81,7 +81,7 @@
   border-radius: 6px;
   background: var(--canvas);
   color: var(--secondary);
-  font-size: 10px;
+  font-size: 13px;
 }
 .sq-export-message {
   display: flex;
@@ -92,7 +92,7 @@
   padding: 11px 15px;
   border-radius: 9px;
   margin-bottom: 16px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .sq-card {
   min-width: 0;
@@ -119,7 +119,7 @@
   color: var(--muted);
 }
 .sq-card-heading p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.75;
   margin-top: 6px;
@@ -128,7 +128,7 @@
   display: grid;
   gap: 3px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   text-align: end;
   white-space: nowrap;
 }
@@ -138,7 +138,7 @@
   margin-inline-start: 4px;
 }
 .sq-as-of small {
-  font-size: 9px;
+  font-size: 13px;
 }
 .sq-filters {
   display: grid;
@@ -156,7 +156,7 @@
 .sq-filters label > span,
 .sq-unit-select > span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .sq-filters select,
 .sq-filters input,
@@ -169,7 +169,7 @@
   color: var(--secondary);
   background: var(--surface);
   padding: 0 11px;
-  font-size: 11px;
+  font-size: 13px;
   text-overflow: ellipsis;
 }
 .sq-filters input:disabled {
@@ -179,7 +179,7 @@
 }
 .sq-filters input::placeholder {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .sq-summary-grid {
   display: grid;
@@ -196,7 +196,7 @@
   justify-content: space-between;
   gap: 10px;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .sq-summary-icon {
   width: 31px;
@@ -230,7 +230,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sq-summary p {
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -243,7 +243,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 4px 8px;
-  font-size: 9px;
+  font-size: 13px;
   flex-shrink: 0;
 }
 .sq-table-scroll {
@@ -259,7 +259,7 @@
 .sq-table-scroll th {
   color: var(--muted);
   background: var(--subtle);
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   padding: 13px 18px;
@@ -268,7 +268,7 @@
 }
 .sq-table-scroll td {
   padding: 17px 18px;
-  font-size: 10px;
+  font-size: 13px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -283,19 +283,19 @@
   background: color-mix(in srgb, var(--brand-soft) 42%, var(--surface));
 }
 .sq-table-scroll td strong {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 .sq-table-scroll td small {
   display: block;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 13px;
   margin-top: 5px;
   white-space: nowrap;
 }
 .sq-model-name {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--secondary);
   font-weight: 550;
   white-space: nowrap;
@@ -306,7 +306,7 @@
   border: 1px solid var(--border);
   padding: 4px 6px;
   border-radius: 5px;
-  font-size: 9px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .sq-inline-buckets {
@@ -323,7 +323,7 @@
   border-radius: 5px;
   background: var(--surface);
   color: var(--secondary);
-  font-size: 8px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .sq-inline-buckets b {
@@ -340,7 +340,7 @@
 }
 .sq-muted {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .sq-numeric {
   font-variant-numeric: tabular-nums;
@@ -353,7 +353,7 @@
   border-radius: 5px;
   background: var(--subtle);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -396,7 +396,7 @@
   gap: 20px;
   padding: 14px 22px;
   border-top: 1px solid var(--border);
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .sq-pagination > span {
@@ -408,7 +408,7 @@
   gap: 7px;
 }
 .sq-pagination select {
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid var(--border);
   padding: 3px 5px;
   border-radius: 5px;
@@ -450,12 +450,12 @@
   font-weight: 600;
 }
 .sq-empty p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin: 9px 0 22px;
 }
 .sq-empty .button {
-  font-size: 11px;
+  font-size: 13px;
 }
 .sq-bucket-section {
   margin-top: 20px;
@@ -467,11 +467,11 @@
   gap: 4px;
 }
 .sq-unit-select > span {
-  font-size: 9px;
+  font-size: 13px;
 }
 .sq-unit-select select {
   height: 31px;
-  font-size: 9px;
+  font-size: 13px;
   padding-inline: 8px;
 }
 .sq-bucket-grid {
@@ -497,17 +497,17 @@
 }
 .sq-bucket-id small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 400;
   margin-inline-start: 4px;
 }
 .sq-bucket-top .sq-status {
-  font-size: 8px;
+  font-size: 13px;
   padding: 3px 6px;
 }
 .sq-bucket-range {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 8px;
 }
 .sq-bucket-values {
@@ -518,7 +518,7 @@
 }
 .sq-bucket-values span {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   display: block;
   margin-bottom: 5px;
 }
@@ -538,7 +538,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 8px;
+  font-size: 13px;
   color: var(--muted);
   gap: 6px;
 }
@@ -571,7 +571,7 @@
   display: flex;
   gap: 8px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .sq-section-note > svg {
@@ -595,7 +595,7 @@
   font-weight: 500;
 }
 .sq-nonstream p {
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.75;
   margin-top: 6px;
 }
@@ -619,7 +619,7 @@
   border: 0;
   background: transparent;
   border-radius: 5px;
-  font-size: 9px;
+  font-size: 13px;
   padding: 6px 10px;
 }
 .sq-trend-tabs button.is-active {
@@ -638,7 +638,7 @@
   align-items: baseline;
   gap: 11px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   margin-bottom: 2px;
 }
 .sq-trend-current strong {
@@ -656,7 +656,7 @@
 }
 .sq-trend-chart svg text {
   fill: var(--muted);
-  font-size: 8px;
+  font-size: 13px;
 }
 .sq-chart-grid {
   stroke: var(--border);
@@ -686,7 +686,7 @@
 }
 .sq-trend-chart svg .sq-target-label {
   fill: #b38743;
-  font-size: 8px;
+  font-size: 13px;
 }
 .sq-chart-legend {
   display: flex;
@@ -695,7 +695,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 8px;
+  font-size: 13px;
 }
 .sq-chart-legend > span {
   display: flex;
@@ -712,7 +712,7 @@
 }
 .sq-chart-legend small {
   margin-inline-start: auto;
-  font-size: 8px;
+  font-size: 13px;
 }
 .sq-result-card > .sq-card-heading {
   border-bottom: 1px solid var(--border);
@@ -743,12 +743,12 @@
   color: #9871d1;
 }
 .sq-result-row h3 {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 550;
   margin-bottom: 5px;
 }
 .sq-result-row .sq-status {
-  font-size: 8px;
+  font-size: 13px;
   padding: 2px 5px;
 }
 .sq-result-metrics {
@@ -766,7 +766,7 @@
 }
 .sq-result-metrics span {
   display: block;
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 5px;
 }
@@ -779,10 +779,10 @@
   display: block;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 13px;
 }
 .sq-result-note {
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--muted);
   margin-top: 17px;
@@ -797,7 +797,7 @@
   border-radius: 9px;
   padding: 15px;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .sq-guide-intro svg {
@@ -814,13 +814,13 @@
   border-bottom: 1px solid var(--border);
 }
 .sq-guide h4 {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   margin-bottom: 7px;
 }
 .sq-guide section p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.85;
   margin-top: 6px;
 }
@@ -852,7 +852,7 @@
     padding: 16px;
   }
   .sq-summary > div {
-    font-size: 10px;
+    font-size: 13px;
   }
   .sq-unit-select {
     width: 275px;
@@ -916,20 +916,20 @@
     font-size: 25px;
   }
   .sq-heading p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .sq-heading-actions {
     width: 100%;
   }
   .sq-heading-actions .button {
     flex: 1;
-    font-size: 10px;
+    font-size: 13px;
   }
   .sq-demo-banner {
     flex-direction: column;
     gap: 10px;
     padding: 12px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-demo-banner > span {
     gap: 5px;
@@ -946,14 +946,14 @@
     font-size: 13px;
   }
   .sq-card-heading p {
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-as-of {
     text-align: start;
-    font-size: 8px;
+    font-size: 13px;
   }
   .sq-as-of small {
-    font-size: 8px;
+    font-size: 13px;
   }
   .sq-filters {
     padding: 0 18px 18px;
@@ -964,12 +964,12 @@
     grid-column: 1 / -1;
   }
   .sq-filters label > span {
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-filters select,
   .sq-filters input {
     height: 35px;
-    font-size: 10px;
+    font-size: 13px;
     padding-inline: 7px;
   }
   .sq-summary-grid {
@@ -981,7 +981,7 @@
   }
   .sq-summary > div {
     align-items: flex-start;
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-summary-icon {
     width: 25px;
@@ -997,16 +997,16 @@
     margin-top: 13px;
   }
   .sq-summary p {
-    font-size: 8px;
+    font-size: 13px;
   }
   .sq-count {
-    font-size: 8px;
+    font-size: 13px;
     padding: 3px 6px;
   }
   .sq-pagination {
     padding: 13px 16px;
     gap: 10px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-pagination > div {
     gap: 8px;
@@ -1039,11 +1039,11 @@
     font-size: 26px;
   }
   .sq-bucket-sample {
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-section-note {
     padding: 13px 18px;
-    font-size: 8px;
+    font-size: 13px;
   }
   .sq-nonstream {
     padding: 22px 16px;
@@ -1051,7 +1051,7 @@
     align-items: flex-start;
   }
   .sq-nonstream h3 {
-    font-size: 12px;
+    font-size: 13px;
   }
   .sq-analysis-grid {
     gap: 15px;
@@ -1091,7 +1091,7 @@
   padding: 9px 0;
   background: var(--canvas);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   position: sticky;
   top: 0;
   z-index: 15;
@@ -1146,7 +1146,7 @@
 .sq-detail-identity-main code {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   overflow-wrap: anywhere;
   margin-top: 3px;
 }
@@ -1159,19 +1159,19 @@
   border-top: 1px solid var(--border);
 }
 .sq-detail-identity dt {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 7px;
 }
 .sq-detail-identity dd {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text);
   margin: 0;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .sq-detail-identity > p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin: 0;
   line-height: 1.7;
@@ -1188,7 +1188,7 @@
   gap: 10px;
 }
 .sq-unit-summary span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .sq-unit-summary strong {
@@ -1197,7 +1197,7 @@
   font-weight: 600;
 }
 .sq-unit-summary small {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .sq-row-view {
@@ -1209,7 +1209,7 @@
   padding: 6px 9px;
   border-radius: 6px;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 13px;
   min-height: 30px;
   cursor: pointer;
 }
@@ -1252,12 +1252,12 @@
     overflow-wrap: anywhere;
   }
   .sq-mobile-unit > p {
-    font-size: 11px;
+    font-size: 13px;
     color: var(--secondary);
     margin: 8px 0;
   }
   .sq-mobile-unit > small {
-    font-size: 10px;
+    font-size: 13px;
     color: var(--muted);
     overflow-wrap: anywhere;
   }
@@ -1268,7 +1268,7 @@
     margin: 17px 0;
   }
   .sq-mobile-unit dt {
-    font-size: 10px;
+    font-size: 13px;
     color: var(--muted);
     margin-bottom: 6px;
   }
@@ -1310,10 +1310,10 @@
     grid-column: 1;
   }
   .sq-detail-identity-main .sq-status {
-    font-size: 9px;
+    font-size: 13px;
   }
   .sq-detail-breadcrumb {
     gap: 7px;
-    font-size: 10px;
+    font-size: 13px;
   }
 }

@@ -24,7 +24,7 @@
   gap: 7px;
   min-inline-size: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .rf-steps li > span {
@@ -36,7 +36,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 50%;
   background: var(--surface);
-  font-size: 10px;
+  font-size: 13px;
 }
 .rf-steps li.is-current {
   color: var(--brand);
@@ -71,7 +71,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .rf-balance > span svg {
@@ -94,7 +94,7 @@
   display: block;
   padding: 0;
   margin-block-end: 9px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .rf-presets {
@@ -161,7 +161,7 @@
 .rf-hint,
 .rf-field-error {
   margin: 7px 0 0;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -206,7 +206,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .rf-payment-method strong small {
@@ -214,14 +214,14 @@
   border-radius: 4px;
   color: var(--muted);
   background: var(--subtle);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
 }
 .rf-payment-method label > span:last-child > span {
   display: block;
   margin-block-start: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .rf-cost-summary {
@@ -240,7 +240,7 @@
   gap: 12px;
   margin-block-end: 10px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-cost-summary dd {
   margin: 0;
@@ -262,7 +262,7 @@
 .rf-cost-summary > p {
   margin-block-start: 9px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .rf-safe-note {
@@ -271,7 +271,7 @@
   gap: 7px;
   margin-block-start: 15px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .rf-form > .rf-safe-note {
@@ -290,7 +290,7 @@
   border-radius: 10px;
   color: var(--secondary);
   background: var(--brand-soft);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .rf-message svg {
@@ -319,7 +319,7 @@
   border: 1px solid var(--border);
   border-radius: 30px;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .rf-state-pill > span {
   inline-size: 5px;
@@ -336,7 +336,7 @@
 }
 .rf-order-hero > span:last-of-type {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-countdown {
   display: inline-flex;
@@ -349,7 +349,7 @@
   border-radius: 7px;
   background: var(--subtle);
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .rf-countdown bdi {
   color: var(--text);
@@ -374,7 +374,7 @@
 }
 .rf-order-details dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .rf-order-details dd {
@@ -382,7 +382,7 @@
   margin: 0;
   text-align: end;
   color: var(--text);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -393,7 +393,7 @@
 .rf-order-details dd > span {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .rf-cashier {
   margin-block-start: 20px;
@@ -414,7 +414,7 @@
 .rf-cashier p {
   margin-block-start: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .rf-cashier-actions {
@@ -428,7 +428,7 @@
   height: auto;
   padding: 9px 12px;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-result {
   display: flex;
@@ -465,12 +465,12 @@
   max-inline-size: 310px;
   margin-block-start: 9px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .rf-result-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-credited {
   margin-block-start: 7px;
@@ -485,7 +485,7 @@
 .rf-demo-scenarios {
   margin-block-start: 22px;
   border-block-start: 1px solid var(--border);
-  font-size: 11px;
+  font-size: 13px;
 }
 .rf-demo-scenarios summary {
   display: flex;
@@ -505,7 +505,7 @@
 }
 .rf-demo-scenarios > div > p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .rf-demo-actions {
@@ -521,7 +521,7 @@
   border-radius: 7px;
   color: var(--secondary);
   background: var(--surface);
-  font-size: 10px;
+  font-size: 13px;
 }
 .rf-demo-actions button:disabled {
   opacity: 0.45;
@@ -540,7 +540,7 @@
   padding: 9px 12px;
   justify-content: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
   min-inline-size: 0;
 }
@@ -555,14 +555,14 @@
     gap: 5px;
   }
   .rf-steps li {
-    font-size: 10px;
+    font-size: 13px;
     gap: 5px;
   }
   .rf-balance {
     padding: 13px;
   }
   .rf-balance > span {
-    font-size: 11px;
+    font-size: 13px;
   }
   .rf-balance > strong {
     font-size: 18px;
@@ -578,7 +578,7 @@
     gap: 8px;
   }
   .rf-footer .button {
-    font-size: 11px;
+    font-size: 13px;
     padding: 9px 10px;
   }
 }
@@ -598,7 +598,7 @@
   padding: 0;
   margin: 0 0 25px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .rf-page-back:hover {
@@ -615,7 +615,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--brand);
@@ -643,7 +643,7 @@
   flex-shrink: 0;
 }
 .rf-page-currency span {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -666,7 +666,7 @@
 }
 .rf-page .rf-steps li {
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-page .rf-steps li:not(:last-child)::after {
   content: "";
@@ -765,7 +765,7 @@
   align-items: flex-start;
   justify-content: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.8;
   margin: 20px 14px 0;
@@ -808,7 +808,7 @@
 }
 .rf-page .rf-order-details dd,
 .rf-page .rf-order-details dt {
-  font-size: 12px;
+  font-size: 13px;
 }
 .rf-page .rf-demo-scenarios {
   margin-top: 22px;
@@ -845,7 +845,7 @@
     gap: 10px;
   }
   .rf-page .rf-steps li {
-    font-size: 11px;
+    font-size: 13px;
     gap: 6px;
   }
   .rf-page .rf-steps li:not(:last-child)::after {

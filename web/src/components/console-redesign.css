@@ -1,6 +1,6 @@
 /* Workspace redesign: calm canvas, clear hierarchy and purposeful blue accents. */
 .xy-console {
-  --brand: #3068fa;
+  --brand: #2454d8;
   --brand-hover: #2158e9;
   --brand-soft: #edf3ff;
   --canvas: #f6f8fc;
@@ -8,18 +8,18 @@
   --surface-raised: #fff;
   --subtle: #f6f8fb;
   --text: #192333;
-  --secondary: #58647a;
-  --muted: #69768b;
+  --secondary: #334155;
+  --muted: #53657d;
   --border: #eaf0f6;
   --border-strong: #d7e0ec;
   --radius-md: 9px;
   --radius-lg: 15px;
-  --success: #21a47b;
+  --success: #047857;
   --success-soft: #ebf8f2;
   min-height: 100vh;
   color: var(--text);
   background: var(--canvas);
-  font-size: 13px;
+  font-size: 15px;
 }
 [data-theme="dark"] .xy-console {
   --canvas: #10141d;
@@ -28,7 +28,7 @@
   --subtle: #1f2734;
   --text: #edf1fa;
   --secondary: #b1bdd1;
-  --muted: #8895aa;
+  --muted: #a4b4ca;
   --border: #2b3444;
   --border-strong: #39465c;
   --brand: #82a6ff;
@@ -100,11 +100,11 @@
 }
 .xy-workspace strong {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 .xy-workspace small {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   display: block;
   margin-top: 2px;
@@ -120,7 +120,7 @@
 .xy-nav-label {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.1em;
   padding: 0 12px 8px;
@@ -138,7 +138,7 @@
   min-height: 42px;
   padding: 10px 13px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   position: relative;
   font-weight: 500;
 }
@@ -169,7 +169,7 @@
   color: #c88728;
   border-radius: 5px;
   padding: 0 5px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-sidebar-bottom {
   margin-top: auto;
@@ -180,7 +180,7 @@
   align-items: center;
   gap: 10px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   padding: 9px 12px;
   margin-bottom: 18px;
 }
@@ -208,11 +208,11 @@
   box-shadow: 0 4px 12px #23315a07;
 }
 .xy-sidebar-tip strong {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .xy-sidebar-tip p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.7;
   margin: 6px 0 15px;
@@ -226,7 +226,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 .xy-profile {
@@ -245,7 +245,7 @@
   place-items: center;
   background: #e9e9e7;
   color: #5d696b;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   flex-shrink: 0;
   box-shadow: inset 0 0 0 3px #ffffffb3;
@@ -255,7 +255,7 @@
   flex: 1;
 }
 .xy-profile strong {
-  font-size: 10px;
+  font-size: 13px;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -263,7 +263,7 @@
 }
 .xy-profile small {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -289,7 +289,7 @@
   align-items: center;
   gap: 14px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .xy-breadcrumb strong {
@@ -307,21 +307,21 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--subtle);
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   box-shadow: none;
 }
 .xy-topbar .product-search kbd {
   border: 0;
   background: transparent;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-system-link {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--secondary);
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .xy-status-dot {
@@ -341,7 +341,7 @@
 .xy-topbar .product-preferences .select-trigger {
   min-inline-size: 66px;
   padding-inline: 6px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-topbar .button-icon {
   width: 29px;
@@ -370,7 +370,7 @@
   margin-bottom: 27px;
 }
 .xy-console .xy-eyebrow {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   letter-spacing: 0.12em;
   margin-bottom: 8px;
@@ -387,7 +387,7 @@
   letter-spacing: -0.015em;
 }
 .xy-page-heading p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .xy-heading-actions {
@@ -404,7 +404,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -444,7 +444,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   margin-bottom: 14px;
   gap: 12px;
 }
@@ -486,7 +486,7 @@
   color: #e9b365;
 }
 .xy-metric-note {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -536,7 +536,7 @@
   letter-spacing: -0.015em;
 }
 .xy-card-heading p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 5px;
 }
@@ -554,7 +554,7 @@
   background: transparent;
   color: var(--muted);
   padding: 4px 9px;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-period-tabs button.is-active {
   background: var(--surface);
@@ -576,7 +576,7 @@
   font-variant-numeric: tabular-nums;
 }
 .xy-chart-legend {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--secondary);
   display: flex;
   align-items: center;
@@ -598,7 +598,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   padding: 0 0 7px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .xy-chart-controls button.is-active {
@@ -622,7 +622,7 @@
   min-width: 0;
 }
 .xy-model-breakdown > div > span {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -641,7 +641,7 @@
   margin-top: 4px;
 }
 .xy-model-breakdown strong small {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   font-weight: 400;
   margin-inline-start: 2px;
@@ -678,14 +678,14 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   color: #f2f6ff;
 }
 .xy-wallet-tag {
   border: 1px solid #ffffff3d;
   border-radius: 4px;
   padding: 2px 5px;
-  font-size: 9px;
+  font-size: 13px;
   letter-spacing: 0.04em;
 }
 .xy-wallet-card > strong {
@@ -700,7 +700,7 @@
   font-variant-numeric: tabular-nums;
 }
 .xy-wallet-card > p {
-  font-size: 10px;
+  font-size: 13px;
   color: #d2dfff;
   margin-top: 6px;
   position: relative;
@@ -718,7 +718,7 @@
   justify-content: center;
   gap: 6px;
   padding: 9px 10px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   position: relative;
   z-index: 1;
@@ -775,12 +775,12 @@
   place-items: center;
 }
 .xy-health-summary strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 550;
   display: block;
 }
 .xy-health-summary small {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   display: block;
   margin-top: 3px;
@@ -811,12 +811,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 8px;
 }
 .xy-health-caption strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--success);
 }
@@ -828,7 +828,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 11px;
 }
@@ -836,7 +836,7 @@
   display: flex;
   gap: 7px;
   align-items: center;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--secondary);
 }
@@ -882,12 +882,12 @@
   flex: 1;
 }
 .xy-shortcuts strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 550;
   display: block;
 }
 .xy-shortcuts small {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   display: block;
   margin-top: 3px;
@@ -905,7 +905,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--secondary);
   white-space: nowrap;
 }
@@ -916,10 +916,10 @@
 .xy-recent-card table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-recent-card th {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
   background: var(--subtle);
@@ -958,7 +958,7 @@
   color: #6e6b8b;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 .xy-model-icon.is-model-1 {
@@ -971,12 +971,12 @@
 }
 .xy-table-model strong {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--text);
 }
 .xy-table-model small {
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   display: block;
   margin-top: 2px;
@@ -985,7 +985,7 @@
   border: 0;
   color: var(--success);
   background: var(--success-soft);
-  font-size: 9px;
+  font-size: 13px;
   padding: 3px 6px;
   border-radius: 5px;
   gap: 3px;
@@ -1022,7 +1022,7 @@
   background: var(--surface);
   color: var(--secondary);
   padding: 11px 15px;
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 20px;
 }
 .xy-quota-note > svg {
@@ -1040,7 +1040,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 25px;
   gap: 15px;
 }
@@ -1081,7 +1081,7 @@
   font-weight: 600;
 }
 .xy-onboarding p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 4px;
 }
@@ -1090,7 +1090,7 @@
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-onboarding-steps {
   display: grid;
@@ -1106,19 +1106,19 @@
   background: var(--subtle);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--secondary);
   text-align: start;
 }
 .xy-onboarding-steps button > span {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .xy-onboarding-steps button > svg {
   color: var(--brand);
 }
 .xy-onboarding-steps strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   flex: 1;
 }
@@ -1131,7 +1131,7 @@
   gap: 9px;
   padding: 12px 33px;
   background: var(--warning-soft);
-  font-size: 11px;
+  font-size: 13px;
   color: #a77824;
   border-bottom: 1px solid #eacb8e;
 }
@@ -1155,7 +1155,7 @@
   padding: 30px;
   text-align: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .xy-menu-toggle,
 .xy-mobile-close,
@@ -1181,18 +1181,18 @@
 .xy-main > div:not(.xy-overview) h1 + p {
   max-width: 710px;
   line-height: 1.7;
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 .xy-main > div:not(.xy-overview) .glass-card {
   box-shadow: none;
 }
 .xy-main > div:not(.xy-overview) table {
-  font-size: 11px !important;
+  font-size: 13px !important;
 }
 .xy-main > div:not(.xy-overview) th {
   color: var(--muted);
   font-weight: 500;
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .xy-main > div:not(.xy-overview) td {
@@ -1200,7 +1200,7 @@
 }
 .xy-main .button {
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 13px;
   box-shadow: none;
 }
 .xy-main .input,
@@ -1292,7 +1292,7 @@
     padding-inline: 9px;
   }
   .xy-nav-link {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 @media (max-width: 1050px) {
@@ -1307,7 +1307,7 @@
     display: none;
   }
   .xy-metric-note {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-wallet-card > strong {
     font-size: 30px;
@@ -1332,7 +1332,7 @@
   .xy-primary,
   .xy-secondary {
     padding-inline: 9px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-chart-summary > strong {
     font-size: 29px;
@@ -1351,7 +1351,7 @@
     gap: 7px;
   }
   .xy-health-summary strong {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-health-bars {
     gap: 2px;
@@ -1373,7 +1373,7 @@
     height: 29px;
   }
   .xy-workspace strong {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-sidebar-brand .product-wordmark {
     font-size: 21px;
@@ -1396,7 +1396,7 @@
   }
   .xy-shortcuts h2 {
     margin-bottom: 0;
-    font-size: 12px;
+    font-size: 13px;
     max-width: 100px;
   }
   .xy-shortcuts > button {
@@ -1473,7 +1473,7 @@
     width: 70px;
   }
   .xy-metric-note {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-metric-card {
     padding: 18px 20px;
@@ -1481,7 +1481,7 @@
   .xy-profile-avatar {
     width: 26px;
     height: 26px;
-    font-size: 10px;
+    font-size: 13px;
   }
 }
 @media (max-width: 720px) {
@@ -1522,7 +1522,7 @@
   }
   .xy-breadcrumb {
     gap: 9px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-breadcrumb > span {
     display: none;
@@ -1544,12 +1544,12 @@
   }
   .xy-topbar .product-preferences .select-trigger {
     min-inline-size: 57px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-header-avatar {
     width: 26px;
     height: 26px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-main {
     padding: 24px 18px 22px;
@@ -1567,13 +1567,13 @@
   }
   .xy-page-heading p {
     max-width: none;
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-primary,
   .xy-secondary {
     min-height: 34px;
     padding-inline: 13px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-metrics {
     gap: 11px;
@@ -1602,25 +1602,25 @@
     min-width: 500px;
   }
   .xy-metric-label {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-dashboard-footer {
-    font-size: 9px;
+    font-size: 13px;
     flex-wrap: wrap;
     gap: 9px;
   }
   .xy-balance-alert {
     padding-inline: 18px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-onboarding {
     padding: 17px;
   }
   .xy-onboarding h2 {
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-onboarding p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-onboarding > div:first-child {
     gap: 9px;
@@ -1664,10 +1664,10 @@
     width: 38px;
   }
   .xy-metric-label {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-metric-note {
-    font-size: 9px;
+    font-size: 13px;
     white-space: normal;
   }
   .xy-dashboard-secondary {
@@ -1699,7 +1699,7 @@
     padding-inline: 16px;
   }
   .xy-card-heading p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-chart-summary > strong {
     font-size: 29px;
@@ -1709,7 +1709,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .xy-model-breakdown > div > span {
-    font-size: 9px;
+    font-size: 13px;
     gap: 3px;
   }
   .xy-model-breakdown strong {
@@ -1722,12 +1722,12 @@
     align-items: flex-start;
   }
   .xy-onboarding > div:first-child > button {
-    font-size: 10px;
+    font-size: 13px;
     max-width: 45px;
   }
   .xy-quota-note {
     flex-wrap: wrap;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-quota-note > a {
     margin-inline-start: 25px;
@@ -1736,10 +1736,10 @@
     font-size: 25px;
   }
   .xy-page-heading p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-breadcrumb {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-topbar .product-preferences .select-trigger {
     min-inline-size: 50px;
@@ -1755,19 +1755,19 @@
 .xy-card-heading p,
 .xy-health-summary small,
 .xy-table-model small {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-recent-card td,
 .xy-recent-card th,
 .xy-table-model strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-chart-legend,
 .xy-chart-controls button,
 .xy-health-line,
 .xy-health-line strong,
 .xy-text-link {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-playground-grid > * {
   min-width: 0;
@@ -1824,7 +1824,7 @@
 }
 .xy-key-secret > .mono {
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-key-actions {
   flex-wrap: wrap;
@@ -1844,7 +1844,7 @@
   }
   .xy-metric-note,
   .xy-card-heading p {
-    font-size: 10px;
+    font-size: 13px;
   }
 }
 @media (max-width: 800px) {
@@ -1857,10 +1857,10 @@
 }
 @media (max-width: 450px) {
   .xy-metric-note {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-key-actions .button {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-keys-list > div {
     padding: 18px 14px !important;

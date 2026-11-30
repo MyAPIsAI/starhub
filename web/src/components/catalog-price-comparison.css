@@ -3,7 +3,7 @@
   width: 100%;
 }
 .price-comparison-unit {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 9px;
 }
@@ -20,7 +20,7 @@
   vertical-align: top;
 }
 .price-comparison-table thead th {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   color: var(--secondary);
@@ -31,7 +31,7 @@
   text-align: start;
 }
 .price-comparison-table tbody th {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -54,7 +54,7 @@
 }
 .price-comparison-pair h3 {
   color: var(--secondary);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.6;
   margin: 0 0 7px;
@@ -75,7 +75,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .price-comparison-meta {
@@ -83,7 +83,7 @@
   gap: 5px;
   margin-top: 10px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .price-comparison-meta p {
@@ -128,13 +128,13 @@
 .price-routing small,
 .price-comparison-label {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .price-public-status {
   margin: 5px 0 0;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .price-error-details summary {
   cursor: pointer;
@@ -163,21 +163,21 @@
   font-size: 18px;
 }
 .access-public-comparison .price-comparison-table th {
-  font-size: 12px;
+  font-size: 13px;
 }
 .access-public-comparison .price-comparison-meta {
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
 }
 .access-public-comparison .price-comparison-pair h3 {
-  font-size: 12px;
+  font-size: 13px;
 }
 @media (max-width: 640px) {
   .price-comparison-table td {
     font-size: 13px;
   }
   .price-comparison-table thead th {
-    font-size: 10px;
+    font-size: 13px;
   }
   .access-public-comparison .price-comparison-table td {
     font-size: 15px;

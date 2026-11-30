@@ -21,7 +21,7 @@
 }
 .channel-model-hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .channel-model-error {
   color: var(--danger);

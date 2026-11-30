@@ -61,7 +61,7 @@
   width: 28px;
 }
 .xy-header-actions .product-preferences button {
-  font-size: 12px;
+  font-size: 13px;
 }
 .xy-login {
   font-size: 13px;
@@ -108,7 +108,7 @@
 .xy-header-cta {
   height: 38px;
   padding: 0 15px;
-  font-size: 12px;
+  font-size: 13px;
   gap: 12px;
   border-radius: 8px;
 }
@@ -139,7 +139,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: #647083;
   margin-bottom: 25px;
   letter-spacing: 0.035em;
@@ -187,7 +187,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 13px;
   color: #8c94a1;
   letter-spacing: 0.025em;
 }
@@ -291,7 +291,7 @@
   filter: drop-shadow(0 3px 2px #376ce025);
 }
 .xy-core > span {
-  font-size: 12px;
+  font-size: 13px;
   color: #6286b8;
   letter-spacing: 0.2em;
 }
@@ -342,12 +342,12 @@
 }
 .xy-float-card > div > span {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   color: #9099a9;
   margin-bottom: 4px;
 }
 .xy-float-card strong {
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -394,13 +394,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 9px;
+  font-size: 13px;
   letter-spacing: 0.07em;
   color: #9aa7bc;
 }
 .xy-art-caption > span:first-child {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 13px;
 }
 .xy-provider-section {
   padding-block: 0 38px;
@@ -410,11 +410,11 @@
   justify-content: space-between;
   align-items: center;
   color: #8590a1;
-  font-size: 11px;
+  font-size: 13px;
   margin-bottom: 14px;
 }
 .xy-provider-heading small {
-  font-size: 10px;
+  font-size: 13px;
   color: #a2a9b3;
 }
 .xy-providers {
@@ -478,7 +478,7 @@
   margin-bottom: 34px;
 }
 .xy-section-kicker {
-  font-size: 11px;
+  font-size: 13px;
   color: #7587a1;
   letter-spacing: 0.04em;
   display: block;
@@ -563,7 +563,7 @@
   color: #293752;
 }
 .xy-preview-top > span {
-  font-size: 9px;
+  font-size: 13px;
   color: #9ba6b6;
   display: flex;
   align-items: center;
@@ -587,7 +587,7 @@
   justify-content: space-between;
   align-items: center;
   color: #8a94a5;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-preview-metrics > div strong {
   font-size: 30px;
@@ -598,7 +598,7 @@
   color: #24324c;
 }
 .xy-preview-metrics small {
-  font-size: 8px;
+  font-size: 13px;
   color: #9ba5b3;
 }
 .xy-preview-bottom {
@@ -614,7 +614,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-preview-chart > div:first-child b {
   font-weight: 500;
@@ -625,7 +625,7 @@
   align-items: center;
   gap: 6px;
   color: #8d99ac;
-  font-size: 9px;
+  font-size: 13px;
 }
 .xy-chart-container {
   display: flex;
@@ -642,13 +642,13 @@
   flex-direction: column;
   justify-content: space-between;
   color: #a1adbf;
-  font-size: 8px;
+  font-size: 13px;
 }
 .xy-chart-days {
   display: flex;
   justify-content: space-between;
   margin: 10px 0 0 30px;
-  font-size: 8px;
+  font-size: 13px;
   color: #9aa7b8;
 }
 .xy-preview-wallet {
@@ -663,7 +663,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10px;
+  font-size: 13px;
   color: #d2e0ff;
 }
 .xy-preview-wallet > strong {
@@ -674,7 +674,7 @@
   margin: 10px 0 7px;
 }
 .xy-preview-wallet > p {
-  font-size: 9px;
+  font-size: 13px;
   color: #ccdcff;
   max-width: 140px;
   line-height: 1.7;
@@ -684,7 +684,7 @@
 .xy-preview-wallet > a {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 13px;
   align-items: center;
   border-top: 1px solid #ffffff30;
   padding-top: 13px;
@@ -720,7 +720,7 @@
   letter-spacing: -0.015em;
 }
 .xy-features p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.95;
   color: var(--home-muted);
   max-width: 310px;
@@ -769,7 +769,7 @@
   color: var(--vendor-color);
 }
 .xy-model-vendor {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--home-muted);
   margin-bottom: 6px;
 }
@@ -780,7 +780,7 @@
   margin-bottom: 12px;
 }
 .xy-model-card > p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--home-muted);
   margin-bottom: 26px;
@@ -794,18 +794,18 @@
   border-top: 1px solid var(--home-line);
 }
 .xy-model-spec > span {
-  font-size: 9px;
+  font-size: 13px;
   color: #9aa2b0;
 }
 .xy-model-spec b {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--home-ink);
   margin-top: 5px;
 }
 .xy-section-note {
-  font-size: 10px;
+  font-size: 13px;
   color: #97a2b1;
   margin-top: 17px;
 }
@@ -848,7 +848,7 @@
   border: 0;
   background: none;
   color: #8594af;
-  font-size: 10px;
+  font-size: 13px;
   padding: 0;
 }
 .xy-code-toolbar button[aria-selected="true"] {
@@ -857,7 +857,7 @@
 }
 .xy-code-card pre {
   padding: 20px 21px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.9;
   overflow: auto;
   margin: 0;
@@ -867,7 +867,7 @@
   display: inline-block;
   width: 27px;
   color: #51627b;
-  font-size: 10px;
+  font-size: 13px;
   font-style: normal;
   user-select: none;
 }
@@ -884,7 +884,7 @@
   border-top: 1px solid #ffffff0c;
   padding: 13px 20px;
   color: #8294b1;
-  font-size: 9px;
+  font-size: 13px;
 }
 .xy-code-note i {
   width: 5px;
@@ -929,7 +929,7 @@
   transform: rotate(45deg);
 }
 .xy-faq details > p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--home-muted);
   line-height: 1.9;
   padding: 0 25px 22px 0;
@@ -965,7 +965,7 @@
 }
 .xy-final-cta > p {
   color: #929db1;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 10px;
 }
 .xy-final-cta .xy-btn {
@@ -1022,20 +1022,20 @@
   font-size: 19px;
 }
 .xy-footer p {
-  font-size: 10px;
+  font-size: 13px;
   color: #9aa2af;
   margin-top: 12px;
 }
 .xy-footer nav {
   display: flex;
   gap: 27px;
-  font-size: 11px;
+  font-size: 13px;
   color: #788395;
   padding-top: 10px;
 }
 .xy-footer > small {
   width: 100%;
-  font-size: 9px;
+  font-size: 13px;
   color: #a8b0bd;
   border-top: 1px solid var(--home-line);
   padding-top: 17px;
@@ -1200,14 +1200,14 @@
     gap: 7px;
   }
   .xy-header > nav a {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-header-actions {
     gap: 6px;
   }
   .xy-header-cta {
     padding: 0 10px;
-    font-size: 11px;
+    font-size: 13px;
     gap: 8px;
   }
   .xy-header-actions .product-preferences .button-icon {
@@ -1225,7 +1225,7 @@
     font-size: 37px;
   }
   .xy-hero-copy > p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-hero-art {
     height: 345px;
@@ -1236,17 +1236,17 @@
   }
   .xy-hero .xy-btn {
     height: 42px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-text-button {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-eyebrow {
-    font-size: 10px;
+    font-size: 13px;
     margin-bottom: 18px;
   }
   .xy-hero-note {
-    font-size: 8px;
+    font-size: 13px;
     margin-top: 17px;
   }
   .xy-core {
@@ -1261,7 +1261,7 @@
     height: 48px;
   }
   .xy-core > span {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-float-top {
     left: -7px;
@@ -1276,10 +1276,10 @@
     padding: 10px;
   }
   .xy-float-card strong {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-float-card > div > span {
-    font-size: 8px;
+    font-size: 13px;
   }
   .xy-float-icon {
     width: 28px;
@@ -1318,7 +1318,7 @@
     font-size: 28px;
   }
   .xy-section-heading p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-preview-main {
     padding: 13px 16px 15px;
@@ -1343,7 +1343,7 @@
     font-size: 14px;
   }
   .xy-features p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-model-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1356,7 +1356,7 @@
     grid-template-columns: 0.9fr 1.1fr;
   }
   .xy-code-card pre {
-    font-size: 9px;
+    font-size: 13px;
     padding: 17px 13px;
   }
   .xy-faq {
@@ -1387,7 +1387,7 @@
   }
   .xy-header-cta {
     height: 33px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-header-cta > svg {
     display: none;
@@ -1400,7 +1400,7 @@
     width: 27px;
   }
   .xy-header .product-preferences .select-trigger {
-    font-size: 10px;
+    font-size: 13px;
     min-inline-size: 49px;
     padding-inline: 3px;
   }
@@ -1452,7 +1452,7 @@
     font-size: 13px;
   }
   .xy-eyebrow {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-hero-actions {
     margin-top: 26px;
@@ -1460,13 +1460,13 @@
   .xy-hero .xy-btn {
     height: 44px;
     padding: 0 22px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-hero .xy-text-button {
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-hero-note {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-hero-art {
     height: 345px;
@@ -1496,7 +1496,7 @@
   }
   .xy-provider-heading {
     justify-content: center;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-provider-heading small {
     display: none;
@@ -1527,7 +1527,7 @@
     margin-bottom: 25px;
   }
   .xy-section-kicker {
-    font-size: 9px;
+    font-size: 13px;
     margin-bottom: 13px;
   }
   .xy-home h2 {
@@ -1537,7 +1537,7 @@
     margin-top: 18px;
   }
   .xy-section-heading p {
-    font-size: 12px;
+    font-size: 13px;
     margin-bottom: 13px;
   }
   .xy-dashboard-preview {
@@ -1554,7 +1554,7 @@
     margin-bottom: 17px;
   }
   .xy-preview-top > strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-preview-top > span {
     font-size: 7px;
@@ -1568,7 +1568,7 @@
     padding-right: 9px;
   }
   .xy-preview-metrics > div > span {
-    font-size: 8px;
+    font-size: 13px;
   }
   .xy-preview-metrics > div > span > svg {
     display: none;
@@ -1610,7 +1610,7 @@
     grid-column: 1/3;
     margin-top: 5px;
     padding-top: 10px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-features {
     grid-template-columns: 1fr;
@@ -1633,7 +1633,7 @@
     margin: 0;
   }
   .xy-features p {
-    font-size: 12px;
+    font-size: 13px;
     max-width: none;
   }
   .xy-model-section {
@@ -1667,23 +1667,23 @@
     min-height: 22px;
   }
   .xy-model-card > p {
-    font-size: 10px;
+    font-size: 13px;
     margin-bottom: 18px;
   }
   .xy-model-vendor {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-model-spec {
     gap: 5px;
   }
   .xy-model-spec > span {
-    font-size: 8px;
+    font-size: 13px;
   }
   .xy-model-spec b {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-section-note {
-    font-size: 9px;
+    font-size: 13px;
     line-height: 1.7;
   }
   .xy-integration {
@@ -1692,15 +1692,15 @@
     padding-block: 5px 42px;
   }
   .xy-integration > div > p {
-    font-size: 12px;
+    font-size: 13px;
     margin-bottom: 15px;
   }
   .xy-integration .xy-btn {
     height: 42px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-code-card pre {
-    font-size: 10px;
+    font-size: 13px;
     min-height: 270px;
     padding: 18px 14px;
   }
@@ -1708,7 +1708,7 @@
     padding-inline: 15px;
   }
   .xy-code-note {
-    font-size: 8px;
+    font-size: 13px;
     line-height: 1.7;
     padding: 11px 15px;
   }
@@ -1722,11 +1722,11 @@
     font-size: 24px;
   }
   .xy-faq summary {
-    font-size: 12px;
+    font-size: 13px;
     padding-block: 18px;
   }
   .xy-faq details > p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-final-cta {
     padding: 32px 20px;
@@ -1736,10 +1736,10 @@
     font-size: 24px;
   }
   .xy-final-cta > p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-final-cta .xy-btn {
-    font-size: 12px;
+    font-size: 13px;
     height: 42px;
   }
   .xy-footer {
@@ -1747,10 +1747,10 @@
   }
   .xy-footer nav {
     gap: 18px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-footer > small {
-    font-size: 8px;
+    font-size: 13px;
     line-height: 1.7;
     padding-bottom: 40px;
   }
@@ -1791,7 +1791,7 @@
     bottom: 35px;
   }
   .xy-model-card h3 {
-    font-size: 12px;
+    font-size: 13px;
   }
   .xy-model-spec {
     flex-direction: column;
@@ -1821,40 +1821,40 @@
 }
 .xy-float-card > div > span {
   color: #697a91;
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-art-caption {
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-art-caption > span:first-child {
-  font-size: 9px;
+  font-size: 13px;
 }
 .xy-hero-note {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-provider-heading {
-  font-size: 12px;
+  font-size: 13px;
 }
 .xy-provider-heading small {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-model-card > p {
-  font-size: 12px;
+  font-size: 13px;
 }
 .xy-model-spec > span {
-  font-size: 11px;
+  font-size: 13px;
   color: #6b7b90;
 }
 .xy-model-vendor {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-section-note,
 .xy-footer p,
 .xy-footer > small {
-  font-size: 11px;
+  font-size: 13px;
 }
 .xy-code-note {
-  font-size: 10px;
+  font-size: 13px;
   color: #a4b3cb;
 }
 .xy-preview-top > span,
@@ -1864,10 +1864,10 @@
 .xy-axis,
 .xy-chart-days {
   color: #6c7c92;
-  font-size: 10px;
+  font-size: 13px;
 }
 .xy-preview-wallet > p {
-  font-size: 11px;
+  font-size: 13px;
   color: #e0eaff;
 }
 .xy-final-cta > p {
@@ -1892,36 +1892,36 @@
 }
 @media (max-width: 640px) {
   .xy-hero-note {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-float-card > div > span {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-model-card > p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .xy-model-spec > span {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-model-vendor {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-art-caption {
-    font-size: 8px;
+    font-size: 13px;
   }
   .xy-preview-top > span {
-    font-size: 8px;
+    font-size: 13px;
   }
   .xy-preview-metrics > div > span,
   .xy-preview-metrics small {
-    font-size: 9px;
+    font-size: 13px;
   }
   .xy-preview-wallet > p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .xy-section-note,
   .xy-footer > small {
-    font-size: 10px;
+    font-size: 13px;
   }
 }
 
@@ -1929,6 +1929,6 @@
   display: block;
   margin-top: 5px;
   color: var(--home-muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.5;
 }

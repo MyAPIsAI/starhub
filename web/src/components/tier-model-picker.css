@@ -9,13 +9,13 @@
   margin-block-end: 6px;
   padding: 0;
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 .tier-picker-hint {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .tier-picker-grid {
@@ -57,7 +57,7 @@
 .tier-picker-name {
   padding-inline-end: 13px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -66,7 +66,7 @@
 .tier-picker-price {
   grid-column: 2;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .tier-picker-price {
@@ -144,12 +144,12 @@
   border: 1px solid var(--border);
 }
 .tier-preview-heading h4 {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 .tier-preview-heading > div > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .tier-preview-status {
   display: inline-flex;
@@ -158,7 +158,7 @@
   margin-inline-start: auto;
   max-inline-size: 112px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .tier-preview-status.is-selected {
@@ -209,12 +209,12 @@
   border-radius: 6px;
   color: var(--brand);
   background: var(--brand-soft);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 650;
 }
 .tier-model-name {
   min-inline-size: 0;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -222,11 +222,11 @@
   flex-shrink: 0;
   margin-inline-start: auto;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .tier-model-empty {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .tier-model-adjustment {
   display: flex;
@@ -237,7 +237,7 @@
   border-radius: 10px;
   color: var(--secondary);
   background: var(--brand-soft);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .tier-model-adjustment svg {

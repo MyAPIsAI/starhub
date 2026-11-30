@@ -178,7 +178,7 @@
   direction: ltr;
   unicode-bidi: plaintext;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin-block-start: 6px;
 }
@@ -194,7 +194,7 @@
   display: inline-block;
   direction: ltr;
   unicode-bidi: isolate;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rp-result-status {
   padding: 14px;

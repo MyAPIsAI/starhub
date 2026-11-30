@@ -18,7 +18,7 @@
 .affinity-settings thead {
   background: var(--subtle);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .affinity-settings tbody tr {
   border-top: 1px solid var(--border);

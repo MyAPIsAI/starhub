@@ -18,7 +18,7 @@
   margin-top: 2px;
 }
 .verify-notice p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--text);
   margin: 5px 0 0;
@@ -29,7 +29,7 @@
   gap: 6px;
   margin-inline-start: auto;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text);
 }
 .verify-columns {
@@ -85,12 +85,12 @@
   border-radius: 6px;
   background: var(--subtle);
   padding: 6px 10px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text);
   cursor: pointer;
 }
 .verify-hint {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
   margin: 0;
@@ -108,7 +108,7 @@
 }
 .verify-unlock-error {
   color: #b91c1c;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin: 0;
 }
@@ -123,7 +123,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .verify-advanced[open] > .field,
@@ -138,11 +138,11 @@
   padding-top: 6px;
 }
 .verify-send > span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .verify-demo-label {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   background: var(--subtle);
   color: var(--text);
@@ -183,7 +183,7 @@
   font-size: 13px;
 }
 .verify-outcome p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin: 5px 0 0;
 }
@@ -198,7 +198,7 @@
   margin: 0;
 }
 .verify-metrics dt {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 6px;
 }
@@ -225,10 +225,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .verify-trace {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -251,7 +251,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 15px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .key-task-form {
@@ -278,7 +278,7 @@
 .created-secret code {
   overflow-wrap: anywhere;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .key-success > svg {
   color: var(--success);
@@ -288,7 +288,7 @@
   font-size: 13px;
 }
 .key-quota-description {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 7px;
 }
@@ -303,7 +303,7 @@
   background: var(--warning-soft);
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .key-policy-summary {
   flex-wrap: wrap;

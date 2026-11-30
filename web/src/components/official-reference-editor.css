@@ -9,7 +9,7 @@
 }
 .official-reference-editor > summary small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
 }
 .official-reference-body {
@@ -35,7 +35,7 @@
 }
 .official-reference-toggle p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-block: 6px 0;
 }
 .official-reference-switch {
@@ -76,7 +76,7 @@
 .official-reference-scope {
   display: grid;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .official-reference-scope textarea {
@@ -92,7 +92,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--brand);
   justify-self: start;
 }

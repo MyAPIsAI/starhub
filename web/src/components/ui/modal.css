@@ -49,7 +49,7 @@
 .task-dialog-header p {
   margin: 7px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
 }
 .task-dialog-header > button {

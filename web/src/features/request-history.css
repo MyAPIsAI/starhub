@@ -29,7 +29,7 @@
 }
 .request-export-action small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .request-history-panel {
   border: 1px solid var(--border);
@@ -72,7 +72,7 @@
   min-width: 0;
   width: 100%;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 .request-history-search input::placeholder {
   color: var(--muted);
@@ -97,7 +97,7 @@
 }
 .request-history-toolbar .select-trigger {
   min-height: 36px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .request-clear-button {
   display: inline-flex;
@@ -107,7 +107,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   padding: 7px 3px;
 }
@@ -126,13 +126,13 @@
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .request-custom-dates input {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   height: 36px;
   min-width: 155px;
   padding: 0 10px;
@@ -144,7 +144,7 @@
   border-color: #ef4444;
 }
 .request-custom-dates > span {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   padding-bottom: 10px;
 }
@@ -154,7 +154,7 @@
   align-items: center;
   gap: 6px;
   color: #dc2626;
-  font-size: 12px;
+  font-size: 13px;
 }
 .request-history-summary {
   padding: 0 18px 13px;
@@ -163,13 +163,13 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .request-history-summary > span:first-child {
   color: var(--text);
 }
 .request-history-summary small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .request-history-table-wrap {
@@ -179,7 +179,7 @@
   border-collapse: collapse;
   width: 100%;
   min-width: 960px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .request-history-table thead {
   background: var(--subtle);
@@ -238,7 +238,7 @@
   justify-content: space-between;
   padding: 12px 18px;
   gap: 12px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .request-history-pagination > div {

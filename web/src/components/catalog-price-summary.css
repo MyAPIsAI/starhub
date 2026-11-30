@@ -12,7 +12,7 @@
 .catalog-price-summary-note {
   display: block;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -37,7 +37,7 @@
 .catalog-price-summary-table thead th,
 .catalog-price-summary-table tbody th {
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
 }
 .catalog-price-summary-table thead th {

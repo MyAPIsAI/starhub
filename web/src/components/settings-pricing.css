@@ -78,7 +78,7 @@
 .settings-block-heading > span,
 .settings-block-heading > a {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .settings-block-heading > a {
   color: var(--brand);
@@ -99,7 +99,7 @@
   color: var(--muted);
   padding: 10px 6px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .settings-segment button.active {
@@ -113,7 +113,7 @@
 }
 .settings-expression textarea {
   font-family: var(--font-mono);
-  font-size: 12px !important;
+  font-size: 13px !important;
   line-height: 1.7 !important;
 }
 .settings-details {
@@ -126,7 +126,7 @@
   list-style: none;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -148,7 +148,7 @@
   display: flex;
   gap: 12px;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 13px;
 }
 .settings-variable-list code {
   color: var(--brand);
@@ -158,7 +158,7 @@
 }
 .settings-error {
   color: var(--danger) !important;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .settings-quote {
@@ -175,7 +175,7 @@
 }
 .settings-quote small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .settings-quote-total {
@@ -187,7 +187,7 @@
   padding-top: 16px;
 }
 .settings-quote-total > span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .settings-quote-total strong {
@@ -197,7 +197,7 @@
   overflow-wrap: anywhere;
 }
 .settings-result {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   border-top: 1px solid var(--border);
   padding-top: 12px;
@@ -220,7 +220,7 @@
   text-align: center;
   color: var(--muted);
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .settings-window {
   border: 1px solid var(--border);
@@ -253,7 +253,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 .settings-weekdays button.active {
@@ -269,7 +269,7 @@
 }
 .settings-review-summary p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin-bottom: 0;
 }
@@ -315,7 +315,7 @@
   overflow-wrap: anywhere;
 }
 .settings-group-list small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .settings-group-list b {
@@ -336,7 +336,7 @@
   padding: 6px 12px;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .settings-state-switch button.active {
@@ -377,18 +377,18 @@
   flex: 1;
 }
 .settings-model-access strong {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .settings-model-access code {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 .settings-model-access small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .settings-group-keys {
   border-top: 1px solid var(--border);
@@ -400,11 +400,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 9px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .settings-group-keys small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 @media (max-width: 1100px) {
   .settings-source-fields {
@@ -437,7 +437,7 @@
     gap: 6px;
   }
   .settings-group-list > button b {
-    font-size: 11px;
+    font-size: 13px;
   }
   .settings-window-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));

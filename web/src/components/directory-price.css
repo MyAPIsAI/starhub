@@ -10,7 +10,7 @@
 }
 .directory-price > small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
   white-space: normal;
 }
@@ -34,5 +34,5 @@
   font-size: 23px;
 }
 .directory-detail-single .directory-price > small {
-  font-size: 12px;
+  font-size: 13px;
 }

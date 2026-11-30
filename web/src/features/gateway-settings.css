@@ -29,7 +29,7 @@
   align-items: center;
   gap: 7px;
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .gateway-sync-badge {
@@ -38,7 +38,7 @@
   border: 1px solid var(--border);
   border-radius: 20px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .gateway-sync-badge[data-synced="true"] {
   color: var(--brand);
@@ -84,7 +84,7 @@
   gap: 6px;
   align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   cursor: pointer;
 }
@@ -121,11 +121,11 @@
   white-space: nowrap;
   padding-inline-end: 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .gateway-field p {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.65;
 }
@@ -134,7 +134,7 @@
   padding: 12px 14px;
   background: var(--brand-soft);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .gateway-actions {
@@ -149,7 +149,7 @@
 .gateway-actions > span {
   margin-inline-end: auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .gateway-error,
 .gateway-field .gateway-error-text {
@@ -173,7 +173,7 @@
 .gateway-history table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   text-align: start;
 }
 .gateway-history th {

@@ -1,6 +1,6 @@
 /* Shared public pages: generous spacing, quiet surfaces, a single clear accent. */
 .public-refined {
-  --brand: #3264f5;
+  --brand: #2454d8;
   --brand-hover: #2454df;
   --brand-soft: #eef3ff;
   --radius-sm: 8px;
@@ -83,7 +83,7 @@
 }
 .public-refined .public-eyebrow {
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   display: inline-flex;
   align-items: center;
@@ -147,7 +147,7 @@
 .catalog-guide small {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .catalog-guide > svg {
   margin-inline-start: auto;
@@ -200,7 +200,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .catalog-tabs {
@@ -221,10 +221,10 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .catalog-tabs button span {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   background: var(--subtle);
   padding: 1px 5px;
@@ -280,13 +280,13 @@
   font-weight: 650;
 }
 .catalog-vendor {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--secondary);
 }
 .catalog-context {
   margin-inline-start: auto;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   background: var(--subtle);
   border-radius: 5px;
@@ -308,7 +308,7 @@
   color: var(--neutral-6);
 }
 .catalog-model-id {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 6px;
   font-family: var(--font-mono);
@@ -316,7 +316,7 @@
 }
 .catalog-description {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   margin: 19px 0 18px;
   min-height: 65px;
@@ -332,7 +332,7 @@
   color: var(--secondary);
   border: 1px solid var(--border);
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 13px;
   padding: 3px 7px;
   text-transform: capitalize;
 }
@@ -346,7 +346,7 @@
 .catalog-card-bottom small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-bottom: 3px;
 }
 .catalog-card-bottom strong {
@@ -356,7 +356,7 @@
 }
 .catalog-card-bottom strong span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -375,7 +375,7 @@
 }
 .catalog-try {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 16px;
   display: flex;
   align-items: center;
@@ -397,7 +397,7 @@
 .catalog-footer-note {
   text-align: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   padding-top: 35px;
 }
 .public-refined .detail-content {
@@ -417,7 +417,7 @@
   background: var(--surface) !important;
 }
 .detail-content table th {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   padding-block: 18px !important;
 }
@@ -463,7 +463,7 @@
   top: 114px;
 }
 .docs-sidebar-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--muted);
   display: flex;
@@ -518,7 +518,7 @@
   font-weight: 600;
 }
 .docs-sidebar-note p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin: 9px 0 18px;
   line-height: 1.8;
@@ -527,7 +527,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--brand);
 }
 .public-refined main.docs-article {
@@ -542,7 +542,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 11px;
+  font-size: 13px;
   margin: 3px 0 28px;
 }
 .docs-breadcrumb span {
@@ -578,7 +578,7 @@
   background: var(--brand-soft);
   color: var(--brand);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .docs-article p {
   font-size: 13px;
@@ -606,7 +606,7 @@
   background: var(--brand-soft);
   border-radius: 11px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
 }
 .docs-callout svg {
@@ -625,7 +625,7 @@
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .docs-code pre {
@@ -633,7 +633,7 @@
   padding: 25px;
   overflow: auto;
   line-height: 1.9;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .docs-article-footer {
@@ -641,7 +641,7 @@
   padding-top: 23px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .docs-info-grid {
   display: grid;
@@ -662,7 +662,7 @@
 }
 .docs-info-grid p {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .docs-table-wrap {
   overflow-x: auto;
@@ -679,7 +679,7 @@
 .docs-table-wrap th {
   font-weight: 500;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   text-align: start;
   padding: 17px 22px;
 }
@@ -693,7 +693,7 @@
   align-items: center;
   gap: 10px;
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 25px;
 }
 .docs-errors {
@@ -714,11 +714,11 @@
   font-weight: 600;
 }
 .docs-errors code {
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .docs-errors p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin: 8px 0 0;
 }
@@ -746,7 +746,7 @@
   color: #182344;
 }
 .auth-story-label {
-  font-size: 11px;
+  font-size: 13px;
   color: #5872ad;
   letter-spacing: 0.025em;
 }
@@ -761,7 +761,7 @@
   z-index: 1;
 }
 .auth-story p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.9;
   color: #6e7f9f;
   max-width: 295px;
@@ -852,7 +852,7 @@
   align-items: center;
   gap: 7px;
   color: #788baa;
-  font-size: 10px;
+  font-size: 13px;
   margin-top: auto;
 }
 .auth-story-foot > span {
@@ -884,19 +884,19 @@
   gap: 20px !important;
 }
 .auth-card label {
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
 }
 .auth-card .input {
   min-height: 44px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .auth-card .button[type="submit"] {
   min-height: 45px;
   font-size: 13px;
 }
 .auth-card .button-secondary {
-  font-size: 11px;
+  font-size: 13px;
   height: 44px !important;
 }
 [data-theme="dark"] .public-refined {
@@ -972,7 +972,7 @@
     flex: 1;
     padding: 8px 6px;
     text-align: center;
-    font-size: 12px;
+    font-size: 13px;
   }
   .public-refined .marketing-actions {
     margin-inline-start: auto;
@@ -989,7 +989,7 @@
   }
   .public-refined .preview-note {
     padding-inline: 20px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .public-refined .models-page {
     padding: 38px 20px 55px;
@@ -1001,20 +1001,20 @@
     font-size: 33px;
   }
   .catalog-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .catalog-toolbar {
     gap: 12px;
   }
   .catalog-result-count {
-    font-size: 10px;
+    font-size: 13px;
   }
   .catalog-tabs {
     gap: 3px;
   }
   .catalog-tabs button {
     padding: 7px 9px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .catalog-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1050,7 +1050,7 @@
   .docs-sidebar nav button {
     white-space: nowrap;
     padding: 10px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .docs-sidebar nav button > svg {
     width: 14px;
@@ -1067,7 +1067,7 @@
   }
   .docs-code pre {
     padding: 18px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .docs-article .docs-lead {
     font-size: 13px;
@@ -1123,7 +1123,7 @@
 .admin-refined .admin-header > div:first-child > span {
   background: var(--brand-soft) !important;
   color: var(--brand) !important;
-  font-size: 10px !important;
+  font-size: 13px !important;
   padding: 5px 9px !important;
   white-space: nowrap;
 }
@@ -1144,7 +1144,7 @@
 .admin-refined .admin-tabbar button {
   white-space: nowrap;
   flex-shrink: 0;
-  font-size: 12px !important;
+  font-size: 13px !important;
   gap: 8px !important;
   padding: 18px 3px !important;
 }
@@ -1160,7 +1160,7 @@
   letter-spacing: -0.04em;
 }
 .admin-content h1 + p {
-  font-size: 12px !important;
+  font-size: 13px !important;
   line-height: 1.8;
   margin-top: 10px !important;
 }
@@ -1173,7 +1173,7 @@
 .admin-section-heading > .button {
   flex-shrink: 0;
   height: 39px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .admin-content h2 {
   font-size: 18px !important;
@@ -1184,11 +1184,11 @@
 .admin-content table th {
   color: var(--muted);
   font-weight: 500;
-  font-size: 11px;
+  font-size: 13px;
   padding: 17px 20px !important;
 }
 .admin-content table td {
-  font-size: 12px;
+  font-size: 13px;
   padding: 20px !important;
 }
 .admin-content table tr {
@@ -1198,10 +1198,10 @@
   background: var(--canvas) !important;
 }
 .admin-content table .mono {
-  font-size: 11px !important;
+  font-size: 13px !important;
 }
 .admin-content table td .button {
-  font-size: 11px;
+  font-size: 13px;
 }
 .admin-content section > div:first-child {
   background: var(--surface) !important;

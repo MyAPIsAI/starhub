@@ -82,7 +82,7 @@
   border-radius: 6px;
   color: var(--secondary);
   background: transparent;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .catalog-browser .catalog-view-switch button[aria-pressed="true"] {
@@ -102,7 +102,7 @@
   gap: 7px;
   color: var(--muted);
   margin: 0 0 20px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .catalog-browser .catalog-price-context > svg {
@@ -173,7 +173,7 @@
   border-radius: 8px;
 }
 .catalog-browser .access-kind {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   padding: 3px 7px;
 }
@@ -204,7 +204,7 @@
   margin-top: 4px;
 }
 .catalog-browser .model-id-copy code {
-  font-size: 11px;
+  font-size: 13px;
 }
 .catalog-browser .catalog-model-meta {
   display: flex;
@@ -225,13 +225,13 @@
   border-radius: 0;
   padding: 0;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .catalog-browser .catalog-context-info {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin: 0;
 }
@@ -257,7 +257,7 @@
   gap: 5px;
   line-height: 1.6;
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
 }
 .catalog-browser .catalog-try svg {
   flex-shrink: 0;
@@ -299,7 +299,7 @@
 .catalog-browser .catalog-list-head {
   background: var(--subtle);
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
   padding-block: 12px;
 }
 .catalog-browser .catalog-list-row + .catalog-list-row {
@@ -317,7 +317,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   margin-bottom: 6px;
 }
 .catalog-browser .catalog-list .catalog-model-name {
@@ -383,7 +383,7 @@
     font-size: 29px;
   }
   .catalog-browser .catalog-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .catalog-browser .catalog-guide {
     padding: 12px 14px;
@@ -397,7 +397,7 @@
     min-height: 37px;
     padding: 7px 9px;
     gap: 6px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .catalog-browser .catalog-toolbar {
     flex-direction: column;

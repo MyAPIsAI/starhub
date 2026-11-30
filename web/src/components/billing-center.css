@@ -15,7 +15,7 @@
   align-items: center;
   gap: 6px;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   margin-bottom: 10px;
@@ -28,13 +28,13 @@
 }
 .bc-heading p {
   margin-top: 9px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--muted);
 }
 .bc-help-button {
   height: 36px;
-  font-size: 11px;
+  font-size: 13px;
   gap: 7px;
   border-radius: 9px;
 }
@@ -77,7 +77,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .bc-wallet-health {
@@ -89,7 +89,7 @@
   border-radius: 20px;
   padding: 4px 8px;
   color: var(--success);
-  font-size: 9px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-wallet-health i,
@@ -126,11 +126,11 @@
 }
 .bc-balance > span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .bc-wallet-card > p {
   margin-top: 11px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.7;
 }
@@ -145,7 +145,7 @@
 }
 .bc-wallet-actions .button {
   gap: 9px;
-  font-size: 12px;
+  font-size: 13px;
   height: 38px;
   border-radius: 9px;
   padding-inline: 18px;
@@ -155,7 +155,7 @@
   align-items: center;
   gap: 4px;
   color: var(--secondary);
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-wallet-actions > a:hover {
   color: var(--brand);
@@ -167,7 +167,7 @@
   margin-inline: -27px;
   padding: 13px 27px;
   border-top: 1px solid var(--border);
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   background: color-mix(in srgb, var(--surface) 70%, transparent);
   line-height: 1.6;
@@ -183,13 +183,13 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--secondary);
   margin-bottom: 24px;
 }
 .bc-small-heading bdi {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .bc-month-metric {
   display: flex;
@@ -220,7 +220,7 @@
 }
 .bc-month-metric span:not(.bc-metric-icon) {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .bc-month-metric strong {
@@ -234,7 +234,7 @@
 }
 .bc-month-card > p {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   margin-top: 22px;
 }
 .bc-protection-card {
@@ -255,7 +255,7 @@
   margin-top: 15px;
 }
 .bc-protection-card p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.9;
   margin-top: 9px;
@@ -268,7 +268,7 @@
   padding-top: 13px;
   margin-top: 15px;
   border-top: 1px solid var(--border);
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .bc-protection-card strong {
@@ -277,7 +277,7 @@
 }
 .bc-protection-card small {
   display: block;
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.8;
   margin-top: 11px;
@@ -286,7 +286,7 @@
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.7;
   margin: 17px 0 27px;
@@ -316,19 +316,19 @@
 }
 .bc-pending-banner strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .bc-pending-banner span {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--secondary);
   margin-top: 5px;
   line-height: 1.7;
 }
 .bc-pending-banner .button {
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-history-card {
   border: 1px solid var(--border);
@@ -357,7 +357,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   padding: 21px 0 18px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: var(--muted);
   white-space: nowrap;
@@ -370,7 +370,7 @@
   padding: 1px 6px;
   background: var(--subtle);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 13px;
   border-radius: 5px;
   margin-inline-start: 1px;
 }
@@ -380,7 +380,7 @@
   align-items: center;
 }
 .bc-history-actions .button {
-  font-size: 10px;
+  font-size: 13px;
   gap: 6px;
   min-height: 30px;
 }
@@ -412,7 +412,7 @@
   flex-direction: column;
   gap: 7px;
   min-width: 0;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .bc-filters input,
@@ -423,7 +423,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 7px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text);
   background: var(--surface);
   font-family: inherit;
@@ -463,7 +463,7 @@
   border: 0;
   background: none;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   min-height: 35px;
   padding: 0 4px;
 }
@@ -472,7 +472,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 15px;
-  font-size: 9px;
+  font-size: 13px;
   color: var(--muted);
   padding: 0 23px 18px;
   line-height: 1.7;
@@ -490,7 +490,7 @@
   background: var(--success-soft);
   color: var(--success);
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-table-scroll {
   overflow-x: auto;
@@ -500,13 +500,13 @@
   width: 100%;
   min-width: 830px;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-table-scroll th {
   text-align: start;
   color: var(--muted);
   font-weight: 500;
-  font-size: 10px;
+  font-size: 13px;
   padding: 13px 18px;
   background: var(--subtle);
   border-block: 1px solid var(--border);
@@ -536,7 +536,7 @@
   display: block;
   color: var(--muted);
   margin-top: 4px;
-  font-size: 9px;
+  font-size: 13px;
 }
 .bc-table-scroll .bc-funding-source {
   max-width: 180px;
@@ -552,7 +552,7 @@
   color: var(--text);
   background: none;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-record-id:hover {
@@ -566,7 +566,7 @@
   align-items: center;
   gap: 6px;
   color: var(--secondary);
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-method svg {
@@ -582,7 +582,7 @@
 }
 .bc-date {
   color: var(--secondary);
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-code {
@@ -596,7 +596,7 @@
   border-radius: 6px;
   color: var(--muted);
   background: var(--subtle);
-  font-size: 9px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-status.is-paid {
@@ -621,7 +621,7 @@
   background: none;
   padding: 0;
   color: var(--brand);
-  font-size: 10px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .bc-associated {
@@ -633,14 +633,14 @@
   padding: 0;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 13px;
   margin-top: 4px;
 }
 .bc-associated:hover {
   color: var(--brand);
 }
 .bc-entry-type {
-  font-size: 10px;
+  font-size: 13px;
   padding: 4px 7px;
   border-radius: 6px;
   background: var(--subtle);
@@ -659,7 +659,7 @@
   padding: 14px 23px;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .bc-pagination > div {
   display: flex;
@@ -698,7 +698,7 @@
   font-weight: 600;
 }
 .bc-empty p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
   color: var(--muted);
   margin: 8px 0 20px;
@@ -708,7 +708,7 @@
   gap: 8px;
 }
 .bc-empty .button {
-  font-size: 11px;
+  font-size: 13px;
   height: 34px;
 }
 .bc-bottom-grid {
@@ -743,12 +743,12 @@
   flex: 1;
 }
 .bc-support-card h3 {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 .bc-support-card p {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 6px;
   line-height: 1.7;
 }
@@ -771,7 +771,7 @@
   margin-top: 2px;
 }
 .bc-receipt-note p {
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.9;
   max-width: 390px;
 }
@@ -793,7 +793,7 @@
   flex-shrink: 0;
 }
 .bc-guide-lead p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .bc-guide > section {
@@ -802,7 +802,7 @@
 }
 .bc-guide > section > span {
   color: var(--brand);
-  font-size: 11px;
+  font-size: 13px;
   font-family: var(--font-mono);
   padding-top: 2px;
 }
@@ -812,7 +812,7 @@
   margin-bottom: 8px;
 }
 .bc-guide section p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.9;
   color: var(--secondary);
 }
@@ -832,7 +832,7 @@
 }
 .bc-entry-value small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-entry-value strong {
   text-align: start;
@@ -848,7 +848,7 @@
 }
 .bc-entry-value span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .bc-entry-detail dl {
   margin: 0;
@@ -859,7 +859,7 @@
   gap: 20px;
   padding: 13px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 11px;
+  font-size: 13px;
 }
 .bc-entry-detail dt {
   color: var(--muted);
@@ -872,11 +872,11 @@
   min-width: 0;
 }
 .bc-entry-detail .button {
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
 }
 .bc-entry-detail > p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.8;
 }
@@ -978,10 +978,10 @@
     font-size: 25px;
   }
   .bc-heading p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .bc-help-button {
-    font-size: 10px;
+    font-size: 13px;
     height: 32px;
     padding-inline: 10px;
     margin-top: 25px;
@@ -1030,7 +1030,7 @@
   }
   .bc-protection-card p {
     margin-top: 8px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .bc-protection-card > div {
     border-top: 1px solid var(--border);
@@ -1053,7 +1053,7 @@
   }
   .bc-history-heading nav > button {
     padding: 18px 0 15px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .bc-history-actions {
     margin-bottom: 12px;
@@ -1090,7 +1090,7 @@
   }
   .bc-pagination {
     padding-inline: 16px;
-    font-size: 9px;
+    font-size: 13px;
   }
   .bc-pagination > div {
     gap: 9px;

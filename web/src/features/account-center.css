@@ -35,7 +35,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 13px;
   padding: 5px 9px;
   white-space: nowrap;
 }
@@ -74,7 +74,7 @@
   overflow-wrap: anywhere;
 }
 .ac-profile-heading p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin: 4px 0 0;
 }
@@ -84,7 +84,7 @@
 .ac-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   border-radius: 5px;
   padding: 3px 8px;
@@ -113,12 +113,12 @@
 .ac-field label,
 .ac-meta > span {
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 .ac-field small,
 .ac-meta small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.7;
 }
@@ -135,7 +135,7 @@
 }
 .ac-id > .input {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
   flex: 1;
 }
@@ -164,7 +164,7 @@
   flex-shrink: 0;
 }
 .ac-section-heading p {
-  font-size: 12px;
+  font-size: 13px;
 }
 .ac-security-row {
   display: flex;
@@ -199,7 +199,7 @@
 }
 .ac-row-content p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   margin: 5px 0 0;
 }
@@ -221,7 +221,7 @@
   min-width: 76px;
 }
 .ac-optional {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--muted);
   padding: 1px 5px;
@@ -236,7 +236,7 @@
   border-top: 1px solid var(--border);
   background: var(--canvas);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
 }
 .ac-section-note > svg {
@@ -274,7 +274,7 @@
   min-width: 0;
 }
 .ac-device strong {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -282,12 +282,12 @@
   font-family: var(--font-mono);
   color: var(--muted);
   margin: 4px 0;
-  font-size: 11px;
+  font-size: 13px;
   text-align: start;
 }
 .ac-device small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .ac-device-actions {
   display: flex;
@@ -329,13 +329,13 @@
 }
 .ac-events strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.8;
 }
 .ac-events time {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 3px;
 }
@@ -358,7 +358,7 @@
 }
 .ac-empty > p {
   max-width: 320px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.8;
   margin: 8px 0 0;
@@ -374,7 +374,7 @@
   color: var(--secondary);
 }
 .ac-close p {
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 5px;
 }
 .ac-close > button {
@@ -400,7 +400,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   background: var(--brand-soft);
 }
@@ -467,7 +467,7 @@
 .ac-code > button {
   flex-shrink: 0;
   min-height: 42px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .ac-code-preview {
   display: flex;
@@ -489,7 +489,7 @@
   font-weight: 600;
 }
 .ac-code-preview p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
   margin: 5px 0 0;
@@ -500,7 +500,7 @@
   border: 1px solid var(--danger);
   border-radius: 8px;
   padding: 11px 12px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .ac-form-bottom {
@@ -510,7 +510,7 @@
   align-items: baseline;
 }
 .ac-form-bottom > span {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -520,7 +520,7 @@
   padding: 2px 0;
   background: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 @media (max-width: 1000px) {
@@ -540,10 +540,10 @@
     font-size: 22px;
   }
   .ac-heading p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ac-demo-tag {
-    font-size: 10px;
+    font-size: 13px;
     padding: 4px 6px;
   }
   .ac-profile {

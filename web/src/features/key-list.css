@@ -51,7 +51,7 @@
 }
 .key-list-head {
   padding-block: 13px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   background: var(--subtle);
   border-radius: 13px 13px 0 0;
@@ -99,7 +99,7 @@
 .key-list-credential > code {
   font-family: var(--font-mono);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 24px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -127,7 +127,7 @@
 }
 .key-list-group .tier-badge {
   white-space: normal;
-  font-size: 11px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
 .key-mobile-label {
@@ -142,7 +142,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
   white-space: nowrap;
   border-radius: 5px;
@@ -161,12 +161,12 @@
 }
 .key-quota-exhausted {
   color: var(--danger);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .key-quota-warning {
   color: var(--key-warning);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .key-quota-values {
@@ -174,7 +174,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 3px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 .key-quota-values strong {
@@ -209,7 +209,7 @@
   gap: 8px;
   color: var(--muted);
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .key-list-actions {
@@ -221,14 +221,14 @@
 .key-list-actions > .button {
   min-height: 30px;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .key-edit-action,
 .key-more-trigger {
   color: var(--secondary);
   border: 0;
   background: transparent;
-  font-size: 11px;
+  font-size: 13px;
   padding: 6px 0;
 }
 .key-edit-action:hover,
@@ -267,7 +267,7 @@
   border-radius: 5px;
   color: var(--secondary);
   padding: 9px 10px;
-  font-size: 12px;
+  font-size: 13px;
   text-align: start;
 }
 .key-more-menu button:hover,
@@ -287,7 +287,7 @@
 }
 .key-list-footnote {
   margin: 13px 0 0;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .key-list-empty {
@@ -307,7 +307,7 @@
 }
 .key-list-empty p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin: 0 0 18px;
 }
 .key-detail {
@@ -323,7 +323,7 @@
 .key-usage-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 13px;
   text-align: start;
 }
 .key-usage-table :is(th, td) {
@@ -353,7 +353,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .key-usage-chart {
   margin: 0;
@@ -378,12 +378,12 @@
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--muted);
 }
 .key-usage-daily {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .key-usage-daily summary {
   cursor: pointer;
@@ -409,7 +409,7 @@
   grid-template-columns: 110px minmax(0, 1fr);
   align-items: start;
   gap: 14px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .key-detail dt {
   color: var(--muted);
@@ -428,13 +428,13 @@
 }
 .key-detail code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .key-detail-hint {
   margin: 12px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.65;
 }
 .key-detail-legacy {
@@ -443,7 +443,7 @@
   background: var(--subtle);
   border-radius: 6px;
   padding: 10px 12px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .key-detail-models {
@@ -455,7 +455,7 @@
   overflow: hidden;
 }
 .key-detail-model-heading {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--secondary);
   font-weight: 600;
   margin: 16px 0 -5px;
@@ -476,17 +476,17 @@
   min-width: 0;
 }
 .key-detail-models strong {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
 .key-detail-models code {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .key-detail-models small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   flex-shrink: 0;
 }
 .key-detail-ip {
@@ -545,7 +545,7 @@
   .key-mobile-label {
     display: block;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 13px;
   }
   .key-list-quota {
     grid-column: 2;
@@ -572,11 +572,11 @@
     font-size: 22px;
   }
   .key-manager-header p {
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.65;
   }
   .key-manager-header > .button {
-    font-size: 11px;
+    font-size: 13px;
     padding: 8px 10px;
     gap: 4px;
   }
@@ -602,15 +602,15 @@
     width: 130px;
   }
   .key-quota-values {
-    font-size: 10px;
+    font-size: 13px;
     gap: 1px;
   }
   .key-quota-values strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .key-list-state .key-status-pill {
     padding-inline: 5px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .key-detail dl > div {
     grid-template-columns: 90px minmax(0, 1fr);

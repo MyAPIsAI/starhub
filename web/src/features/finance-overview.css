@@ -22,7 +22,7 @@
 }
 .finance-heading .finance-eyebrow {
   color: var(--brand);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .finance-tools {
@@ -35,7 +35,7 @@
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .finance-tools button {
   display: flex;
@@ -44,7 +44,7 @@
 }
 .finance-window {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .finance-note,
@@ -93,14 +93,14 @@
 }
 .finance-metric p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .finance-metric details {
   border-top: 1px solid var(--border);
   padding-top: 12px;
   margin-top: 20px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .finance-metric summary {
@@ -132,7 +132,7 @@
   margin: 0;
 }
 .finance-outcomes dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .finance-outcomes dd {

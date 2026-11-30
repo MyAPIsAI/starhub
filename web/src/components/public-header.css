@@ -1,7 +1,7 @@
 .veyra-public-header {
   --public-header-ink: #182235;
   --public-header-muted: #647083;
-  --public-header-blue: #3569f6;
+  --public-header-blue: #2454d8;
   --public-header-surface: #fff;
   --public-header-line: #e9edf3;
   position: relative;
@@ -72,7 +72,7 @@
   min-inline-size: 69px;
   padding-inline: 6px;
   color: var(--public-header-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .veyra-public-actions .button-icon {
   width: 32px;
@@ -103,7 +103,7 @@
   border-radius: 9px;
   background: linear-gradient(180deg, #477bff, #2c61ed);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
   box-shadow: 0 3px 7px #3264f520;
@@ -129,7 +129,7 @@
   }
   .veyra-public-nav > a {
     padding-inline: 8px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .veyra-public-actions {
     gap: 10px;
