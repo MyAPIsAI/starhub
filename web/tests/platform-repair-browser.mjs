@@ -94,6 +94,14 @@ try {
     assert.match(await page.locator(".access-code").textContent(), /# MyAPIs gateway configuration/);
     await page.screenshot({ path: "test-results/platform-repairs/connection-help.png", fullPage: true });
   }
+  if (phase === "account") {
+    await page.goto(base + "/console/settings");
+    await page.getByRole("button", { name: "刷新账号资料", exact: true }).waitFor();
+    assert.equal(await page.getByText("服务器账号", { exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "重新读取资料", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "刷新账号资料", exact: true }).click();
+    await page.screenshot({ path: "test-results/platform-repairs/account.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

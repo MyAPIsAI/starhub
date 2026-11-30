@@ -1,7 +1,15 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Info, LogOut, Monitor, UserRound } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Info,
+  LogOut,
+  Monitor,
+  UserRound,
+  RefreshCw,
+} from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
 import { AccountSecurity } from "./account-security";
@@ -130,9 +138,21 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             )}
           </p>
         </div>
-        <span className="ac-demo-tag">
-          {c("服务器账号", "Server account", "حساب الخادم")}
-        </span>
+        {!profileQuery.isError && (
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={profileQuery.isFetching || session.accountId === null}
+            aria-label={c(
+              "刷新账号资料",
+              "Refresh account profile",
+              "تحديث بيانات الحساب",
+            )}
+            onClick={() => void profileQuery.refetch()}
+          >
+            <RefreshCw size={17} />
+          </Button>
+        )}
       </header>
       {notice && (
         <div role="status" className="ac-notice">
@@ -277,26 +297,28 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
                 )}
           </p>
         )}
-        <div className="ac-device-actions">
-          <Button
-            size="small"
-            variant="ghost"
-            disabled={profileQuery.isFetching || session.accountId === null}
-            onClick={() =>
-              profileOwnerChanged
-                ? window.location.reload()
-                : void profileQuery.refetch()
-            }
-          >
-            {profileOwnerChanged
-              ? c(
-                  "确认当前账号",
-                  "Confirm current account",
-                  "تأكيد الحساب الحالي",
-                )
-              : c("重新读取资料", "Reload profile", "إعادة تحميل البيانات")}
-          </Button>
-        </div>
+        {(profileQuery.isError || profileOwnerChanged) && (
+          <div className="ac-device-actions">
+            <Button
+              size="small"
+              variant="ghost"
+              disabled={profileQuery.isFetching || session.accountId === null}
+              onClick={() =>
+                profileOwnerChanged
+                  ? window.location.reload()
+                  : void profileQuery.refetch()
+              }
+            >
+              {profileOwnerChanged
+                ? c(
+                    "确认当前账号",
+                    "Confirm current account",
+                    "تأكيد الحساب الحالي",
+                  )
+                : c("重新读取资料", "Reload profile", "إعادة تحميل البيانات")}
+            </Button>
+          </div>
+        )}
       </section>
       <AccountSecurity profile={profile} />
       <div className="ac-lower-grid">

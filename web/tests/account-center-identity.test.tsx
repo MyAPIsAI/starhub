@@ -207,7 +207,7 @@ describe("confirmed account center identifiers", () => {
     expect(html).toContain("2025");
     expect(html).not.toContain("1994");
     expect(html).not.toContain("demo.invalid");
-    expect(html).toContain("Reload profile");
+    expect(html).toContain("Refresh account profile");
     expect(html).toContain("Email is a profile field.");
   });
   it("hides cached profile metadata on failure and offers an explicit reload", () => {
