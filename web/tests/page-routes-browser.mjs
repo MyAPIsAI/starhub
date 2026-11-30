@@ -47,6 +47,9 @@ try {
   await page.locator('.workspace-tabs a[aria-current="page"]').waitFor();
   await page.goto(base+'/console/exports?source=legacy');
   await page.waitForURL(base+'/console/usage/exports?source=legacy');
+  await page.goto(base+'/console/connect?test=1&key=42&model=fixture&protocol=Responses#output');
+  await page.waitForURL(base+'/console/playground?key=42&model=fixture&protocol=Responses#output');
+  await page.locator('.myapis-workspace').waitFor();
   assert.deepEqual(errors,[]);
   console.log(`PASS document routes ${language}`);await page.close();
  }

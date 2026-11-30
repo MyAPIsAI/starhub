@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
@@ -30,7 +30,6 @@ import {
 import { canonicalModelId } from "../lib/smart-model";
 import { copyText } from "./code-example";
 import "../components/access-center.css";
-import Playground from "./request-playground";
 import { connectionModelIssue } from "../lib/connection-model";
 import { useCopyOwner } from "../lib/use-copy-owner";
 
@@ -58,7 +57,6 @@ export default function AccessCenter({
   plaintextKeys,
   revealedKeys,
   onReveal,
-  onCreate,
 }: {
   plaintextKeys?: Record<string, string>;
   revealedKeys?: Record<string, number>;
@@ -149,7 +147,8 @@ export default function AccessCenter({
     };
   });
   const [clock, setClock] = useState(Date.now());
-  const [testOpen, setTestOpen] = useState(params.get("test") === "1");
+  const navigate = useNavigate();
+  const openPlayground = () => navigate({pathname:"/console/playground",search:new URLSearchParams({key:draft.key,model:draft.model,protocol:protocol ?? "OpenAI"}).toString()});
   const [includeSecret, setIncludeSecret] = useState(false);
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState(false);
@@ -773,17 +772,7 @@ export default function AccessCenter({
                 </Button>
                 <Button
                   variant="primary"
-                  onClick={() => {
-                    setTestOpen(true);
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById("connection-test")
-                        ?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "start",
-                        }),
-                    );
-                  }}
+                  onClick={openPlayground}
                 >
                   {text("测试连接", "Test connection", "اختبار الاتصال")}
                   <ArrowRight size={15} />
@@ -866,34 +855,7 @@ export default function AccessCenter({
           )}
         </section>
       </div>
-      <details
-        id="connection-test"
-        open={testOpen}
-        onToggle={(event) => setTestOpen(event.currentTarget.open)}
-      >
-        <summary>
-          {text(
-            "连接测试与高级请求",
-            "Connection test and advanced requests",
-            "اختبار الاتصال والطلبات المتقدمة",
-          )}
-        </summary>
-        {testOpen && (
-          <Playground
-            key={`${draft.key}/${draft.model}/${protocol}`}
-            initialKey={draft.key}
-            initialModel={draft.model}
-            initialProtocol={protocol ?? "OpenAI"}
-            embedded
-            onCreate={
-              onCreate ??
-              (() => {
-                window.location.href = "/console/keys?create=1";
-              })
-            }
-          />
-        )}
-      </details>
+      <Button onClick={openPlayground}>{text("打开调试台", "Open playground", "فتح ساحة الاختبار")}</Button>
       <section className="access-panel access-status">
         <ShieldCheck size={23} />
         <div>

@@ -125,6 +125,7 @@ const navigation = [
   { path: "models", key: "navModels", Icon: Boxes },
   { path: "keys", key: "pKeys", Icon: KeyRound },
   { path: "connect", key: "navConnect", Icon: BookOpen },
+  { path: "playground", key: "pPlayground", Icon: Terminal },
   { path: "service-quality", key: "navServiceQuality", Icon: ShieldCheck },
   { path: "usage", key: "usageReportsTitle", Icon: BarChart3 },
   { path: "billing", key: "billingTitle", Icon: Wallet },
@@ -148,10 +149,9 @@ export default function ConsolePreview() {
   if (aliases[entry.pathname]) return <RouteRedirect to={aliases[entry.pathname]} />;
   if (entry.pathname === "/console/settings") return <RouteRedirect to="/console/account" />;
   if (entry.pathname === "/console/gateway-settings") return <RouteRedirect to="/console/system/gateway" />;
-  if (entry.pathname.endsWith("/playground")) {
-    const params = new URLSearchParams(entry.search);
-    params.set("test", "1");
-    return <Navigate to={`/console/connect?${params}`} replace />;
+  if (entry.pathname === "/console/connect" && new URLSearchParams(entry.search).get("test") === "1") {
+    const params = new URLSearchParams(entry.search); params.delete("test");
+    return <Navigate replace state={entry.state} to={{pathname:"/console/playground",search:params.toString(),hash:entry.hash}} />;
   }
   return <ConsoleWorkspace key={JSON.stringify(identity)} />;
 }
