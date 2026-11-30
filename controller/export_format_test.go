@@ -48,3 +48,15 @@ func TestRequestExportEncodingPrecisionAndLocalizedContract(t *testing.T) {
 		t.Fatal("signed precision lost")
 	}
 }
+
+func TestExportFormulaProtectionIncludesBillingGroupAndOrder(t *testing.T) {
+	content := []byte("Service Group,Order ID,Amount (USD)\n=1+1,@SUM(A1:A2),-0.000000001\n")
+	formatted, err := formatExportCSV(content, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(formatted), "\ufeff"))).ReadAll()
+	if err != nil || rows[1][0] != "'=1+1" || rows[1][1] != "'@SUM(A1:A2)" || rows[1][2] != "-0.000000001" {
+		t.Fatalf("unsafe text or altered negative money: %q %v", rows, err)
+	}
+}
