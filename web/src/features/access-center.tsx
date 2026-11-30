@@ -706,6 +706,9 @@ export default function AccessCenter({
                   </span>
                 </label>
               )}
+              <p className="access-muted">
+                {text("这是 MyAPIs 网关配置，请在目标客户端验证连接。使用前，请将 MYAPIS_API_KEY 环境变量设置为完整的平台密钥。", "This is MyAPIs gateway configuration. Verify connectivity in your client and set MYAPIS_API_KEY to the full gateway credential before use.", "هذا إعداد بوابة MyAPIs. تحقق من الاتصال في عميلك واضبط MYAPIS_API_KEY على المفتاح الكامل قبل الاستخدام.")}
+              </p>
               <pre className="access-code">
                 <code>{config.snippet}</code>
               </pre>

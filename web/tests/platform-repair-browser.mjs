@@ -87,6 +87,13 @@ try {
     await page.getByText("密钥已授权此模型，但当前分组未声明支持此工具所需协议。", { exact: false }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/protocol-diagnostic.png" });
   }
+  if (phase === "connection-help") {
+    const keys = await api("GET", "/api/token/owned");
+    await page.goto(base + `/console/connect?key=${keys.find((key) => key.status === 1).id}&model=repair-a`);
+    await page.getByText("这是 MyAPIs 网关配置，请在目标客户端验证连接。", { exact: false }).waitFor();
+    assert.match(await page.locator(".access-code").textContent(), /# MyAPIs gateway configuration/);
+    await page.screenshot({ path: "test-results/platform-repairs/connection-help.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }
