@@ -14,6 +14,20 @@ import (
 
 func readLogFilters(q url.Values, userID int64) (model.LogFilters, error) {
 	f := model.LogFilters{UserID: userID, Model: q.Get("model"), Query: strings.TrimSpace(q.Get("query")), Group: q.Get("group"), Vendor: q.Get("vendor"), CallType: q.Get("call_type"), RequestMode: q.Get("request_mode")}
+	if q.Has("actual_model") {
+		value := q.Get("actual_model")
+		if len(value) > 256 {
+			return f, errors.New("model filter too long")
+		}
+		f.ActualModel = &value
+	}
+	if q.Has("exact_group") {
+		value := q.Get("exact_group")
+		if len(value) > 64 {
+			return f, errors.New("group filter too long")
+		}
+		f.ExactGroup = &value
+	}
 	for _, item := range []struct {
 		value string
 		limit int

@@ -341,6 +341,7 @@ export function useBackendRequests(pageSize: number = 20) {
     page_size: String(pageSize),
     status,
   });
+  for (const key of ["actual_model", "exact_group"]) if(params.has(key)) search.set(key,params.get(key)!);
   for (const key of ["model","token_id","group","vendor","call_type","request_mode","scope"]) if(params.get(key)) search.set(key,params.get(key)!);
   if (Number.isFinite(bounds.from))
     search.set("from", String(Math.floor(bounds.from / 1000)));

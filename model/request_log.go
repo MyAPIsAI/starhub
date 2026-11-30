@@ -10,6 +10,8 @@ import (
 )
 
 type LogFilters struct {
+	ActualModel *string
+	ExactGroup  *string
 	TokenID     int64
 	Group       string
 	Vendor      string
@@ -158,6 +160,12 @@ func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
 	q := db.Model(&Log{})
 	if filters.UserID > 0 {
 		q = q.Where("user_id = ?", filters.UserID)
+	}
+	if filters.ActualModel != nil {
+		q = q.Where("model = ?", *filters.ActualModel)
+	}
+	if filters.ExactGroup != nil {
+		q = q.Where("request_group = ?", *filters.ExactGroup)
 	}
 	if filters.Model != "" {
 		q = q.Where("model = ? OR requested_model = ?", filters.Model, filters.Model)
