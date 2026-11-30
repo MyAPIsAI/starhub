@@ -35,7 +35,7 @@ const copy = {
     intro:
       "从你的应用出发，让模型连接变得简单。\n统一接入、灵活选择，专注下一次创造。",
     start: "开始接入",
-    demo: "体验演示",
+    demo: "探索模型",
     app: "你的应用",
     idea: "从一个想法开始",
     gateway: "统一模型网关",
@@ -55,7 +55,7 @@ const copy = {
     intro:
       "From your application to your next great idea.\nOne gateway. Familiar protocols. Room to build.",
     start: "Start building",
-    demo: "Try the demo",
+    demo: "Explore models",
     app: "Your application",
     idea: "It starts with an idea",
     gateway: "One model gateway",
@@ -76,7 +76,7 @@ const copy = {
     intro:
       "من تطبيقك إلى فكرتك القادمة.\nبوابة واحدة وبروتوكولات مألوفة ومساحة للإبداع.",
     start: "ابدأ الاتصال",
-    demo: "جرّب العرض",
+    demo: "استكشف النماذج",
     app: "تطبيقك",
     idea: "كل شيء يبدأ بفكرة",
     gateway: "بوابة نماذج موحدة",
@@ -311,13 +311,17 @@ export function HomePortal({
                   <ArrowUpRight size={12} />
                 </span>
                 <h1 id="portal-title">
-                  {c.title[0]}
+                  One API.
                   <br />
-                  <span>{c.title[1]}</span>
+                  <span>A World of AI Models.</span>
                 </h1>
-                <p>{c.intro}</p>
+                <p>Connect once. Build with the AI models you choose.</p>
+                <p className="portal-subtitle">{c.intro}</p>
                 <div className="portal-actions">
-                  <Link className="xy-btn xy-btn-blue" to="/console/connect">
+                  <Link
+                    className="xy-btn xy-btn-blue"
+                    to={`/console/playground?model=${encodeURIComponent(routes[selected].model)}`}
+                  >
                     {c.start}
                     <ArrowUpRight size={17} />
                   </Link>

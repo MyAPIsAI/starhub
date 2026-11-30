@@ -95,6 +95,11 @@ try {
       );
       await page.screenshot({ path: `${out}/home-${language}-${width}.png` });
       assert.deepEqual(errors, []);
+      await page.locator('.reference-steps button').nth(1).click();
+      assert.equal(await page.locator('.reference-steps button').nth(1).getAttribute('aria-pressed'), 'true');
+      await page.locator('.reference-preview').screenshot({path: `${out}/workflow-${language}-${width}.png`});
+      assert.ok(await page.locator('.reference-code pre').innerText().then(text => text.includes('\\\n')));
+      await page.locator('.myapis-footer').screenshot({path: `${out}/footer-${language}-${width}.png`});
       await page.goto(base + "/design-system");
       await page.locator(".button-primary").first().waitFor();
       await page.screenshot({path: `${out}/controls-${language}-${width}.png`});

@@ -10,7 +10,7 @@
   --content-shift: 0px;
   --content-radius: 28px;
   position: relative;
-  background: #07131f;
+  background: #111114;
 }
 .portal-scene {
   position: relative;
@@ -40,7 +40,7 @@
   height: 100%;
   padding-block: clamp(24px, 3svh, 44px) 16px;
   color: #eff6ff;
-  background: #07131f;
+  background: #111114;
   color-scheme: dark;
 }
 .portal-atmosphere {
@@ -48,9 +48,9 @@
   z-index: -2;
   inset: 0;
   background:
-    radial-gradient(ellipse 50% 48% at 53% 68%, #247ebc24, transparent 80%),
-    radial-gradient(ellipse 75% 45% at 50% 95%, #1698c31a, transparent 75%),
-    linear-gradient(115deg, #07131f, #0d202c 55%, #07131f);
+    radial-gradient(ellipse 50% 48% at 53% 68%, #7865e52e, transparent 80%),
+    radial-gradient(ellipse 75% 45% at 50% 95%, #7865e51a, transparent 75%),
+    linear-gradient(115deg, #111114, #20202f 55%, #111114);
 }
 .portal-floor {
   position: absolute;
@@ -769,3 +769,6 @@
     transition: none !important;
   }
 }
+
+.portal-copy .portal-subtitle { font-size: 12px; margin-top: 8px; }
+.portal-actions .xy-btn-blue { background: #514fe0; border-color: #7774ef; color: white; }

@@ -1,0 +1,208 @@
+.reference-section {
+  width: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 72px;
+  color: var(--text);
+}
+.reference-section h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  margin: 16px 0;
+}
+.reference-section h3 {
+  font-size: 23px;
+  margin: 16px 0;
+}
+.reference-section p {
+  color: var(--muted);
+  line-height: 1.8;
+}
+.reference-section > a,
+.reference-integration a,
+.reference-model-grid article > a {
+  color: var(--brand);
+}
+.reference-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.reference-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+.reference-steps button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: start;
+}
+.reference-steps button[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.reference-steps small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 7px;
+}
+.reference-steps b {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.reference-preview {
+  margin-top: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.reference-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+}
+.reference-preview-heading svg {
+  width: 26px;
+  height: 26px;
+}
+.reference-preview-heading span {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.reference-preview-content {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  align-items: center;
+  gap: 40px;
+  padding: 40px;
+}
+.reference-checklist {
+  display: grid;
+  gap: 12px;
+}
+.reference-checklist > div {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+.reference-checklist svg {
+  margin-inline-start: auto;
+  color: var(--brand);
+}
+.reference-checklist span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.reference-preview-note {
+  display: block;
+  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+  color: var(--muted);
+}
+.reference-integration {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 60px;
+  align-items: center;
+}
+.reference-code {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.reference-code > div {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.reference-code button {
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.reference-code button[aria-pressed="true"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.reference-code .button {
+  margin-inline-start: auto;
+}
+.reference-code pre {
+  overflow-x: auto;
+  padding: 22px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.reference-code small {
+  display: block;
+  padding: 14px 22px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.reference-model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 28px;
+}
+.reference-model-grid article {
+  padding: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reference-model-grid code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.reference-model-grid article > a {
+  display: inline-block;
+  margin-top: 20px;
+}
+.reference-final {
+  text-align: center;
+  padding-bottom: 90px;
+}
+.reference-final .button {
+  margin-top: 20px;
+}
+@media (max-width: 760px) {
+  .reference-steps,
+  .reference-preview-content,
+  .reference-integration,
+  .reference-model-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reference-section {
+    padding-block: 40px;
+  }
+  .reference-preview-content {
+    padding: 24px;
+    gap: 24px;
+  }
+  .reference-integration {
+    gap: 24px;
+  }
+}
