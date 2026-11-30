@@ -4,6 +4,7 @@ export type AdminTab = typeof adminTabs[number];
 // Each entry is enabled only when its existing page has been migrated.
 export const adminPaths: Partial<Record<AdminTab, string>> = {
   analytics: "/console/system",
+  finance: "/console/system/finance",
   redemption: "/console/system/redemption",
   audit: "/console/system/audit",
   incidents: "/console/system/incidents",
