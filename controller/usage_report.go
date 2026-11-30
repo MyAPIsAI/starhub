@@ -67,6 +67,31 @@ func UserUsageReport(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 400, "select a valid UTC window of at most 31 days and a supported dimension")
 		return
 	}
+	if q.Get("format") == "requests_csv" {
+		rows, err := model.ListFilteredLogsForExport(r.Context(), filters)
+		if err != nil {
+			if errors.Is(err, model.ErrExportTooLarge) {
+				common.ApiError(w, 400, err.Error())
+			} else {
+				common.ApiError(w, 500, "request export unavailable")
+			}
+			return
+		}
+		content, _, err := formatLogExport("requests", rows)
+		if err != nil {
+			common.ApiError(w, 500, "request export unavailable")
+			return
+		}
+		content, err = formatExportCSV(content, "en")
+		if err != nil {
+			common.ApiError(w, 500, "request export formatting failed")
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="matching-requests.csv"`)
+		_, _ = w.Write(content)
+		return
+	}
 	report, err := model.ReadUsageReport(r.Context(), filters, dimension)
 	if err != nil {
 		common.ApiError(w, 500, "usage report unavailable")
@@ -78,10 +103,7 @@ func UserUsageReport(w http.ResponseWriter, r *http.Request) {
 		writer := csv.NewWriter(w)
 		_ = writer.Write([]string{"Dimension", "Value", "Requests", "Success", "Failed", "Cancelled", "Input tokens", "Output tokens", "Amount (nano-USD)", "Unfunded (nano-USD)", "From (UTC)", "Until exclusive (UTC)", "Time basis"})
 		for _, row := range report.Rows {
-			value := row.Value
-			if strings.HasPrefix(value, "=") || strings.HasPrefix(value, "+") || strings.HasPrefix(value, "-") || strings.HasPrefix(value, "@") || strings.HasPrefix(value, "\t") || strings.HasPrefix(value, "\r") {
-				value = "'" + value
-			}
+			value := safeExportText(row.Value)
 			_ = writer.Write([]string{dimension, value, strconv.FormatInt(row.Requests, 10), strconv.FormatInt(row.Success, 10), strconv.FormatInt(row.Failed, 10), strconv.FormatInt(row.Cancelled, 10), row.InputTokens, row.OutputTokens, row.AmountNano, row.UnfundedNano, time.Unix(filters.From, 0).UTC().Format(time.RFC3339), time.Unix(filters.Until, 0).UTC().Format(time.RFC3339), report.TimeBasis})
 		}
 		writer.Flush()

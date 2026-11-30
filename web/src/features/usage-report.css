@@ -11,3 +11,8 @@
 .usage-report progress { display:block;width:7rem;height:.6rem;accent-color:var(--primary);margin-block-end:.4rem; }
 
 .usage-report-summary > *,.request-report-scope { overflow-wrap:anywhere; }
+
+.usage-report h1 { font-size:1.75rem;line-height:1.3;margin-block:1rem .5rem; }
+.usage-exact-window { overflow-wrap:anywhere; }
+.usage-report progress::-webkit-progress-value { background:var(--accent,#514fe0); }
+.usage-report progress::-moz-progress-bar { background:var(--accent,#514fe0); }

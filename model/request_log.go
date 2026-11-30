@@ -23,6 +23,15 @@ type LogFilters struct {
 	Query       string
 }
 
+func ListFilteredLogsForExport(ctx context.Context, filters LogFilters) ([]Log, error) {
+	var rows []Log
+	err := filteredLogQuery(DB.WithContext(ctx), filters).Order("id DESC").Limit(MaxExportRows + 1).Find(&rows).Error
+	if err == nil && len(rows) > MaxExportRows {
+		return nil, ErrExportTooLarge
+	}
+	return rows, err
+}
+
 type LogPageSummary struct {
 	ObservedRequests   int64 `json:"observed_requests"`
 	RejectedRequests   int64 `json:"rejected_requests"`

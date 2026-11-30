@@ -133,6 +133,7 @@ export default function RequestHistory({
           <p>{t("requestTableNote")}</p>
         </div>
         <div className="request-export-action">
+          {reportBounds && !reportBounds.error && params.get('scope') === 'mine' && <Button asChild><a data-report-export href={`/api/user/usage-report?${params}&format=requests_csv`} download>{c('导出当前筛选','Export current filters','تصدير المرشحات الحالية')}</a></Button>}
           <Button size="small" variant="secondary" onClick={onExport}>
             <Download size={14} />
             {c("创建导出任务", "Create export task", "إنشاء مهمة تصدير")}

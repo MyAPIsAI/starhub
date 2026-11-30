@@ -28,6 +28,7 @@ func safeExportText(value string) string {
 }
 
 var exportTitles = map[string][3]string{
+	"Recorded Vendor": {"调用时厂商", "المزوّد وقت الطلب", "요청 시 공급자"}, "Call Type": {"调用类型", "نوع الاستدعاء", "호출 유형"}, "Request Mode": {"请求模式", "نمط الطلب", "요청 모드"},
 	"Service Group": {"调用时服务分组", "مجموعة الخدمة وقت الطلب", "요청 시 서비스 그룹"}, "Billing Mode": {"计价模式", "نمط الفوترة", "과금 방식"}, "Effective Multiplier": {"合计倍率", "المعامل الإجمالي", "총 배율"}, "Billing Details": {"冻结计价依据", "أساس الفوترة المثبت", "고정 과금 근거"},
 	"ID": {"编号", "المعرف", "번호"}, "Time (UTC)": {"时间（UTC）", "الوقت (UTC)", "시간 (UTC)"},
 	"User ID": {"用户编号", "معرف المستخدم", "사용자 번호"}, "Token ID": {"密钥编号", "معرف المفتاح", "키 번호"}, "Token Name": {"密钥名称", "اسم المفتاح", "키 이름"},

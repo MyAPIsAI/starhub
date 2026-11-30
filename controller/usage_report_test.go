@@ -26,6 +26,10 @@ func TestUsageReportOwnershipValidationAndCSV(t *testing.T) {
 	if csv.Code != 200 || !strings.Contains(csv.Body.String(), "'=formula") || !strings.Contains(csv.Body.String(), "2001") {
 		t.Fatal(csv.Body.String())
 	}
+	details := call(UserUsageReport, testRequest{target: target + "&format=requests_csv", userID: alice.ID, role: common.RoleAdmin})
+	if details.Code != 200 || strings.Count(details.Body.String(), "'=formula") != 1 || !strings.Contains(details.Body.String(), "2001") {
+		t.Fatal(details.Body.String())
+	}
 	for _, query := range []string{"from=2&until=1", "from=-1&until=2", "from=0&until=9999999999", "dimension=SQL", "token_id=bad", "status=bad"} {
 		rr := call(UserUsageReport, testRequest{target: "/api/user/usage-report?" + query, userID: alice.ID, role: common.RoleUser})
 		if rr.Code != 400 {

@@ -31,13 +31,15 @@ try {
  await page.locator('[data-usage-unit]').selectOption('input_tokens');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:`test-results/usage-report/${language}-${width}.png`});
- const csv=await page.locator('.usage-report-actions a[download]').getAttribute('href');
+ const csv=await page.locator('.usage-report-actions a[href$="format=csv"]').getAttribute('href');
  assert.ok(csv.includes('from=1795900000')&&csv.includes('group=historical-group')&&csv.includes('format=csv'));
  const request=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/log'&&new URL(req.url()).searchParams.get('scope')==='mine');
  await page.locator('.usage-report-actions a[href^="/console"]').click();
  const url=new URL((await request).url());
  assert.equal(url.searchParams.get('from'),'1795900000');assert.equal(url.searchParams.get('until'),'1796072800');assert.equal(url.searchParams.get('group'),'historical-group');
  await page.locator('.request-report-scope').waitFor();
+ const detailCSV=await page.locator('[data-report-export]').getAttribute('href');
+ assert.ok(detailCSV.includes('group=historical-group')&&detailCSV.includes('from=1795900000')&&detailCSV.includes('format=requests_csv'));
  assert.ok((await page.locator('.request-report-scope').innerText()).includes('UTC'));
  assert.deepEqual(errors,[]);console.log(`PASS usage report ${language} ${width}`);await page.close();
  }

@@ -154,6 +154,10 @@ func buildLogExport(typ string, userID int64, from time.Time, until ...int64) ([
 	if err != nil {
 		return nil, 0, err
 	}
+	return formatLogExport(typ, logs)
+}
+
+func formatLogExport(typ string, logs []model.Log) ([]byte, int, error) {
 	var buf strings.Builder
 	writer := csv.NewWriter(&buf)
 	if typ == "usage" {
@@ -201,9 +205,13 @@ func buildLogExport(typ string, userID int64, from time.Time, until ...int64) ([
 		writer.Flush()
 		return []byte(buf.String()), len(order), nil
 	}
-	writer.Write([]string{"ID", "Time (UTC)", "User ID", "Token ID", "Token Name", "Model", "Prompt Tokens", "Completion Tokens", "Quota", "Requested Model", "Amount (nano-USD)", "Unfunded (nano-USD)", "Amount (USD)", "Status", "Request ID", "Trace ID", "HTTP Status", "Price Version", "Service Group", "Billing Mode", "Effective Multiplier", "Billing Details"})
+	writer.Write([]string{"ID", "Time (UTC)", "User ID", "Token ID", "Token Name", "Model", "Prompt Tokens", "Completion Tokens", "Quota", "Requested Model", "Amount (nano-USD)", "Unfunded (nano-USD)", "Amount (USD)", "Status", "Request ID", "Trace ID", "HTTP Status", "Price Version", "Service Group", "Billing Mode", "Effective Multiplier", "Billing Details", "Recorded Vendor", "Call Type", "Request Mode"})
 	for _, l := range logs {
 		details := relay.DescribeBilling(&l)
+		group := l.RequestGroup
+		if group == "" {
+			group = details.Group
+		}
 		raw, _ := json.Marshal(details)
 		writer.Write([]string{
 			strconv.FormatInt(l.ID, 10),
@@ -217,7 +225,7 @@ func buildLogExport(typ string, userID int64, from time.Time, until ...int64) ([
 			strconv.FormatInt(l.Quota, 10),
 			l.RequestedModel, common.QuotaMoney(l.Quota, l.QuotaRemainderNano).String(), common.QuotaMoney(l.UnfundedQuota, l.UnfundedQuotaRemainderNano).String(),
 			exportUSD(common.QuotaMoney(l.Quota, l.QuotaRemainderNano)), map[int]string{1: "success", 2: "failed", 3: "cancelled"}[l.Status], l.RequestID, fmt.Sprintf("log_%d", l.ID), strconv.Itoa(l.HTTPStatus), strconv.FormatInt(l.PriceVersion, 10),
-			details.Group, details.Mode, details.Multipliers["effective"], string(raw),
+			group, details.Mode, details.Multipliers["effective"], string(raw), l.ActualVendor, l.CallType, l.RequestMode,
 		})
 	}
 	writer.Flush()
