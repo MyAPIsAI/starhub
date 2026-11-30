@@ -1,7 +1,7 @@
 package metric
 
 import (
-	"github.com/google/uuid"
+	"encoding/json"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -11,13 +11,14 @@ const ProductionContract = "confirmed-production-attempts-v2"
 const CoverageModel = "__production_coverage_v2__"
 
 type AttemptMetadata struct {
-	RequestedCapabilities []string `json:"requested_capabilities,omitempty"`
-	ResourceKey           string   `json:"resource_key"`
-	Generation            string   `json:"endpoint_generation"`
-	Protocol              string   `json:"protocol"`
-	Capability            string   `json:"capability"`
-	Group                 string   `json:"group"`
-	Affinity              string   `json:"affinity"`
+	RoutingTrace          json.RawMessage `json:"routing_trace,omitempty"`
+	RequestedCapabilities []string        `json:"requested_capabilities,omitempty"`
+	ResourceKey           string          `json:"resource_key"`
+	Generation            string          `json:"endpoint_generation"`
+	Protocol              string          `json:"protocol"`
+	Capability            string          `json:"capability"`
+	Group                 string          `json:"group"`
+	Affinity              string          `json:"affinity"`
 }
 
 // ProductionAttempt contains routing and metering metadata only, never input,
@@ -227,7 +228,7 @@ func recordProductionAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	productionCollected.Add(1)
 	now := time.Now()
 	outcome, included := a.productionOutcome()
-	event := ProductionAttempt{AttemptMetadata: a.route, ID: uuid.NewString(), ChannelID: a.channelID, Model: meta.Model, StartedAt: a.start.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: outcome, Status: a.statusCode, InputTokens: a.inputTokens, OutputTokens: a.outputTokens, DurationMS: max(0, a.endedAt.Sub(a.start).Milliseconds()), Stream: meta.Stream, Retry: retry}
+	event := ProductionAttempt{AttemptMetadata: a.route, ID: a.ID(), ChannelID: a.channelID, Model: meta.Model, StartedAt: a.start.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: outcome, Status: a.statusCode, InputTokens: a.inputTokens, OutputTokens: a.outputTokens, DurationMS: max(0, a.endedAt.Sub(a.start).Milliseconds()), Stream: meta.Stream, Retry: retry}
 	event.memoryBytes = estimate
 	event.InternalRequestID = meta.RequestID
 	if meta.Stream && a.hasFirstToken {

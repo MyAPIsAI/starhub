@@ -40,7 +40,7 @@ func ProductionCollectorSnapshot() ProductionCollectorHealth {
 // The estimate covers object overhead and worst-case JSON escaping. It is an
 // admission budget, not a measurement of Go heap or SQLite file size.
 func productionAttemptBytes(meta RequestMeta, route AttemptMetadata) int64 {
-	n := len(meta.Model) + len(route.ResourceKey) + len(route.Generation) + len(route.Protocol) + len(route.Capability) + len(route.Group) + len(route.Affinity)
+	n := len(meta.Model) + len(route.ResourceKey) + len(route.Generation) + len(route.Protocol) + len(route.Capability) + len(route.Group) + len(route.Affinity) + len(route.RoutingTrace)
 	for _, v := range route.RequestedCapabilities {
 		n += len(v)
 	}

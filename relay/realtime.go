@@ -103,6 +103,7 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	}
 	var upstreamConn *WSConn
 	var upstreamChannel *model.Channel
+	var routingTraces []model.RoutingTraceAttempt
 	span := metric.BeginRequest(metric.RequestMeta{Model: modelName, Group: group, Mode: "realtime"})
 	status := 502
 	defer func() { span.EndRequest(status) }()
@@ -150,6 +151,9 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		if managed && !resourcePolicy.Allows("/v1/realtime", nil, 0, 0) {
 			continue
 		}
+		if managed {
+			ch.RuntimePublication = resourcePolicy.Origin()
+		}
 		adaptor, err := GetChatAdaptor(ch.Type)
 		if err != nil {
 			continue
@@ -195,6 +199,11 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		header.Set("Authorization", "Bearer "+key)
 		header.Set("OpenAI-Beta", "realtime=v1")
 		a := span.BeginAttempt(ch.ID)
+		if ch.RuntimeRoute != nil {
+			a.SetID(ch.RuntimeRoute.AttemptID)
+		}
+		trace := model.CaptureRoutingTrace(ch, modelName, group, a.ID())
+		trace.Sent = true
 		affinity := "disabled"
 		if affinityOn {
 			affinity = "miss"
@@ -225,6 +234,14 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 			retry, reason = false, "handshake_completed"
 		}
 		canRetry = retry
+		trace.Status = httpStatus
+		trace.Outcome = verdict.Class
+		if err != nil {
+			trace.EndedAt = time.Now().UnixMilli()
+		}
+		routingTraces = append(routingTraces, trace)
+		rawTrace, _ := json.Marshal(trace)
+		a.SetRoutingTrace(rawTrace)
 		saveCtx, saveCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		requestID, _ := ctx.Value(common.CtxRequestID).(string)
 		recordErr := upstream.Record(model.DB.WithContext(saveCtx), protected, verdict, upstream.Event{RequestID: requestID, Status: httpStatus, Sent: true, Retry: retry, Decision: reason}, policy)
@@ -294,6 +311,16 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	if usage != nil {
 		servingAttempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
 	}
+	if len(routingTraces) > 0 {
+		trace := &routingTraces[len(routingTraces)-1]
+		trace.EndedAt = time.Now().UnixMilli()
+		trace.Outcome = finalVerdict.Class
+		if finalStatus != 0 {
+			trace.Status = finalStatus
+		}
+		raw, _ := json.Marshal(trace)
+		servingAttempt.SetRoutingTrace(raw)
+	}
 	span.EndAttempt(servingAttempt, metric.AttemptSuccess, 200)
 	status = 101
 
@@ -308,10 +335,12 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	actualUsage.RequestProtocol = "OpenAI"
+	actualUsage.RoutingEvidence = model.EncodeRoutingTrace(routingTraces)
+	actualUsage.ActualVendor = vendor
 	actualUsage.RoutingFallback = sent > 1 || upstreamChannel.RuntimeStage != model.RoutingNormal
 	if err := PostConsumeQuotaWithPrice(pd, userID, tokenID, tokenName, tokenUnlimited,
 		upstreamChannel.ID, modelName, actualUsage, pre,
-		fmt.Sprintf("%d", upstreamChannel.ID), 0, ""); err != nil {
+		fmt.Sprintf("%d", upstreamChannel.ID), time.Since(started).Milliseconds(), requestID); err != nil {
 		log.Printf("post consume realtime quota failed: %v", err)
 	}
 	settled = true

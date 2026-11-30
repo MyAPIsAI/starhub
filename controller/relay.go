@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -295,6 +296,7 @@ func (req relayRequest) billingGroup() string {
 // flow owns the trail bookkeeping, the terminal error surface and the
 // pre-payment state (refund / settle).
 type relayFlow struct {
+	routingTrace   *model.RoutingTraceAttempt
 	protection     relayProtection
 	lastUpstream   relayProtection
 	protectedSkips map[string]bool
@@ -1004,6 +1006,7 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 		ch.RuntimeRoute.Sent = true
 	}
 	f.attempt.MarkSent()
+	f.captureRoutingTrace(ch, true, "", 0)
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
 		observation.Entry.UpstreamAttempts++
 		observation.Stage = "upstream"
@@ -1074,6 +1077,38 @@ func (f *relayFlow) beginMetricAttempt(ch *model.Channel) {
 		key = model.RoutingResourceKey(ch.RuntimeRoute.Item)
 	}
 	f.attempt.SetRouteMetadata(metric.AttemptMetadata{ResourceKey: key, Generation: model.ChannelEndpointGeneration(ch), Protocol: f.req.protocol, Capability: f.mode, RequestedCapabilities: f.req.requestedCapabilities, Group: f.currentGroup, Affinity: affinity})
+	f.routingTrace = nil
+	f.captureRoutingTrace(ch, false, "", 0)
+}
+
+func (f *relayFlow) captureRoutingTrace(ch *model.Channel, sent bool, outcome string, status int) {
+	if f.attempt == nil {
+		return
+	}
+	if ch.RuntimeRoute != nil {
+		f.attempt.SetID(ch.RuntimeRoute.AttemptID)
+	}
+	trace := model.CaptureRoutingTrace(ch, f.req.modelName, f.currentGroup, f.attempt.ID())
+	first := f.routingTrace == nil
+	if !first {
+		trace.StartedAt = f.routingTrace.StartedAt
+	}
+	trace.Sent = sent
+	trace.Outcome = outcome
+	trace.Status = status
+	if outcome != "" {
+		trace.EndedAt = time.Now().UnixMilli()
+	}
+	raw, _ := json.Marshal(trace)
+	f.attempt.SetRoutingTrace(raw)
+	if observation := middleware.RequestObservation(f.ctx); observation != nil {
+		if first {
+			observation.RoutingAttempts = append(observation.RoutingAttempts, trace)
+		} else {
+			observation.RoutingAttempts[len(observation.RoutingAttempts)-1] = trace
+		}
+	}
+	f.routingTrace = &trace
 }
 
 func (f *relayFlow) runChannels(attempt func(ch *model.Channel) attemptResult) {
@@ -1181,6 +1216,11 @@ loop:
 				log.Printf("routing latency persistence failed: %v", err)
 			}
 		}
+		traceStatus := f.protection.status
+		if traceStatus == 0 {
+			traceStatus = res.statusCode
+		}
+		f.captureRoutingTrace(ch, f.protection.sent, map[attemptOutcome]string{attemptSuccess: "success", attemptClientError: "client_error", attemptUpstreamError: "upstream_error", attemptUnsupported: "unsupported", attemptUncertain: "uncertain"}[res.outcome], traceStatus)
 		f.span.EndAttempt(f.attempt, attemptOutcomeToMetric(res.outcome), res.statusCode)
 		f.attempt = nil
 		f.sw.firstContent = nil

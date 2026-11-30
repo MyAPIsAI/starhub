@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"strings"
 
 	"starhub/common"
 )
@@ -30,7 +31,7 @@ func CtxRequestIDValue(ctx context.Context) string {
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-StarHub-Request-Id")
-		if id == "" {
+		if id == "" || strings.HasPrefix(r.URL.Path, "/v1/") || strings.HasPrefix(r.URL.Path, "/v1beta/") || strings.HasPrefix(r.URL.Path, "/api/playground/") {
 			id = GenerateRequestID()
 		}
 		w.Header().Set("X-StarHub-Request-Id", id)

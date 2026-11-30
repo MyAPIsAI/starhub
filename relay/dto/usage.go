@@ -11,6 +11,7 @@ package dto
 // the totals (OpenAI counts cached / audio tokens inside prompt_tokens and
 // completion_tokens) and drive the fine-grained settlement pricing.
 type Usage struct {
+	RoutingEvidence   string `json:"-"`
 	UsageSource       string `json:"-"`
 	UpstreamRequestID string `json:"-"`
 	RoutingFallback   bool   `json:"-"`

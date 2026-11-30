@@ -143,6 +143,10 @@ func CaptureChannelAttempt(ctx context.Context, ch *Channel, group, name, key st
 		}
 		routingSnapshotState.RLock()
 		items := append([]RouteItem(nil), routingSnapshotState.items...)
+		version, checksum := "", ""
+		if snapshot := routingSnapshotState.snapshot; snapshot != nil {
+			version, checksum = snapshot.SnapshotVersion, snapshot.Checksum
+		}
 		routingSnapshotState.RUnlock()
 		var route *RoutingAttempt
 		platformProtected := false
@@ -158,7 +162,7 @@ func CaptureChannelAttempt(ctx context.Context, ch *Channel, group, name, key st
 				overrides += fmt.Sprintf("; local:%s:v%d:%s", state.ResourceKey, state.FailureGeneration, state.LastCause)
 			}
 			platformProtected = state.OpenUntil > 0 || item.Protection.Mode != "allowed" && item.Protection.Mode != "review"
-			route = &RoutingAttempt{Item: item, FailureGeneration: state.FailureGeneration, OrdinaryFallback: true}
+			route = &RoutingAttempt{SnapshotVersion: version, SnapshotChecksum: checksum, Item: item, FailureGeneration: state.FailureGeneration, OrdinaryFallback: true}
 			break
 		}
 		attempt, err = upstream.CaptureFallback(DB.WithContext(ctx), identity, policy, platformProtected)

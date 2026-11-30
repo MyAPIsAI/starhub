@@ -105,6 +105,7 @@ func FinalizeRequestLog(entry *Log) error {
 		entry.FailureStage, entry.ErrorCode, entry.ErrorMessage = "response", "request_failed", "Request did not complete."
 	}
 	updates := map[string]any{
+		"routing_evidence":    entry.RoutingEvidence,
 		"upstream_request_id": entry.UpstreamRequestID,
 		"routing_fallback":    existing.RoutingFallback || entry.RoutingFallback,
 		"request_observed":    true, "admission_rejected": entry.AdmissionRejected,

@@ -250,6 +250,7 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		originalModel = requestedModel[0]
 	}
 	entry := &model.Log{
+		RoutingEvidence:   usage.RoutingEvidence,
 		UsageSource:       usage.UsageSource,
 		UpstreamRequestID: usage.UpstreamRequestID,
 		UserID:            userID,

@@ -21,6 +21,7 @@ type requestLogKey struct{}
 // RequestLogObservation is shared by the synchronous middleware and relay chain.
 // It never retains credentials, prompts, response content, or provider errors.
 type RequestLogObservation struct {
+	RoutingAttempts    []model.RoutingTraceAttempt
 	DecisionCount      int64
 	Entry              model.Log
 	Stage              string
@@ -141,6 +142,7 @@ func RequestLog(next http.Handler) http.Handler {
 			entry.AdmissionRejected = entry.Status != 1 && entry.UpstreamAttempts == 0
 			entry.DurationMs = time.Since(started).Milliseconds()
 			entry.CreatedAt = time.Now().Unix()
+			entry.RoutingEvidence = model.EncodeRoutingTrace(observation.RoutingAttempts)
 			if model.DB != nil {
 				if err := model.FinalizeRequestLog(entry); err != nil {
 					log.Printf("request log persistence failed: request=%s: %v", id, err)

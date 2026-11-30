@@ -60,6 +60,12 @@ func TestProductionTelemetryCapturesRealRelayMetadataWithoutContent(t *testing.T
 	if rows[0].RequestID != logs[0].RequestID || !rows[0].Sent {
 		t.Fatal("internal request-attempt correlation was not persisted")
 	}
+	var trace struct {
+		Attempts []model.RoutingTraceAttempt `json:"attempts"`
+	}
+	if json.Unmarshal([]byte(logs[0].RoutingEvidence), &trace) != nil || len(trace.Attempts) != 1 || trace.Attempts[0].AttemptID != rows[0].ID || !trace.Attempts[0].Sent || trace.Attempts[0].Outcome != "success" {
+		t.Fatalf("durable request trace: %+v", trace)
+	}
 	var a metric.ProductionAttempt
 	if err := json.Unmarshal([]byte(rows[0].Payload), &a); err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import { copyText } from "./code-example";
 import "../components/demo-scenarios.css";
 import { PricingSnapshot } from "../components/pricing-snapshot";
 import { FrozenBillingDetails } from "../components/frozen-billing-details";
+import { RoutingDiagnostics } from "../components/routing-diagnostics";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 
@@ -204,6 +205,7 @@ export default function RequestInspector({
                     trace_id: record.trace_id,
                     request_id: record.request_id,
                     billing_details: record.billing_details,
+                    routing_trace: isOps ? record.routing_trace : undefined,
                     requested_model: record.requested_model ?? record.model,
                     actual_model:
                       record.actual_model ??
@@ -368,13 +370,17 @@ export default function RequestInspector({
                 <div>
                   <dt>
                     {text(
-                      "渠道 ID / 上游尝试次数",
-                      "Channel ID / upstream attempts",
-                      "معرّف القناة / محاولات المزوّد",
+                      isOps ? "渠道 ID / 上游尝试次数" : "上游尝试次数",
+                      isOps
+                        ? "Channel ID / upstream attempts"
+                        : "Upstream attempts",
+                      isOps
+                        ? "معرّف القناة / محاولات المزوّد"
+                        : "محاولات المزوّد",
                     )}
                   </dt>
                   <dd>
-                    {record.channel_id || "—"} /{" "}
+                    {isOps ? `${record.channel_id || "—"} / ` : ""}
                     {record.upstream_attempts ??
                       text("未记录", "Not recorded", "غير مسجل")}
                   </dd>
@@ -660,6 +666,9 @@ export default function RequestInspector({
               <Plus size={15} />
             </summary>
             <dl className="product-detail-list">
+              {isOps && record.routing_trace?.schema === "routing_trace_v1" && (
+                <RoutingDiagnostics trace={record.routing_trace} text={text} />
+              )}
               {isOps && record.resource_id && (
                 <>
                   <div>

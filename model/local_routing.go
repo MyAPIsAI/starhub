@@ -12,6 +12,8 @@ import (
 )
 
 type RoutingAttempt struct {
+	SnapshotVersion        string
+	SnapshotChecksum       string
 	OrdinaryFallback       bool
 	AttemptID              string
 	Sent                   bool

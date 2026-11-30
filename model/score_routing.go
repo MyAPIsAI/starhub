@@ -135,6 +135,7 @@ func GetScoredChannelStage(stage RoutingStage, group, name string, excluded map[
 		return nil, ErrNoChannel
 	}
 	stale := time.Since(routingSnapshotState.snapshot.PublishedAt) > 3*time.Minute
+	version, checksum := routingSnapshotState.snapshot.SnapshotVersion, routingSnapshotState.snapshot.Checksum
 	items := append([]RouteItem(nil), routingSnapshotState.items...)
 	routingSnapshotState.RUnlock()
 	policy, err := GetRoutingGroupPolicy(group)
@@ -205,7 +206,7 @@ func GetScoredChannelStage(stage RoutingStage, group, name string, excluded map[
 			skipped = append(skipped, ch.ID)
 			continue
 		}
-		ch.RuntimeRoute = &RoutingAttempt{Item: item, FailureGeneration: state.FailureGeneration, StartedAt: time.Now()}
+		ch.RuntimeRoute = &RoutingAttempt{SnapshotVersion: version, SnapshotChecksum: checksum, Item: item, FailureGeneration: state.FailureGeneration, StartedAt: time.Now()}
 		fallback := state.Degraded || item.State == "degraded"
 		if routeFallbackOnly(item) {
 			fallback = true

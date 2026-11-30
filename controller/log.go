@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -68,13 +69,30 @@ func ListLogs(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	type logProjection model.Log
 	type logView struct {
-		model.Log
-		BillingDetails relay.BillingDisplay `json:"billing_details"`
+		logProjection
+		QuotaNano         string               `json:"quota_nano"`
+		UnfundedQuotaNano string               `json:"unfunded_quota_nano"`
+		BillingDetails    relay.BillingDisplay `json:"billing_details"`
+		RoutingTrace      json.RawMessage      `json:"routing_trace,omitempty"`
+		ActualModel       string               `json:"actual_model"`
 	}
 	items := make([]logView, 0, len(logs))
 	for _, entry := range logs {
-		items = append(items, logView{Log: entry, BillingDetails: relay.DescribeBilling(&entry)})
+		view := logView{logProjection: logProjection(entry), QuotaNano: common.QuotaMoney(entry.Quota, entry.QuotaRemainderNano).String(), UnfundedQuotaNano: common.QuotaMoney(entry.UnfundedQuota, entry.UnfundedQuotaRemainderNano).String(), BillingDetails: relay.DescribeBilling(&entry)}
+		if entry.ChannelID > 0 {
+			view.ActualModel = entry.Model
+		}
+		if common.IsAdminRole(requestRole(r)) && json.Valid([]byte(entry.RoutingEvidence)) {
+			view.RoutingTrace = json.RawMessage(entry.RoutingEvidence)
+		}
+		if !common.IsAdminRole(requestRole(r)) {
+			view.logProjection.ChannelID = 0
+			view.logProjection.UsedChannels = ""
+			view.logProjection.UpstreamRequestID = ""
+		}
+		items = append(items, view)
 	}
 	common.ApiSuccess(w, map[string]any{
 		"filtering_supported": true,

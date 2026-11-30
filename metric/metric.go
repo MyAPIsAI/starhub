@@ -13,6 +13,7 @@
 package metric
 
 import (
+	"github.com/google/uuid"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -88,6 +89,7 @@ type RequestSpan struct {
 
 // AttemptSpan tracks one upstream attempt.
 type AttemptSpan struct {
+	id                   string
 	resourceResult       ResourceResult
 	sent                 bool
 	sentAt               time.Time
@@ -146,9 +148,29 @@ func (s *RequestSpan) SetModel(name string) { s.meta.Model = name }
 // handle is ended by EndAttempt.
 func (s *RequestSpan) BeginAttempt(channelID int64) *AttemptSpan {
 	activeAttempts.Add(1)
-	a := &AttemptSpan{channelID: channelID, start: time.Now()}
+	a := &AttemptSpan{id: uuid.NewString(), channelID: channelID, start: time.Now()}
 	s.attempts = append(s.attempts, a)
 	return a
+}
+
+func (a *AttemptSpan) ID() string {
+	if a == nil {
+		return ""
+	}
+	if a.id == "" {
+		a.id = uuid.NewString()
+	}
+	return a.id
+}
+func (a *AttemptSpan) SetID(id string) {
+	if a != nil && id != "" {
+		a.id = id
+	}
+}
+func (a *AttemptSpan) SetRoutingTrace(raw []byte) {
+	if a != nil {
+		a.route.RoutingTrace = append([]byte(nil), raw...)
+	}
 }
 
 // MarkStreamInterrupted flags the request as a stream the client

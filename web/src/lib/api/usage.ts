@@ -18,6 +18,7 @@ import { apiGet } from "./http";
 import { catalogModels } from "../../config/models";
 import { useSessionQueryIdentity } from "../system-access";
 import type { BillingDetails } from "../billing-details";
+import type { RoutingTrace } from "../routing-trace";
 
 // --- Types matching the backend DailyUsage struct (model/log.go) ---
 
@@ -71,6 +72,8 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  actual_model?: string;
+  routing_trace?: RoutingTrace;
   billing_details?: BillingDetails;
   billing_evidence?: string;
   request_path?: string;
@@ -234,7 +237,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     time: new Date(log.created_at * 1000).toISOString(),
     model: log.model,
     requested_model: log.requested_model || log.model,
-    actual_model: log.channel_id > 0 ? log.model : "",
+    actual_model: log.actual_model ?? (log.channel_id > 0 ? log.model : ""),
+    routing_trace: log.routing_trace,
     channel_id:
       Number.isSafeInteger(log.channel_id) && log.channel_id > 0
         ? String(log.channel_id)
@@ -272,6 +276,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  routing_trace?: RoutingTrace;
   owner_id?: number;
   billing_details?: BillingDetails;
   pricing_revision?: string;

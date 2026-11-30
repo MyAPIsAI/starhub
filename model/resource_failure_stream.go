@@ -60,6 +60,8 @@ func EndRoutingAttempt(attempt *RoutingAttempt, requestID, class string, status 
 		epoch = item.Protection.RecoveryEpoch
 	}
 	terminal := map[string]any{"attempt_id": attempt.AttemptID, "request_id": requestID, "resource_key": RoutingResourceKey(item), "endpoint_generation": generation, "recovery_epoch": epoch, "policy_fingerprint": item.PolicyFingerprint, "scope": "channel_model", "sent": attempt.Sent, "raw_status": status, "class": class, "started_at": attempt.StartedAt.UnixMilli(), "ended_at": now.UnixMilli()}
+	terminal["snapshot_version"] = attempt.SnapshotVersion
+	terminal["snapshot_checksum"] = attempt.SnapshotChecksum
 	return enqueueFailurePacket(terminal, attempt.AttemptID, 0, now)
 }
 
