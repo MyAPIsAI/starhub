@@ -37,6 +37,10 @@ try {
     if(role===10||role===100)assert.equal(await page.locator('.myapis-workspace').getAttribute('data-management'),'true');
     else await page.waitForURL(base+'/console');
     await page.screenshot({path:`${out}/admin-${role}-${width}.png`});
+    await page.goto(base+'/console/gateway-settings?tab=limits#policy');
+    await page.waitForURL(base+'/console/system/gateway?tab=limits#policy');
+    await page.locator('.gateway-settings').waitFor();
+    if(role!==100) assert.equal(await page.locator('.gateway-settings form').count(),0);
     if(role===100 && width===1440) {
       await page.goto(base+'/preview/console/keys?create=1#details');
       await page.waitForURL(base+'/console/keys?create=1#details');

@@ -1,3 +1,4 @@
+import { RouteRedirect } from "../components/route-redirect";
 import { consoleSection } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
 import { quotaMoneyNano } from "../lib/money";
@@ -142,6 +143,7 @@ function ResultPill({ failed }: { failed: boolean }) {
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
+  if (entry.pathname === "/console/gateway-settings") return <RouteRedirect to="/console/system/gateway" />;
   if (entry.pathname.endsWith("/playground")) {
     const params = new URLSearchParams(entry.search);
     params.set("test", "1");
@@ -708,6 +710,7 @@ function ConsoleWorkspace() {
 
   return (
     <WorkspaceLayout
+      management={location.pathname.startsWith("/console/system/")}
       title={
         isRechargePage
           ? c("账户充值", "Add credits", "إضافة رصيد")
@@ -763,18 +766,18 @@ function ConsoleWorkspace() {
           {isSystemAdmin && (
             <>
               <span className="xy-nav-label xy-nav-divider">
-                {c("系统设置", "SYSTEM SETTINGS", "إعدادات النظام")}
+                {c("平台管理", "ADMINISTRATION", "إدارة المنصة")}
               </span>
               {systemNavigation.map(({ path, label, Icon }) => (
                 <Link
                   key={path}
-                  to={`/console/${path}`}
+                  to={path === "gateway-settings" ? "/console/system/gateway" : `/console/${path}`}
 
                   className={`xy-nav-link ${section === path ? "is-active" : ""}`}
                   aria-current={section === path ? "page" : undefined}
                 >
                   <Icon size={18} />
-                  <span>{label}</span>
+                  <span>{path === "gateway-settings" ? c("运维 · 网关配置", "Operations · Gateway", "العمليات · البوابة") : label}</span>
                 </Link>
               ))}
             </>

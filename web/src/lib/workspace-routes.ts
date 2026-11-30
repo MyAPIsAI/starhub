@@ -19,6 +19,7 @@ const consolePages: Record<string, string> = {
   channels: "channels",
   "service-groups": "service-groups",
   "gateway-settings": "gateway-settings",
+  "system/gateway": "gateway-settings",
 };
 
 export function consoleSection(pathname: string): string | null {
