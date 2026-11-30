@@ -49,10 +49,16 @@ function readDraft(draftKey: string | null) {
 export default function Playground({
   onCreate,
   initialModel,
+  initialKey,
+  initialProtocol,
+  embedded = false,
   onRelayComplete,
 }: {
   onCreate: () => void;
   initialModel?: string;
+  initialKey?: string;
+  initialProtocol?: DemoProtocol;
+  embedded?: boolean;
   onRelayComplete?: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -70,12 +76,17 @@ export default function Playground({
   const [draft] = useState(() => readDraft(draftKey));
   const { keys, loading: keysLoading, error: keysError } = useBackendKeys();
   const choicesQuery = useTokenChoices();
-  const [keyId, setKeyId] = useState(params.get("key") || draft.keyId || "");
+  const [keyId, setKeyId] = useState(
+    initialKey || params.get("key") || draft.keyId || "",
+  );
   const [model, setModel] = useState(
-    params.get("model") || draft.model || initialModel || "",
+    initialModel || params.get("model") || draft.model || "",
   );
   const [protocol, setProtocol] = useState<DemoProtocol>(
-    (params.get("protocol") || draft.protocol || "OpenAI") as DemoProtocol,
+    (initialProtocol ||
+      params.get("protocol") ||
+      draft.protocol ||
+      "OpenAI") as DemoProtocol,
   );
   const [prompt, setPrompt] = useState<string>(
     draft.prompt || "请把以下任务拆成三个步骤：为团队建立多模型接入流程。",
@@ -404,12 +415,14 @@ export default function Playground({
             )}
           </p>
         </div>
-        <Link
-          to={`/console/connect?key=${encodeURIComponent(keyId)}&model=${encodeURIComponent(model)}`}
-        >
-          {c("返回接入中心", "Back to connections", "العودة للاتصال")}
-          <ArrowRight size={14} />
-        </Link>
+        {!embedded && (
+          <Link
+            to={`/console/connect?key=${encodeURIComponent(keyId)}&model=${encodeURIComponent(model)}`}
+          >
+            {c("返回接入中心", "Back to connections", "العودة للاتصال")}
+            <ArrowRight size={14} />
+          </Link>
+        )}
       </div>
       <div className="verify-columns">
         <section className="verify-card">

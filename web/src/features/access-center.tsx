@@ -30,6 +30,7 @@ import {
 import { canonicalModelId } from "../lib/smart-model";
 import { copyText } from "./code-example";
 import "../components/access-center.css";
+import Playground from "./request-playground";
 import { connectionModelIssue } from "../lib/connection-model";
 
 const DRAFT_KEY = "veyra-connect-draft-v1";
@@ -56,10 +57,12 @@ export default function AccessCenter({
   plaintextKeys,
   revealedKeys,
   onReveal,
+  onCreate,
 }: {
   plaintextKeys?: Record<string, string>;
   revealedKeys?: Record<string, number>;
   onReveal?: (keyId: string, password: string) => Promise<boolean>;
+  onCreate?: () => void;
 }) {
   const [params] = useSearchParams();
   const lang = usePreferences((s) => s.language);
@@ -121,7 +124,14 @@ export default function AccessCenter({
       (params.has("model") ? matching?.id : (saved.key ?? selectedKey)) ??
       matching?.id ??
       "";
-    const tool = isTool(saved.tool) ? saved.tool : "openai";
+    const tool =
+      params.get("protocol") === "Responses"
+        ? "codex"
+        : params.get("protocol") === "Anthropic"
+          ? "claude-code"
+          : isTool(saved.tool)
+            ? saved.tool
+            : "openai";
     const target =
       tool === "cc-switch"
         ? isTarget(saved.target)
@@ -138,6 +148,7 @@ export default function AccessCenter({
     };
   });
   const [clock, setClock] = useState(Date.now());
+  const [testOpen, setTestOpen] = useState(params.get("test") === "1");
   const [includeSecret, setIncludeSecret] = useState(false);
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState(false);
@@ -218,10 +229,6 @@ export default function AccessCenter({
       codex: text("Codex（代码客户端）", "Codex", "Codex"),
       "cc-switch": text("CC Switch（配置管理工具）", "CC Switch", "CC Switch"),
     })[target];
-  const validationUrl =
-    draft.target === "codex"
-      ? "/docs?article=responses"
-      : `/console/playground?${new URLSearchParams({ key: draft.key, model: draft.model, protocol: protocol ?? "OpenAI" })}`;
   return (
     <div className="access-center">
       <header className="access-heading">
@@ -707,7 +714,11 @@ export default function AccessCenter({
                 </label>
               )}
               <p className="access-muted">
-                {text("这是 MyAPIs 网关配置，请在目标客户端验证连接。使用前，请将 MYAPIS_API_KEY 环境变量设置为完整的平台密钥。", "This is MyAPIs gateway configuration. Verify connectivity in your client and set MYAPIS_API_KEY to the full gateway credential before use.", "هذا إعداد بوابة MyAPIs. تحقق من الاتصال في عميلك واضبط MYAPIS_API_KEY على المفتاح الكامل قبل الاستخدام.")}
+                {text(
+                  "这是 MyAPIs 网关配置，请在目标客户端验证连接。使用前，请将 MYAPIS_API_KEY 环境变量设置为完整的平台密钥。",
+                  "This is MyAPIs gateway configuration. Verify connectivity in your client and set MYAPIS_API_KEY to the full gateway credential before use.",
+                  "هذا إعداد بوابة MyAPIs. تحقق من الاتصال في عميلك واضبط MYAPIS_API_KEY على المفتاح الكامل قبل الاستخدام.",
+                )}
               </p>
               <pre className="access-code">
                 <code>{config.snippet}</code>
@@ -750,15 +761,22 @@ export default function AccessCenter({
                     ? text("配置已复制", "Configuration copied", "نُسخ الإعداد")
                     : text("复制配置", "Copy configuration", "نسخ الإعداد")}
                 </Button>
-                <Button asChild variant="primary">
-                  <Link to={validationUrl}>
-                    {text(
-                      "可选：验证配置",
-                      "Optional: validate configuration",
-                      "اختياري: التحقق من الإعداد",
-                    )}
-                    <ArrowRight size={15} />
-                  </Link>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setTestOpen(true);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById("connection-test")
+                        ?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "start",
+                        }),
+                    );
+                  }}
+                >
+                  {text("测试连接", "Test connection", "اختبار الاتصال")}
+                  <ArrowRight size={15} />
                 </Button>
               </div>
               {copied === config.snippet && (
@@ -838,6 +856,34 @@ export default function AccessCenter({
           )}
         </section>
       </div>
+      <details
+        id="connection-test"
+        open={testOpen}
+        onToggle={(event) => setTestOpen(event.currentTarget.open)}
+      >
+        <summary>
+          {text(
+            "连接测试与高级请求",
+            "Connection test and advanced requests",
+            "اختبار الاتصال والطلبات المتقدمة",
+          )}
+        </summary>
+        {testOpen && (
+          <Playground
+            key={`${draft.key}/${draft.model}/${protocol}`}
+            initialKey={draft.key}
+            initialModel={draft.model}
+            initialProtocol={protocol ?? "OpenAI"}
+            embedded
+            onCreate={
+              onCreate ??
+              (() => {
+                window.location.href = "/console/keys?create=1";
+              })
+            }
+          />
+        )}
+      </details>
       <section className="access-panel access-status">
         <ShieldCheck size={23} />
         <div>

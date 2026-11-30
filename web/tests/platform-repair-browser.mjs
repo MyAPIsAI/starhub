@@ -153,6 +153,8 @@ try {
     await page.goto(base + `/console/playground?key=${key.id}&model=repair-a&protocol=Responses`);
     await page.getByRole("button", { name: "发送请求", exact: true }).click();
     await page.getByText("Responses 浏览器验证成功", { exact: true }).waitFor();
+    assert.ok(page.url().includes("/console/connect?"));
+    assert.equal(await page.locator('.xy-sidebar-nav a[href="/console/playground"]').count(), 0);
     assert.match(await page.locator("pre").last().textContent(), /\/v1\/responses/);
     await page.screenshot({ path: "test-results/platform-repairs/responses-playground.png", fullPage: true });
   }

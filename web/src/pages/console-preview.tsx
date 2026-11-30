@@ -1,6 +1,6 @@
 import { quotaMoneyNano } from "../lib/money";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import BillingCenter from "../features/billing-center";
 import AccountCenter from "../features/account-center";
 import KeyList, {
@@ -130,7 +130,6 @@ const navigation = [
   { path: "models", key: "navModels", Icon: Boxes },
   { path: "keys", key: "pKeys", Icon: KeyRound },
   { path: "connect", key: "navConnect", Icon: BookOpen },
-  { path: "playground", key: "pPlayground", Icon: Terminal },
   { path: "service-quality", key: "navServiceQuality", Icon: ShieldCheck },
   { path: "usage", key: "usageReportsTitle", Icon: BarChart3 },
   { path: "requests", key: "pUsage", Icon: Activity },
@@ -151,6 +150,12 @@ function ResultPill({ failed }: { failed: boolean }) {
 
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
+  const entry = useLocation();
+  if (entry.pathname.endsWith("/playground")) {
+    const params = new URLSearchParams(entry.search);
+    params.set("test", "1");
+    return <Navigate to={`/console/connect?${params}`} replace />;
+  }
   return <ConsoleWorkspace key={JSON.stringify(identity)} />;
 }
 
@@ -526,7 +531,10 @@ function ConsoleWorkspace() {
         const secret = await readTokenSecret(Number(key.id), sessionScope);
         if (!isCurrentSession()) return;
         setPlaintextKeys((state) => ({ ...state, [key.id]: secret.key }));
-        setRevealedKeyIds((state) => ({ ...state, [key.id]: secret.expiresAt }));
+        setRevealedKeyIds((state) => ({
+          ...state,
+          [key.id]: secret.expiresAt,
+        }));
         if (intent === "view")
           setVisibleKeyIds((visible) => ({ ...visible, [key.id]: true }));
         else void copyText(secret.key, t("keyCopied"), t("copyFailed"));
@@ -659,11 +667,13 @@ function ConsoleWorkspace() {
       Icon: Boxes,
     },
     ...(role === ROLE_ROOT
-      ? [{
-          path: "gateway-settings",
-          label: c("网关配置", "Gateway settings", "إعدادات البوابة"),
-          Icon: Settings,
-        }]
+      ? [
+          {
+            path: "gateway-settings",
+            label: c("网关配置", "Gateway settings", "إعدادات البوابة"),
+            Icon: Settings,
+          },
+        ]
       : []),
   ];
   const systemSection = systemNavigation.find((item) => item.path === section);
@@ -960,6 +970,7 @@ function ConsoleWorkspace() {
               plaintextKeys={plaintextKeys}
               revealedKeys={revealedKeyIds}
               onReveal={verifyAndReveal}
+              onCreate={() => setCreateOpen(true)}
             />
           )}
           {section === "service-quality" && <ServiceQuality />}
@@ -2570,11 +2581,7 @@ function ConsoleWorkspace() {
         open={exportResultOpen}
         onOpenChange={setExportResultOpen}
         title={t("exportResultTitle")}
-        description={
-          exportResult
-            ? t("exportSuccess")
-            : t("exportFailed")
-        }
+        description={exportResult ? t("exportSuccess") : t("exportFailed")}
       >
         {exportResult ? (
           <div
@@ -2595,9 +2602,7 @@ function ConsoleWorkspace() {
                 size={20}
                 style={{ color: "var(--success)", flexShrink: 0 }}
               />
-              <span style={{ fontWeight: 600 }}>
-                {t("exportSuccess")}
-              </span>
+              <span style={{ fontWeight: 600 }}>{t("exportSuccess")}</span>
             </div>
             <div
               style={{
