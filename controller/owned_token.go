@@ -60,7 +60,7 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	common.ApiSuccess(w, map[string]any{"schema": "owned_token_choices_v1", "guarded_actions": true, "user_id": owner, "revision": state.Revision, "choices": state.Choices})
+	common.ApiSuccess(w, map[string]any{"schema": "owned_token_choices_v1", "guarded_actions": true, "user_id": owner, "revision": state.Revision, "choices": state.Choices, "groups": state.Groups})
 }
 
 type ownedTokenAction struct {

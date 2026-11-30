@@ -65,6 +65,21 @@ try {
     assert.notEqual(await page.locator(`[data-key-id="${key.id}"] .key-list-credential code`).textContent(), key.key);
     console.log("PASS refreshed unlock reuses only server-held grant");
   }
+  if (phase === "key-groups") {
+    await page.route("**/api/token/owned-choices?*", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.data.groups = [{ group: "default", ratio: 1, state: "available" }, { group: "77-private", ratio: 0.5, state: "not_authorized" }, { group: "empty", ratio: 0.5, state: "no_models" }];
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto(base + "/console/keys?create=1");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("为什么有些分组不可选？", { exact: true }).click();
+    await dialog.getByText("当前账号未获此专用分组授权，请管理员添加账号 ID。", { exact: false }).waitFor();
+    assert.equal(await dialog.locator('#native-key-group option[value="77-private"]').evaluate((node) => node.disabled), true);
+    assert.equal(await dialog.locator('#native-key-group option[value="empty"]').evaluate((node) => node.disabled), true);
+    await page.screenshot({ path: "test-results/platform-repairs/group-diagnostics.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

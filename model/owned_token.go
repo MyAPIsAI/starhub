@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"gorm.io/gorm"
+	"sort"
 	"starhub/common"
 	"strconv"
 	"strings"
@@ -24,6 +25,12 @@ type OwnedTokenChoices struct {
 	UserID   int64              `json:"user_id"`
 	Revision string             `json:"revision"`
 	Choices  []OwnedTokenChoice `json:"choices"`
+	Groups   []OwnedTokenGroup  `json:"groups"`
+}
+type OwnedTokenGroup struct {
+	Group string  `json:"group"`
+	Ratio float64 `json:"ratio"`
+	State string  `json:"state"`
 }
 type OwnedTokenReceipt struct {
 	ID          int64  `gorm:"primaryKey" json:"-"`
@@ -106,7 +113,51 @@ func readOwnedTokenChoices(tx *gorm.DB, owner int64) (*OwnedTokenChoices, error)
 			seen[key] = true
 		}
 	}
-	out.Revision = tokenDigest([]any{user.ID, user.Group, user.Role, user.Status, user.DeactivationVersion, options.Version, channels.Revision, definitions, deleted, out.Choices})
+	definitionsByID := map[string]ServiceGroupConfig{}
+	for _, d := range definitions {
+		definitionsByID[d.GroupID] = d
+	}
+	groupIDs := map[string]bool{}
+	for group := range ratios {
+		groupIDs[group] = true
+	}
+	for _, d := range definitions {
+		groupIDs[d.GroupID] = true
+	}
+	for group := range groupIDs {
+		if group == "auto" {
+			continue
+		}
+		d, defined := definitionsByID[group]
+		assigned := !defined || d.Visibility == "common"
+		for _, id := range SplitList(d.AccountIDs) {
+			assigned = assigned || id == strconv.FormatInt(owner, 10)
+		}
+		if !assigned && !common.IsAdminRole(user.Role) {
+			continue
+		}
+		state := "available"
+		if !assigned {
+			state = "not_authorized"
+		} else if defined && !d.Enabled {
+			state = "disabled"
+		} else if _, ok := ratios[group]; !ok {
+			state = "no_ratio"
+		} else if !allowed[group] {
+			state = "disabled"
+		} else {
+			found := false
+			for _, choice := range out.Choices {
+				found = found || choice.Group == group
+			}
+			if !found {
+				state = "no_models"
+			}
+		}
+		out.Groups = append(out.Groups, OwnedTokenGroup{Group: group, Ratio: ratios[group], State: state})
+	}
+	sort.Slice(out.Groups, func(i, j int) bool { return out.Groups[i].Group < out.Groups[j].Group })
+	out.Revision = tokenDigest([]any{user.ID, user.Group, user.Role, user.Status, user.DeactivationVersion, options.Version, channels.Revision, definitions, deleted, out.Choices, out.Groups})
 	return out, nil
 }
 

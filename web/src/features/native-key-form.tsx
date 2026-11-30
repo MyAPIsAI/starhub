@@ -406,10 +406,66 @@ export function NativeKeyForm({
                   {groups.map((g) => (
                     <option key={g} value={g}>
                       {g}
+                      {choices?.groups?.find((entry) => entry.group === g)
+                        ? ` · ${choices.groups.find((entry) => entry.group === g)!.ratio}×`
+                        : ""}
                     </option>
                   ))}
+                  {choices?.groups
+                    ?.filter((entry) => entry.state !== "available")
+                    .map((entry) => (
+                      <option key={entry.group} value={entry.group} disabled>
+                        {entry.group} · {entry.ratio}× ·{" "}
+                        {c("暂不可用", "Unavailable", "غير متاح")}
+                      </option>
+                    ))}
                 </select>
               </label>
+              {!!choices?.groups?.some(
+                (entry) => entry.state !== "available",
+              ) && (
+                <details>
+                  <summary>
+                    {c(
+                      "为什么有些分组不可选？",
+                      "Why are some groups unavailable?",
+                      "لماذا بعض المجموعات غير متاحة؟",
+                    )}
+                  </summary>
+                  <ul>
+                    {choices.groups
+                      .filter((entry) => entry.state !== "available")
+                      .map((entry) => (
+                        <li key={entry.group}>
+                          <bdi>{entry.group}</bdi>：
+                          {entry.state === "not_authorized"
+                            ? c(
+                                "当前账号未获此专用分组授权，请管理员添加账号 ID。",
+                                "Your account is not assigned to this private group. Ask an administrator to add your user ID.",
+                                "الحساب غير مخول لهذه المجموعة الخاصة. اطلب من المسؤول إضافة معرّفك.",
+                              )
+                            : entry.state === "disabled"
+                              ? c(
+                                  "分组已停用。",
+                                  "Group is disabled.",
+                                  "المجموعة معطلة.",
+                                )
+                              : entry.state === "no_ratio"
+                                ? c(
+                                    "尚未配置分组倍率。",
+                                    "Group multiplier is not configured.",
+                                    "لم يُضبط معامل المجموعة.",
+                                  )
+                                : c(
+                                    "此分组没有启用的渠道模型，请先配置渠道或发布资源。",
+                                    "No enabled channel models in this group. Configure a channel or publish resources first.",
+                                    "لا توجد نماذج قنوات مفعلة. اضبط قناة أو انشر الموارد أولاً.",
+                                  )}
+                        </li>
+                      ))}
+                  </ul>
+                </details>
+              )}
               <div aria-describedby="native-model-help">
                 <p>
                   {c(

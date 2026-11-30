@@ -11,6 +11,7 @@ export interface TokenChoices {
   user_id: number;
   revision: string;
   choices: { group: string; model: string; protocols: string[] }[];
+  groups?: { group: string; ratio: number; state: string }[];
 }
 export function readTokenChoices(value: unknown, owner: number): TokenChoices {
   const v = value as TokenChoices | null;
@@ -21,6 +22,22 @@ export function readTokenChoices(value: unknown, owner: number): TokenChoices {
     v.user_id !== owner ||
     !/^[a-f0-9]{64}$/.test(v.revision) ||
     !Array.isArray(v.choices) ||
+    (v.groups !== undefined &&
+      (!Array.isArray(v.groups) ||
+        v.groups.some(
+          (g) =>
+            !g ||
+            typeof g.group !== "string" ||
+            !g.group ||
+            !Number.isFinite(g.ratio) ||
+            ![
+              "available",
+              "disabled",
+              "not_authorized",
+              "no_models",
+              "no_ratio",
+            ].includes(g.state),
+        ))) ||
     v.choices.some(
       (c) =>
         !c ||
