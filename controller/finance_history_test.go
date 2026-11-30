@@ -36,4 +36,11 @@ func TestFinanceHistoryAccessCSVAndWindow(t *testing.T) {
 			t.Fatal(rr.Code)
 		}
 	}
+	if err := model.DB.Model(&model.MoneyEntry{}).Where("user_id = ?", user.ID).Update("available_after_nano", "=formula").Error; err != nil {
+		t.Fatal(err)
+	}
+	corrupt := call(GetFinanceHistory, testRequest{target: path + "&format=csv", role: common.RoleFinance})
+	if corrupt.Code != 500 || strings.Contains(corrupt.Body.String(), "=formula") {
+		t.Fatal("invalid monetary evidence was exported")
+	}
 }

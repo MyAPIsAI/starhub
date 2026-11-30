@@ -80,6 +80,12 @@ func ReadFinanceHistory(ctx context.Context, userID, from, until int64) (*Financ
 				rows.Close()
 				return err
 			}
+			for _, raw := range []string{entry.AvailableDeltaNano, entry.ReservedDeltaNano, entry.SpentDeltaNano, entry.AvailableAfterNano, entry.ReservedAfterNano, entry.SpentAfterNano} {
+				if _, err := common.ParseNano(raw); err != nil {
+					rows.Close()
+					return err
+				}
+			}
 			if entry.CreatedAt < lastTime || entry.CreatedAt <= 0 {
 				result.ChronologyVerified = false
 			}

@@ -586,3 +586,7 @@ B05-01～03 已完成采集、聚合及原生协议实测；本步接入个人�
 ### B08-01：调试历史回归断言（已完成）
 
 更新草稿隔离测试，只约束草稿存储键，不把合法会话历史读取视为错误；账号隔离与旧版本草稿不回读断言继续保留。补齐 Gemini 未指定拦截原因的合法完整响应判断。全量前端单元 91 文件、1034 项通过，4 项既有跳过。本项提交主题：Align playground draft tests with scoped conversation storage。
+
+### B08-02：历史金额证据校验（已完成）
+
+最终检查补充校验账本所有金额字段的规范纳美元格式，损坏的余额快照直接报错，不进入 CSV。旧版对账未保存纳美元证据时隐藏默认零值，校验失败不显示已匹配。金额导出损坏测试、历史查询测试、类型检查及四语双尺寸财务浏览器通过。本项提交主题：Reject malformed historical amounts and preserve unknown reconciliation evidence。
