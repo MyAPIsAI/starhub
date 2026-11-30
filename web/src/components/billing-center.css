@@ -1174,3 +1174,13 @@
     padding-inline: 20px;
   }
 }
+
+.bc-page .bc-summary-grid { gap:18px; border:0; overflow:visible; background:transparent; }
+.bc-page .bc-summary-grid > .bc-wallet-card { border:1px solid var(--border); border-radius:16px; background:linear-gradient(130deg,var(--brand-soft),var(--surface) 75%); }
+.bc-page .bc-summary-grid > .bc-month-card { border:1px solid var(--border); border-radius:16px; background:var(--surface); }
+.bc-page .bc-redeem-card { border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.bc-page .bc-balance-alert { border-radius:10px; }
+.bc-page .bc-balance strong { font-size:clamp(32px,4vw,48px); color:var(--brand); }
+.bc-page .bc-history-card { border-radius:16px; }
+.bc-page .bc-history-heading nav button { padding:10px 14px; border-radius:8px; }
+.bc-page .bc-history-heading nav button[aria-pressed="true"] { background:var(--brand-soft); color:var(--brand); }
