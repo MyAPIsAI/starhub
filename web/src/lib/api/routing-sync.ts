@@ -1,9 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./http";
-import { ROLE_ADMIN, ROLE_ROOT, useSystemAccess, useSessionQueryIdentity } from "../system-access";
+import {
+  ROLE_ADMIN,
+  ROLE_ROOT,
+  useSystemAccess,
+  useSessionQueryIdentity,
+} from "../system-access";
 
 export interface RoutingSyncStatus {
   synchronization: {
+    directory_receipt?: {
+      snapshot_id: string;
+      source: string;
+      sequence: number;
+      checksum: string;
+      resource_revision: number;
+      received_at: string;
+    } | null;
     received: {
       snapshot_version: string;
       checksum: string;

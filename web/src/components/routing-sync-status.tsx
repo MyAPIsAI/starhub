@@ -130,6 +130,19 @@ export function RoutingSyncStatus() {
               </small>
             </div>
           </dl>
+          {data.directory_receipt && (
+            <p>
+              {text(
+                "最近自动目录回执（仅接收，未自动发布）",
+                "Last automatic inventory receipt (received, not automatically published)",
+                "آخر إيصال تلقائي للدليل (مستلم دون نشر تلقائي)",
+              )}
+              : <code>{data.directory_receipt.snapshot_id}</code> · #
+              {data.directory_receipt.sequence} · r
+              {data.directory_receipt.resource_revision} ·{" "}
+              {data.directory_receipt.received_at}
+            </p>
+          )}
           {process?.last_error && <p role="alert">{process.last_error}</p>}
           {process?.last_rejected_error && (
             <p role="status">

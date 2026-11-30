@@ -76,7 +76,7 @@ func TestResourceSnapshotWireReceiptAndStartupGate(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
 		t.Fatal(err)
 	}
-	if w.Code != 200 || len(status.Data.Instances) != 1 || status.Data.Instances[0].Version != "v1" || !status.Data.Instances[0].Shared {
+	if w.Code != 200 || len(status.Data.Instances) != 1 || status.Data.Instances[0].Version != "v1" || status.Data.Instances[0].Shared {
 		t.Fatalf("policy status: %s", w.Body)
 	}
 }

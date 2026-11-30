@@ -24,10 +24,11 @@ const maxResourceRevision int64 = 1<<53 - 1
 // Inventory never grants API access automatically. Changes to published resources
 // revoke their managed channel until an explicit publication is reviewed again.
 type ResourceCatalogRecord struct {
-	ID        int    `gorm:"primaryKey"`
-	Revision  int64  `gorm:"not null;default:0"`
-	Snapshot  string `gorm:"type:text;not null;default:''"`
-	UpdatedAt int64  `gorm:"not null;default:0"`
+	ID          int    `gorm:"primaryKey"`
+	Revision    int64  `gorm:"not null;default:0"`
+	Snapshot    string `gorm:"type:text;not null;default:''"`
+	SyncReceipt string `gorm:"type:text;not null;default:''"`
+	UpdatedAt   int64  `gorm:"not null;default:0"`
 }
 
 type ResourcePlacementRecord struct {
@@ -238,41 +239,45 @@ func SaveResourceSnapshot(ctx context.Context, expected int64, snapshot Resource
 		return nil, ErrInvalidResource
 	}
 	return mutateResourceCatalog(ctx, expected, func(tx *gorm.DB, previous *ResourceCatalog) error {
-		if previous.Snapshot != nil && snapshot.Sequence <= previous.Snapshot.Sequence {
-			return ErrResourceConflict
+		return storeResourceSnapshot(tx, previous, snapshot, encoded)
+	})
+}
+
+func storeResourceSnapshot(tx *gorm.DB, previous *ResourceCatalog, snapshot ResourceSnapshot, encoded []byte) error {
+	if previous.Snapshot != nil && snapshot.Sequence <= previous.Snapshot.Sequence {
+		return ErrResourceConflict
+	}
+	if err := invalidateResourceGatewaySources(tx, invalidatedResourceGatewaySources(previous.Snapshot, snapshot)); err != nil {
+		return err
+	}
+	old := map[string]ResourceInstance{}
+	if previous.Snapshot != nil {
+		for _, r := range previous.Snapshot.Instances {
+			old[r.ID] = r
 		}
-		if err := invalidateResourceGatewaySources(tx, invalidatedResourceGatewaySources(previous.Snapshot, snapshot)); err != nil {
+	}
+	ids := make([]string, 0, len(snapshot.Instances))
+	for _, r := range snapshot.Instances {
+		ids = append(ids, r.ID)
+		row := ResourcePlacementRecord{ResourceID: r.ID, GroupIDs: "[]"}
+		if err := tx.Where("resource_id = ?", r.ID).FirstOrCreate(&row).Error; err != nil {
 			return err
 		}
-		old := map[string]ResourceInstance{}
-		if previous.Snapshot != nil {
-			for _, r := range previous.Snapshot.Instances {
-				old[r.ID] = r
-			}
-		}
-		ids := make([]string, 0, len(snapshot.Instances))
-		for _, r := range snapshot.Instances {
-			ids = append(ids, r.ID)
-			row := ResourcePlacementRecord{ResourceID: r.ID, GroupIDs: "[]"}
-			if err := tx.Where("resource_id = ?", r.ID).FirstOrCreate(&row).Error; err != nil {
+		prior, exists := old[r.ID]
+		if !exists || prior.UpstreamModel != r.UpstreamModel || prior.CanonicalModel != r.CanonicalModel || prior.ChannelID != r.ChannelID || r.Status == "retired" {
+			if err := tx.Model(&row).Update("enabled", false).Error; err != nil {
 				return err
 			}
-			prior, exists := old[r.ID]
-			if !exists || prior.UpstreamModel != r.UpstreamModel || prior.CanonicalModel != r.CanonicalModel || prior.ChannelID != r.ChannelID || r.Status == "retired" {
-				if err := tx.Model(&row).Update("enabled", false).Error; err != nil {
-					return err
-				}
-			}
 		}
-		stale := tx.Session(&gorm.Session{AllowGlobalUpdate: true})
-		if len(ids) > 0 {
-			stale = stale.Where("resource_id NOT IN ?", ids)
-		}
-		if err := stale.Delete(&ResourcePlacementRecord{}).Error; err != nil {
-			return err
-		}
-		return tx.Model(&ResourceCatalogRecord{}).Where("id = 1").Update("snapshot", string(encoded)).Error
-	})
+	}
+	stale := tx.Session(&gorm.Session{AllowGlobalUpdate: true})
+	if len(ids) > 0 {
+		stale = stale.Where("resource_id NOT IN ?", ids)
+	}
+	if err := stale.Delete(&ResourcePlacementRecord{}).Error; err != nil {
+		return err
+	}
+	return tx.Model(&ResourceCatalogRecord{}).Where("id = 1").Update("snapshot", string(encoded)).Error
 }
 
 func SaveResourcePlacement(ctx context.Context, expected int64, id string, placement ResourcePlacement) (*ResourceCatalog, error) {

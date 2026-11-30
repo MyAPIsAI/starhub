@@ -38,6 +38,19 @@ func ReceiveRoutingSnapshot(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
+func ReceiveResourceDirectory(w http.ResponseWriter, r *http.Request) {
+	var push model.ResourceDirectoryPush
+	if !decodeResourceBody(w, r, &push) {
+		return
+	}
+	receipt, duplicate, err := model.ApplyResourceDirectory(r.Context(), push, time.Now())
+	if err != nil {
+		writeResourceResult(w, nil, err)
+		return
+	}
+	common.ApiSuccess(w, map[string]any{"receipt": receipt, "duplicate": duplicate, "published": false})
+}
+
 func ResourceRoutingPolicy(w http.ResponseWriter, r *http.Request) {
 	group := r.PathValue("group")
 	if r.Method == http.MethodPut {
