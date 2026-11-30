@@ -92,12 +92,12 @@ export function ArkVideoIntegration() {
       </div>
       <div className="task-plugin-actions">
         <Button asChild>
-          <Link to="/admin?tab=resources&create_channel=ark#channels">
+          <Link to="/admin?tab=channels&create_channel=ark">
             {text("配置渠道", "Configure channel", "إعداد القناة")}
           </Link>
         </Button>
         <Button asChild>
-          <Link to="/admin?tab=resources#channels">
+          <Link to="/admin?tab=channels">
             {text("管理渠道", "Manage channels", "إدارة القنوات")}
           </Link>
         </Button>

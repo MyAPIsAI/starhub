@@ -264,7 +264,7 @@ export function ServerTokenPricing() {
               "الإصدار المحمّل في العملية المستجيبة",
             )}
             : <bdi>v{data.loaded_version}</bdi> ·{" "}
-            <Link to="/admin?tab=resources">
+            <Link to="/admin?tab=configuration">
               {text("配置同步", "Configuration sync", "مزامنة الإعدادات")}
             </Link>
           </p>

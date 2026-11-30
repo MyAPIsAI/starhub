@@ -244,7 +244,7 @@ function ResourceInventoryView() {
             </a>
           </Button>
           <Button asChild>
-            <Link to="/admin?tab=resources#regions">
+            <Link to="/admin?tab=configuration#regions">
               {text("区域目录", "Region directory", "دليل المناطق")}
             </Link>
           </Button>
@@ -262,7 +262,7 @@ function ResourceInventoryView() {
               "This inventory does not yet change gateway routing or API authorization. Manage credentials and live channels separately in Admin. Imported regions and latency are metadata, not measurements or service commitments.",
               "لا يغيّر هذا المخزون توجيه البوابة أو صلاحيات الواجهة بعد. تُدار بيانات الاعتماد والقنوات الفعلية في الإدارة. المناطق وزمن الاستجابة بيانات مستوردة وليست قياسات أو ضمانات.",
             )}{" "}
-        <Link to="/admin?tab=resources">
+        <Link to="/admin?tab=channels">
           {text("打开后台渠道", "Open live channels", "فتح القنوات الفعلية")}
         </Link>
       </aside>

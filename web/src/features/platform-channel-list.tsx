@@ -84,7 +84,7 @@ function PlatformChannelListView() {
             {text("刷新渠道", "Refresh channels", "تحديث القنوات")}
           </Button>
           <Button asChild>
-            <Link to="/admin?tab=resources#channels">
+            <Link to="/admin?tab=channels">
               {text("管理渠道", "Manage channels", "إدارة القنوات")}
             </Link>
           </Button>

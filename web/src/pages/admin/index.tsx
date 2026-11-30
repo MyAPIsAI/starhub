@@ -466,7 +466,7 @@ export default function AdminPortal() {
         >
           {[
             { id: "customers", label: t("adminCustomers"), Icon: Users },
-            { id: "models", label: t("adminModels"), Icon: Cpu },
+            { id: "models", label: text("标准模型", "Model metadata", "بيانات النماذج"), Icon: Cpu },
             {
               id: "finance",
               label: text("财务", "Finance", "المالية"),

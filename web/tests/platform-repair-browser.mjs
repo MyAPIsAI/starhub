@@ -187,6 +187,18 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: "test-results/platform-repairs/admin-config-mobile.png" });
   }
+  if (phase === "admin-links") {
+    await page.goto(base + "/console/model-pricing");
+    await page.getByRole("link", { name: "模型计费定价", exact: true }).click();
+    await page.waitForURL("**/admin?tab=pricing");
+    await page.getByRole("heading", { name: "服务器模型定价", exact: true }).waitFor();
+    await page.locator(".server-token-pricing").getByRole("link", { name: "配置同步", exact: true }).click();
+    await page.waitForURL("**/admin?tab=configuration");
+    await page.goto(base + "/console/channels");
+    await page.getByRole("link", { name: "管理渠道", exact: true }).first().click();
+    await page.waitForURL("**/admin?tab=channels");
+    await page.getByRole("button", { name: "新建渠道", exact: true }).waitFor();
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

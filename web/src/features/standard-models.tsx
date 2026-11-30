@@ -320,11 +320,11 @@ export function StandardModels({ role: _role }: { role: number }) {
         </div>
       </header>
       <div className="cm-actions">
-        <Link to="/admin?tab=resources">
+        <Link to="/admin?tab=pricing">
           {text(
-            "服务器计费定价与配置同步",
-            "Server billing prices and configuration sync",
-            "أسعار فوترة الخادم ومزامنة الإعدادات",
+            "模型计费定价",
+            "Model billing prices",
+            "أسعار فوترة النماذج",
           )}
         </Link>
         <Link to="/console/channels">
