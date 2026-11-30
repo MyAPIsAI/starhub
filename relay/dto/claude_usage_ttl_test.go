@@ -16,6 +16,8 @@ func TestClaudeCacheTTLPartialReports(t *testing.T) {
 		{"output only", `{"output_tokens":5}`, 30, 10, 20, false},
 		{"partial TTL", `{"cache_creation":{"ephemeral_5m_input_tokens":0}}`, 30, 0, 20, false},
 		{"explicit zero", `{"cache_creation_input_tokens":0}`, 0, 0, 0, false},
+		{"zero with empty details", `{"cache_creation_input_tokens":0,"cache_creation":{}}`, 0, 0, 0, false},
+		{"zero with partial zero details", `{"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0}}`, 0, 0, 0, false},
 		{"contradictory zero", `{"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_1h_input_tokens":1}}`, 30, 10, 20, true},
 		{"decreased total", `{"cache_creation_input_tokens":29}`, 30, 10, 20, true},
 	} {

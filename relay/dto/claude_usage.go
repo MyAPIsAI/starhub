@@ -82,7 +82,7 @@ func (acc *ClaudeUsageAccumulator) Merge(update *ClaudeUsageFields) (*Usage, err
 	assign(&next.CacheCreationInputTokens, update.CacheCreationInputTokens)
 	// An explicit zero total determines both subsets. Omitted TTL fields in
 	// other cumulative reports retain the previously confirmed classification.
-	if update.CacheCreationInputTokens != nil && *update.CacheCreationInputTokens == 0 && update.CacheCreation == nil {
+	if update.CacheCreationInputTokens != nil && *update.CacheCreationInputTokens == 0 {
 		next.CacheCreation = nil
 	}
 	if update.CacheCreation != nil {
