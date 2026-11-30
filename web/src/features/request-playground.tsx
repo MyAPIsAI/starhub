@@ -381,7 +381,7 @@ export default function Playground({
         0;
       const complete = snapshot.protocol === "OpenAI" ? data?.choices?.[0]?.finish_reason === "stop"
         : snapshot.protocol === "Anthropic" ? ["end_turn", "stop_sequence"].includes(data?.stop_reason)
-        : snapshot.protocol === "Gemini" ? data?.candidates?.[0]?.finishReason === "STOP" && !data?.error && !data?.promptFeedback?.blockReason
+        : snapshot.protocol === "Gemini" ? data?.candidates?.[0]?.finishReason === "STOP" && !data?.error && (!data?.promptFeedback?.blockReason || data.promptFeedback.blockReason === "BLOCK_REASON_UNSPECIFIED")
         : responses?.status === "success";
       if (complete && typeof content === "string" && content) {
         updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: content}]);

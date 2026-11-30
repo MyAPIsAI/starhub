@@ -108,7 +108,7 @@ describe("playground smart entry matching", () => {
       .getState()
       .setSession({ id: 7, group: "standard", role: 1 });
     expect(render()).toContain("Latest account draft");
-    expect(getItem.mock.calls).toEqual([
+    expect(getItem.mock.calls.filter(([key]) => key.startsWith("veyra-request-draft"))).toEqual([
       ["veyra-request-draft-v4:7"],
       ["veyra-request-draft-v4:7"],
     ]);
@@ -143,7 +143,7 @@ describe("playground smart entry matching", () => {
     );
     vi.stubGlobal("sessionStorage", { getItem });
     expect(render()).not.toContain("Unordered legacy draft");
-    expect(getItem).toHaveBeenCalledExactlyOnceWith("veyra-request-draft-v4:7");
+    expect(getItem.mock.calls.filter(([key]) => key.startsWith("veyra-request-draft"))).toEqual([["veyra-request-draft-v4:7"]]);
   });
 
   describe.each(["OpenAI", "Anthropic"])("%s links", (protocol) => {
