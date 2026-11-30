@@ -29,6 +29,10 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.Key != tested.Key || current.Models != tested.Models {
 			return errors.New("channel changed during probe")
 		}
+		// A deferred check is not a new wire result. Keep its original timestamp.
+		if result.Scope == "protected_skip" {
+			return nil
+		}
 		if current.ProtocolProbes == nil {
 			current.ProtocolProbes = map[string]ChannelProtocolProbe{}
 		}

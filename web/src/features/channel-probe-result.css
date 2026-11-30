@@ -50,3 +50,9 @@
 [data-theme="dark"] .channel-probe-error {
   color: #fca5a5;
 }
+.channel-probe-result[data-skipped="true"] .channel-probe-state,
+.channel-probe-result[data-skipped="true"] .channel-probe-error,
+[data-theme="dark"] .channel-probe-result[data-skipped="true"] .channel-probe-state,
+[data-theme="dark"] .channel-probe-result[data-skipped="true"] .channel-probe-error {
+  color: var(--muted);
+}

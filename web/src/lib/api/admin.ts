@@ -101,6 +101,7 @@ export interface AdminChannel {
     {
       model: string;
       protocol: string;
+      scope?: string;
       ok: boolean;
       http_status: number;
       elapsed_ms: number;
@@ -138,7 +139,7 @@ export interface ChannelTestResult {
   };
   image_url?: string;
   code?: string;
-  scope?: "catalog" | "video_api" | "image" | "local" | "";
+  scope?: "catalog" | "video_api" | "image" | "local" | "protected_skip" | "";
   ok: boolean;
   model: string;
   elapsed_ms: number;

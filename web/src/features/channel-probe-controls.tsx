@@ -162,7 +162,11 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           <label>
             {text("测试协议", "Test protocol", "بروتوكول الاختبار")}
             <select
-              aria-label={text("测试协议", "Test protocol", "بروتوكول الاختبار")}
+              aria-label={text(
+                "测试协议",
+                "Test protocol",
+                "بروتوكول الاختبار",
+              )}
               value={protocol}
               disabled={test.isPending}
               onChange={(event) => setProtocol(event.target.value)}
@@ -209,9 +213,11 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
                     {entry.model} · {entry.protocol}
                   </bdi>{" "}
                   ·{" "}
-                  {entry.ok
-                    ? text("成功", "Passed", "نجح")
-                    : text("失败", "Failed", "فشل")}{" "}
+                  {entry.scope === "protected_skip"
+                    ? text("未执行", "Not run", "لم يُنفذ")
+                    : entry.ok
+                      ? text("成功", "Passed", "نجح")
+                      : text("失败", "Failed", "فشل")}{" "}
                   · {entry.elapsed_ms} ms ·{" "}
                   <time>
                     {new Date(entry.checked_at * 1000).toLocaleString()}

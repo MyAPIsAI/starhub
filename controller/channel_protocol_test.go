@@ -166,3 +166,88 @@ func TestNativeChannelDiagnosticResolvesWireProtocol(t *testing.T) {
 		}
 	}
 }
+
+func TestSkippedNativeProbeKeepsCompletedResult(t *testing.T) {
+	newTestDB(t)
+	previous := upstream.PolicyJSON()
+	t.Cleanup(func() { _ = upstream.ApplyPolicy(previous) })
+	if err := upstream.ApplyPolicy(`{"enabled":true}`); err != nil {
+		t.Fatal(err)
+	}
+	hits := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+	ch := &model.Channel{Name: "review-skip", Type: 1, Key: "fixture", Models: "fixture", Group: "default", Status: 1, BaseURL: server.URL}
+	if err := model.InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	request := testRequest{method: "POST", target: "/test?model=fixture", path: map[string]string{"id": itoa(ch.ID)}}
+	var response channelTestResult
+	decodeData(t, call(TestChannel, request), &response)
+	if !response.OK {
+		t.Fatalf("first probe failed: %+v", response)
+	}
+	identity := model.UpstreamIdentity(ch, "fixture", "fixture")
+	identity.Capability = "chat"
+	lease, err := upstream.ClaimCheck(model.DB, identity, upstream.CurrentPolicy())
+	if err != nil || lease == "" {
+		t.Fatalf("claim: %s %v", lease, err)
+	}
+	defer upstream.ReleaseCheck(model.DB, lease)
+	decodeData(t, call(TestChannel, request), &response)
+	current, _ := model.GetChannelByID(ch.ID)
+	result := current.ProtocolProbes["OpenAI|fixture"]
+	t.Logf("upstream hits=%d response=%+v saved=%+v", hits, response, result)
+	if !result.OK {
+		t.Fatal("skipped test overwrote the completed successful wire test")
+	}
+}
+
+func TestSkippedFirstProbeDoesNotCreateWireHistory(t *testing.T) {
+	newTestDB(t)
+	previous := upstream.PolicyJSON()
+	t.Cleanup(func() { _ = upstream.ApplyPolicy(previous) })
+	if err := upstream.ApplyPolicy(`{"enabled":true}`); err != nil {
+		t.Fatal(err)
+	}
+	ch := &model.Channel{Name: "skip-first", Type: 1, Key: "fixture", Models: "fixture", Group: "default", Status: 1, BaseURL: "http://127.0.0.1:1"}
+	if err := model.InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	identity := model.UpstreamIdentity(ch, "fixture", "fixture")
+	identity.Capability = "chat"
+	lease, err := upstream.ClaimCheck(model.DB, identity, upstream.CurrentPolicy())
+	if err != nil || lease == "" {
+		t.Fatalf("claim: %s %v", lease, err)
+	}
+	request := testRequest{method: "POST", target: "/test?model=fixture&protocol=OpenAI", path: map[string]string{"id": itoa(ch.ID)}}
+	var response channelTestResult
+	decodeData(t, call(TestChannel, request), &response)
+	current, _ := model.GetChannelByID(ch.ID)
+	if response.Scope != "protected_skip" || len(current.ProtocolProbes) != 0 {
+		t.Fatalf("skip created a wire result: %+v %+v", response, current.ProtocolProbes)
+	}
+	if err := upstream.ReleaseCheck(model.DB, lease); err != nil {
+		t.Fatal(err)
+	}
+	decodeData(t, call(TestChannel, request), &response)
+	current, _ = model.GetChannelByID(ch.ID)
+	original, ok := current.ProtocolProbes["OpenAI|fixture"]
+	if !ok || original.OK || original.Scope == "protected_skip" || original.HTTPStatus != 0 {
+		t.Fatalf("network failure was discarded: %+v", current.ProtocolProbes)
+	}
+	lease, err = upstream.ClaimCheck(model.DB, identity, upstream.CurrentPolicy())
+	if err != nil || lease == "" {
+		t.Fatalf("claim: %s %v", lease, err)
+	}
+	defer upstream.ReleaseCheck(model.DB, lease)
+	decodeData(t, call(TestChannel, request), &response)
+	current, _ = model.GetChannelByID(ch.ID)
+	if current.ProtocolProbes["OpenAI|fixture"] != original || current.Status != 1 {
+		t.Fatal("skip replaced failed result or changed availability")
+	}
+}

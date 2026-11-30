@@ -111,9 +111,11 @@ export function ChannelProbeResult({
       ? "upstream_model_not_found"
       : result.message);
   const failure = errors[code];
+  const skipped = result.scope === "protected_skip";
   let label = result.ok
     ? text("成功", "OK", "نجح")
     : text("失败", "Failed", "فشل");
+  if (skipped) label = text("未执行", "Not run", "لم يُنفذ");
   if (result.scope === "catalog")
     label = result.ok
       ? text(
@@ -165,8 +167,9 @@ export function ChannelProbeResult({
   return (
     <div
       className={`channel-probe-result${compact ? " channel-probe-result--compact" : ""}`}
-      role={result.ok ? "status" : "alert"}
+      role={result.ok || skipped ? "status" : "alert"}
       data-ok={result.ok}
+      data-skipped={skipped || undefined}
     >
       <span className="channel-probe-state">
         {result.ok ? (
@@ -176,7 +179,9 @@ export function ChannelProbeResult({
         )}
         {label}
       </span>
-      <span className="channel-probe-latency">{` · ${result.elapsed_ms}ms`}</span>
+      {!skipped && (
+        <span className="channel-probe-latency">{` · ${result.elapsed_ms}ms`}</span>
+      )}
       {compact ? (
         <details className="channel-probe-details">
           <summary>{text("详情", "Details", "التفاصيل")}</summary>
@@ -202,15 +207,21 @@ export function ChannelProbeResult({
       )}
       {!result.ok && (
         <span className="channel-probe-error">
-          {failure
-            ? text(...failure)
-            : result.scope === "catalog"
-              ? text(
-                  "无法验证上游目录，请检查连接和模型配置。",
-                  "The upstream catalog could not be verified. Check the connection and model configuration.",
-                  "تعذر التحقق من الدليل. تحقق من الاتصال وإعدادات النموذج.",
-                )
-              : result.message}
+          {skipped
+            ? text(
+                "保护机制暂缓了本次测试，未调用上游。已保存的真实测试结果保持不变，请稍后重试。",
+                "Protection deferred this test without calling upstream. Saved test results are unchanged. Retry later.",
+                "أجلت الحماية الاختبار دون الاتصال بالمزود. تبقى نتائج الاختبار المحفوظة كما هي. أعد المحاولة لاحقًا.",
+              )
+            : failure
+              ? text(...failure)
+              : result.scope === "catalog"
+                ? text(
+                    "无法验证上游目录，请检查连接和模型配置。",
+                    "The upstream catalog could not be verified. Check the connection and model configuration.",
+                    "تعذر التحقق من الدليل. تحقق من الاتصال وإعدادات النموذج.",
+                  )
+                : result.message}
         </span>
       )}
       {!result.ok && result.diagnostic?.request_id && (
