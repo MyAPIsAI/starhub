@@ -191,6 +191,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/models/:id" element={<ModelDetail />} />
                 <Route path="/status" element={<StatusPage />} />
                 <Route path="/docs" element={<DocsPage />} />
+                <Route path="/docs/:slug" element={<DocsPage />} />
                 <Route path="/legal/:doc" element={<LegalPage />} />
 
                 {/* Authentication */}

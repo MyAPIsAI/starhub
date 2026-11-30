@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import {createServer} from "vite";
+import {chromium} from "playwright";
+import {mkdir} from "node:fs/promises";
+const server=await createServer({server:{host:"127.0.0.1",port:0},logLevel:"error"});
+let browser;
+try {
+ await server.listen();
+ browser=await chromium.launch({channel:"chrome",headless:true});
+ const base=`http://127.0.0.1:${server.httpServer.address().port}`;
+ await mkdir("test-results/page-routes",{recursive:true});
+ for(const language of ["zh","en","ar","ko"]) {
+  const width=language==='zh'?1440:390;
+  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(({language})=>{localStorage.setItem('xy-language',language);localStorage.setItem('xy-theme',language==='ar'?'dark':'light')},{language});
+  await page.route(url=>url.pathname.startsWith('/api/'),route=>{
+    if(new URL(route.request().url()).pathname==='/api/user/self') return route.fulfill({json:{success:true,data:{id:1,username:'fixture',role:1,group:'default',status:1}}});
+    return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
+  });
+  await page.goto(base+'/docs?article=responses&source=legacy#anchor');
+  await page.waitForURL(base+'/docs/responses?source=legacy#anchor');
+  await page.locator('.docs-article').waitFor();
+  await page.locator('.docs-sidebar nav button').nth(1).click();
+  await page.waitForURL(base+'/docs/auth?source=legacy');
+  await page.evaluate(()=>history.back());
+  await page.waitForURL(base+'/docs/responses?source=legacy#anchor');
+  await page.reload();await page.locator('.docs-article').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:`test-results/page-routes/docs-${language}.png`});
+  await page.goto(base+'/docs?article=claudeCode');
+  await page.waitForURL(base+'/docs/claude-code');
+  await page.locator('.docs-article').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log(`PASS document routes ${language}`);await page.close();
+ }
+} finally {await browser?.close();await server.close();}

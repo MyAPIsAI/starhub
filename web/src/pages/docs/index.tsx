@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams, useParams, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   KeyRound,
@@ -139,11 +139,25 @@ for chunk in response:
         print(chunk.choices[0].delta.content or "", end="")`;
 
 export default function DocsPage() {
+  const {slug} = useParams();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (!slug || params.has("article") || slug === "claudeCode") {
+    const article = slug ?? params.get("article") ?? "quickstart";
+    params.delete("article");
+    return <Navigate replace state={location.state} to={{pathname:`/docs/${encodeURIComponent(article === "claudeCode" ? "claude-code" : article)}`,search:params.toString(),hash:location.hash}} />;
+  }
+  return <DocsContent />;
+}
+
+function DocsContent() {
   const { t } = useTranslation();
   const lang = usePreferences((s) => s.language);
   const text = (zh: string, en: string, ar: string) =>
     lang === "zh" ? zh : lang === "ar" ? ar : en;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const {slug} = useParams();
+  const navigate = useNavigate();
   const responses = responsesGuide(text);
   const nativeGemini = geminiNativeGuide(text);
   const policy = gatewayPolicyGuide(text);
@@ -223,12 +237,12 @@ export default function DocsPage() {
     },
   ];
   const validIds = articles.map((article) => article.id);
-  const urlArticle = searchParams.get("article");
-  const initialArticle: ArticleId =
-    urlArticle && validIds.includes(urlArticle as ArticleId)
-      ? (urlArticle as ArticleId)
-      : "quickstart";
-  const [activeTab, setActiveTab] = useState<ArticleId>(initialArticle);
+  const urlArticle = slug === "claude-code" ? "claudeCode" : slug;
+  const activeTab: ArticleId = urlArticle && validIds.includes(urlArticle as ArticleId) ? urlArticle as ArticleId : "quickstart";
+  const setActiveTab = (article: ArticleId) => {
+    if (article === activeTab) return;
+    navigate({pathname:`/docs/${article === "claudeCode" ? "claude-code" : article}`,search:searchParams.toString()});
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const current = articles.find((article) => article.id === activeTab)!;
   const cursorLead = text(
@@ -546,25 +560,6 @@ export default function DocsPage() {
     }
   }, [searchQuery, filteredArticles]);
 
-  // Sync active article to the URL so links are shareable and refresh-safe.
-  useEffect(() => {
-    const current = searchParams.get("article");
-    if (current === activeTab) return;
-    const next = new URLSearchParams(searchParams);
-    if (activeTab === "quickstart") next.delete("article");
-    else next.set("article", activeTab);
-    setSearchParams(next, { replace: true });
-  }, [activeTab]);
-
-  // React to browser back/forward navigation.
-  useEffect(() => {
-    const urlArticle = searchParams.get("article");
-    const target: ArticleId =
-      urlArticle && validIds.includes(urlArticle as ArticleId)
-        ? (urlArticle as ArticleId)
-        : "quickstart";
-    if (target !== activeTab) setActiveTab(target);
-  }, [searchParams]);
   const CodeBlock = ({ title, code }: { title: string; code: string }) => (
     <div className="docs-code">
       <div>
@@ -583,6 +578,7 @@ export default function DocsPage() {
     </div>
   );
 
+  if (!urlArticle || !validIds.includes(urlArticle as ArticleId)) return <Navigate replace to="/docs/quickstart" />;
   return (
     <div className="brand-home public-refined docs-refined">
       <PublicHeader />
