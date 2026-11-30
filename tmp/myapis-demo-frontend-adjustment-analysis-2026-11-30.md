@@ -454,3 +454,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-10：事件管理（已完成）
 
 事件管理迁入 /console/system/incidents，保留事件列表、创建及公告关联能力。桌面与阿语窄屏旧入口、刷新和选中状态检查通过并查看截图。本项提交主题：Migrate incident management to the operations workspace。
+
+### A23-11：审计日志（已完成）
+
+审计页迁入 /console/system/audit，保留原审计查询与权限。桌面与阿语窄屏旧入口、刷新和选中状态检查通过并查看截图。本项提交主题：Migrate audit logs into system administration。
