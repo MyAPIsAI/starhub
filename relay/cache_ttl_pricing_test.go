@@ -2,12 +2,46 @@ package relay
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"starhub/common"
 	"starhub/model"
 	"starhub/pkg/pricingtime"
+	"starhub/relay/channel/claude"
 	"starhub/relay/dto"
+	"strings"
 	"testing"
 )
+
+func TestCacheTTLNativeStreamSettlementRetainsClassification(t *testing.T) {
+	body := "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"fixture\",\"model\":\"ttl\",\"usage\":{\"input_tokens\":1000000,\"cache_creation_input_tokens\":3000000,\"cache_creation\":{\"ephemeral_5m_input_tokens\":1000000,\"ephemeral_1h_input_tokens\":2000000}}}}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1000000,\"cache_creation_input_tokens\":3000000}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+	response := &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
+	usage, _, err := claude.New().HandlePassthroughResponse(httptest.NewRecorder(), response, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rates, err := pricingtime.NewTokenRates(pricingtime.TokenPrices{InputPerM: "2", OutputPerM: "6", CacheReadPerM: "0", CacheWritePerM: "3", AudioInputPerM: "0", AudioOutputPerM: "0", CacheWrite5mPerM: "2.5", CacheWrite1hPerM: "4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	price := &PriceData{ModelName: "ttl", AmountUnit: common.MoneyUnitNano, GroupRatio: 1, OtherRatio: 1, TokenRates: rates}
+	// 2 USD input + 6 USD output + 2.5 USD five-minute + 8 USD one-hour writes.
+	if got := ComputeUsageNano(price, usage); got != 18_500_000_000 {
+		t.Fatalf("settlement: %d", got)
+	}
+	raw, err := EncodeTokenBillingEvidence(price, usage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := &model.Log{Model: "ttl", AmountUnit: common.MoneyUnitNano}
+	if err := ApplyBillingEvidence(entry, raw); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := RecomputeBilledNano(entry); err != nil || got != "18500000000" {
+		t.Fatalf("frozen settlement: %s %v", got, err)
+	}
+}
 
 func TestCacheTTLRatesSettleReserveAndFreeze(t *testing.T) {
 	rates, err := pricingtime.NewTokenRates(pricingtime.TokenPrices{InputPerM: "2", OutputPerM: "6", CacheReadPerM: "0.2", CacheWritePerM: "3", AudioInputPerM: "0", AudioOutputPerM: "0", CacheWrite5mPerM: "2.5", CacheWrite1hPerM: "4"})
