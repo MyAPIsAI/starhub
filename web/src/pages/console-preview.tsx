@@ -1,3 +1,4 @@
+import { PageTabs } from "../components/page-tabs";
 import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
 import { ConfigurationSync } from "../features/configuration-sync";
 import { RouteRedirect } from "../components/route-redirect";
@@ -126,9 +127,7 @@ const navigation = [
   { path: "connect", key: "navConnect", Icon: BookOpen },
   { path: "service-quality", key: "navServiceQuality", Icon: ShieldCheck },
   { path: "usage", key: "usageReportsTitle", Icon: BarChart3 },
-  { path: "requests", key: "pUsage", Icon: Activity },
   { path: "billing", key: "billingTitle", Icon: Wallet },
-  { path: "exports", key: "exportsTitle", Icon: Download },
   { path: "settings", key: "settingsTitle", Icon: Settings },
 ];
 
@@ -145,6 +144,8 @@ function ResultPill({ failed }: { failed: boolean }) {
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
+  const aliases: Record<string,string> = {"/console/requests":"/console/usage/logs", "/console/exports":"/console/usage/exports", "/console/service-quality":"/console/quality"};
+  if (aliases[entry.pathname]) return <RouteRedirect to={aliases[entry.pathname]} />;
   if (entry.pathname === "/console/settings") return <RouteRedirect to="/console/account" />;
   if (entry.pathname === "/console/gateway-settings") return <RouteRedirect to="/console/system/gateway" />;
   if (entry.pathname.endsWith("/playground")) {
@@ -651,7 +652,7 @@ function ConsoleWorkspace() {
   };
 
   const activeSection =
-    navigation.find((item) => item.path === section) || navigation[0];
+    navigation.find((item) => item.path === (["requests", "exports"].includes(section ?? "") ? "usage" : section)) || navigation[0];
   const systemNavigation = [
     {path:"upstream-health", label:c("运维 · 上游状态", "Operations · Upstream", "العمليات · المنبع"), Icon: Activity},
     {path:"configuration-sync", label:c("运维 · 配置同步", "Operations · Synchronization", "العمليات · المزامنة"), Icon: Settings},
@@ -742,14 +743,14 @@ function ConsoleWorkspace() {
               )}
               <Link
                 to={
-                  path === "settings" ? "/console/account" : path === "models"
+                  path === "service-quality" ? "/console/quality" : path === "settings" ? "/console/account" : path === "models"
                     ? "/models"
                     : `/console${path ? `/${path}` : ""}`
                 }
 
-                className={`xy-nav-link ${section === path || (path === "" && section === "console") ? "is-active" : ""}`}
+                className={`xy-nav-link ${section === path || (path === "usage" && ["requests", "exports"].includes(section ?? "")) || (path === "" && section === "console") ? "is-active" : ""}`}
                 aria-current={
-                  section === path || (path === "" && section === "console")
+                  section === path || (path === "usage" && ["requests", "exports"].includes(section ?? "")) || (path === "" && section === "console")
                     ? "page"
                     : undefined
                 }
@@ -805,6 +806,11 @@ function ConsoleWorkspace() {
         </div>
       )}
       <main className="xy-main">
+        {["usage","requests","exports"].includes(section ?? "") && <PageTabs label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")} items={[
+          {id:"usage",label:c("用量分析", "Usage analytics", "تحليل الاستخدام"),pathname:"/console/usage"},
+          {id:"requests",label:c("调用明细", "Request logs", "سجلات الطلبات"),pathname:"/console/usage/logs"},
+          {id:"exports",label:c("数据导出", "Exports", "التصدير"),pathname:"/console/usage/exports"},
+        ].map(item=>({id:item.id,label:item.label,to:{pathname:item.pathname,search:location.search},active:section===item.id}))} />}
         {section === null && <section className="xy-card" style={{padding:28}}><h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1><Link to="/console">{t("pOverview")}</Link></section>}
         {(section === "overview" || section === "usage") &&
           usageQuery.isError && (

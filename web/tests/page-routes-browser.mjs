@@ -40,6 +40,13 @@ try {
   await page.locator('#account-username').waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:`test-results/page-routes/account-${language}.png`});
+  await page.goto(base+'/console/requests?status=failed&page=3&query=model#trace');
+  await page.waitForURL(base+'/console/usage/logs?status=failed&page=3&query=model#trace');
+  await page.locator('.workspace-tabs a[href^="/console/usage/exports"]').click();
+  await page.waitForURL(base+'/console/usage/exports?status=failed&page=3&query=model');
+  await page.locator('.workspace-tabs a[aria-current="page"]').waitFor();
+  await page.goto(base+'/console/exports?source=legacy');
+  await page.waitForURL(base+'/console/usage/exports?source=legacy');
   assert.deepEqual(errors,[]);
   console.log(`PASS document routes ${language}`);await page.close();
  }
