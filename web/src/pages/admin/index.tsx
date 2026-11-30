@@ -189,7 +189,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   // Sync the account detail modal to the ?user= URL param so the detail view
   // is shareable and survives a refresh. Resolve the id against the loaded
   // users list; an invalid or missing id closes the modal.
-  const users = usersQuery.data;
+  const users = usersQuery.isError ? undefined : usersQuery.data;
+  const auditData = auditQuery.isError ? undefined : auditQuery.data;
+  const redemptionData = redemptionsQuery.isError ? undefined : redemptionsQuery.data;
   useEffect(() => {
     const userId = searchParams.get("user");
     if (!userId) {
@@ -463,7 +465,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 <Button
                   variant="primary"
                   onClick={() => {
-                    const first = usersQuery.data?.[0];
+                    const first = users?.[0];
                     if (first) {
                       setTopUpTarget(first);
                       setTopUpAmount("");
@@ -502,7 +504,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   }}
                 >
                   {text("用户列表", "User list", "قائمة المستخدمين")} (
-                  {usersQuery.data?.length ?? 0})
+                  {users?.length ?? "—"})
                 </h3>
               </div>
               <table
@@ -571,7 +573,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   )}
-                  {usersQuery.data?.map((u) => (
+                  {users?.map((u) => (
                     <tr
                       key={u.id}
                       style={{ borderBottom: "1px solid var(--border)" }}
@@ -809,7 +811,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                     fontWeight: "var(--weight-bold)",
                   }}
                 >
-                  {usersQuery.isError || !usersQuery.data ? "—" : usersQuery.data.filter((u) => userIsActive(u.status)).length.toLocaleString()}
+                  {usersQuery.isError || !users ? "—" : users.filter((u) => userIsActive(u.status)).length.toLocaleString()}
                 </div>
               </div>
               <div
@@ -1367,6 +1369,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   </tr>
                 </thead>
                 <tbody>
+                  {auditQuery.isError && <tr><td colSpan={6} role="alert">{text("读取失败，请重试。", "Could not load records. Retry.", "تعذر تحميل السجلات. أعد المحاولة.")} <Button onClick={() => void auditQuery.refetch()}>{text("重试", "Retry", "إعادة المحاولة")}</Button></td></tr>}
                   {auditQuery.isLoading && (
                     <tr>
                       <td
@@ -1381,7 +1384,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   )}
-                  {auditQuery.data?.items.map((log) => (
+                  {auditData?.items.map((log) => (
                     <tr
                       key={log.id}
                       style={{ borderBottom: "1px solid var(--border)" }}
@@ -1445,7 +1448,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   ))}
-                  {auditQuery.data && auditQuery.data.items.length === 0 && (
+                  {auditData && auditData.items.length === 0 && (
                     <tr>
                       <td
                         colSpan={6}
@@ -1462,7 +1465,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 </tbody>
               </table>
             </div>
-            {auditQuery.data && auditQuery.data.total > 20 && (
+            {auditData && auditData.total > 20 && (
               <p
                 style={{
                   textAlign: "center",
@@ -1472,9 +1475,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 }}
               >
                 {text(
-                  `显示前 20 条（共 ${auditQuery.data.total} 条）`,
-                  `Showing 20 of ${auditQuery.data.total}`,
-                  `عرض 20 من ${auditQuery.data.total}`,
+                  `显示前 20 条（共 ${auditData.total} 条）`,
+                  `Showing 20 of ${auditData.total}`,
+                  `عرض 20 من ${auditData.total}`,
                 )}
               </p>
             )}
@@ -1588,6 +1591,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   </tr>
                 </thead>
                 <tbody>
+                  {redemptionsQuery.isError && <tr><td colSpan={6} role="alert">{text("读取失败，请重试。", "Could not load records. Retry.", "تعذر تحميل السجلات. أعد المحاولة.")} <Button onClick={() => void redemptionsQuery.refetch()}>{text("重试", "Retry", "إعادة المحاولة")}</Button></td></tr>}
                   {redemptionsQuery.isLoading && (
                     <tr>
                       <td
@@ -1602,7 +1606,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   )}
-                  {redemptionsQuery.data?.map((rd: Redemption) => (
+                  {redemptionData?.map((rd: Redemption) => (
                     <tr
                       key={rd.id}
                       style={{ borderBottom: "1px solid var(--border)" }}
@@ -1721,8 +1725,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   ))}
-                  {redemptionsQuery.data &&
-                    redemptionsQuery.data.length === 0 && (
+                  {redemptionData &&
+                    redemptionData.length === 0 && (
                       <tr>
                         <td
                           colSpan={6}
