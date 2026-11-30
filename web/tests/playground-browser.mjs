@@ -48,6 +48,22 @@ try {
       );
       return;
     }
+    if (input.stream || req.url.includes(":streamGenerateContent")) {
+      res.setHeader("Content-Type", "text/event-stream");
+      const event = data => res.write("data: " + JSON.stringify(data) + "\n\n");
+      if (req.url.includes(":streamGenerateContent")) {
+        event({candidates:[{content:{parts:[{text:"Playground stream OK"}]}}]});
+        event({candidates:[{finishReason:"STOP"}],usageMetadata:{promptTokenCount:7,candidatesTokenCount:3}});
+      } else if (req.url.endsWith("/responses")) {
+        event({type:"response.output_text.delta",delta:"Playground stream OK"});
+        event({type:"response.completed",response:{id:"resp_stream_fixture",status:"completed",model:input.model,usage:{input_tokens:7,output_tokens:3}}});
+      } else {
+        event({model:input.model,choices:[{index:0,delta:{content:"Playground stream OK"}}]});
+        event({model:input.model,choices:[{index:0,delta:{},finish_reason:"stop"}],usage:{prompt_tokens:7,completion_tokens:3}});
+        res.write("data: [DONE]\n\n");
+      }
+      res.end();return;
+    }
     res.end(
       JSON.stringify({
         id: "chatcmpl-playground-fixture",
@@ -437,6 +453,29 @@ try {
   report.checks.push(
     "upstream credential failures remain real API errors and do not fall back to simulated results",
   );
+  upstreamFailure = false;
+  await api("POST", "/api/channel", {name:"Gemini stream fixture",type:25,key:"gemini-fixture",base_url:upstreamBase,models:"gemini-2.5-flash",group:"default",status:1});
+  const streamToken = await api("POST", "/api/token", {name:"Streaming protocols",group:"default",model_limits:"glm-5.2,gemini-2.5-flash",remain_quota:1000000});
+  for (const protocol of ["OpenAI","Anthropic","Responses","Gemini"]) {
+    const model = protocol === "Gemini" ? "gemini-2.5-flash" : "glm-5.2";
+    await page.goto(base+`/console/playground?key=${streamToken.id}&model=${model}&protocol=${protocol}`);
+    if (protocol === "OpenAI") {
+      await page.locator("#verify-password").fill("PlaygroundChanged93");
+      await page.locator("#verify-password").press("Enter");
+    }
+    await expect(send()).toBeEnabled();
+    await page.locator("#verify-stream").check();
+    await page.locator("#verify-prompt").fill("Stream a real fixture response.");
+    await send().click();
+    await expect(page.locator(".verify-output")).toHaveText("Playground stream OK");
+    await expect(page.locator(".verify-outcome")).not.toHaveClass(/is-error/);
+    await expect(page.locator(".verify-conversation summary")).toContainText("1");
+    await expect.poll(async () => {
+      const logs = (await api("GET", "/api/log")).items.filter(row=>row.token_id===streamToken.id && (protocol === "Responses" ? row.request_path?.endsWith("/responses") : row.protocol===protocol && !row.request_path?.endsWith("/responses")));
+      return logs.some(row=>BigInt(row.quota_nano ?? "0")>0n);
+    }, {timeout:15000,message:`Missing charged ${protocol} log`}).toBe(true);
+    report.checks.push(`${protocol} stream passes the real session-owned relay and authoritative usage ledger`);
+  }
   assert.equal(secretReads, 0);
   assert.deepEqual(report.pageErrors, []);
   console.log(JSON.stringify(report, null, 2));
