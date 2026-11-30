@@ -128,14 +128,39 @@ function PortalPaths({
           x2={mobile ? 400 : 1200}
           y2="0"
         >
-          <stop stopColor="#327aff" stopOpacity=".2" />
-          <stop offset=".55" stopColor="#69d7ff" />
-          <stop offset="1" stopColor="#d3f5ff" />
+          <stop stopColor="#514fe0" stopOpacity=".2" />
+          <stop offset=".55" stopColor="#aaa3ff" />
+          <stop offset="1" stopColor="#ddd8ff" />
         </linearGradient>
       </defs>
       <path d={input} className="portal-path-input" stroke={`url(#${id})`} />
+      {!mobile &&
+        Array.from({ length: 17 }, (_, line) => {
+          const offset = (line - 8) * 3;
+          return (
+            <path
+              key={`input-${line}`}
+              d={`M270 ${180 + offset / 3}C365 ${180 + offset} 420 ${180 - offset} 510 ${180 + offset}`}
+              stroke={`url(#${id})`}
+              className="portal-ribbon"
+            />
+          );
+        })}
       {paths.map((path, index) => (
         <g key={path} className={selected === index ? "is-selected" : ""}>
+          {!mobile &&
+            Array.from({ length: 17 }, (_, line) => {
+              const offset = (line - 8) * 3;
+              const target = [75, 180, 285][index];
+              return (
+                <path
+                  key={line}
+                  d={`M690 ${180 + offset}C810 ${180 - offset} 810 ${target + offset} 905 ${target + offset / 3}`}
+                  stroke={`url(#${id})`}
+                  className="portal-ribbon"
+                />
+              );
+            })}
           <path d={path} className="portal-path-track" />
           <path d={path} className="portal-path-glow" stroke={`url(#${id})`} />
           <path d={path} className="portal-path-flow" pathLength="1" />

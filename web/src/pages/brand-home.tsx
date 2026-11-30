@@ -214,7 +214,7 @@ console.log(response.choices[0].message.content);`,
                   )}
                 </span>
               </div>
-              <div className="reference-preview-content">
+            <div className="reference-preview-content" key={step}>
                 <div>
                   <span className="reference-eyebrow">0{step + 1}</span>
                   <h3>{current.title}</h3>

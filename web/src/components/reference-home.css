@@ -206,3 +206,6 @@
     gap: 24px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) { .reference-preview-content { animation: reference-step-in 180ms ease-out; } }
+@keyframes reference-step-in { from { opacity: .3; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }

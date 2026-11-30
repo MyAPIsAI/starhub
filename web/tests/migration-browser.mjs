@@ -100,6 +100,17 @@ try {
       await page.locator('.reference-preview').screenshot({path: `${out}/workflow-${language}-${width}.png`});
       assert.ok(await page.locator('.reference-code pre').innerText().then(text => text.includes('\\\n')));
       await page.locator('.myapis-footer').screenshot({path: `${out}/footer-${language}-${width}.png`});
+      if (language === "en" && width === 1440) {
+        await page.goto(base + "/");
+        await page.locator(".portal-motion").waitFor();
+        await page.emulateMedia({reducedMotion: "no-preference"});
+        await page.locator('.portal-motion').scrollIntoViewIfNeeded();
+        await page.locator('.portal-motion').click();
+        assert.equal(await page.locator('.home-portal').getAttribute('data-motion'), 'paused');
+        await page.locator('.portal-model').nth(2).click();
+        assert.equal(await page.locator('.portal-model').nth(2).getAttribute('aria-pressed'), 'true');
+        await page.screenshot({path: `${out}/motion-paused.png`});
+      }
       await page.goto(base + "/design-system");
       await page.locator(".button-primary").first().waitFor();
       await page.screenshot({path: `${out}/controls-${language}-${width}.png`});
