@@ -278,35 +278,44 @@ func LoadOptionsToSettings() error {
 		return fmt.Errorf("option version changed during reload: %d to %d", version, latest)
 	}
 	values := make(map[string]string, len(opts))
+	backfills := map[string]string{}
 	for _, o := range opts {
 		if !setting.IsOptionKey(o.Key) {
 			continue
 		}
-		if _, err := setting.NormalizeOption(o.Key, o.Value); err != nil {
+		normalized, err := setting.NormalizeOption(o.Key, o.Value)
+		if err != nil {
 			return fmt.Errorf("validate option %s: %w", o.Key, err)
 		}
-		values[o.Key] = o.Value
+		values[o.Key] = normalized
+		if (o.Key == setting.OptionKeyModelRatio || o.Key == setting.OptionKeyCompletionRatio) && normalized != o.Value {
+			backfills[o.Key] = normalized
+		}
 	}
 	if err := setting.ApplyVersionedOptions(values, version); err != nil {
 		return err
 	}
-	for _, o := range opts {
-		if !setting.IsOptionKey(o.Key) {
-			continue
+	// A compatibility backfill may not overwrite a newer operator update or
+	// model migration that committed after the snapshot's second version read.
+	if err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockOptionRevisionTx(tx); err != nil {
+			return err
 		}
-		// Persist the effective ratio map so older databases and the options
-		// API include newly introduced built-in models as well.
-		if o.Key == setting.OptionKeyModelRatio || o.Key == setting.OptionKeyCompletionRatio {
-			value, err := setting.SnapshotRatio(o.Key)
-			if err != nil {
+		var current OptionRevision
+		if err := tx.First(&current, 1).Error; err != nil {
+			return err
+		}
+		if current.Version != version {
+			return ErrOptionVersionConflict
+		}
+		for key, value := range backfills {
+			if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&Option{Key: key, Value: value}).Error; err != nil {
 				return err
 			}
-			if value != o.Value {
-				if err := UpsertOption(o.Key, value); err != nil {
-					return err
-				}
-			}
 		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	loadedOptionVersion.Store(version)
 	return nil
