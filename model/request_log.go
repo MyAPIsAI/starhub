@@ -10,12 +10,17 @@ import (
 )
 
 type LogFilters struct {
-	UserID int64
-	Model  string
-	Status int
-	From   int64
-	Until  int64
-	Query  string
+	TokenID     int64
+	Group       string
+	Vendor      string
+	CallType    string
+	RequestMode string
+	UserID      int64
+	Model       string
+	Status      int
+	From        int64
+	Until       int64
+	Query       string
 }
 
 type LogPageSummary struct {
@@ -37,33 +42,7 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 	var summary LogPageSummary
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		query := func() *gorm.DB {
-			q := tx.Model(&Log{})
-			if filters.UserID > 0 {
-				q = q.Where("user_id = ?", filters.UserID)
-			}
-			if filters.Model != "" {
-				q = q.Where("model = ? OR requested_model = ?", filters.Model, filters.Model)
-			}
-			if filters.Status > 0 {
-				q = q.Where("status = ?", filters.Status)
-			}
-			if filters.From > 0 {
-				q = q.Where("created_at >= ?", filters.From)
-			}
-			if filters.Until > 0 {
-				q = q.Where("created_at < ?", filters.Until)
-			}
-			if filters.Query != "" {
-				term := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(filters.Query)) + "%"
-				condition := "(LOWER(model) LIKE ? ESCAPE '!' OR LOWER(requested_model) LIKE ? ESCAPE '!' OR LOWER(request_id) LIKE ? ESCAPE '!' OR LOWER(error_code) LIKE ? ESCAPE '!')"
-				args := []any{term, term, term, term}
-				if id, err := strconv.ParseInt(strings.TrimPrefix(filters.Query, "log_"), 10, 64); err == nil && id > 0 {
-					condition = "(" + condition + " OR id = ?)"
-					args = append(args, id)
-				}
-				q = q.Where(condition, args...)
-			}
-			return q
+			return filteredLogQuery(tx, filters)
 		}
 		if err := query().Count(&total).Error; err != nil {
 			return err
@@ -163,4 +142,42 @@ func persistSettlementLog(tx *gorm.DB, entry *Log) error {
 	mergeRequestObservation(entry, &existing)
 	entry.ID = existing.ID
 	return tx.Save(entry).Error
+}
+
+func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
+	q := db.Model(&Log{})
+	if filters.UserID > 0 {
+		q = q.Where("user_id = ?", filters.UserID)
+	}
+	if filters.Model != "" {
+		q = q.Where("model = ? OR requested_model = ?", filters.Model, filters.Model)
+	}
+	if filters.Status > 0 {
+		q = q.Where("status = ?", filters.Status)
+	}
+	if filters.From > 0 {
+		q = q.Where("created_at >= ?", filters.From)
+	}
+	if filters.Until > 0 {
+		q = q.Where("created_at < ?", filters.Until)
+	}
+	if filters.Query != "" {
+		term := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(filters.Query)) + "%"
+		condition := "(LOWER(model) LIKE ? ESCAPE '!' OR LOWER(requested_model) LIKE ? ESCAPE '!' OR LOWER(request_id) LIKE ? ESCAPE '!' OR LOWER(error_code) LIKE ? ESCAPE '!')"
+		args := []any{term, term, term, term}
+		if id, err := strconv.ParseInt(strings.TrimPrefix(filters.Query, "log_"), 10, 64); err == nil && id > 0 {
+			condition = "(" + condition + " OR id = ?)"
+			args = append(args, id)
+		}
+		q = q.Where(condition, args...)
+	}
+	if filters.TokenID > 0 {
+		q = q.Where("token_id = ?", filters.TokenID)
+	}
+	for column, value := range map[string]string{"request_group": filters.Group, "actual_vendor": filters.Vendor, "call_type": filters.CallType, "request_mode": filters.RequestMode} {
+		if value != "" {
+			q = q.Where(column+" = ?", value)
+		}
+	}
+	return q
 }
