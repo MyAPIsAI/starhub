@@ -108,7 +108,8 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 	metadata, _ := json.Marshal(result)
 	if dto.IsTerminalTaskStatus(result.Status) {
 		quota, err := relay.PluginTaskFinalQuota(task, parsed)
-		if err != nil {
+		pricingFailed := errors.Is(err, relay.ErrPricingExpression)
+		if err != nil && !pricingFailed {
 			return task, err
 		}
 		if err := json.Unmarshal([]byte(task.PricingMeta), &pricing); err != nil {
@@ -120,6 +121,15 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 		evidence, err := relay.EncodePluginBillingEvidence(pricing, parsed)
 		if err != nil {
 			return task, err
+		}
+		if pricingFailed {
+			evidence, err = relay.MarkBillingEvidenceFailure(evidence)
+			if err != nil {
+				return task, err
+			}
+			result.FailReason = "Billing expression failed after upstream status " + parsed.Status + "; reservation refunded"
+			result.Status = dto.TaskStatusFailed
+			quota = 0
 		}
 		result.BillingEvidence = evidence
 		metadata, err = json.Marshal(result)

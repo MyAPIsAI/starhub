@@ -199,15 +199,21 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 		}
 	}
 	actual := relay.TaskPricingQuotaWithPriceData(priceData, pricing)
-	if actual < 0 {
-		return 0, relay.ErrPricingExpression
-	}
 	if priceData.ModelName == "" {
 		priceData.ModelName = task.Model
 	}
 	evidence, err := relay.EncodeNativeBillingEvidence(priceData, pricing)
 	if err != nil {
 		return 0, err
+	}
+	if actual < 0 {
+		evidence, err = relay.MarkBillingEvidenceFailure(evidence)
+		if err != nil {
+			return 0, err
+		}
+		result.FailReason = "Billing expression failed after upstream status " + result.Status + "; reservation refunded"
+		result.Status = dto.TaskStatusFailed
+		actual = 0
 	}
 	result.BillingEvidence = evidence
 	return actual, nil

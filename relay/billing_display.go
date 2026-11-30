@@ -11,6 +11,7 @@ import (
 )
 
 type BillingDisplay struct {
+	Error         string               `json:"error,omitempty"`
 	Schema        string               `json:"schema"`
 	Available     bool                 `json:"available"`
 	Kind          string               `json:"kind,omitempty"`
@@ -62,6 +63,7 @@ func DescribeBilling(entry *model.Log) BillingDisplay {
 		return result
 	}
 	p := evidence.Price
+	result.Error = evidence.Error
 	result.Available = true
 	result.Kind = evidence.Kind
 	result.Group = p.UsingGroup

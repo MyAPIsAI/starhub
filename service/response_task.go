@@ -177,16 +177,23 @@ func ObserveBackgroundResponse(task *model.Task, raw []byte) (*model.Task, error
 	if err != nil {
 		return task, err
 	}
+	actual := relay.ComputeUsageQuota(&snapshot.PriceData, usage)
+	failedReason := ""
+	if actual < 0 {
+		evidence, err = relay.MarkBillingEvidenceFailure(evidence)
+		if err != nil {
+			return task, err
+		}
+		failedReason = "Billing expression failed after upstream status " + response.Status + "; reservation refunded"
+		status = "failed"
+		actual = 0
+	}
 	outcome.BillingEvidence = evidence
 	meta, err := json.Marshal(outcome)
 	if err != nil {
 		return task, err
 	}
-	actual := relay.ComputeUsageQuota(&snapshot.PriceData, usage)
-	if actual < 0 {
-		return task, relay.ErrPricingExpression
-	}
-	return recordAndSettleTask(task, &dto.TaskResult{Status: status}, string(meta), actual)
+	return recordAndSettleTask(task, &dto.TaskResult{Status: status, FailReason: failedReason}, string(meta), actual)
 }
 func FailBackgroundSubmission(task *model.Task, reason string) (*model.Task, error) {
 	return failResponseTask(task, reason)

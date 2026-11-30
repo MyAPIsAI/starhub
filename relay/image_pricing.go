@@ -201,13 +201,13 @@ func (b *ImageBill) SettleQuota(actualCount int, usage *dto.ImageUsage) int64 {
 		} else {
 			promptTok = dto.EstimateTokens(b.Prompt) + estimateReserveTokens
 		}
-		if q, ok := b.evalImageExpr(pd, count, promptTok, completionTok); ok {
-			raw, err := EncodeNativeBillingEvidence(pd, channel.TaskPricing{PromptTokens: promptTok, CompletionTokens: completionTok, ExprVars: b.imageExprVars(count, promptTok, completionTok)})
-			b.recordImageEvidence(raw, "image_expression", err)
-			return q
+		q, ok := b.evalImageExpr(pd, count, promptTok, completionTok)
+		raw, err := EncodeNativeBillingEvidence(pd, channel.TaskPricing{PromptTokens: promptTok, CompletionTokens: completionTok, ExprVars: b.imageExprVars(count, promptTok, completionTok)})
+		if !ok && err == nil {
+			raw, err = MarkBillingEvidenceFailure(raw)
 		}
-		// Invalid expression prices cannot become per-call or token prices.
-		return InvalidPricingQuota
+		b.recordImageEvidence(raw, "image_expression", err)
+		return q
 	}
 	if pd.IsPerCall() {
 		return b.quotaForCount(count)

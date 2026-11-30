@@ -247,8 +247,9 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		return errors.New("unsupported settlement log status")
 	}
 	actual := ComputeUsageQuota(pd, usage)
-	if actual < 0 {
-		return ErrPricingExpression
+	pricingFailed := actual < 0
+	if pricingFailed {
+		actual = 0
 	}
 	delta := actual - preQuota
 	originalModel := modelName
@@ -284,6 +285,9 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 	}
 	if err := attachTokenBillingEvidence(entry, pd, usage); err != nil {
 		return err
+	}
+	if pricingFailed {
+		return settlePricingFailure(userID, tokenID, tokenUnlimited, preQuota, entry)
 	}
 	return settleDurableQuota(userID, tokenID, tokenUnlimited, delta, actual, entry)
 }
@@ -334,8 +338,9 @@ func PostConsumeQuotaAmountWithEvidence(evidence string, userID, tokenID int64, 
 
 func postConsumeQuotaAmountEvidence(evidence string, userID, tokenID int64, tokenName string, tokenUnlimited bool,
 	channelID int64, modelName string, actual, preQuota int64, usedChannels string, durationMs int64, status int, originalModel, protocol, requestID string, admissionID ...string) error {
-	if actual < 0 {
-		return ErrPricingExpression
+	pricingFailed := actual < 0
+	if pricingFailed {
+		actual = 0
 	}
 	if status < 1 || status > 3 {
 		return errors.New("unsupported settlement log status")
@@ -367,6 +372,9 @@ func postConsumeQuotaAmountEvidence(evidence string, userID, tokenID int64, toke
 		if err := ApplyBillingEvidence(entry, evidence); err != nil {
 			return err
 		}
+	}
+	if pricingFailed || entry.ErrorCode == "pricing_expression_failed" {
+		return settlePricingFailure(userID, tokenID, tokenUnlimited, preQuota, entry)
 	}
 	return settleDurableQuota(userID, tokenID, tokenUnlimited, delta, actual, entry)
 }

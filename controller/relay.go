@@ -1642,9 +1642,13 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 	if err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage,
 		flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel); err != nil {
+		if relay.PricingFailureRecorded(err) {
+			flow.settled = true
+		}
 		log.Printf("post consume quota failed: %v", err)
 		service.NotifyBillingFailure(flow.req.userID, "settlement failed: "+err.Error())
 		middleware.SetRequestFailure(flow.ctx, "billing", "settlement_failed", "Usage settlement failed.")
+		flow.observePricingFailure(err)
 		if observation := middleware.RequestObservation(flow.ctx); observation != nil {
 			observation.Outcome = 2
 		}
@@ -1655,6 +1659,16 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusOK, cause: responseErr, usage: usage, content: content}
 	}
 	return attemptResult{outcome: attemptSuccess, statusCode: http.StatusOK, usage: usage, content: content}
+}
+
+func (f *relayFlow) observePricingFailure(err error) {
+	if !errors.Is(err, relay.ErrPricingExpression) {
+		return
+	}
+	middleware.SetRequestFailure(f.ctx, "billing", "pricing_expression_failed", "The frozen billing expression failed; no charge is collected and its reservation is refunded through the durable settlement.")
+	if observation := middleware.RequestObservation(f.ctx); observation != nil {
+		observation.Outcome = 2
+	}
 }
 
 func (f *relayFlow) annotateUsage(usage *relay.Usage) {

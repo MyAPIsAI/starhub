@@ -15,12 +15,24 @@ import (
 // BillingEvidence contains prices and classified meter facts, never content.
 // The whole document is frozen inside the durable settlement intent.
 type BillingEvidence struct {
+	Error   string               `json:"error,omitempty"`
 	Version int                  `json:"version"`
 	Kind    string               `json:"kind"`
 	Price   PriceData            `json:"price"`
 	Usage   *dto.Usage           `json:"usage,omitempty"`
 	Native  *channel.TaskPricing `json:"native,omitempty"`
 	Plugin  *PluginBillingFacts  `json:"plugin,omitempty"`
+}
+
+// MarkBillingEvidenceFailure preserves the original prices and meter facts.
+func MarkBillingEvidenceFailure(raw string) (string, error) {
+	var evidence BillingEvidence
+	if json.Unmarshal([]byte(raw), &evidence) != nil || evidence.Version != 1 {
+		return "", errors.New("billing evidence unavailable or unsupported")
+	}
+	evidence.Error = "pricing_expression_failed"
+	encoded, err := json.Marshal(evidence)
+	return string(encoded), err
 }
 
 type PluginBillingFacts struct {
@@ -78,6 +90,12 @@ func ApplyBillingEvidence(entry *model.Log, raw string) error {
 		entry.PromptTokens, entry.CompletionTokens = evidence.Usage.PromptTokens, evidence.Usage.CompletionTokens
 	}
 	entry.BillingEvidence = raw
+	if evidence.Error != "" {
+		if evidence.Error != "pricing_expression_failed" || entry.Quota != 0 {
+			return errors.New("invalid failed billing evidence")
+		}
+		markPricingFailure(entry)
+	}
 	return nil
 }
 
@@ -116,6 +134,9 @@ func RecomputeBilledNano(entry *model.Log) (string, error) {
 	var evidence BillingEvidence
 	if json.Unmarshal([]byte(entry.BillingEvidence), &evidence) != nil || evidence.Version != 1 {
 		return "", errors.New("billing evidence unavailable or unsupported")
+	}
+	if evidence.Error != "" {
+		return "", ErrPricingExpression
 	}
 	if evidence.Price.PriceVersion != entry.PriceVersion || evidence.Price.ModelName != entry.Model || evidence.Price.AmountUnit != entry.AmountUnit || (evidence.Usage != nil && (evidence.Usage.PromptTokens != entry.PromptTokens || evidence.Usage.CompletionTokens != entry.CompletionTokens)) {
 		return "", errors.New("billing evidence does not match the metering record")
@@ -157,6 +178,9 @@ func RecomputeBilledNano(entry *model.Log) (string, error) {
 		}
 	default:
 		return "", errors.New("unsupported billing evidence kind")
+	}
+	if quota < 0 {
+		return "", ErrPricingExpression
 	}
 	if evidence.Price.AmountUnit == common.MoneyUnitNano {
 		return strconv.FormatInt(quota, 10), nil
