@@ -25,6 +25,12 @@ const token: Token = {
   created_at: 0,
 };
 describe("backend smart-routing capability", () => {
+  it("uses only a valid recorded last-use timestamp", () => {
+    expect(tokenToPreviewKey({...token, last_used_at: 1700000000}).lastUsedAt).toBe("2023-11-14T22:13:20.000Z");
+    for (const last_used_at of [undefined, null, 0, -1, NaN, Infinity, 9e12]) {
+      expect(tokenToPreviewKey({...token, last_used_at}).lastUsedAt).toBeNull();
+    }
+  });
   it("uses the explicit capability and preserves the actual-model allowlist", () => {
     const key = tokenToPreviewKey({ ...token, smart_access: true });
     expect(getClientModels(key, "openai").map((model) => model.id)).toEqual([

@@ -300,7 +300,9 @@ export default function KeyList({
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("default");
   const visibleKeys = keys.filter(item => (status === "all" || item.active === (status === "active")) && `${item.name} ${item.id} ${item.tier}`.toLowerCase().includes(query.trim().toLowerCase()));
+  if (sort === "last-used") visibleKeys.sort((a, b) => (Date.parse(b.lastUsedAt ?? "") || 0) - (Date.parse(a.lastUsedAt ?? "") || 0));
   return (
     <section className="key-manager">
       <header className="key-manager-header">
@@ -320,6 +322,10 @@ export default function KeyList({
         </Button>
       </header>
       <div className="key-card-filters">
+        <select className="select-trigger" data-key-sort aria-label={text("密钥排序", "Sort keys", "ترتيب المفاتيح")} value={sort} onChange={event => setSort(event.target.value)}>
+          <option value="default">{text("默认排序", "Default order", "الترتيب الافتراضي")}</option>
+          <option value="last-used">{text("最近使用优先", "Recently used first", "الأحدث استخدامًا أولاً")}</option>
+        </select>
         <input type="search" className="input" aria-label={text("搜索密钥", "Search keys", "البحث في المفاتيح")} placeholder={text("按名称、标识或分组搜索", "Search name, ID or group", "ابحث بالاسم أو المعرف أو المجموعة")} value={query} onChange={event=>setQuery(event.target.value)} />
         <select className="select-trigger" aria-label={text("密钥状态", "Key status", "حالة المفتاح")} value={status} onChange={event=>setStatus(event.target.value)}>
           <option value="all">{text("全部状态", "All statuses", "جميع الحالات")}</option><option value="active">{text("已启用", "Enabled", "مفعّل")}</option><option value="inactive">{text("已停用或过期", "Disabled or expired", "معطل أو منتهي")}</option>

@@ -18,6 +18,7 @@ import {
 } from "../system-access";
 
 export interface Token {
+  last_used_at?: number | null;
   remain_quota_nano?: string;
   used_quota_nano?: string;
   pending_quota_nano?: string;

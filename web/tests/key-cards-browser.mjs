@@ -16,7 +16,7 @@ try {
   if(path==='/api/user/self')data={id:1,username:'fixture',role:1,group:'default',status:1};
   else if(path==='/api/token/owned-choices')data={schema:'owned_token_choices_v1',guarded_actions:true,user_id:1,revision:'b'.repeat(64),choices:[{group:'default',model:'fixture',protocols:['OpenAI']}],groups:[{group:'default',ratio:1,state:'available'}]};
   else if(path==='/api/token/quota-regions')data=[{id:'us',name:'UTC',timezone:'UTC'}];
-  else if(path==='/api/token/owned')data=[1,2].map(id=>({id,user_id:1,name:`Fixture ${id}`,key:`sk-fixture****000${id}`,status:id===1?1:2,group:'default',expired_time:0,remain_quota:4500000,used_quota:500000,remain_quota_nano:'9000000000',used_quota_nano:'1000000000',pending_quota_nano:'200000000',unlimited_quota:false,model_limits:'fixture',allow_ips:'',auto_groups:'',created_at:1,management_revision:'a'.repeat(64)}));
+  else if(path==='/api/token/owned')data=[1,2].map(id=>({id,last_used_at:id===2?1700000000:null,user_id:1,name:`Fixture ${id}`,key:`sk-fixture****000${id}`,status:id===1?1:2,group:'default',expired_time:0,remain_quota:4500000,used_quota:500000,remain_quota_nano:'9000000000',used_quota_nano:'1000000000',pending_quota_nano:'200000000',unlimited_quota:false,model_limits:'fixture',allow_ips:'',auto_groups:'',created_at:1,management_revision:'a'.repeat(64)}));
   else return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
   return route.fulfill({json:{success:true,data}});
  });
@@ -26,6 +26,9 @@ try {
  assert.match(await page.locator('[data-key-id="1"] .key-quota-values').innerText(),/1\.00/);
  assert.match(await page.locator('[data-key-id="1"] .key-quota-values').innerText(),/10\.20/);
  assert.equal(await page.locator('[data-key-id="2"] [data-key-action="debug"]').isDisabled(),true);
+ await page.locator('[data-key-sort]').selectOption('last-used');
+ await page.waitForFunction(()=>document.querySelector('.key-card-grid [role="listitem"]')?.getAttribute('data-key-id')==='2');
+ assert.ok((await page.locator('[data-key-id="2"] .key-card-last-used').innerText()).includes('2023'));
  await page.locator('.key-card-filters input').fill('Fixture 2');
  await page.locator('[data-key-id="1"]').waitFor({state:'detached'});
  await page.locator('.key-card-filters input').fill('');

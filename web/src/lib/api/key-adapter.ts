@@ -165,7 +165,8 @@ export function tokenToPreviewKey(
         ? new Date(token.expired_time * 1000).toISOString()
         : null,
     ipWhitelist: token.allow_ips ? splitList(token.allow_ips) : [],
-    lastUsedAt: null,
+    lastUsedAt: typeof token.last_used_at === "number" && Number.isSafeInteger(token.last_used_at) && token.last_used_at > 0 && token.last_used_at <= 8_640_000_000_000
+      ? new Date(token.last_used_at * 1000).toISOString() : null,
     // Store raw remain_quota for the optimistic-concurrency guard
     // (expected_quota) in edit-key. The `quota` field is a legacy hint
     // slot on PreviewKey and is not used for display.
