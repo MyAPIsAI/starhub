@@ -2,11 +2,12 @@ package relay
 
 import (
 	"starhub/common"
+	"strings"
 	"testing"
 )
 
 func TestExpressionFailureNeverSelectsAnotherTariff(t *testing.T) {
-	for _, expression := range []string{"1 / 0", "-0.01", "1e999", "prompt_tokens < 1000 ? 0.01 : typo_tokens"} {
+	for _, expression := range []string{"1 / 0", "-0.01", strings.Repeat("9", 200) + " * " + strings.Repeat("9", 200), "prompt_tokens < 1000 ? 0.01 : typo_tokens"} {
 		for _, unit := range []string{"", common.MoneyUnitNano} {
 			p := &PriceData{PriceExpr: expression, ModelRatio: 2, CompletionRatio: 1, ModelPriceUSD: 0.04, GroupRatio: 1, OtherRatio: 1, AmountUnit: unit}
 			usage := &Usage{PromptTokens: 100}
