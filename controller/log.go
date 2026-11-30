@@ -7,6 +7,7 @@ import (
 
 	"starhub/common"
 	"starhub/model"
+	"starhub/relay"
 )
 
 func ListLogs(w http.ResponseWriter, r *http.Request) {
@@ -67,9 +68,17 @@ func ListLogs(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	type logView struct {
+		model.Log
+		BillingDetails relay.BillingDisplay `json:"billing_details"`
+	}
+	items := make([]logView, 0, len(logs))
+	for _, entry := range logs {
+		items = append(items, logView{Log: entry, BillingDetails: relay.DescribeBilling(&entry)})
+	}
 	common.ApiSuccess(w, map[string]any{
 		"filtering_supported": true,
-		"items":               logs,
+		"items":               items,
 		"total":               total,
 		"page":                page,
 		"page_size":           pageSize,

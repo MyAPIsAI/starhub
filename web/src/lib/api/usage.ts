@@ -17,6 +17,7 @@ import {
 import { apiGet } from "./http";
 import { catalogModels } from "../../config/models";
 import { useSessionQueryIdentity } from "../system-access";
+import type { BillingDetails } from "../billing-details";
 
 // --- Types matching the backend DailyUsage struct (model/log.go) ---
 
@@ -70,6 +71,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  billing_details?: BillingDetails;
   billing_evidence?: string;
   request_path?: string;
   request_id?: string;
@@ -257,6 +259,10 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     duration_ms: log.duration_ms,
     key_id: log.token_id ? String(log.token_id) : "",
     token_billing: tokenBillingFacts(log.billing_evidence),
+    billing_details: log.billing_details,
+    pricing_revision: log.billing_details?.available
+      ? log.billing_details.price_version
+      : undefined,
     input_tokens: log.prompt_tokens,
     output_tokens: log.completion_tokens,
     error_code: log.error_code || "",
@@ -265,6 +271,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  billing_details?: BillingDetails;
+  pricing_revision?: string;
   token_billing?: TokenBillingFact[];
   request_id?: string;
   http_status?: number;

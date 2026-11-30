@@ -1,0 +1,20 @@
+export interface BillingDetails {
+  schema: "billing_details_v1";
+  available: boolean;
+  kind?: string;
+  mode?: string;
+  group?: string;
+  price_version?: string;
+  unit?: string;
+  rates?: Record<string, string>;
+  multipliers?: Record<string, string>;
+  expression?: string;
+  window?: string;
+  timezone?: string;
+  usage?: unknown;
+  native?: unknown;
+  plugin?: unknown;
+  charged_nano: string;
+  unfunded_nano: string;
+  reservation_id?: string;
+}

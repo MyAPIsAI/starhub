@@ -17,6 +17,7 @@ import { useLedger, adaptLedgerEntry } from "../lib/api/billing";
 import { copyText } from "./code-example";
 import "../components/demo-scenarios.css";
 import { PricingSnapshot } from "../components/pricing-snapshot";
+import { FrozenBillingDetails } from "../components/frozen-billing-details";
 import { useSystemAccess, isAdmin } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 
@@ -196,6 +197,8 @@ export default function RequestInspector({
                 JSON.stringify(
                   {
                     trace_id: record.trace_id,
+                    request_id: record.request_id,
+                    billing_details: record.billing_details,
                     requested_model: record.requested_model ?? record.model,
                     actual_model:
                       record.actual_model ??
@@ -431,9 +434,23 @@ export default function RequestInspector({
             </div>
             <div>
               <dt>{text("服务分组", "Service group", "مجموعة الخدمة")}</dt>
-              <dd>{record.tier ? <TierBadge id={record.tier} /> : "—"}</dd>
+              <dd>
+                {record.source === "api" ? (
+                  record.billing_details?.group || "—"
+                ) : record.tier ? (
+                  <TierBadge id={record.tier} />
+                ) : (
+                  "—"
+                )}
+              </dd>
             </div>
-            {record.pricing_snapshot ? (
+            {record.source === "api" && record.billing_details ? (
+              <FrozenBillingDetails
+                details={record.billing_details}
+                facts={record.token_billing}
+                text={text}
+              />
+            ) : record.pricing_snapshot ? (
               <PricingSnapshot snapshot={record.pricing_snapshot} />
             ) : record.metered_demo ? (
               <div>
@@ -575,11 +592,13 @@ export default function RequestInspector({
               <dt>{text("费率快照", "Rate snapshot", "لقطة السعر")}</dt>
               <dd className="mono" dir="ltr">
                 {record.pricing_revision ??
-                  text(
-                    "历史样例费率",
-                    "Historical sample rates",
-                    "أسعار العينة السابقة",
-                  )}
+                  (record.source === "api"
+                    ? text("未记录", "Not recorded", "غير مسجل")
+                    : text(
+                        "历史样例费率",
+                        "Historical sample rates",
+                        "أسعار العينة السابقة",
+                      ))}
               </dd>
             </div>
             <div>
