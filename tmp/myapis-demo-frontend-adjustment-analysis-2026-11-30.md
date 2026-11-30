@@ -430,3 +430,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-04：资源定价（已完成）
 
 后台资源定价迁入 /console/system/pricing，旧 pricing 和 resources 默认入口兼容；计价配置、表达式校验和精确金额组件保留。桌面与阿语窄屏访问及刷新检查通过并查看截图。本项提交主题：Migrate resource pricing administration to its workspace route。
+
+### A23-05：平台渠道管理（已完成）
+
+后台渠道页迁入 /console/system/platform-channels，与工作台渠道管理区分保留。旧 channels 及 resources#channels 的参数映射由同一函数处理，原渠道创建动作消费逻辑保留。桌面与阿语窄屏访问及刷新检查通过并查看截图。本项提交主题：Migrate platform channel administration without merging channel surfaces。
