@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import {boundedConversation, conversationMessages, conversationStorageKey, readConversation, type ConversationTurn} from "../lib/playground-conversation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -100,11 +101,25 @@ export default function Playground({
     NonNullable<DemoRequest["capability"]>
   >(draft.capability || "text");
   const [chainId, setChainId] = useState<string>(draft.chainId || "");
-  const [sessionId] = useState(
+  const [sessionId, setSessionId] = useState(
     () =>
       draft.sessionId ||
       `playground-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
   );
+  const conversationKey = conversationStorageKey(owner, keyId, model, protocol);
+  const storedConversation = useMemo(() => {
+    try { return readConversation(conversationKey ? sessionStorage.getItem(conversationKey) : null); }
+    catch { return []; }
+  }, [conversationKey]);
+  const [conversation, setConversation] = useState<{key: string | null; turns: ConversationTurn[]}>({key: conversationKey, turns: storedConversation});
+  const turns = conversation.key === conversationKey ? conversation.turns : storedConversation;
+  const [includeHistory, setIncludeHistory] = useState(false);
+  const updateConversation = (next: ConversationTurn[]) => {
+    const limited = boundedConversation(next);
+    setConversation({key: conversationKey, turns: limited});
+    try { if (conversationKey) sessionStorage.setItem(conversationKey, JSON.stringify(limited)); } catch { /* Keep this session usable when browser storage is full. */ }
+  };
+  useEffect(() => { setIncludeHistory(false); setRelayResult(null); }, [conversationKey]);
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [unlocking, setUnlocking] = useState(false);
@@ -159,6 +174,7 @@ export default function Playground({
     model,
     messages: [
       ...(system ? [{ role: "system" as const, content: system }] : []),
+      ...(includeHistory ? conversationMessages(turns) : []),
       { role: "user", content: prompt },
     ],
     temperature,
@@ -343,6 +359,12 @@ export default function Playground({
         data?.usage?.completion_tokens ??
         data?.usage?.output_tokens ??
         0;
+      const complete = snapshot.protocol === "OpenAI" ? data?.choices?.[0]?.finish_reason === "stop"
+        : snapshot.protocol === "Anthropic" ? ["end_turn", "stop_sequence"].includes(data?.stop_reason)
+        : (responses?.status ?? gemini?.status) === "success";
+      if (complete && typeof content === "string" && content) {
+        updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: content}]);
+      }
       setRelayResult({
         source: "api",
         trace_id: trace,
@@ -637,6 +659,14 @@ export default function Playground({
                   rows={7}
                 />
               </Field>
+              <section className="verify-conversation" aria-label={c("对话历史", "Conversation history", "سجل المحادثة")}>
+                <p>{c("仅保留当前账号、密钥、模型和协议最近 10 轮完整成功对话（最多 512000 字符），刷新可恢复。勾选后，所列历史与当前系统提示一起发送并计费；失败和未完成响应不加入上下文。", "Keeps up to 10 complete successful turns (512,000 characters) for this account, key, model and protocol, including after refresh. When checked, listed history and the current system prompt are sent and billed. Failed or incomplete responses are excluded.", "يحتفظ بآخر 10 جولات ناجحة مكتملة ضمن 512000 حرف لهذا الحساب والمفتاح والنموذج والبروتوكول. عند التحديد يرسل السجل وتعليمات النظام الحالية وتُحتسب الرسوم. تُستبعد الردود الفاشلة وغير المكتملة.")}</p>
+                <label><input id="verify-include-history" type="checkbox" checked={includeHistory} disabled={busy} onChange={event => setIncludeHistory(event.target.checked)} /> {c("发送上述历史作为上下文", "Send listed history as context", "إرسال السجل كسياق")}</label>
+                <Button disabled={busy || !turns.length} onClick={() => {updateConversation([]); setRelayResult(null); setIncludeHistory(false); setSessionId(`playground-${Date.now()}-${Math.random().toString(36).slice(2,10)}`);}}>{c("清空对话", "Clear conversation", "مسح المحادثة")}</Button>
+                <details><summary>{c("查看历史", "View history", "عرض السجل")} · {turns.length}</summary>
+                  {turns.map((turn,index) => <article key={index}><strong>{c("用户", "User", "المستخدم")}</strong><pre>{turn.user}</pre><strong>{c("助手", "Assistant", "المساعد")}</strong><pre>{turn.assistant}</pre></article>)}
+                </details>
+              </section>
               <div className="verify-presets">
                 {[
                   [

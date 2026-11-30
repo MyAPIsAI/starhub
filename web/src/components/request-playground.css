@@ -374,3 +374,9 @@
     max-width: none;
   }
 }
+
+.verify-conversation { margin-block: 1rem; font-size: .85rem; }
+.verify-conversation p { color: var(--text-muted); }
+.verify-conversation label { display: block; margin-block: .6rem; }
+.verify-conversation pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 15rem; overflow: auto; }
+.verify-conversation article { padding-block: .75rem; border-block-end: 1px solid var(--border); }
