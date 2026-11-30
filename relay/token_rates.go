@@ -10,7 +10,7 @@ import (
 
 // independentTokenQuota keeps decimal prices and token products exact through
 // final rounding, including counts too large for int64 multiplication.
-func independentTokenQuota(p *PriceData, counts [6]int64) int64 {
+func independentTokenQuota(p *PriceData, counts [8]int64) int64 {
 	if p.AmountUnit == common.MoneyUnitNano {
 		return independentTokenNano(p, counts)
 	}
@@ -45,8 +45,9 @@ func independentTokenQuota(p *PriceData, counts [6]int64) int64 {
 func independentUsageQuota(p *PriceData, usage *Usage) int64 {
 	prompt, completion := max64(usage.PromptTokens, 0), max64(usage.CompletionTokens, 0)
 	read, write := usage.CachedTokens(), usage.CacheWriteTokens()
+	five, hour := usage.CacheWriteTTLTokens()
 	audioIn, audioOut := usage.InputAudioTokens(), usage.OutputAudioTokens()
-	return independentTokenQuota(p, [6]int64{prompt - read - write - audioIn, completion - audioOut, read, write, audioIn, audioOut})
+	return independentTokenQuota(p, [8]int64{prompt - read - write - audioIn, completion - audioOut, read, write - five - hour, audioIn, audioOut, five, hour})
 }
 
 // Token details are unknown before dispatch. Reserve at the most expensive
@@ -57,7 +58,7 @@ func tokenReserveQuota(p *PriceData, prompt, completion int64) int64 {
 	}
 	prices := p.TokenRates.NanoPrices()
 	input, output := 0, 1
-	for _, index := range []int{2, 3, 4} {
+	for _, index := range []int{2, 3, 4, 6, 7} {
 		if prices[index] > prices[input] {
 			input = index
 		}
@@ -65,7 +66,7 @@ func tokenReserveQuota(p *PriceData, prompt, completion int64) int64 {
 	if prices[5] > prices[output] {
 		output = 5
 	}
-	var counts [6]int64
+	var counts [8]int64
 	counts[input] = max64(prompt, 0)
 	counts[output] = max64(completion, 0)
 	return independentTokenQuota(p, counts)

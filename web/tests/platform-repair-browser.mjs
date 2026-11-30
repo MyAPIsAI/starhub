@@ -296,6 +296,27 @@ try {
     await page.getByRole("link", { name: "进入控制台", exact: true }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/vendor-logos.png", fullPage: true });
   }
+  if (phase === "cache-ttl") {
+    const initial = await api("GET", "/api/option/time-token-pricing");
+    delete initial.rules["repair-b"];
+    await api("PUT", "/api/option/time-token-pricing", {expected_version:initial.version,rules:initial.rules});
+    await page.goto(base + "/admin?tab=pricing");
+    await page.getByRole("button", {name:"登记独立单价",exact:true}).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("独立单价模型标识",{exact:true}).fill("repair-b");
+    for (const [name,price] of [["文字输入","2"],["文字输出","6"],["缓存读取","0.2"],["缓存写入（期限未知）","3"],["缓存写入（5分钟）","2.5"],["缓存写入（1小时）","4"],["音频输入","0"],["音频输出","0"]]) {
+      await dialog.getByLabel(name + " · 美元/百万词元",{exact:true}).fill(price);
+    }
+    await page.screenshot({path:"test-results/platform-repairs/cache-ttl-editor.png"});
+    await dialog.getByRole("button",{name:"预览独立单价变更",exact:true}).click();
+    await dialog.getByRole("button",{name:"确认独立单价变更",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+    const saved = await api("GET", "/api/option/time-token-pricing");
+    assert.equal(saved.rules["repair-b"].windows[0].prices.cache_write_5m_per_m,"2.5");
+    assert.equal(saved.rules["repair-b"].windows[0].prices.cache_write_1h_per_m,"4");
+    const models = await api("GET", "/api/plaza/models?group=default");
+    assert.equal(models.items.find(item => item.id === "repair-b").pricing.cache_write_1h_per_m,4);
+  }
   if (phase === "readability") {
     await page.goto(base + "/models");
     for (const config of [{language:"zh",theme:"light",width:1440},{language:"en",theme:"light",width:390},{language:"ar",theme:"dark",width:390}]) {

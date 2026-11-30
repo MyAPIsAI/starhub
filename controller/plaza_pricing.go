@@ -39,6 +39,8 @@ var usdPer1MFromRatio = 1.0
 
 // priceModel is the plaza's per-model price view, in USD.
 type priceModel struct {
+	CacheWrite5mPerM *float64 `json:"cache_write_5m_per_m"`
+	CacheWrite1hPerM *float64 `json:"cache_write_1h_per_m"`
 	// PerM values are USD per 1M tokens; nil means the model is not billed
 	// on that axis (e.g. a per-call model has no input price).
 	InputPerM       *float64 `json:"input_per_m"`
@@ -143,6 +145,8 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 		out.OutputPerM = f64(float64(prices[1]) / 1e9 * ratio)
 		out.CacheReadPerM = f64(float64(prices[2]) / 1e9 * ratio)
 		out.CacheWritePerM = f64(float64(prices[3]) / 1e9 * ratio)
+		out.CacheWrite5mPerM = f64(float64(prices[6]) / 1e9 * ratio)
+		out.CacheWrite1hPerM = f64(float64(prices[7]) / 1e9 * ratio)
 		out.AudioInputPerM = f64(float64(prices[4]) / 1e9 * ratio)
 		out.AudioOutputPerM = f64(float64(prices[5]) / 1e9 * ratio)
 		out.Explicit = true
@@ -156,6 +160,7 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 		cache := inputs.CacheRatio
 		out.CacheReadPerM = f64(in * cache)
 		out.CacheWritePerM = f64(in)
+		out.CacheWrite5mPerM, out.CacheWrite1hPerM = f64(in), f64(in)
 		out.AudioInputPerM = f64(in * inputs.AudioRatio)
 		out.AudioOutputPerM = f64(in * inputs.AudioRatio)
 		out.Explicit = inputs.HasModelRatio
@@ -199,6 +204,8 @@ type plazaRow struct {
 }
 
 type plazaPricingJSON struct {
+	CacheWrite5mPerM       *float64       `json:"cache_write_5m_per_m"`
+	CacheWrite1hPerM       *float64       `json:"cache_write_1h_per_m"`
 	Mode                   string         `json:"mode"`
 	InputPerM              *float64       `json:"input_per_m"`
 	OutputPerM             *float64       `json:"output_per_m"`
@@ -303,11 +310,12 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 
 		p := plazaPriceFromInputs(prices[name], group, userGroup)
 		row.Pricing = plazaPricingJSON{
-			Mode:            p.Mode,
-			InputPerM:       p.InputPerM,
-			OutputPerM:      p.OutputPerM,
-			CacheReadPerM:   p.CacheReadPerM,
-			CacheWritePerM:  p.CacheWritePerM,
+			Mode:             p.Mode,
+			InputPerM:        p.InputPerM,
+			OutputPerM:       p.OutputPerM,
+			CacheReadPerM:    p.CacheReadPerM,
+			CacheWritePerM:   p.CacheWritePerM,
+			CacheWrite5mPerM: p.CacheWrite5mPerM, CacheWrite1hPerM: p.CacheWrite1hPerM,
 			AudioInputPerM:  p.AudioInputPerM,
 			AudioOutputPerM: p.AudioOutputPerM,
 			PerRequest:      p.PerRequest,

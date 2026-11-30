@@ -473,6 +473,77 @@ export default function RequestInspector({
                       : `${record.input_tokens.toLocaleString()} / ${record.output_tokens.toLocaleString()}`}
                   </dd>
                 </div>
+                {record.token_billing && (
+                  <div>
+                    <dt>
+                      {text(
+                        "分类用量与冻结基准价",
+                        "Usage classes and frozen base rates",
+                        "فئات الاستخدام والأسعار الأساسية المثبتة",
+                      )}
+                    </dt>
+                    <dd>
+                      {record.token_billing
+                        .filter((item) => item.tokens > 0)
+                        .map((item) => (
+                          <p key={item.kind}>
+                            {
+                              (
+                                {
+                                  input: text("普通输入", "Input", "إدخال"),
+                                  output: text("输出", "Output", "إخراج"),
+                                  read: text(
+                                    "缓存读取",
+                                    "Cache read",
+                                    "قراءة ذاكرة",
+                                  ),
+                                  write: text(
+                                    "缓存写入·期限未知",
+                                    "Cache write · unknown TTL",
+                                    "كتابة بمدة غير معروفة",
+                                  ),
+                                  "5m": text(
+                                    "缓存写入·5分钟",
+                                    "Cache write · 5m",
+                                    "كتابة 5 دقائق",
+                                  ),
+                                  "1h": text(
+                                    "缓存写入·1小时",
+                                    "Cache write · 1h",
+                                    "كتابة ساعة",
+                                  ),
+                                  audio_in: text(
+                                    "音频输入",
+                                    "Audio input",
+                                    "إدخال صوتي",
+                                  ),
+                                  audio_out: text(
+                                    "音频输出",
+                                    "Audio output",
+                                    "إخراج صوتي",
+                                  ),
+                                } as Record<string, string>
+                              )[item.kind]
+                            }
+                            :{" "}
+                            <bdi>
+                              {item.tokens.toLocaleString()}
+                              {item.rate !== undefined
+                                ? ` · $${item.rate}/1M`
+                                : ""}
+                            </bdi>
+                          </p>
+                        ))}
+                      <small>
+                        {text(
+                          "单价为调用时基准价，最终金额按该调用冻结的分组与时间倍率计算。",
+                          "Base rates were frozen at admission; the call's frozen group and time multipliers determine its total.",
+                          "ثُبتت الأسعار عند القبول؛ تحدد معاملات المجموعة والوقت المثبتة المبلغ النهائي.",
+                        )}
+                      </small>
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>
                     {text(

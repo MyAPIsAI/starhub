@@ -65,6 +65,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  billing_evidence?: string;
   request_path?: string;
   request_id?: string;
   http_status?: number;
@@ -230,11 +231,12 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
       log.usage_source === "admission_estimate"
         ? log.usage_source
         : undefined,
-    protocol: log.request_path?.replace(/\/$/, "").endsWith("/responses") ? "Responses" :
-      log.protocol === "OpenAI" ||
-      log.protocol === "Anthropic" ||
-      log.protocol === "Gemini" ||
-      log.protocol === "Responses"
+    protocol: log.request_path?.replace(/\/$/, "").endsWith("/responses")
+      ? "Responses"
+      : log.protocol === "OpenAI" ||
+          log.protocol === "Anthropic" ||
+          log.protocol === "Gemini" ||
+          log.protocol === "Responses"
         ? log.protocol
         : undefined,
     vendor: resolveVendor(log.model),
@@ -244,6 +246,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     cost_nano: quotaMoneyNano(log.quota_nano, log.quota),
     duration_ms: log.duration_ms,
     key_id: log.token_id ? String(log.token_id) : "",
+    token_billing: tokenBillingFacts(log.billing_evidence),
     input_tokens: log.prompt_tokens,
     output_tokens: log.completion_tokens,
     error_code: log.error_code || "",
@@ -252,6 +255,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  token_billing?: TokenBillingFact[];
   request_id?: string;
   http_status?: number;
   failure_stage?: string;
@@ -342,4 +346,51 @@ export function useBackendRequests(pageSize: number = 20) {
     error,
     refetch,
   };
+}
+
+export interface TokenBillingFact {
+  kind: string;
+  tokens: number;
+  rate?: string;
+}
+export function tokenBillingFacts(
+  raw?: string,
+): TokenBillingFact[] | undefined {
+  if (!raw || raw.length > 100000) return undefined;
+  try {
+    const evidence = JSON.parse(raw);
+    if (evidence.version !== 1 || !evidence.usage) return undefined;
+    const u = evidence.usage,
+      d = u.prompt_tokens_details ?? {},
+      out = u.completion_tokens_details ?? {};
+    const count = (value: unknown) =>
+      typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+        ? value
+        : 0;
+    const prompt = count(u.prompt_tokens),
+      completion = count(u.completion_tokens);
+    const read = Math.min(count(d.cached_tokens), prompt),
+      write = Math.min(count(d.cache_write_tokens), prompt - read);
+    const five = Math.min(count(d.cache_write_5m_tokens), write),
+      hour = Math.min(count(d.cache_write_1h_tokens), write - five);
+    const audio = Math.min(count(d.audio_tokens), prompt - read - write),
+      audioOut = Math.min(count(out.audio_tokens), completion);
+    const rates = evidence.price?.TokenRates;
+    return [
+      ["input", prompt - read - write - audio, "input_per_m"],
+      ["output", completion - audioOut, "output_per_m"],
+      ["read", read, "cache_read_per_m"],
+      ["write", write - five - hour, "cache_write_per_m"],
+      ["5m", five, "cache_write_5m_per_m"],
+      ["1h", hour, "cache_write_1h_per_m"],
+      ["audio_in", audio, "audio_input_per_m"],
+      ["audio_out", audioOut, "audio_output_per_m"],
+    ].map(([kind, tokens, key]) => ({
+      kind: String(kind),
+      tokens: Number(tokens),
+      rate: typeof rates?.[key] === "string" ? rates[key] : undefined,
+    }));
+  } catch {
+    return undefined;
+  }
 }

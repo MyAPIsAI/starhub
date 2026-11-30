@@ -10,7 +10,7 @@ import (
 // no override; a valid all-zero table is an explicitly free token tariff.
 type TokenRates struct {
 	prices TokenPrices
-	nanos  [6]int64
+	nanos  [8]int64
 	valid  bool
 }
 
@@ -19,7 +19,7 @@ func NewTokenRates(prices TokenPrices) (TokenRates, error) {
 	if err != nil {
 		return TokenRates{}, err
 	}
-	values := []string{canonical.InputPerM, canonical.OutputPerM, canonical.CacheReadPerM, canonical.CacheWritePerM, canonical.AudioInputPerM, canonical.AudioOutputPerM}
+	values := []string{canonical.InputPerM, canonical.OutputPerM, canonical.CacheReadPerM, canonical.CacheWritePerM, canonical.AudioInputPerM, canonical.AudioOutputPerM, canonical.CacheWrite5mPerM, canonical.CacheWrite1hPerM}
 	rates := TokenRates{prices: canonical, valid: true}
 	for index, value := range values {
 		rates.nanos[index], _ = TokenPriceNano(value)
@@ -32,8 +32,8 @@ func (r TokenRates) Valid() bool { return r.valid }
 func (r TokenRates) Prices() TokenPrices { return r.prices }
 
 // NanoPrices returns text input/output, cache read/write and audio input/output
-// nano-USD prices per million tokens, in that order, without shared storage.
-func (r TokenRates) NanoPrices() [6]int64 { return r.nanos }
+// followed by 5m/1h cache writes, without shared storage.
+func (r TokenRates) NanoPrices() [8]int64 { return r.nanos }
 
 func (r TokenRates) MarshalJSON() ([]byte, error) {
 	if !r.valid {

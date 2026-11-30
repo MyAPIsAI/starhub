@@ -18,12 +18,14 @@ const nanosPerUSD int64 = 1_000_000_000
 // Text, cache and audio usage classes have explicit USD prices per million tokens.
 // Strings preserve decimal precision; omitted prices never inherit new settings.
 type TokenPrices struct {
-	InputPerM       string `json:"input_per_m"`
-	OutputPerM      string `json:"output_per_m"`
-	CacheReadPerM   string `json:"cache_read_per_m"`
-	CacheWritePerM  string `json:"cache_write_per_m"`
-	AudioInputPerM  string `json:"audio_input_per_m"`
-	AudioOutputPerM string `json:"audio_output_per_m"`
+	CacheWrite5mPerM string `json:"cache_write_5m_per_m,omitempty"`
+	CacheWrite1hPerM string `json:"cache_write_1h_per_m,omitempty"`
+	InputPerM        string `json:"input_per_m"`
+	OutputPerM       string `json:"output_per_m"`
+	CacheReadPerM    string `json:"cache_read_per_m"`
+	CacheWritePerM   string `json:"cache_write_per_m"`
+	AudioInputPerM   string `json:"audio_input_per_m"`
+	AudioOutputPerM  string `json:"audio_output_per_m"`
 }
 
 type TokenWindow struct {
@@ -93,7 +95,14 @@ func canonicalTokenPrice(value string) (string, error) {
 }
 
 func canonicalTokenPrices(prices TokenPrices) (TokenPrices, error) {
-	fields := []*string{&prices.InputPerM, &prices.OutputPerM, &prices.CacheReadPerM, &prices.CacheWritePerM, &prices.AudioInputPerM, &prices.AudioOutputPerM}
+	// Legacy tariffs freeze both TTL prices at their original aggregate rate.
+	if prices.CacheWrite5mPerM == "" {
+		prices.CacheWrite5mPerM = prices.CacheWritePerM
+	}
+	if prices.CacheWrite1hPerM == "" {
+		prices.CacheWrite1hPerM = prices.CacheWritePerM
+	}
+	fields := []*string{&prices.InputPerM, &prices.OutputPerM, &prices.CacheReadPerM, &prices.CacheWritePerM, &prices.AudioInputPerM, &prices.AudioOutputPerM, &prices.CacheWrite5mPerM, &prices.CacheWrite1hPerM}
 	for _, field := range fields {
 		value, err := canonicalTokenPrice(*field)
 		if err != nil {

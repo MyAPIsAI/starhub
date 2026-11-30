@@ -127,7 +127,7 @@ describe("actual independent token schedule contracts", () => {
         readTokenTimeAcknowledgement({ ...fixture(), ...patch }),
       ).toThrow();
     }
-    for (const key of tokenPriceKeys) {
+    for (const key of tokenPriceKeys.slice(0, 6)) {
       const input: any = fixture();
       delete input.rules.model.windows[0].prices[key];
       expect(() => readServerTokenTimePricing(input)).toThrow();

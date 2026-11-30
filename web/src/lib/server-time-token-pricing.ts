@@ -13,9 +13,22 @@ export const tokenPriceKeys = [
   "cache_write_per_m",
   "audio_input_per_m",
   "audio_output_per_m",
+  "cache_write_5m_per_m",
+  "cache_write_1h_per_m",
 ] as const;
 export type TokenPriceKey = (typeof tokenPriceKeys)[number];
-export type ServerTokenPrices = Record<TokenPriceKey, string>;
+type TTLPriceKey = "cache_write_5m_per_m" | "cache_write_1h_per_m";
+export type ServerTokenPrices = Record<
+  Exclude<TokenPriceKey, TTLPriceKey>,
+  string
+> &
+  Partial<Record<TTLPriceKey, string>>;
+export function tokenPriceValue(
+  prices: ServerTokenPrices,
+  key: TokenPriceKey,
+): string {
+  return prices[key] ?? prices.cache_write_per_m;
+}
 export interface TokenTimeWindow {
   id: string;
   label: string;
@@ -73,7 +86,9 @@ export function tokenTimeScheduleError(
   });
   if (issue) return issue;
   return schedule.windows.some((window) =>
-    tokenPriceKeys.some((key) => !validTokenWindowPrice(window.prices[key])),
+    tokenPriceKeys.some(
+      (key) => !validTokenWindowPrice(tokenPriceValue(window.prices, key)),
+    ),
   )
     ? "prices"
     : null;
@@ -135,7 +150,10 @@ export function readServerTokenTimePricing(
       const windows = raw.windows.map((window) => {
         if (
           !exact(window, ["id", "label", "days", "start", "end", "prices"]) ||
-          !exact(window.prices, tokenPriceKeys) ||
+          !(
+            exact(window.prices, tokenPriceKeys) ||
+            exact(window.prices, tokenPriceKeys.slice(0, 6))
+          ) ||
           Object.values(window.prices).some(
             (value) => !validTokenWindowPrice(value),
           ) ||

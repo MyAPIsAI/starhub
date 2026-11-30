@@ -7,18 +7,24 @@ import (
 
 // Claude input_tokens excludes cache reads and writes. Stream deltas contain
 // cumulative counters and may omit unchanged fields, including valid zeroes.
+type ClaudeCacheCreation struct {
+	FiveMinutes *int64 `json:"ephemeral_5m_input_tokens"`
+	OneHour     *int64 `json:"ephemeral_1h_input_tokens"`
+}
+
 type ClaudeUsageFields struct {
-	InputTokens              *int64 `json:"input_tokens"`
-	OutputTokens             *int64 `json:"output_tokens"`
-	CacheReadInputTokens     *int64 `json:"cache_read_input_tokens"`
-	CacheCreationInputTokens *int64 `json:"cache_creation_input_tokens"`
+	CacheCreation            *ClaudeCacheCreation `json:"cache_creation,omitempty"`
+	InputTokens              *int64               `json:"input_tokens"`
+	OutputTokens             *int64               `json:"output_tokens"`
+	CacheReadInputTokens     *int64               `json:"cache_read_input_tokens"`
+	CacheCreationInputTokens *int64               `json:"cache_creation_input_tokens"`
 }
 
 func (fields *ClaudeUsageFields) normalized() (*Usage, error) {
 	if fields == nil {
 		return nil, nil
 	}
-	if fields.InputTokens == nil && fields.OutputTokens == nil && fields.CacheReadInputTokens == nil && fields.CacheCreationInputTokens == nil {
+	if fields.InputTokens == nil && fields.OutputTokens == nil && fields.CacheReadInputTokens == nil && fields.CacheCreationInputTokens == nil && fields.CacheCreation == nil {
 		return nil, nil
 	}
 	value := func(field *int64) int64 {
@@ -28,6 +34,19 @@ func (fields *ClaudeUsageFields) normalized() (*Usage, error) {
 		return *field
 	}
 	input, output, read, write := value(fields.InputTokens), value(fields.OutputTokens), value(fields.CacheReadInputTokens), value(fields.CacheCreationInputTokens)
+	five, hour := int64(0), int64(0)
+	if fields.CacheCreation != nil {
+		five, hour = value(fields.CacheCreation.FiveMinutes), value(fields.CacheCreation.OneHour)
+		if five < 0 || hour < 0 || hour > math.MaxInt64-five {
+			return nil, fmt.Errorf("invalid Claude cache TTL totals")
+		}
+		if fields.CacheCreationInputTokens == nil {
+			write = five + hour
+		}
+		if five+hour > write {
+			return nil, fmt.Errorf("Claude cache TTL totals exceed cache creation total")
+		}
+	}
 	if input < 0 || output < 0 || read < 0 || write < 0 || read > math.MaxInt64-input || write > math.MaxInt64-input-read {
 		return nil, fmt.Errorf("invalid Claude input token totals")
 	}
@@ -36,8 +55,8 @@ func (fields *ClaudeUsageFields) normalized() (*Usage, error) {
 		return nil, fmt.Errorf("invalid Claude total token count")
 	}
 	usage := &Usage{UsageSource: "upstream_adapted", PromptTokens: prompt, CompletionTokens: output}
-	if fields.CacheReadInputTokens != nil || fields.CacheCreationInputTokens != nil {
-		usage.PromptTokensDetails = &PromptTokensDetails{CachedTokens: read, CacheWriteTokens: write}
+	if fields.CacheReadInputTokens != nil || fields.CacheCreationInputTokens != nil || fields.CacheCreation != nil {
+		usage.PromptTokensDetails = &PromptTokensDetails{CachedTokens: read, CacheWriteTokens: write, CacheWrite5mTokens: five, CacheWrite1hTokens: hour}
 	}
 	return usage, nil
 }
@@ -61,6 +80,18 @@ func (acc *ClaudeUsageAccumulator) Merge(update *ClaudeUsageFields) (*Usage, err
 	assign(&next.OutputTokens, update.OutputTokens)
 	assign(&next.CacheReadInputTokens, update.CacheReadInputTokens)
 	assign(&next.CacheCreationInputTokens, update.CacheCreationInputTokens)
+	if update.CacheCreationInputTokens != nil && update.CacheCreation == nil {
+		next.CacheCreation = nil
+	}
+	if update.CacheCreation != nil {
+		detail := ClaudeCacheCreation{}
+		if next.CacheCreation != nil {
+			detail = *next.CacheCreation
+		}
+		assign(&detail.FiveMinutes, update.CacheCreation.FiveMinutes)
+		assign(&detail.OneHour, update.CacheCreation.OneHour)
+		next.CacheCreation = &detail
+	}
 	snapshot, err := next.normalized()
 	if err != nil {
 		return nil, err
@@ -75,10 +106,11 @@ func (acc *ClaudeUsageAccumulator) Snapshot() *Usage {
 }
 
 type ClaudeUsageResponse struct {
-	InputTokens              int64 `json:"input_tokens"`
-	OutputTokens             int64 `json:"output_tokens"`
-	CacheReadInputTokens     int64 `json:"cache_read_input_tokens,omitempty"`
-	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens,omitempty"`
+	CacheCreation            *ClaudeCacheCreation `json:"cache_creation,omitempty"`
+	InputTokens              int64                `json:"input_tokens"`
+	OutputTokens             int64                `json:"output_tokens"`
+	CacheReadInputTokens     int64                `json:"cache_read_input_tokens,omitempty"`
+	CacheCreationInputTokens int64                `json:"cache_creation_input_tokens,omitempty"`
 }
 
 // ClaudeUsageFromIR reverses the native input split without counting cache
@@ -88,5 +120,10 @@ func ClaudeUsageFromIR(usage *Usage) ClaudeUsageResponse {
 		return ClaudeUsageResponse{}
 	}
 	read, write := usage.CachedTokens(), usage.CacheWriteTokens()
-	return ClaudeUsageResponse{InputTokens: clampNonNegative(usage.PromptTokens-read-write, usage.PromptTokens), OutputTokens: clampNonNegative(usage.CompletionTokens, usage.CompletionTokens), CacheReadInputTokens: read, CacheCreationInputTokens: write}
+	five, hour := usage.CacheWriteTTLTokens()
+	var creation *ClaudeCacheCreation
+	if five > 0 || hour > 0 {
+		creation = &ClaudeCacheCreation{FiveMinutes: &five, OneHour: &hour}
+	}
+	return ClaudeUsageResponse{CacheCreation: creation, InputTokens: clampNonNegative(usage.PromptTokens-read-write, usage.PromptTokens), OutputTokens: clampNonNegative(usage.CompletionTokens, usage.CompletionTokens), CacheReadInputTokens: read, CacheCreationInputTokens: write}
 }

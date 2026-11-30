@@ -30,8 +30,10 @@ type Usage struct {
 type PromptTokensDetails struct {
 	CachedTokens int64 `json:"cached_tokens"`
 	// Cache writes are an optional gateway extension for native providers.
-	CacheWriteTokens int64 `json:"cache_write_tokens,omitempty"`
-	AudioTokens      int64 `json:"audio_tokens"`
+	CacheWriteTokens   int64 `json:"cache_write_tokens,omitempty"`
+	CacheWrite5mTokens int64 `json:"cache_write_5m_tokens,omitempty"`
+	CacheWrite1hTokens int64 `json:"cache_write_1h_tokens,omitempty"`
+	AudioTokens        int64 `json:"audio_tokens"`
 }
 
 // CacheWriteTokens is disjoint from cache reads and bounded by the prompt total.
@@ -112,4 +114,14 @@ func clampNonNegative(v, upper int64) int64 {
 		return upper
 	}
 	return v
+}
+
+// CacheWriteTTLTokens returns disjoint TTL subsets; the remainder has unknown TTL.
+func (u *Usage) CacheWriteTTLTokens() (int64, int64) {
+	if u == nil || u.PromptTokensDetails == nil {
+		return 0, 0
+	}
+	five := clampNonNegative(u.PromptTokensDetails.CacheWrite5mTokens, u.CacheWriteTokens())
+	hour := clampNonNegative(u.PromptTokensDetails.CacheWrite1hTokens, u.CacheWriteTokens()-five)
+	return five, hour
 }

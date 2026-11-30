@@ -14,7 +14,7 @@ func ValidateTaskUsage(usage *Usage) error {
 	if usage.PromptTokens < 0 || usage.CompletionTokens < 0 || usage.PromptTokens > maxTaskTokens || usage.CompletionTokens > maxTaskTokens-usage.PromptTokens {
 		return errors.New("task token totals are outside safe bounds")
 	}
-	if d := usage.PromptTokensDetails; d != nil && (d.CachedTokens < 0 || d.CacheWriteTokens < 0 || d.AudioTokens < 0 || d.CachedTokens > maxTaskTokens || d.CacheWriteTokens > maxTaskTokens || d.AudioTokens > maxTaskTokens) {
+	if d := usage.PromptTokensDetails; d != nil && (d.CachedTokens < 0 || d.CacheWriteTokens < 0 || d.CacheWrite5mTokens < 0 || d.CacheWrite1hTokens < 0 || d.AudioTokens < 0 || d.CachedTokens > maxTaskTokens || d.CacheWriteTokens > maxTaskTokens || d.CacheWrite5mTokens > d.CacheWriteTokens || d.CacheWrite1hTokens > d.CacheWriteTokens-d.CacheWrite5mTokens || d.AudioTokens > maxTaskTokens) {
 		return errors.New("task input token details are outside safe bounds")
 	}
 	if d := usage.CompletionTokensDetails; d != nil && (d.AudioTokens < 0 || d.ReasoningTokens < 0 || d.AudioTokens > maxTaskTokens || d.ReasoningTokens > maxTaskTokens) {

@@ -12,6 +12,7 @@ import {
   emptyTokenTimeWindow,
   replaceTokenTimeSchedule,
   tokenPriceKeys,
+  tokenPriceValue,
   tokenTimeScheduleError,
   type ServerTokenTimePricing,
   type TokenPriceKey,
@@ -72,7 +73,21 @@ function TokenTimeEditor() {
     input_per_m: text("文字输入", "Text input", "إدخال نصي"),
     output_per_m: text("文字输出", "Text output", "إخراج نصي"),
     cache_read_per_m: text("缓存读取", "Cache read", "قراءة الذاكرة المؤقتة"),
-    cache_write_per_m: text("缓存写入", "Cache write", "كتابة الذاكرة المؤقتة"),
+    cache_write_5m_per_m: text(
+      "缓存写入（5分钟）",
+      "5-minute cache write",
+      "كتابة ذاكرة 5 دقائق",
+    ),
+    cache_write_1h_per_m: text(
+      "缓存写入（1小时）",
+      "1-hour cache write",
+      "كتابة ذاكرة ساعة",
+    ),
+    cache_write_per_m: text(
+      "缓存写入（期限未知）",
+      "Cache write (unknown TTL)",
+      "كتابة ذاكرة بمدة غير معروفة",
+    ),
     audio_input_per_m: text("音频输入", "Audio input", "إدخال صوتي"),
     audio_output_per_m: text("音频输出", "Audio output", "إخراج صوتي"),
   };
@@ -95,7 +110,17 @@ function TokenTimeEditor() {
       remove,
       schedule: Object.hasOwn(data.rules, id)
         ? structuredClone(data.rules[id])
-        : { timezone: "UTC", windows: [emptyTokenTimeWindow()] },
+        : {
+            timezone: "UTC",
+            windows: [
+              {
+                ...emptyTokenTimeWindow(),
+                id: "all-day",
+                label: "All day",
+                days: [0, 1, 2, 3, 4, 5, 6],
+              },
+            ],
+          },
     });
   };
   const updateWindow = (index: number, changes: Partial<TokenTimeWindow>) => {
@@ -180,7 +205,7 @@ function TokenTimeEditor() {
       {tokenPriceKeys.map((key) => (
         <p key={key}>
           <span>{prices[key]}</span>
-          <bdi>${window.prices[key]}</bdi>
+          <bdi>${tokenPriceValue(window.prices, key)}</bdi>
         </p>
       ))}
     </div>
@@ -205,8 +230,8 @@ function TokenTimeEditor() {
           </h3>
           <p>
             {text(
-              "每个时段明确填写六类词元单价，单位为美元/百万词元。支持同步请求与异步任务的词元计费；分组与分时倍率继续叠加。任务按提交费率冻结，有实际用量按实际结算；缺少用量时按提交估算结算并标注来源，失败退款、取消按一半估算。",
-              "Set all six token prices per window in USD per million tokens. Supports synchronous and asynchronous token billing with group and time multipliers. Tasks freeze admission prices and bill reported usage; missing usage uses the labelled admission estimate (failed: refund; cancelled: half estimate).",
+              "每个模型独立设置输入、输出、缓存读取、5分钟/1小时及未知期限缓存写入、音频单价，单位为美元/百万词元。新规则默认全天，可再细分时段。分组与分时倍率继续叠加；预扣按最贵输入类别保留额度，结算按上游实际分类用量。未报告期限的写入使用未知期限价格；旧规则沿用原写入价，历史请求保留原价格快照。",
+              "Set all eight token prices per window in USD per million tokens. Supports synchronous and asynchronous token billing with group and time multipliers. Tasks freeze admission prices and bill reported usage; missing usage uses the labelled admission estimate (failed: refund; cancelled: half estimate).",
               "حدد أسعار فئات الرموز الست لكل فترة بالدولار لكل مليون رمز. تدعم الطلبات المتزامنة والمهام مع معاملات المجموعة والوقت. تُثبّت أسعار القبول وتُحسب الرموز الفعلية؛ عند غيابها يُستخدم تقدير القبول المعلن، مع رد الفشل ونصف التقدير للإلغاء.",
             )}
           </p>
@@ -621,7 +646,7 @@ function TokenTimeEditor() {
                             dir="ltr"
                             inputMode="decimal"
                             maxLength={17}
-                            value={window.prices[key]}
+                            value={tokenPriceValue(window.prices, key)}
                             onChange={(event) =>
                               updateWindow(index, {
                                 prices: {
@@ -674,8 +699,8 @@ function TokenTimeEditor() {
                 </Button>
                 <small>
                   {text(
-                    "每个模型最多 32 个不重叠周时段，结束可为 24:00。六类价格均须明确填写，可为 0，最多 9 位小数且不超过 1,000,000 美元/百万词元；不自动继承基础价格。服务器最终校验时区和计费模式。",
-                    "At most 32 non-overlapping weekly windows per model; 24:00 is allowed as an end. All six prices are required, allow zero, and support up to 9 decimals and 1,000,000 USD per million tokens. Base prices are not inherited. The server validates timezone and billing mode.",
+                    "每个模型最多32个不重叠周时段，结束可为24:00。八类价格均须明确填写，可为0，最多9位小数且不超过1,000,000美元/百万词元；新规则不自动继承基础价格。服务器最终校验时区和计费模式。",
+                    "At most 32 non-overlapping weekly windows per model; 24:00 is allowed as an end. All eight prices are required, allow zero, and support up to 9 decimals and 1,000,000 USD per million tokens. New rules do not inherit base prices. The server validates timezone and billing mode.",
                     "حتى 32 فترة أسبوعية غير متداخلة لكل نموذج؛ تُقبل 24:00 للنهاية. الأسعار الست مطلوبة وتقبل الصفر وحتى 9 منازل عشرية و1,000,000 دولار لكل مليون رمز، دون وراثة الأسعار الأساسية. يتحقق الخادم من المنطقة الزمنية ونمط الفوترة.",
                   )}
                 </small>
@@ -683,8 +708,8 @@ function TokenTimeEditor() {
                   <p role="alert">
                     {issue === "prices"
                       ? text(
-                          "请填写全部六类有效单价。",
-                          "Enter all six valid prices.",
+                          "请填写全部八类有效单价。",
+                          "Enter all eight valid prices.",
                           "أدخل الأسعار الست الصالحة.",
                         )
                       : issue === "overlap"

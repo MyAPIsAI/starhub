@@ -51,8 +51,18 @@ func TestTokenRatesSnapshotIsExactDetachedAndStrict(t *testing.T) {
 	if err != nil || string(zeroJSON) != "null" {
 		t.Fatal("legacy absent table must stay distinct from free pricing")
 	}
-	free, err := NewTokenRates(TokenPrices{"0", "0", "0", "0", "0", "0"})
+	free, err := NewTokenRates(TokenPrices{InputPerM: "0", OutputPerM: "0", CacheReadPerM: "0", CacheWritePerM: "0", AudioInputPerM: "0", AudioOutputPerM: "0"})
 	if err != nil || !free.Valid() || free == (TokenRates{}) {
 		t.Fatal("explicit free tariff lost presence")
+	}
+	legacy := TokenPrices{InputPerM: "1", OutputPerM: "2", CacheReadPerM: "0", CacheWritePerM: "3", AudioInputPerM: "0", AudioOutputPerM: "0"}
+	fallback, err := NewTokenRates(legacy)
+	if err != nil || fallback.NanoPrices()[6] != 3_000_000_000 || fallback.NanoPrices()[7] != 3_000_000_000 {
+		t.Fatal("legacy TTL rates changed")
+	}
+	legacy.CacheWrite5mPerM, legacy.CacheWrite1hPerM = "0", "4.000000001"
+	explicit, err := NewTokenRates(legacy)
+	if err != nil || explicit.NanoPrices()[6] != 0 || explicit.NanoPrices()[7] != 4_000_000_001 {
+		t.Fatal("explicit TTL rates lost precision or zero")
 	}
 }

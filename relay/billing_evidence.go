@@ -86,7 +86,8 @@ func attachTokenBillingEvidence(entry *model.Log, price *PriceData, usage *Usage
 		return errors.New("billing price snapshot is required")
 	}
 	copy := &dto.Usage{PromptTokens: max(usage.PromptTokens, 0), CompletionTokens: max(usage.CompletionTokens, 0)}
-	copy.PromptTokensDetails = &dto.PromptTokensDetails{CachedTokens: usage.CachedTokens(), CacheWriteTokens: usage.CacheWriteTokens(), AudioTokens: usage.InputAudioTokens()}
+	five, hour := usage.CacheWriteTTLTokens()
+	copy.PromptTokensDetails = &dto.PromptTokensDetails{CachedTokens: usage.CachedTokens(), CacheWriteTokens: usage.CacheWriteTokens(), CacheWrite5mTokens: five, CacheWrite1hTokens: hour, AudioTokens: usage.InputAudioTokens()}
 	copy.CompletionTokensDetails = &dto.CompletionTokensDetails{AudioTokens: usage.OutputAudioTokens()}
 	if usage.CompletionTokensDetails != nil {
 		copy.CompletionTokensDetails.ReasoningTokens = min(max(usage.CompletionTokensDetails.ReasoningTokens, 0), copy.CompletionTokens)

@@ -90,7 +90,8 @@ func tokenUsageNano(p *PriceData, usage *Usage) int64 {
 	prompt, completion := max(usage.PromptTokens, 0), max(usage.CompletionTokens, 0)
 	read, write, audioIn, audioOut := usage.CachedTokens(), usage.CacheWriteTokens(), usage.InputAudioTokens(), usage.OutputAudioTokens()
 	if p.TokenRates.Valid() {
-		return independentTokenNano(p, [6]int64{prompt - read - write - audioIn, completion - audioOut, read, write, audioIn, audioOut})
+		five, hour := usage.CacheWriteTTLTokens()
+		return independentTokenNano(p, [8]int64{prompt - read - write - audioIn, completion - audioOut, read, write - five - hour, audioIn, audioOut, five, hour})
 	}
 	input := new(big.Rat).SetInt64(max(int64(0), prompt-read-audioIn))
 	input.Add(input, new(big.Rat).Mul(new(big.Rat).SetInt64(read), decimalRatio(p.CacheRatio, "cache")))
@@ -104,7 +105,7 @@ func tokenUsageNano(p *PriceData, usage *Usage) int64 {
 	return roundNanoPrice(input)
 }
 
-func independentTokenNano(p *PriceData, counts [6]int64) int64 {
+func independentTokenNano(p *PriceData, counts [8]int64) int64 {
 	total := new(big.Int)
 	prices := p.TokenRates.NanoPrices()
 	for i, count := range counts {
