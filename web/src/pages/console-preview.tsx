@@ -1,3 +1,4 @@
+import { ManagementNavigation } from "../components/management-navigation";
 import { PageTabs } from "../components/page-tabs";
 import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
 import { ConfigurationSync } from "../features/configuration-sync";
@@ -724,7 +725,7 @@ function ConsoleWorkspace() {
             ? settingsLabel
             : systemSection?.label || t(activeSection.key)
       }
-      navigation={
+      navigation={isSystemAdmin && location.pathname.startsWith("/console/system") ? <ManagementNavigation /> : (
         <>
           <span className="xy-nav-label">
             {c("工作台", "CONSOLE", "لوحة العمل")}
@@ -771,6 +772,7 @@ function ConsoleWorkspace() {
           )}
           {isSystemAdmin && (
             <>
+              <Link className="xy-nav-link" to="/console/system"><LayoutDashboard size={18}/>{c("平台管理", "Administration", "إدارة المنصة")}</Link>
               <span className="xy-nav-label xy-nav-divider">
                 {c("平台管理", "ADMINISTRATION", "إدارة المنصة")}
               </span>
@@ -789,7 +791,7 @@ function ConsoleWorkspace() {
             </>
           )}
         </>
-      }
+      )}
     >
       {(isLowBalance || isZeroBalance) && (
         <div className={`xy-balance-alert ${isZeroBalance ? "is-empty" : ""}`}>

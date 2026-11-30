@@ -167,7 +167,7 @@ export function WorkspaceLayout({
             >
               <Menu size={20} />
             </button>
-            <Link to={management ? "/admin?tab=analytics" : "/console"}>
+            <Link to={management ? "/console/system" : "/console"}>
               {management
                 ? text(
                     "平台管理",

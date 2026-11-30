@@ -1,3 +1,4 @@
+import { adminTabForPath, adminPaths, adminDestination, legacyAdminTab } from "./lib/admin-routes";
 import { RouteRedirect, PreviewConsoleRedirect } from "./components/route-redirect";
 import React, { useEffect, useRef, lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
@@ -177,6 +178,18 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function SystemWorkspace() {
+  const location=useLocation();
+  const tab=adminTabForPath(location.pathname);
+  return tab ? <AdminOnly><AdminPortal routeTab={tab} /></AdminOnly> : <ConsolePreview />;
+}
+
+function AdminEntry() {
+  const location=useLocation();
+  const tab=legacyAdminTab(location.search,location.hash);
+  return adminPaths[tab] ? <Navigate replace state={location.state} to={adminDestination(tab,location)} /> : <AdminPortal />;
+}
+
 function RoutedApp() {
   return <><RouteContext /><Suspense fallback={<div className="route-loading" role="status">{i18n.t("loading")}</div>}><Outlet /></Suspense><PublicFooter /><ManualCopyDialog /></>;
 }
@@ -208,6 +221,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                   path="/smart-routing"
                   element={<RouteRedirect to="/console/smart-routing" />}
                 />
+                <Route path="/console/system/*" element={<RequireAuth><SystemWorkspace /></RequireAuth>} />
                 <Route
                   path="/console/*"
                   element={
@@ -237,7 +251,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                   element={
                     <RequireAuth>
                       <AdminOnly>
-                        <AdminPortal />
+                        <AdminEntry />
                       </AdminOnly>
                     </RequireAuth>
                   }

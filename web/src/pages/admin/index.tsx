@@ -1,3 +1,5 @@
+import { ManagementNavigation } from "../../components/management-navigation";
+import { legacyAdminTab, type AdminTab } from "../../lib/admin-routes";
 import { WorkspaceLayout } from "../../components/workspace-layout";
 import {
   useMoneyAdjustment,
@@ -11,21 +13,14 @@ import {
 import { decimalUsdToNano, quotaMoneyNano, formatMoney } from "../../lib/money";
 import { useEffect, useState, useRef } from "react";
 import {
-  Link,
   useLocation,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  Users,
-  Cpu,
-  BarChart3,
   RefreshCw,
-  Radio,
-  History,
   Plus,
-  CircleDollarSign,
   Copy,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -38,7 +33,6 @@ import { ResourceInventory } from "../../features/resource-inventory";
 import {
   useSystemAccess,
   isAdmin,
-  canReadFinance,
   ROLE_ROOT,
   ROLE_FINANCE,
 } from "../../lib/system-access";
@@ -100,10 +94,10 @@ const newChannelForm = (type = 1): ChannelInput => ({
   weight: 1,
 });
 
-export default function AdminPortal() {
+export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   const navigate = useNavigate();
   const channelsSection = useRef<HTMLElement>(null);
   const returnToChannels = useRef(false);
@@ -121,59 +115,13 @@ export default function AdminPortal() {
   const moneyActor = useSystemAccess((s) => s.session.accountId);
   const moneyOperation = useRef<MoneyAdjustmentInput | null>(null);
   const restoredMoneyActor = useRef<number | null>(null);
-  const validTabs = [
-    "customers",
-    "models",
-    "analytics",
-    "pricing",
-    "channels",
-    "configuration",
-    "groups",
-    "publication",
-    "incidents",
-    "audit",
-    "redemption",
-    "finance",
-    "plugins",
-  ] as const;
-  type AdminTab = (typeof validTabs)[number];
-  const resolveTab = (value: string | null): AdminTab =>
-    value === "resources"
-      ? hash === "#channels" || searchParams.has("create_channel")
-        ? "channels"
-        : hash === "#regions"
-          ? "configuration"
-          : "pricing"
-      : validTabs.includes(value as AdminTab)
-        ? (value as AdminTab)
-        : "customers";
-  const [tab, setTab] = useState<AdminTab>(() => {
-    const urlTab = searchParams.get("tab");
-    return resolveTab(urlTab);
-  });
+  const tab = routeTab ?? legacyAdminTab(search, hash);
   const [modelCatalogVisited, setModelCatalogVisited] = useState(
     tab === "models",
   );
   useEffect(() => {
     if (tab === "models") setModelCatalogVisited(true);
   }, [tab]);
-  // Sync tab changes to the URL so admin sections are shareable and refresh-safe.
-  useEffect(() => {
-    const urlTab = searchParams.get("tab");
-    const current = tab === "customers" ? null : tab;
-    if (urlTab === current) return;
-    const next = new URLSearchParams(searchParams);
-    if (tab === "customers") next.delete("tab");
-    else next.set("tab", tab);
-    setSearchParams(next, { replace: true });
-  }, [tab]);
-  // React to browser back/forward navigation.
-  useEffect(() => {
-    const urlTab = searchParams.get("tab");
-    const target = resolveTab(urlTab);
-    if (target !== tab) setTab(target);
-  }, [searchParams]);
-
   // Backend API hooks.
   const usersQuery = useAdminUsers();
   const updateUserMut = useUpdateUser();
@@ -428,114 +376,11 @@ export default function AdminPortal() {
     <WorkspaceLayout
       management
       title={t("adminPortal")}
-      navigation={
-        <Link className="xy-nav-link" to="/console">
-          {t("pConsole")}
-        </Link>
-      }
+      navigation={<ManagementNavigation />}
     >
-      {/* Admin Navigation Tabs */}
-      <div
-        className="admin-tabbar"
-        style={{
-          background: "var(--surface)",
-          borderBottom: "1px solid var(--border)",
-          padding: "0 var(--space-6)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            gap: "var(--space-4)",
-            maxWidth: 1200,
-            margin: "0 auto",
-            overflowX: "auto",
-          }}
-        >
-          {[
-            { id: "customers", label: t("adminCustomers"), Icon: Users },
-            {
-              id: "models",
-              label: text("标准模型", "Model metadata", "بيانات النماذج"),
-              Icon: Cpu,
-            },
-            {
-              id: "finance",
-              label: text("财务", "Finance", "المالية"),
-              Icon: CircleDollarSign,
-            },
-            { id: "analytics", label: t("adminAnalytics"), Icon: BarChart3 },
-            {
-              id: "pricing",
-              label: text("模型定价", "Model pricing", "تسعير النماذج"),
-              Icon: CircleDollarSign,
-            },
-            {
-              id: "channels",
-              label: text("渠道管理", "Channels", "القنوات"),
-              Icon: Radio,
-            },
-            {
-              id: "groups",
-              label: text("服务分组", "Service groups", "مجموعات الخدمة"),
-              Icon: Users,
-            },
-            {
-              id: "publication",
-              label: text("资源发布", "Resource publication", "نشر الموارد"),
-              Icon: RefreshCw,
-            },
-            {
-              id: "configuration",
-              label: text("配置同步", "Configuration sync", "مزامنة الإعدادات"),
-              Icon: RefreshCw,
-            },
-            {
-              id: "plugins",
-              label: text("视频插件", "Video plugins", "إضافات الفيديو"),
-              Icon: Cpu,
-            },
-            { id: "incidents", label: t("adminIncidents"), Icon: Radio },
-            { id: "audit", label: t("adminAudit"), Icon: History },
-            {
-              id: "redemption",
-              label: text("兑换码", "Redemption", "استرداد"),
-              Icon: CircleDollarSign,
-            },
-          ]
-            .filter(({ id }) => id !== "finance" || canReadFinance(authRole))
-            .map(({ id, label, Icon }) => {
-              const active = tab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => setTab(id as any)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "12px 4px",
-                    background: "transparent",
-                    border: "none",
-                    borderBottom: active
-                      ? "2px solid var(--brand)"
-                      : "2px solid transparent",
-                    color: active ? "var(--brand)" : "var(--secondary)",
-                    fontWeight: active ? 600 : 500,
-                    fontSize: "var(--text-sm)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <Icon size={15} />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-        </div>
-      </div>
-
       <main
         className="admin-content"
+        data-admin-tab={tab}
         style={{
           maxWidth: 1200,
           width: "100%",

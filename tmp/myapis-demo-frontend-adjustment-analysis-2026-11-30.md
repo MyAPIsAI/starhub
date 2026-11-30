@@ -414,3 +414,7 @@ B01～B07 都是任务组，箭头间的步骤可继续拆成独立小任务；�
 ### A21：账单与充值布局完成（已完成）
 
 A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航及确认摘要，保留模拟支付标识、真实钱包金额、订单确认和返回逻辑。四语桌面/窄屏 8 组检查覆盖选择金额、返回账单及未知余额，已查看截图。未改变支付或结算状态机。本项提交主题：Align recharge amount selection and summary with the workspace theme。
+
+### A23-01：经营看板与管理导航基础（已完成）
+
+后台共用分组侧栏，按经营、模型资源、运维系统组织，保留所有未迁移页面入口。经营看板迁入 /console/system，旧 tab=analytics 自动兼容；后台选择由 URL 驱动，消除原双向 effect 同步。四角色桌面/窄屏通过，验证权限、旧参数、刷新及唯一选中项；类型检查和路由测试通过。A23 仍按页继续。本项提交主题：Migrate analytics into grouped administration navigation。
