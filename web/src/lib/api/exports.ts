@@ -8,8 +8,15 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "./http";
 import { usePreferences } from "../preferences";
+import { useSessionQueryIdentity } from "../system-access";
 
 export interface ExportRecord {
+  schema_version?: number;
+  from?: number;
+  until?: number;
+  timezone?: string;
+  time_basis?: string;
+  language?: string;
   id: number;
   user_id: number;
   type: "requests" | "ledger" | "usage" | "money_ledger";
@@ -24,8 +31,10 @@ export interface ExportRecord {
 const EXPORTS_KEY = ["exports"] as const;
 
 export function useExports() {
+  const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: EXPORTS_KEY,
+    queryKey: [...EXPORTS_KEY, identity],
+    enabled: identity[1] !== null,
     queryFn: ({ signal }) => apiGet<ExportRecord[]>("/api/export", signal),
   });
 }

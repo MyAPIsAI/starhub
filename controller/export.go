@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -65,17 +66,22 @@ func CreateExport(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().UTC()
 	from := now.AddDate(0, 0, -req.RangeDays)
+	until := now.Unix() + 1
 	var content []byte
 	var rowCount int
 	var err error
 	if typ == "money_ledger" {
-		content, rowCount, err = buildMoneyLedgerExport(userID, from)
+		content, rowCount, err = buildMoneyLedgerExport(userID, from, until)
 	} else if typ == "ledger" {
-		content, rowCount, err = buildLedgerExport(userID, from)
+		content, rowCount, err = buildLedgerExport(userID, from, until)
 	} else {
-		content, rowCount, err = buildLogExport(typ, userID, from)
+		content, rowCount, err = buildLogExport(typ, userID, from, until)
 	}
 	if err != nil {
+		if errors.Is(err, model.ErrExportTooLarge) {
+			common.ApiError(w, 400, err.Error())
+			return
+		}
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -86,6 +92,7 @@ func CreateExport(w http.ResponseWriter, r *http.Request) {
 	}
 	sizeKB := (len(content) + 1023) / 1024
 	rec := &model.ExportRecord{
+		SchemaVersion: 2, From: from.Unix(), Until: until, Timezone: "UTC", TimeBasis: "created_at", Language: language, CreatedAt: now.Unix(),
 		UserID:    userID,
 		Type:      typ,
 		RangeDays: req.RangeDays,
@@ -127,6 +134,7 @@ func canManageExport(r *http.Request, e *model.ExportRecord) bool {
 
 func exportJSON(e *model.ExportRecord) map[string]any {
 	return map[string]any{
+		"schema_version": e.SchemaVersion, "from": e.From, "until": e.Until, "timezone": e.Timezone, "time_basis": e.TimeBasis, "language": e.Language,
 		"id":         e.ID,
 		"user_id":    e.UserID,
 		"type":       e.Type,
@@ -139,8 +147,8 @@ func exportJSON(e *model.ExportRecord) map[string]any {
 	}
 }
 
-func buildLogExport(typ string, userID int64, from time.Time) ([]byte, int, error) {
-	logs, err := model.ListLogsSince(userID, from.Unix())
+func buildLogExport(typ string, userID int64, from time.Time, until ...int64) ([]byte, int, error) {
+	logs, err := model.ListLogsSince(userID, from.Unix(), until...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -211,8 +219,8 @@ func buildLogExport(typ string, userID int64, from time.Time) ([]byte, int, erro
 	return []byte(buf.String()), len(logs), nil
 }
 
-func buildLedgerExport(userID int64, from time.Time) ([]byte, int, error) {
-	entries, err := model.ListLedgerSince(userID, from.Unix())
+func buildLedgerExport(userID int64, from time.Time, until ...int64) ([]byte, int, error) {
+	entries, err := model.ListLedgerSince(userID, from.Unix(), until...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -241,10 +249,17 @@ func buildLedgerExport(userID int64, from time.Time) ([]byte, int, error) {
 	return []byte(buf.String()), len(entries), nil
 }
 
-func buildMoneyLedgerExport(userID int64, from time.Time) ([]byte, int, error) {
+func buildMoneyLedgerExport(userID int64, from time.Time, until ...int64) ([]byte, int, error) {
 	entries := []model.MoneyEntry{}
-	if err := model.DB.Where("user_id = ? AND created_at >= ?", userID, from.Unix()).Order("sequence DESC").Find(&entries).Error; err != nil {
+	query := model.DB.Where("user_id = ? AND created_at >= ?", userID, from.Unix())
+	if len(until) > 0 {
+		query = query.Where("created_at < ?", until[0])
+	}
+	if err := query.Order("sequence DESC").Limit(model.MaxExportRows + 1).Find(&entries).Error; err != nil {
 		return nil, 0, err
+	}
+	if len(entries) > model.MaxExportRows {
+		return nil, 0, model.ErrExportTooLarge
 	}
 	var out strings.Builder
 	writer := csv.NewWriter(&out)

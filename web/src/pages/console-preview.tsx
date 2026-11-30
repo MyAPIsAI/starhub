@@ -2358,6 +2358,21 @@ function ConsoleWorkspace() {
                           }}
                         >
                           {exp.range_days}d
+                          {exp.schema_version === 2 &&
+                            exp.from &&
+                            exp.until && (
+                              <small
+                                style={{
+                                  display: "block",
+                                  whiteSpace: "normal",
+                                }}
+                              >
+                                #{exp.user_id} · UTC
+                                <br />
+                                {new Date(exp.from * 1000).toISOString()} →{" "}
+                                {new Date(exp.until * 1000).toISOString()}
+                              </small>
+                            )}
                         </td>
                         <td className="mono" style={{ padding: "12px 14px" }}>
                           {new Date(exp.created_at * 1000).toLocaleDateString()}
@@ -2535,14 +2550,14 @@ function ConsoleWorkspace() {
         description={
           exportType === "ledger"
             ? c(
-                "流水导出按迪拜时区日期单独选择范围，不沿用页面筛选。文件保留 7 天。",
-                "Choose an independent Dubai-time date range for the ledger. Page filters do not apply. Files remain available for 7 days.",
-                "اختر نطاق تواريخ مستقلًا بتوقيت دبي للسجل المالي. لا تُطبق مرشحات الصفحة. تبقى الملفات متاحة لمدة 7 أيام.",
+                "仅导出当前账号，使用独立UTC滚动窗口和记录写入时间；不沿用页面筛选，文件保留7天。",
+                "Export only the current account in an independent rolling UTC window by record creation time. Page filters do not apply. Files remain available for 7 days.",
+                "يصدر الحساب الحالي فقط ضمن نافذة UTC مستقلة حسب وقت إنشاء السجل. لا تطبق مرشحات الصفحة. تبقى الملفات 7 أيام.",
               )
             : c(
-                "导出按协调世界时日期单独选择范围，不沿用调用明细的时间、状态或搜索筛选。文件保留 7 天。",
-                "Choose an independent UTC date range. Request-list date, status and search filters do not apply. Files remain available for 7 days.",
-                "اختر نطاق تواريخ مستقلًا بتوقيت UTC. لا تُطبق مرشحات التاريخ والحالة والبحث في قائمة الطلبات. تبقى الملفات متاحة لمدة 7 أيام.",
+                "仅导出当前账号，使用独立UTC滚动窗口和记录写入时间；不沿用调用明细筛选，文件保留7天。",
+                "Export only the current account in an independent rolling UTC window by record creation time. Request-list filters do not apply. Files remain available for 7 days.",
+                "يصدر الحساب الحالي فقط ضمن نافذة UTC مستقلة حسب وقت إنشاء السجل. لا تطبق مرشحات قائمة الطلبات. تبقى الملفات 7 أيام.",
               )
         }
       >
@@ -2688,6 +2703,26 @@ function ConsoleWorkspace() {
               <span className="mono" style={{ color: "var(--text)" }}>
                 {exportResult.size_kb} KB
               </span>
+              {exportResult.schema_version === 2 &&
+                exportResult.from &&
+                exportResult.until && (
+                  <>
+                    <span>
+                      {c("范围与归属", "Scope and owner", "النطاق والمالك")}
+                    </span>
+                    <span style={{ overflowWrap: "anywhere" }}>
+                      #{exportResult.user_id} ·{" "}
+                      {new Date(exportResult.from * 1000).toISOString()} →{" "}
+                      {new Date(exportResult.until * 1000).toISOString()} · UTC
+                      ·{" "}
+                      {c(
+                        "记录写入时间，起点包含、终点不包含",
+                        "Record creation time, start inclusive and end exclusive",
+                        "وقت إنشاء السجل، البداية مشمولة والنهاية غير مشمولة",
+                      )}
+                    </span>
+                  </>
+                )}
             </div>
             <div
               style={{

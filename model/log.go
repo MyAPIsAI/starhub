@@ -338,12 +338,18 @@ func ListLogs(userID int64, page, pageSize int64, model string) ([]Log, int64, e
 // ListLogsSince returns all logs since the given unix timestamp for a
 // user (or all users when userID == 0), ordered newest first. Used by
 // the export feature to generate CSV files without pagination limits.
-func ListLogsSince(userID int64, since int64) ([]Log, error) {
+func ListLogsSince(userID int64, since int64, until ...int64) ([]Log, error) {
 	q := DB.Model(&Log{}).Where("created_at >= ?", since)
+	if len(until) > 0 {
+		q = q.Where("created_at < ?", until[0])
+	}
 	if userID > 0 {
 		q = q.Where("user_id = ?", userID)
 	}
 	var logs []Log
-	err := q.Order("id DESC").Limit(10000).Find(&logs).Error
+	err := q.Order("id DESC").Limit(MaxExportRows + 1).Find(&logs).Error
+	if err == nil && len(logs) > MaxExportRows {
+		return nil, ErrExportTooLarge
+	}
 	return logs, err
 }

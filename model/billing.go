@@ -125,13 +125,19 @@ func ListLedger(userID int64) ([]LedgerEntry, error) {
 
 // ListLedgerSince returns ledger entries since the given unix timestamp
 // for a user (or all users when userID == 0), ordered newest first.
-func ListLedgerSince(userID int64, since int64) ([]LedgerEntry, error) {
+func ListLedgerSince(userID int64, since int64, until ...int64) ([]LedgerEntry, error) {
 	var entries []LedgerEntry
 	q := DB.Model(&LedgerEntry{}).Where("created_at >= ?", since)
+	if len(until) > 0 {
+		q = q.Where("created_at < ?", until[0])
+	}
 	if userID > 0 {
 		q = q.Where("user_id = ?", userID)
 	}
-	err := q.Order("id DESC").Limit(10000).Find(&entries).Error
+	err := q.Order("id DESC").Limit(MaxExportRows + 1).Find(&entries).Error
+	if err == nil && len(entries) > MaxExportRows {
+		return nil, ErrExportTooLarge
+	}
 	return entries, err
 }
 
