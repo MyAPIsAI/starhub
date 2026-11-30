@@ -59,6 +59,8 @@ func ReloadRoutingSnapshot(ctx context.Context, now time.Time) (reloadErr error)
 			if !snapshot.PublishedAt.After(current.PublishedAt) {
 				return errors.New("stored routing snapshot would roll back loaded state")
 			}
+		} else if now.Sub(snapshot.PublishedAt) > 3*time.Minute {
+			return errors.New("stored routing snapshot is stale; waiting for publisher synchronization")
 		}
 		routingSnapshotState.snapshot, routingSnapshotState.items, routingSnapshotState.loadedAt = &snapshot, items, now
 		return nil

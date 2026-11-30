@@ -21,6 +21,12 @@ func TestRoutingReloadSeparatesReceiptAndProcessState(t *testing.T) {
 	if status["received"] == nil || status["serving_process"].(map[string]any)["snapshot_version"] != "" || status["fleet_complete"] != false {
 		t.Fatalf("premature load acknowledgement: %+v", status)
 	}
+	if err := ReloadRoutingSnapshot(ctx, now.Add(4*time.Minute)); err == nil {
+		t.Fatal("stale durable snapshot opened the restart gate")
+	}
+	if _, _, ready := RoutingSnapshotStatus(); ready {
+		t.Fatal("restart bypassed fresh synchronization")
+	}
 	if err := ReloadRoutingSnapshot(ctx, now.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
