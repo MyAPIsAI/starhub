@@ -486,3 +486,7 @@ A23-01 至 A23-16 已逐页验证并独立提交，覆盖后台及工作台全�
 ### A24-01：模型广场旧地址兼容（已完成）
 
 补齐 /console/models（含末尾斜杠）到 /models 的兼容跳转，保留查询和锚点。四语浏览器路由回归通过。本项提交主题：Preserve legacy console model catalog links。
+
+### A24-02：渠道流量快捷入口（已完成）
+
+资源详情按实际投放模型和分组提供 Root 配置入口；流量页接收筛选参数，不将失效的明确选择静默替换为其他模型或分组，非法选择不可保存。类型检查及三语桌面/窄屏网关浏览器回归通过，验证带参数选择、版本保护、保存、刷新、草稿与离开确认。本项提交主题：Link resource placements to scoped gateway traffic settings。

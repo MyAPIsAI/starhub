@@ -84,7 +84,7 @@ try {
           assert.equal(input.channel_revision,1);
           trafficRule=input.rule; trafficVersion++;
           data={version:trafficVersion,applied:true};
-        } else data={version:trafficVersion,channel_revision:1,mode:"local",policy:{rules:[trafficRule]},candidates:[{channel_id:"1",name:"fixture",group:"default",model:"fixture",weight:1,priority:0,eligible:true}],history:[]};
+        } else data={version:trafficVersion,channel_revision:1,mode:"local",policy:{rules:[trafficRule]},candidates:[{channel_id:"2",name:"other",group:"default",model:"aaa",weight:1,priority:0,eligible:true},{channel_id:"1",name:"fixture",group:"default",model:"fixture",weight:1,priority:0,eligible:true}],history:[]};
       }
       else if (path === "/api/option/status")
         data = { in_sync: true, database_version: version, loaded_version: version, instances: [] };
@@ -96,11 +96,12 @@ try {
       await route.fulfill({ json: { success: true, data } });
     });
     await page.goto(
-      `http://127.0.0.1:${vite.httpServer.address().port}/console/gateway-settings`,
+      `http://127.0.0.1:${vite.httpServer.address().port}/console/gateway-settings?model=fixture&group=default`,
     );
     await page.locator('#gateway-ip_rate_limit').waitFor();
     await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
     await page.locator("#gateway-ip_rate_limit").waitFor({state:"hidden"});
+    assert.equal(await page.locator(".channel-traffic select").first().inputValue(), "fixture");
     const weight=page.locator('.channel-traffic input[type="number"]').last();
     await weight.fill("8");
     await page.locator('.channel-traffic .gateway-actions button').last().click();

@@ -615,6 +615,7 @@ function ResourceInventoryView() {
         description={detailID}
       >
         {detail ? (
+          <>
           <dl className="sm-references">
             {[
               [
@@ -654,6 +655,18 @@ function ResourceInventoryView() {
               </div>
             ))}
           </dl>
+          {role >= ROLE_ROOT && data?.placements[detail.id]?.modelId && (
+            <div className="rp-actions">
+              {data.placements[detail.id].groupIds.map((group) => (
+                <Button asChild key={group}>
+                  <Link to={`/console/system/gateway?${new URLSearchParams({tab: "traffic", model: data.placements[detail.id].modelId ?? "", group})}`}>
+                    {text("配置渠道流量", "Configure channel traffic", "ضبط حركة القنوات")} · {group}
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          )}
+          </>
         ) : (
           <p>
             {text(

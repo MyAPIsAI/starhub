@@ -1,5 +1,6 @@
 import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/button";
 import { ApiError, apiGet, apiPut } from "../lib/api/http";
@@ -61,6 +62,7 @@ function readSnapshot(data: Snapshot) {
 }
 
 export function ChannelTrafficSettings() {
+  const [params] = useSearchParams();
   const { text, lang } = useSettingsText();
   const identity = useSessionQueryIdentity();
   const client = useQueryClient();
@@ -72,20 +74,20 @@ export function ChannelTrafficSettings() {
         await apiGet<Snapshot>("/api/option/channel-traffic", signal),
       ),
   });
-  const [modelChoice, setModelChoice] = useState("");
-  const [groupChoice, setGroupChoice] = useState("");
+  const [modelChoice, setModelChoice] = useState(() => params.get("model") ?? "");
+  const [groupChoice, setGroupChoice] = useState(() => params.get("group") ?? "");
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
   const data = query.data;
   const scopes = [...(data?.candidates ?? []), ...(data?.policy.rules ?? [])];
   const models = [...new Set(scopes.map((row) => row.model))].sort();
-  const model = models.includes(modelChoice) ? modelChoice : (models[0] ?? "");
+  const model = modelChoice || models[0] || "";
   const groups = [
     ...new Set(
       scopes.filter((row) => row.model === model).map((row) => row.group),
     ),
   ].sort();
-  const group = groups.includes(groupChoice)
+  const group = groupChoice
     ? groupChoice
     : groups.includes("default")
       ? "default"
@@ -139,6 +141,7 @@ export function ChannelTrafficSettings() {
   const validPriority = (value: string) =>
     /^-?\d+$/.test(value) && Math.abs(Number(value)) <= 1000000;
   const valid =
+    models.includes(model) && groups.includes(group) &&
     rows.length <= 500 &&
     rows.every((row) => validWeight(weights[row.channel_id] ?? "0")) &&
     rows.every((row) => validPriority(priorities[row.channel_id] ?? "")) &&
@@ -335,6 +338,7 @@ export function ChannelTrafficSettings() {
                       mutation.reset();
                     }}
                   >
+                    {modelChoice && !models.includes(modelChoice) && <option value={modelChoice}>{modelChoice} — {text("不可用", "Unavailable", "غير متاح")}</option>}
                     {models.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -353,6 +357,7 @@ export function ChannelTrafficSettings() {
                       mutation.reset();
                     }}
                   >
+                    {groupChoice && !groups.includes(groupChoice) && <option value={groupChoice}>{groupChoice} — {text("不可用", "Unavailable", "غير متاح")}</option>}
                     {groups.map((name) => (
                       <option key={name} value={name}>
                         {name}
