@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,10 @@ import (
 
 func TestPublicStatusOverviewUsesOneAnonymousScopeForEveryIdentity(t *testing.T) {
 	env := setupRelayApp(t)
+	group := doRequest(env.base, "PUT", "/api/service-group", env.session, map[string]any{"group_id": "private", "name": "Private fixture", "multiplier": "1", "enabled": true, "visibility": "custom", "account_ids": []string{strconv.FormatInt(env.rootID, 10)}})
+	if group.Status != 200 {
+		t.Fatalf("register private fixture group: %d %s", group.Status, group.Body)
+	}
 	id := createChannelID(t, env, map[string]any{"name": "Public status fixture", "models": "public-model", "key": "private-upstream-key"})
 	createChannelID(t, env, map[string]any{"name": "Private fixture", "models": "hidden-model", "group": "private", "key": "hidden-key"})
 	if err := model.DB.Create(&model.Log{ChannelID: id, Model: "public-model", Status: 2, DurationMs: 25}).Error; err != nil {

@@ -14,6 +14,12 @@ import (
 
 func TestResourceGatewayExactPairsProtectActualDiscoveryAndCalls(t *testing.T) {
 	env := setupRelayApp(t)
+	for _, id := range []string{"vip", "other"} {
+		group := doRequest(env.base, "PUT", "/api/service-group", env.session, map[string]any{"group_id": id, "name": id, "multiplier": "1", "enabled": true})
+		if group.Status != 200 {
+			t.Fatalf("register fixture group: %d %s", group.Status, group.Body)
+		}
+	}
 	var calls atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
