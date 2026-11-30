@@ -490,7 +490,14 @@ export function UpstreamProtectionSettings() {
                 {label}
               </label>
             ))}
-            {fields.map(([key, zh, en, ar, min, max]) => (
+            {[
+              {title: text("兜底与重试", "Fallback and retry", "الاحتياط وإعادة المحاولة"), start: 0, end: 3},
+              {title: text("熔断与冷却", "Circuit protection and cooldown", "الحماية والتبريد"), start: 3, end: 8},
+              {title: text("恢复探测", "Recovery probes", "فحوص التعافي"), start: 8, end: 10},
+            ].map(({title, start, end}) => (
+              <div className="upstream-field-group" key={start}>
+                <h3>{title}</h3>
+                {fields.slice(start, end).map(([key, zh, en, ar, min, max]) => (
               <div className="gateway-field" key={key}>
                 <label htmlFor={`upstream-${key}`}>{text(zh, en, ar)}</label>
                 <div className="gateway-number">
@@ -516,6 +523,9 @@ export function UpstreamProtectionSettings() {
                 </div>
               </div>
             ))}
+              </div>
+            ))}
+            <h3 className="upstream-status-heading">{text("状态码规则", "Status code rules", "قواعد رموز الحالة")}</h3>
             {(
               [
                 [
