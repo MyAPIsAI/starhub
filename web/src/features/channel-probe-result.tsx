@@ -99,9 +99,11 @@ const errors: Record<string, [string, string, string]> = {
 export function ChannelProbeResult({
   result,
   compact = false,
+  hasPreviousResult,
 }: {
   result: ChannelTestResult;
   compact?: boolean;
+  hasPreviousResult?: boolean;
 }) {
   const { text } = useSettingsText();
   // Recognize responses from a backend that has not loaded diagnostic codes yet.
@@ -181,6 +183,15 @@ export function ChannelProbeResult({
       </span>
       {!skipped && (
         <span className="channel-probe-latency">{` · ${result.elapsed_ms}ms`}</span>
+      )}
+      {skipped && hasPreviousResult === false && (
+        <span className="channel-probe-model">
+          {text(
+            "此模型和协议暂无真实测试结果。",
+            "No completed test is available for this model and protocol.",
+            "لا تتوفر نتيجة اختبار منفذ لهذا النموذج والبروتوكول.",
+          )}
+        </span>
       )}
       {compact ? (
         <details className="channel-probe-details">

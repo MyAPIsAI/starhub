@@ -19,7 +19,7 @@ import i18n from '/src/i18n/index.ts';
 import {ChannelProbeResult} from '/src/features/channel-probe-result.tsx';
 const q=new URLSearchParams(location.search);await i18n.changeLanguage(q.get('language'));document.documentElement.dir=q.get('language')==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=q.get('theme');
 document.documentElement.style.setProperty('--muted',q.get('theme')==='dark'?'#b9c2d0':'#526071');document.documentElement.style.setProperty('--bg',q.get('theme')==='dark'?'#101827':'#ffffff');document.documentElement.style.setProperty('--fg',q.get('theme')==='dark'?'#ffffff':'#111827');
-createRoot(document.getElementById('root')).render(React.createElement(ChannelProbeResult,{result:{model:'fixture-model',protocol:'OpenAI',scope:'protected_skip',code:'probe_blocked',ok:false,elapsed_ms:0,status:1,message:'probe deferred by resource protection'}}));
+createRoot(document.getElementById('root')).render(React.createElement(ChannelProbeResult,{hasPreviousResult:false,result:{model:'fixture-model',protocol:'OpenAI',scope:'protected_skip',code:'probe_blocked',ok:false,elapsed_ms:0,status:1,message:'probe deferred by resource protection'}}));
 </script></body></html>`);
     res.setHeader("Content-Type","text/html");res.end(html);
   });}
@@ -32,7 +32,7 @@ try {
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/__probe-review.html?language=${language}&theme=${theme}`);
   const result=page.locator('[data-skipped="true"]');await expect(result).toBeVisible();await expect(result).toHaveAttribute('role','status');
   if(!(await page.evaluate(()=>getComputedStyle(document.querySelector('.channel-probe-state')).color===getComputedStyle(document.querySelector('.channel-probe-model')).color))) throw Error('skipped state is not neutral');
-  await expect(result).toContainText({zh:'未执行',en:'Not run',ar:'لم يُنفذ'}[language]);await expect(page.locator('.channel-probe-latency')).toHaveCount(0);
+  await expect(result).toContainText({zh:'未执行',en:'Not run',ar:'لم يُنفذ'}[language]);await expect(page.locator('.channel-probe-latency')).toHaveCount(0);await expect(result).toContainText({zh:'暂无真实测试结果',en:'No completed test',ar:'لا تتوفر نتيجة اختبار منفذ'}[language]);
   if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error('horizontal overflow');
   if(errors.length) throw Error(errors.join('\n'));
   await page.screenshot({path:path.join(out,`${language}-${theme}.png`)});await page.close();

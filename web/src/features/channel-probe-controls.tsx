@@ -39,6 +39,14 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
     channel.models.split(",")[0]?.trim() ?? "",
   );
   const [protocol, setProtocol] = useState(channel.type === 1 ? "OpenAI" : "");
+  const hasPreviousResult =
+    !!result &&
+    Object.values(channel.protocol_probes ?? {}).some(
+      (entry) =>
+        entry.model === result.model &&
+        entry.protocol === result.protocol &&
+        entry.scope !== "protected_skip",
+    );
   const imagePending = test.isPending && test.variables?.mode === "image";
   const hasVideo =
     channel.type === 32 &&
@@ -194,7 +202,10 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
               {result.protocol ||
                 text("渠道原生协议", "Native protocol", "البروتوكول الأصلي")}
             </p>
-            <ChannelProbeResult result={result} />
+            <ChannelProbeResult
+              result={result}
+              hasPreviousResult={hasPreviousResult}
+            />
           </>
         )}
         {!!Object.keys(channel.protocol_probes ?? {}).length && (
@@ -235,7 +246,13 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           </bdi>
         </small>
       )}
-      {result && <ChannelProbeResult result={result} compact />}
+      {result && (
+        <ChannelProbeResult
+          result={result}
+          compact
+          hasPreviousResult={hasPreviousResult}
+        />
+      )}
       {hasVideo && (
         <details className="channel-probe-video">
           <summary>
