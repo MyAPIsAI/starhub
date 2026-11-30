@@ -38,6 +38,7 @@ import {
 } from "./lib/session-restore";
 import { Button } from "./components/ui/button";
 import StaffSecuritySetup from "./features/staff-security-setup";
+import { ManualCopyDialog } from "./components/manual-copy-dialog";
 
 const DesignSystem = lazy(() => import("./pages/design-system"));
 const BrandHome = lazy(() => import("./pages/brand-home"));
@@ -290,6 +291,7 @@ function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            <ManualCopyDialog />
           </BrowserRouter>
 
           <Toaster

@@ -9,6 +9,9 @@ try {
     await page.evaluate(async (mode) => {
       const { copyToClipboard } = await import("/src/lib/clipboard.ts");
       document.documentElement.lang = "zh";
+      (await import("/src/lib/preferences.ts")).usePreferences
+        .getState()
+        .setLanguage("zh");
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value:
@@ -47,11 +50,18 @@ try {
         "fixture-only",
       );
       await page
-        .locator("dialog")
+        .getByRole("dialog", { name: "手动复制", exact: true })
         .getByRole("button", { name: "关闭" })
         .click();
-      await page.locator("dialog").waitFor({ state: "detached" });
-      assert.equal(await page.locator("dialog").count(), 0);
+      await page
+        .getByRole("dialog", { name: "手动复制", exact: true })
+        .waitFor({ state: "detached" });
+      assert.equal(
+        await page
+          .getByRole("dialog", { name: "手动复制", exact: true })
+          .count(),
+        0,
+      );
     }
     await page.locator("#copy-fixture").evaluate((node) => node.remove());
     console.log(`PASS clipboard ${mode}`);

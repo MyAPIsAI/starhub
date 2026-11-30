@@ -1,13 +1,76 @@
+import { create } from "zustand";
+import { sessionQueryIdentity, useSystemAccess } from "./system-access";
+
+export interface CopyOwner {
+  active: boolean;
+}
+export interface CopyOptions {
+  owner?: CopyOwner;
+  expiresAt?: number;
+  isCurrent?: () => boolean;
+}
+interface ManualCopyRequest {
+  value: string;
+  options: CopyOptions;
+  identity: string;
+  operation: number;
+}
+let generation = 0;
+const currentIdentity = () =>
+  JSON.stringify(sessionQueryIdentity(useSystemAccess.getState()));
+export const useManualCopy = create<{ request: ManualCopyRequest | null }>(
+  () => ({ request: null }),
+);
+export function validCopy(
+  request: Pick<ManualCopyRequest, "identity" | "options">,
+) {
+  return (
+    request.identity === currentIdentity() &&
+    request.options.owner?.active !== false &&
+    (request.options.expiresAt === undefined ||
+      request.options.expiresAt > Date.now()) &&
+    (request.options.isCurrent?.() ?? true)
+  );
+}
+export function closeManualCopy() {
+  useManualCopy.setState({ request: null });
+}
+export function cancelCopyOwner(owner: CopyOwner) {
+  owner.active = false;
+  if (useManualCopy.getState().request?.options.owner === owner)
+    closeManualCopy();
+}
+useSystemAccess.subscribe(() => {
+  const request = useManualCopy.getState().request;
+  if (request && !validCopy(request)) closeManualCopy();
+});
+export class ManualCopyRequired extends Error {
+  constructor() {
+    super("Manual copy required");
+  }
+}
+
 /** Copy from a user action, including browsers without the async clipboard API. */
-export async function copyToClipboard(value: string): Promise<void> {
+export async function copyToClipboard(
+  value: string,
+  options: CopyOptions = {},
+): Promise<void> {
+  const identity = currentIdentity();
+  const operation = ++generation;
+  closeManualCopy();
+  const current = () =>
+    operation === generation && validCopy({ options, identity });
+  if (!current()) throw new Error("Copy operation expired");
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value);
+      if (!current()) throw new Error("Copy operation expired");
       return;
     }
   } catch {
     // A denied async write can still allow a synchronous user-initiated copy.
   }
+  if (!current()) throw new Error("Copy operation expired");
   const previous = document.activeElement as HTMLElement | null;
   const field = document.createElement("textarea");
   field.value = value;
@@ -33,45 +96,7 @@ export async function copyToClipboard(value: string): Promise<void> {
   }
   if (copied) return;
 
-  const language = document.documentElement.lang;
-  const zh = language.startsWith("zh"),
-    ar = language.startsWith("ar");
-  const panel = document.createElement("dialog");
-  panel.setAttribute(
-    "aria-label",
-    zh ? "手动复制" : ar ? "نسخ يدوي" : "Copy manually",
-  );
-  panel.style.cssText =
-    "max-width:min(90vw,640px);width:90vw;padding:24px;border:1px solid var(--border,#ccc);border-radius:12px;background:var(--surface,#fff);color:var(--text,#111)";
-  const message = document.createElement("p");
-  message.textContent = zh
-    ? "浏览器未允许自动复制。请选中下方内容，按 Ctrl+C 或使用系统复制菜单。"
-    : ar
-      ? "لم يسمح المتصفح بالنسخ التلقائي. حدد النص وانسخه باستخدام قائمة النظام."
-      : "Your browser blocked automatic copying. Select the text and press Ctrl+C or use the system copy menu.";
-  const manual = document.createElement("textarea");
-  manual.readOnly = true;
-  manual.value = value;
-  manual.dir = "ltr";
-  manual.setAttribute(
-    "aria-label",
-    zh ? "待复制内容" : ar ? "النص المراد نسخه" : "Text to copy",
-  );
-  manual.style.cssText =
-    "width:100%;min-height:100px;max-height:40vh;box-sizing:border-box;font:inherit";
-  const close = document.createElement("button");
-  close.type = "button";
-  close.textContent = zh ? "关闭" : ar ? "إغلاق" : "Close";
-  close.onclick = () => panel.close();
-  panel.onclose = () => {
-    manual.value = "";
-    panel.remove();
-    previous?.focus();
-  };
-  panel.append(message, manual, close);
-  host.append(panel);
-  panel.showModal();
-  manual.focus();
-  manual.select();
-  throw new Error("Manual copy required");
+  if (!current()) throw new Error("Copy operation expired");
+  useManualCopy.setState({ request: { value, options, identity, operation } });
+  throw new ManualCopyRequired();
 }

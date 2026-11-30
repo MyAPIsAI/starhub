@@ -22,6 +22,7 @@ import {
   nanoForPeriodLimit,
 } from "../lib/key-spending-limit";
 import { copyText } from "./code-example";
+import { useCopyOwner } from "../lib/use-copy-owner";
 export function NativeKeyForm({
   item,
   onClose,
@@ -68,6 +69,7 @@ export function NativeKeyForm({
     [created, setCreated] = useState<Token | null>(null),
     [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const copyOwner = useCopyOwner(created);
   const groups = [...new Set(choices?.choices.map((c) => c.group) ?? [])];
   const effectiveGroup = groups.includes(group)
     ? group
@@ -315,6 +317,7 @@ export function NativeKeyForm({
                   created.key,
                   c("已复制", "Copied", "نُسخ"),
                   c("复制失败", "Copy failed", "فشل النسخ"),
+                  { owner: copyOwner, expiresAt: Date.now() + 300_000 },
                 )
               }
             >

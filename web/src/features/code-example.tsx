@@ -5,19 +5,33 @@ import { toast } from "sonner";
 import { Button } from "../components/ui/button";
 import * as Tabs from "@radix-ui/react-tabs";
 import { placeholders } from "../config/placeholders";
-import { copyToClipboard } from "../lib/clipboard";
+import {
+  copyToClipboard,
+  ManualCopyRequired,
+  type CopyOptions,
+} from "../lib/clipboard";
 
 export async function copyText(
   value: string,
   success: string,
   failure: string,
+  options?: CopyOptions,
 ) {
   try {
-    await copyToClipboard(value);
+    await copyToClipboard(value, options);
     toast.success(success);
     return true;
-  } catch {
-    toast.error(failure);
+  } catch (error) {
+    if (error instanceof ManualCopyRequired) {
+      const lang = document.documentElement.lang;
+      toast.info(
+        lang.startsWith("zh")
+          ? "请在弹窗中手动复制"
+          : lang.startsWith("ar")
+            ? "انسخ النص يدويًا من النافذة"
+            : "Copy the text manually in the dialog",
+      );
+    } else toast.error(failure);
     return false;
   }
 }

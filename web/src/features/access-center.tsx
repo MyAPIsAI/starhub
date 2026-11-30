@@ -32,6 +32,7 @@ import { copyText } from "./code-example";
 import "../components/access-center.css";
 import Playground from "./request-playground";
 import { connectionModelIssue } from "../lib/connection-model";
+import { useCopyOwner } from "../lib/use-copy-owner";
 
 const DRAFT_KEY = "veyra-connect-draft-v1";
 type Draft = {
@@ -183,6 +184,9 @@ export default function AccessCenter({
           secret: includeSecret && unlocked ? key.keySecret : undefined,
         })
       : null;
+  const copyOwner = useCopyOwner(
+    `${draft.key}/${draft.model}/${draft.target}/${includeSecret}/${unlocked}/${key?.managementRevision}`,
+  );
   const latestRequest =
     key?.active && selectedModel && protocol
       ? requests.find(
@@ -747,6 +751,12 @@ export default function AccessCenter({
                           "Copy failed; select and copy the code manually",
                           "فشل النسخ؛ انسخ النص يدويًا",
                         ),
+                        {
+                          owner: copyOwner,
+                          ...(includeSecret && key
+                            ? { expiresAt: revealed[key.id] ?? 0 }
+                            : {}),
+                        },
                       )
                     )
                       setCopied(config.snippet);

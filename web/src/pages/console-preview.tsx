@@ -60,6 +60,7 @@ import {
   Quickstart,
 } from "../components/product-shell";
 import { copyText } from "../features/code-example";
+import { useCopyOwner } from "../lib/use-copy-owner";
 import { formatMoney } from "../lib/money";
 import {
   useProductPreview,
@@ -238,6 +239,20 @@ function ConsoleWorkspace() {
     name: string;
     plaintext: string;
   } | null>(null);
+  const copyOwner = useCopyOwner(regeneratedKey ?? section);
+  const currentCopyKeys = useRef(keys);
+  currentCopyKeys.current = keys;
+  const secretCopyOptions = (key: PreviewKey, expiresAt: number) => ({
+    owner: copyOwner,
+    expiresAt,
+    isCurrent: () =>
+      isCurrentSession() &&
+      currentCopyKeys.current.some(
+        (current) =>
+          current.id === key.id &&
+          current.managementRevision === key.managementRevision,
+      ),
+  });
   // Unknown wallet state never falls back to a browser demo balance.
   const walletQuery = useSpendableWallet();
   const balanceKnown = Boolean(walletQuery.data && !walletQuery.error);
@@ -537,7 +552,13 @@ function ConsoleWorkspace() {
         }));
         if (intent === "view")
           setVisibleKeyIds((visible) => ({ ...visible, [key.id]: true }));
-        else void copyText(secret.key, t("keyCopied"), t("copyFailed"));
+        else
+          void copyText(
+            secret.key,
+            t("keyCopied"),
+            t("copyFailed"),
+            secretCopyOptions(key, secret.expiresAt),
+          );
         return;
       } catch {
         setRevealedKeyIds((state) => ({ ...state, [key.id]: 0 }));
@@ -589,7 +610,13 @@ function ConsoleWorkspace() {
           [authRevealKeyId]: true,
         }));
       else {
-        void copyText(secret.key, t("keyCopied"), t("copyFailed"));
+        const key = keys.find((item) => item.id === authRevealKeyId)!;
+        void copyText(
+          secret.key,
+          t("keyCopied"),
+          t("copyFailed"),
+          secretCopyOptions(key, secret.expiresAt),
+        );
       }
       setAuthRevealKeyId(null);
       setAuthPassword("");
@@ -2816,6 +2843,7 @@ function ConsoleWorkspace() {
                     regeneratedKey.plaintext,
                     t("copied"),
                     t("copyFailed"),
+                    { owner: copyOwner, expiresAt: Date.now() + 300_000 },
                   )
                 }
               >
