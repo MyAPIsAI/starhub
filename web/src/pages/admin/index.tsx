@@ -1,7 +1,12 @@
 import { useMoneyAdjustment } from "../../lib/api/money-wallet";
 import { decimalUsdToNano, quotaMoneyNano, formatMoney } from "../../lib/money";
 import { useEffect, useState, useRef } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Users,
@@ -23,6 +28,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
 import { StandardModels } from "../../features/standard-models";
+import { ChannelGroupPicker } from "../../features/channel-group-picker";
 import {
   useSystemAccess,
   isAdmin,
@@ -178,7 +184,8 @@ export default function AdminPortal() {
       tab !== "resources" ||
       searchParams.get("create_channel") !== "ark" ||
       !isAdmin(authRole)
-    ) return;
+    )
+      return;
     setEditingChannel(null);
     setChannelForm(newChannelForm(32));
     setChannelModalOpen(true);
@@ -199,7 +206,9 @@ export default function AdminPortal() {
   const pluginUnavailable =
     channelForm.type === TASK_PLUGIN_CHANNEL_TYPE &&
     (channelForm.status ?? 1) === 1 &&
-    !pluginsQuery.data?.some((plugin) => plugin.id === channelForm.task_plugin_id && plugin.enabled);
+    !pluginsQuery.data?.some(
+      (plugin) => plugin.id === channelForm.task_plugin_id && plugin.enabled,
+    );
 
   // Redemption create modal state.
   const [redeemModalOpen, setRedeemModalOpen] = useState(false);
@@ -324,9 +333,19 @@ export default function AdminPortal() {
 
   const handlePublishIncidentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!incTitle.trim() || !incContent.trim() || createIncidentMut.isPending || !isAdmin(authRole)) return;
+    if (
+      !incTitle.trim() ||
+      !incContent.trim() ||
+      createIncidentMut.isPending ||
+      !isAdmin(authRole)
+    )
+      return;
     createIncidentMut.mutate(
-      { title: incTitle.trim(), description: incContent.trim(), component: incVendor },
+      {
+        title: incTitle.trim(),
+        description: incContent.trim(),
+        component: incVendor,
+      },
       {
         onSuccess: () => {
           setIncidentOpen(false);
@@ -1269,7 +1288,9 @@ export default function AdminPortal() {
                         <td className="mono" style={{ padding: "10px 14px" }}>
                           {stat ? stat.avg_ttft_ms.toFixed(0) : "—"}
                         </td>
-                        <td style={{ padding: "10px 14px", textAlign: "start" }}>
+                        <td
+                          style={{ padding: "10px 14px", textAlign: "start" }}
+                        >
                           <ChannelProbeControls channel={ch} />
                         </td>
                         <td style={{ padding: "10px 14px", textAlign: "end" }}>
@@ -1293,7 +1314,8 @@ export default function AdminPortal() {
                                   name: ch.name,
                                   key: "",
                                   models: ch.models,
-                                  model_capabilities: ch.model_capabilities ?? {},
+                                  model_capabilities:
+                                    ch.model_capabilities ?? {},
                                   group: ch.group || "default",
                                   base_url: ch.base_url,
                                   key_mode: ch.key_mode,
@@ -1339,7 +1361,6 @@ export default function AdminPortal() {
                 </tbody>
               </table>
             </section>
-
           </div>
         )}
 
@@ -1381,10 +1402,13 @@ export default function AdminPortal() {
               </div>
 
               {isAdmin(authRole) && (
-                <Button variant="primary" onClick={() => {
-                  createIncidentMut.reset();
-                  setIncidentOpen(true);
-                }}>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    createIncidentMut.reset();
+                    setIncidentOpen(true);
+                  }}
+                >
                   <Plus size={15} style={{ marginInlineEnd: 4 }} />
                   {t("publishIncident")}
                 </Button>
@@ -1718,7 +1742,11 @@ export default function AdminPortal() {
                               `نسخ رمز الاسترداد ${rd.code}`,
                             )}
                             onClick={() =>
-                              void copyText(rd.code, t("copied"), t("copyFailed"))
+                              void copyText(
+                                rd.code,
+                                t("copied"),
+                                t("copyFailed"),
+                              )
                             }
                           >
                             <Copy size={14} aria-hidden="true" />
@@ -2006,10 +2034,18 @@ export default function AdminPortal() {
         )}
         footer={
           <>
-            <Button disabled={createIncidentMut.isPending} onClick={() => setIncidentOpen(false)}>
+            <Button
+              disabled={createIncidentMut.isPending}
+              onClick={() => setIncidentOpen(false)}
+            >
               {t("cancel")}
             </Button>
-            <Button variant="primary" type="submit" form="admin-incident-form" loading={createIncidentMut.isPending}>
+            <Button
+              variant="primary"
+              type="submit"
+              form="admin-incident-form"
+              loading={createIncidentMut.isPending}
+            >
               {text(
                 "发布事件公告",
                 "Publish incident announcement",
@@ -2306,30 +2342,27 @@ export default function AdminPortal() {
             models={channelForm.models}
             capabilities={channelForm.model_capabilities}
             onChange={(models, capabilities) =>
-              setChannelForm((form) => ({ ...form, models, model_capabilities:
-                Object.fromEntries(Object.entries(capabilities ?? form.model_capabilities ?? {}).filter(([id]) => models.split(",").map((value) => value.trim()).includes(id))),
+              setChannelForm((form) => ({
+                ...form,
+                models,
+                model_capabilities: Object.fromEntries(
+                  Object.entries(
+                    capabilities ?? form.model_capabilities ?? {},
+                  ).filter(([id]) =>
+                    models
+                      .split(",")
+                      .map((value) => value.trim())
+                      .includes(id),
+                  ),
+                ),
               }))
             }
             disabled={createChannelMut.isPending || updateChannelMut.isPending}
           />
           <div>
-            <label
-              htmlFor="ch-group"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("分组", "Group", "المجموعة")}
-            </label>
-            <Input
-              id="ch-group"
-              value={channelForm.group}
-              onChange={(e) =>
-                setChannelForm((f) => ({ ...f, group: e.target.value }))
-              }
+            <ChannelGroupPicker
+              value={channelForm.group ?? "default"}
+              onChange={(group) => setChannelForm((f) => ({ ...f, group }))}
             />
           </div>
           <div>
@@ -2352,9 +2385,16 @@ export default function AdminPortal() {
               id="ch-base-url"
               value={channelForm.base_url}
               onChange={(e) =>
-                setChannelForm((f) => ({ ...f, base_url: e.target.value, model_capabilities: {} }))
+                setChannelForm((f) => ({
+                  ...f,
+                  base_url: e.target.value,
+                  model_capabilities: {},
+                }))
               }
-              placeholder={channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL ?? "https://api.openai.com"}
+              placeholder={
+                channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL ??
+                "https://api.openai.com"
+              }
             />
             {channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL && (
               <p className="channel-model-hint">

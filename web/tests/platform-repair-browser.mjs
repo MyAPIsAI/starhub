@@ -158,6 +158,18 @@ try {
     assert.match(await page.locator("pre").last().textContent(), /\/v1\/responses/);
     await page.screenshot({ path: "test-results/platform-repairs/responses-playground.png", fullPage: true });
   }
+  if (phase === "channel-groups") {
+    await page.goto(base + "/admin?tab=resources#channels");
+    await page.getByRole("button", { name: "新建渠道", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("搜索渠道分组", { exact: true }).fill("default");
+    const checkbox = dialog.getByRole("checkbox", { name: /default.*1×/ });
+    assert.equal(await checkbox.isChecked(), true);
+    await checkbox.uncheck();
+    await dialog.getByText("至少选择一个启用的分组。", { exact: true }).waitFor();
+    await checkbox.check();
+    await page.screenshot({ path: "test-results/platform-repairs/channel-groups.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

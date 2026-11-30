@@ -538,6 +538,9 @@ func TestCreateChannelRejectsInvalidStatus(t *testing.T) {
 
 func TestCreateChannelNormalizesGroupList(t *testing.T) {
 	newTestDB(t)
+	if _, err := model.SaveOption("group_ratio", `{"default":1,"x":1,"y":0.5}`, 0); err != nil {
+		t.Fatal(err)
+	}
 	uid, role := admin()
 
 	rr := call(CreateChannel, testRequest{

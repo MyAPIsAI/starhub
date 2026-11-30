@@ -88,6 +88,9 @@ func CreateChannel(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusBadRequest, "invalid group")
 		return
 	}
+	if !validateChannelGroups(w, r, group) {
+		return
+	}
 	baseURL, ok := normalizeBaseURL(w, req.BaseURL)
 	if !ok {
 		return
@@ -233,6 +236,9 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Group != "" {
+		if req.Group != ch.Group && !validateChannelGroups(w, r, req.Group) {
+			return
+		}
 		groups := model.SplitList(req.Group)
 		if len(groups) == 0 {
 			common.ApiError(w, http.StatusBadRequest, "invalid group")
@@ -265,6 +271,31 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeChannelResponses(w, []model.Channel{*ch}, true)
+}
+
+func validateChannelGroups(w http.ResponseWriter, r *http.Request, raw string) bool {
+	if len(raw) > 256 {
+		common.ApiError(w, 400, "channel groups exceed 256 bytes")
+		return false
+	}
+	catalog, err := model.ReadServiceGroupCatalog(r.Context())
+	if err != nil {
+		common.ApiError(w, 500, "service group configuration unavailable")
+		return false
+	}
+	for _, id := range model.SplitList(raw) {
+		if _, ok := catalog.GroupRatios[id]; !ok || id == "auto" {
+			common.ApiError(w, 400, "channel group is not configured: "+id)
+			return false
+		}
+		for _, group := range catalog.Groups {
+			if group.GroupID == id && !group.Enabled {
+				common.ApiError(w, 400, "channel group is disabled: "+id)
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func DeleteChannel(w http.ResponseWriter, r *http.Request) {
