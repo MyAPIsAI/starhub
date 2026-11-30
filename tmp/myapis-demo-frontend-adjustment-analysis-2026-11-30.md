@@ -422,3 +422,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-02：账号管理（已完成）
 
 账号管理迁入 /console/system/accounts，默认 /admin 与旧 customers 参数兼容，查询参数和锚点保留；原用户查询、角色与资金操作组件未改。桌面与阿语窄屏访问、刷新及导航选中检查通过并查看截图。本项提交主题：Migrate account administration to its workspace route。
+
+### A23-03：模型目录管理（已完成）
+
+后台模型元数据页迁入 /console/system/catalog；与工作台标准模型定价页保持独立。保留目录编辑组件及已访问目录挂载策略。桌面与阿语窄屏旧地址、刷新、选中状态检查通过并查看截图。本项提交主题：Migrate model metadata administration to the workspace。
