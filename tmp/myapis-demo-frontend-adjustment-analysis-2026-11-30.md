@@ -442,3 +442,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-07：资源投放（已完成）
 
 资源发布、映射与投放页迁入 /console/system/publication，沿用原服务端库存、投放和审核能力。桌面与阿语窄屏旧地址、刷新和导航选中检查通过并查看截图。本项提交主题：Migrate resource publication into the management workspace。
+
+### A23-08：任务插件（已完成）
+
+任务插件迁入 /console/system/plugins，保留任务插件开关、插件渠道和协议配置入口。桌面与阿语窄屏访问、刷新及唯一选中项通过并查看截图。本项提交主题：Migrate task plugins while preserving existing management capabilities。
