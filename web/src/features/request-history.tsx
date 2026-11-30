@@ -99,7 +99,7 @@ export default function RequestHistory({
   };
   const clear = () =>
     change({ range: "all", start: null, end: null, query: null, status: null, actual_model:null, exact_group:null, model:null, token_id:null, group:null, vendor:null, call_type:null, request_mode:null });
-  const hasFilters = range !== "all" || status !== "all" || !!query.trim();
+  const hasFilters = range !== "all" || status !== "all" || !!query.trim() || !!reportBounds || ["actual_model","exact_group","model","token_id","group","vendor","call_type","request_mode"].some(key=>params.has(key));
   const rangeLabel = {
     today: c("今日", "Today", "اليوم"),
     "7d": c("近 7 天", "Last 7 days", "آخر 7 أيام"),
@@ -147,7 +147,7 @@ export default function RequestHistory({
           </small>
         </div>
       </header>
-      {reportBounds && !reportBounds.error && <p className="request-report-scope">UTC · {new Date(reportBounds.from).toISOString()} → {new Date(reportBounds.until).toISOString()} · {c("结束不包含", "End exclusive", "النهاية غير مشمولة")} · {['actual_model','exact_group','model','token_id','group','vendor','call_type','request_mode'].filter(key=>params.get(key)).map(key=>`${key}: ${params.get(key)}`).join(' · ')}</p>}
+      {reportBounds && !reportBounds.error && <p className="request-report-scope">UTC · {new Date(reportBounds.from).toISOString()} → {new Date(reportBounds.until).toISOString()} · {c("结束不包含", "End exclusive", "النهاية غير مشمولة")} · {['actual_model','exact_group','model','token_id','group','vendor','call_type','request_mode'].filter(key=>params.has(key)).map(key=>`${key}: ${params.get(key) || c('未知','Unknown','غير معروف')}`).join(' · ')}</p>}
       <div className="request-history-panel">
         {server?.loading && (
           <p role="status">

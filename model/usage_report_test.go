@@ -39,3 +39,22 @@ func TestUsageReportExactMoneyAndSharedFilters(t *testing.T) {
 		t.Fatal("invalid dimension accepted")
 	}
 }
+
+func TestUsageExactModelAndUnknownGroupFilters(t *testing.T) {
+	newTestDB(t)
+	for _, entry := range []Log{{UserID: 1, Model: "actual", CreatedAt: 100}, {UserID: 1, Model: "other", RequestedModel: "actual", CreatedAt: 100}, {UserID: 1, Model: "actual", RequestGroup: "current", CreatedAt: 100}} {
+		if err := DB.Create(&entry).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	actual, unknown := "actual", ""
+	filter := LogFilters{UserID: 1, From: 1, Until: 200, ActualModel: &actual, ExactGroup: &unknown}
+	rows, total, _, err := ListFilteredLogs(context.Background(), filter, 1, 20)
+	if err != nil || total != 1 || rows[0].Model != "actual" || rows[0].RequestGroup != "" {
+		t.Fatalf("exact dimensions broadened: %+v %v", rows, err)
+	}
+	exported, err := ListFilteredLogsForExport(context.Background(), filter)
+	if err != nil || len(exported) != 1 || exported[0].ID != rows[0].ID {
+		t.Fatal("export differs from exact detail scope")
+	}
+}
