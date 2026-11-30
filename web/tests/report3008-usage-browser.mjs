@@ -14,7 +14,7 @@ async function open(mode){
   if(!p.startsWith("/api/")) return route.continue(); let data=[], status=200;
   if(p==="/api/user/self") data={id:7,username:"analysis-fixture",role:mode==="grant"?100:1,group:"default",status:1,language:"zh"};
   else if(p==="/api/public/region") data={id:"fixture",default_language:"zh",supported_languages:["zh","en","ar"],feature_flags:{},timezone:"UTC"};
-  else if(p==="/api/user/usage" && rejectUsage){status=503;data=null;} else if(p==="/api/user/usage") data=mode==="failed"?{items:[{date:"2026-11-30",requests:5,quota:0,quota_nano:"0",prompt_tokens:0,completion_tokens:0,success_count:0,failed_count:5}],by_model:[{date:"2026-11-30",model:"",requests:5,quota:0,quota_nano:"0",prompt_tokens:0,completion_tokens:0}]}:{items:[],by_model:[]};
+  else if(p==="/api/user/usage" && rejectUsage){status=503;data=null;} else if(p==="/api/user/usage") data=mode==="failed"?{items:[{date:"2026-11-30",requests:5,quota:0,quota_nano:"0",prompt_tokens:0,completion_tokens:0,success_count:0,failed_count:5}],by_model:[{date:"2026-11-30",model:"",requests:5,success_count:0,failed_count:5,cancelled_count:0,quota:0,quota_nano:"0",prompt_tokens:0,completion_tokens:0}]}:{items:[],by_model:[]};
   else if(p==="/api/log") data={items:[],total:0,page:1,page_size:20,filtering_supported:true};
   else if(p==="/api/wallet/v2") data={schema:"wallet_v2",user_id:7,amount_unit:"usd_nano",balance_nano:"0",reserved_nano:"0",total_nano:"0",spent_nano:"0",revision:0,api_quota_linked:true,simulation_conversion_available:false};
   else if(p==="/api/user") data=[{id:2,username:"analysis-recipient",role:1,status:1,group:"default",quota:0,quota_nano:"0",used_quota:0,request_count:0}];
@@ -29,13 +29,19 @@ async function open(mode){
 }
 
 try {
- for(const mode of ["empty","error"]){
+ for(const mode of ["empty","error","failed"]){
   const {context,page,errors,recover}=await open(mode);
   if(mode==="error") {
    await page.getByRole("alert").waitFor();
    const body=await page.locator("main").innerText();
    assert.ok(!body.includes("1,095")&&!body.includes("5.1241"));
    recover(); await page.getByRole("alert").getByRole("button").click();
+  }
+  if(mode==="failed") {
+    await page.locator("main tbody tr").waitFor();
+    assert.ok((await page.locator("main tbody tr").innerText()).includes("0.00%"));
+    assert.ok(!(await page.locator("main").innerText()).includes("100%"));
+    assert.deepEqual(errors,[]); await context.close(); continue;
   }
   await page.getByRole("status").filter({hasText:"当前周期"}).waitFor();
   const body=await page.locator("main").innerText();

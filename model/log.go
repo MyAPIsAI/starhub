@@ -171,6 +171,7 @@ type DailyUsage struct {
 	CompletionTokens  int64  `json:"completion_tokens"`
 	SuccessCount      int64  `json:"success_count"`
 	FailedCount       int64  `json:"failed_count"`
+	CancelledCount    int64  `json:"cancelled_count"`
 }
 
 func CountLogs(userID int64) (int64, error) {
@@ -194,7 +195,7 @@ func SummarizeLogsByDay(userID int64, since int64) ([]DailyUsage, error) {
 			return q
 		}
 		date := businessDateColumnExpr()
-		if err := query().Select(date + " AS date, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success_count, SUM(CASE WHEN status IN (2,3) THEN 1 ELSE 0 END) AS failed_count").Group(date).Order("date ASC").Scan(&rows).Error; err != nil {
+		if err := query().Select(date + " AS date, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success_count, SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS failed_count, SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS cancelled_count").Group(date).Order("date ASC").Scan(&rows).Error; err != nil {
 			return err
 		}
 		amounts, err := readGroupedLogMoney(query(), date)
@@ -215,6 +216,9 @@ func SummarizeLogsByDay(userID int64, since int64) ([]DailyUsage, error) {
 
 // ModelDailyUsage is a per-day per-model usage summary.
 type ModelDailyUsage struct {
+	SuccessCount      int64  `json:"success_count"`
+	FailedCount       int64  `json:"failed_count"`
+	CancelledCount    int64  `json:"cancelled_count"`
 	QuotaNano         string `gorm:"-" json:"quota_nano"`
 	UnfundedQuotaNano string `gorm:"-" json:"unfunded_quota_nano"`
 	Date              string `json:"date"`
@@ -237,7 +241,7 @@ func SummarizeLogsByModel(userID int64, since int64) ([]ModelDailyUsage, error) 
 			return q
 		}
 		date := businessDateColumnExpr()
-		if err := query().Select(date + " AS date, model, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens").Group(date + ", model").Order("date ASC, model ASC").Scan(&rows).Error; err != nil {
+		if err := query().Select(date + " AS date, model, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success_count, SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS failed_count, SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS cancelled_count").Group(date + ", model").Order("date ASC, model ASC").Scan(&rows).Error; err != nil {
 			return err
 		}
 		amounts, err := readGroupedLogMoney(query(), dailyUsageMoneyKey(date, "model"))

@@ -461,6 +461,7 @@ function ConsoleWorkspace() {
   const chartActivity = usageItems.map((item) => ({
     date: item.date.slice(5, 10).replace("-", "/"),
     requests: item.requests,
+    success: item.requests > 0 ? (item.success_count / item.requests) * 100 : 0,
     cost: Number(quotaMoneyNano(item.quota_nano, item.quota)) / 1e9,
     latency: null,
   }));
@@ -491,7 +492,13 @@ function ConsoleWorkspace() {
     if (byModel && byModel.length > 0) {
       const buckets = new Map<
         string,
-        { count: number; quota: bigint; tokens: number }
+        {
+          count: number;
+          quota: bigint;
+          tokens: number;
+          successes: number;
+          known: boolean;
+        }
       >();
       for (const row of byModel) {
         const existing = buckets.get(row.model);
@@ -499,26 +506,34 @@ function ConsoleWorkspace() {
           existing.count += row.requests;
           existing.quota += BigInt(quotaMoneyNano(row.quota_nano, row.quota));
           existing.tokens += row.prompt_tokens + row.completion_tokens;
+          existing.successes += row.success_count ?? 0;
+          existing.known = existing.known && row.success_count !== undefined;
         } else {
           buckets.set(row.model, {
             count: row.requests,
             quota: BigInt(quotaMoneyNano(row.quota_nano, row.quota)),
             tokens: row.prompt_tokens + row.completion_tokens,
+            successes: row.success_count ?? 0,
+            known: row.success_count !== undefined,
           });
         }
       }
       return [...buckets.entries()]
         .map(([model, agg]) => ({
-          model,
+          model:
+            model || c("未确定模型", "Model not determined", "لم يحدد النموذج"),
           vendor: resolveVendor(model),
           count: agg.count,
           cost: agg.quota.toString(),
-          success: agg.count > 0 ? "100" : "—",
+          success:
+            agg.count > 0 && agg.known
+              ? ((agg.successes / agg.count) * 100).toFixed(2)
+              : "—",
         }))
         .sort((a, b) => b.count - a.count);
     }
     return [];
-  }, [usageQuery.data, usageKnown]);
+  }, [usageQuery.data, usageKnown, i18n.language]);
 
   const isLowBalance = balanceKnown && BigInt(balance) < 5000000000n; // < $5.00
   const isZeroBalance = balanceKnown && BigInt(balance) <= 0n;
@@ -1173,9 +1188,7 @@ function ConsoleWorkspace() {
                       "الطلبات الناجحة في هذه الفترة",
                     ),
                     Icon: CircleCheck,
-                    series: chartActivity.map((item) =>
-                      item.requests > 0 ? 100 : 0,
-                    ),
+                    series: chartActivity.map((item) => item.success),
                     color: "green",
                   },
                   {
@@ -1490,11 +1503,7 @@ function ConsoleWorkspace() {
                                 })}
                               </td>
                               <td>
-                                {/* Backend logs only contain billed
-                                    (successful) requests. Failed requests
-                                    are not logged, so failed={false} is
-                                    always correct here. */}
-                                <ResultPill failed={false} />
+                                <ResultPill failed={log.status !== 1} />
                               </td>
                               <td className="xy-cost">
                                 {formatMoney(
@@ -2184,7 +2193,9 @@ function ConsoleWorkspace() {
                             color: "var(--success)",
                           }}
                         >
-                          {m.success === "—" ? "—" : `${m.success}%`}
+                          {m.success === "—"
+                            ? "—"
+                            : `${m.success === "—" ? "—" : `${m.success}%`}`}
                         </td>
                         <td
                           className="mono"

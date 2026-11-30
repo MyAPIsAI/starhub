@@ -31,9 +31,13 @@ export interface DailyUsage {
   completion_tokens: number;
   success_count: number;
   failed_count: number;
+  cancelled_count?: number;
 }
 
 export interface ModelDailyUsage {
+  success_count?: number;
+  failed_count?: number;
+  cancelled_count?: number;
   quota_nano?: string;
   unfunded_quota_nano?: string;
   date: string;
