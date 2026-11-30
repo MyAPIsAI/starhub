@@ -169,6 +169,7 @@ func ListTokens(w http.ResponseWriter, r *http.Request) {
 
 func maskedToken(t *model.Token) map[string]any {
 	out := map[string]any{
+		"last_used_at":      t.LastUsedAt,
 		"remain_quota_nano": common.QuotaMoney(t.RemainQuota, t.RemainQuotaRemainderNano).String(), "used_quota_nano": common.QuotaMoney(t.UsedQuota, t.UsedQuotaRemainderNano).String(), "period_quota_limit_nano": common.QuotaMoney(t.PeriodQuotaLimit, t.PeriodQuotaLimitRemainderNano).String(), "period_used_quota_nano": common.QuotaMoney(t.PeriodUsedQuota, t.PeriodUsedQuotaRemainderNano).String(), "period_reserved_quota_nano": common.QuotaMoney(t.PeriodReservedQuota, t.PeriodReservedQuotaRemainderNano).String(),
 		"pending_quota": t.PendingQuota,
 		"quota_period":  t.QuotaPeriod, "period_quota_limit": t.PeriodQuotaLimit, "quota_region": t.QuotaRegion, "quota_timezone": t.QuotaTimezone,

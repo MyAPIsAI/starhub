@@ -36,6 +36,7 @@ func (t *Token) AllowsSmartRouting() bool {
 }
 
 type Token struct {
+	LastUsedAt                       *int64 `gorm:"-" json:"-"`
 	PendingQuotaNano                 string `gorm:"-" json:"-"`
 	RemainQuotaRemainderNano         int64  `gorm:"not null;default:0" json:"-"`
 	UsedQuotaRemainderNano           int64  `gorm:"not null;default:0" json:"-"`
@@ -216,6 +217,9 @@ func ListTokens(userID int64) ([]Token, error) {
 				return nil, err
 			}
 		}
+	}
+	if err == nil {
+		err = loadTokenLastUsed(tokens)
 	}
 	return tokens, err
 }
