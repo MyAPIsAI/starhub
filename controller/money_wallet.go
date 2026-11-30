@@ -52,7 +52,16 @@ func MoneyLedger(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "canonical ledger unavailable")
 		return
 	}
-	rows, total, err := model.ListMoneyEntries(userID, page, size)
+	var logID int64
+	if raw := r.URL.Query().Get("log_id"); raw != "" {
+		var err error
+		logID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || logID <= 0 {
+			common.ApiError(w, 400, "invalid usage log identifier")
+			return
+		}
+	}
+	rows, total, err := model.ListMoneyEntries(userID, page, size, logID)
 	if err != nil {
 		common.ApiError(w, 500, "canonical ledger unavailable")
 		return

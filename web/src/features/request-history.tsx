@@ -347,7 +347,7 @@ export default function RequestHistory({
                   <th>
                     {c("时间（迪拜时区）", "Time (UTC+4)", "الوقت (UTC+4)")}
                   </th>
-                  <th>{c("业务编号", "Trace ID", "معرّف الطلب")}</th>
+                  <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
                   <th>
                     {c(
                       "请求模型 → 实际模型",

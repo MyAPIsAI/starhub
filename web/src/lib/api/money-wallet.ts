@@ -132,17 +132,17 @@ export function useSpendableWallet() {
     },
   });
 }
-export function useMoneyLedger(page: number) {
+export function useMoneyLedger(page: number, logID?: number) {
   const identity = useSessionQueryIdentity(),
     size = 10;
   return useQuery({
-    queryKey: ["ledger", "v2", identity, page],
+    queryKey: ["ledger", "v2", identity, page, logID],
     enabled: identity[1] !== null,
     retry: false,
     queryFn: async ({ signal }) => {
       assertTokenSession(identity);
       const value = await apiGet<MoneyLedgerPage>(
-        `/api/ledger/v2?page=${page}&page_size=${size}`,
+        `/api/ledger/v2?page=${page}&page_size=${size}${logID ? `&log_id=${logID}` : ""}`,
         signal,
       );
       assertTokenSession(identity);

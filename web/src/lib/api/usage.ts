@@ -5,6 +5,7 @@
 // requests table with real backend data instead of the demo store.
 
 import { quotaMoneyNano } from "../money";
+import { callReference } from "../call-reference";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -209,7 +210,7 @@ export function resolveVendor(modelId: string): string {
  */
 export function adaptLogRow(log: LogRow): PreviewRequestLike {
   return {
-    trace_id: `log_${log.id}`,
+    trace_id: callReference(log.id),
     source: "api",
     request_id: log.request_id || undefined,
     http_status: log.http_status || undefined,

@@ -113,7 +113,7 @@ func AdjustMoneyBalance(input MoneyAdjustment) (*MoneyEntry, error) {
 	return result, nil
 }
 
-func ListMoneyEntries(userID int64, page, size int) ([]MoneyEntry, int64, error) {
+func ListMoneyEntries(userID int64, page, size int, logID ...int64) ([]MoneyEntry, int64, error) {
 	if page < 1 || page > 1000000 || size < 1 || size > 1000 {
 		return nil, 0, ErrMoneyInput
 	}
@@ -121,6 +121,10 @@ func ListMoneyEntries(userID int64, page, size int) ([]MoneyEntry, int64, error)
 	var total int64
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		q := tx.Model(&MoneyEntry{}).Where("user_id = ?", userID)
+		if len(logID) > 0 && logID[0] > 0 {
+			reservations := tx.Model(&MoneyEntry{}).Select("reservation_id").Where("user_id = ? AND log_id = ? AND reservation_id <> ''", userID, logID[0])
+			q = q.Where("log_id = ? OR reservation_id IN (?)", logID[0], reservations)
+		}
 		if err := q.Count(&total).Error; err != nil {
 			return err
 		}

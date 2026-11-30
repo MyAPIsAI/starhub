@@ -127,6 +127,19 @@ try {
     await page.waitForTimeout(200);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   }
+  if (phase === "ledger-link") {
+    await page.route("**/api/ledger/v2?*", async (route) => {
+      assert.equal(new URL(route.request().url()).searchParams.get("log_id"), "42");
+      await route.fulfill({ json: { success: true, data: { schema: "money_ledger_v2", amount_unit: "usd_nano", user_id: 1, page: 1, page_size: 10, total: 1, items: [{ id: 1, user_id: 1, sequence: 1, operation_id: "fixture-settlement", type: "consumption", available_delta_nano: "-1", reserved_delta_nano: "0", spent_delta_nano: "1", available_after_nano: "9", reserved_after_nano: "0", spent_after_nano: "1", log_id: 42, reservation_id: "fixture-reservation", reason: "Fixture", funding_source: "spendable_quota", created_at: 1796000000 }] } } });
+    });
+    await page.goto(base + "/console/billing?log=42");
+    const ledger = page.locator("[data-money-ledger]");
+    await ledger.getByRole("link", { name: "调用编号：log_42", exact: true }).waitFor();
+    await ledger.getByText("记账依据", { exact: true }).click();
+    await ledger.getByText("账本流水号", { exact: true }).waitFor();
+    assert.match(await ledger.getByRole("link", { name: "调用编号：log_42", exact: true }).getAttribute("href"), /range=all&query=log_42&trace=log_42/);
+    await page.screenshot({ path: "test-results/platform-repairs/ledger-call.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

@@ -514,7 +514,18 @@ export default function RequestInspector({
             <div>
               <dt>{text("关联账本流水", "Ledger entry", "قيد السجل")}</dt>
               <dd>
-                {entry ? (
+                {record.source === "api" ? (
+                  <Link
+                    to={`/console/billing?log=${record.trace_id.replace(/^log_/, "")}`}
+                    onClick={onClose}
+                  >
+                    {text(
+                      "查看关联账本",
+                      "View related ledger entries",
+                      "عرض قيود الدفتر المرتبطة",
+                    )}
+                  </Link>
+                ) : entry ? (
                   <Link
                     to={`/console/billing?trace=${encodeURIComponent(record.trace_id)}`}
                     onClick={onClose}

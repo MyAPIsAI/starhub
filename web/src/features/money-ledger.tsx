@@ -3,11 +3,16 @@ import { useMoneyLedger, useMoneyLedgerExport } from "../lib/api/money-wallet";
 import { formatMoney } from "../lib/money";
 import { Button } from "../components/ui/button";
 import "../components/money-ledger.css";
+import { Link, useSearchParams } from "react-router-dom";
+import { callReference } from "../lib/call-reference";
 
 type Text = (zh: string, en: string, ar: string) => string;
 export default function MoneyLedger({ text }: { text: Text }) {
+  const [params] = useSearchParams();
+  const rawLog = Number(params.get("log"));
+  const logID = Number.isSafeInteger(rawLog) && rawLog > 0 ? rawLog : undefined;
   const [page, setPage] = useState(1),
-    query = useMoneyLedger(page),
+    query = useMoneyLedger(page, logID),
     exportLedger = useMoneyLedgerExport();
   const data = query.error ? undefined : query.data;
   const labels: Record<string, string> = {
@@ -61,6 +66,15 @@ export default function MoneyLedger({ text }: { text: Text }) {
           </Button>
         </div>
       </header>
+      {logID && (
+        <p>
+          {text("调用编号", "Call ID", "معرّف الاستدعاء")}：
+          {callReference(logID)} ·{" "}
+          <Link to="/console/billing">
+            {text("查看全部流水", "View all entries", "عرض كل القيود")}
+          </Link>
+        </p>
+      )}
       {exportLedger.isError && (
         <p role="alert">
           {text(
@@ -86,6 +100,14 @@ export default function MoneyLedger({ text }: { text: Text }) {
         <article key={row.id} data-money-entry={row.sequence}>
           <div className="money-entry-heading">
             <strong>{labels[row.type] ?? row.type}</strong>
+            {row.log_id && (
+              <Link
+                to={`/console/requests?range=all&query=${callReference(row.log_id)}&trace=${callReference(row.log_id)}`}
+              >
+                {text("调用编号", "Call ID", "معرّف الاستدعاء")}：
+                {callReference(row.log_id)}
+              </Link>
+            )}
             <time
               dir="ltr"
               dateTime={new Date(row.created_at * 1000).toISOString()}
@@ -134,15 +156,17 @@ export default function MoneyLedger({ text }: { text: Text }) {
             <p>{row.reason}</p>
             <dl>
               <div>
-                <dt>{text("业务编号", "Operation ID", "معرّف العملية")}</dt>
+                <dt>
+                  {text("账本流水号", "Ledger entry ID", "معرّف قيد الدفتر")}
+                </dt>
                 <dd>
                   <bdi>{row.operation_id}</bdi>
                 </dd>
               </div>
               {row.log_id && (
                 <div>
-                  <dt>{text("调用记录", "Usage log", "سجل الاستخدام")}</dt>
-                  <dd>{row.log_id}</dd>
+                  <dt>{text("调用编号", "Call ID", "معرّف الاستدعاء")}</dt>
+                  <dd>{callReference(row.log_id)}</dd>
                 </div>
               )}
               {row.reservation_id && (
