@@ -157,7 +157,8 @@ func PublishResourceGateway(ctx context.Context, expected ResourcePublicationPre
 			id, _ := strconv.ParseInt(route.GatewayChannelID, 10, 64)
 			groupID, _ := strconv.ParseInt(route.GroupDefinitionID, 10, 64)
 			capabilities, _ := json.Marshal(route.Capabilities)
-			routes = append(routes, ResourceGatewayRoute{ChannelID: id, UpstreamModel: route.UpstreamModel, Protocols: func() string { p, _ := json.Marshal(route.Protocols); return string(p) }(), Model: route.Model, Group: route.Group, Capabilities: string(capabilities), ContextLength: route.ContextLength, GroupDefinitionID: groupID})
+			sources, _ := json.Marshal(route.Sources)
+			routes = append(routes, ResourceGatewayRoute{Sources: string(sources), ChannelID: id, UpstreamModel: route.UpstreamModel, Protocols: func() string { p, _ := json.Marshal(route.Protocols); return string(p) }(), Model: route.Model, Group: route.Group, Capabilities: string(capabilities), ContextLength: route.ContextLength, GroupDefinitionID: groupID})
 		}
 		if err := tx.CreateInBatches(routes, 100).Error; err != nil {
 			return err

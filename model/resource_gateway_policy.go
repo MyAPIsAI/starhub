@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"gorm.io/gorm"
@@ -13,11 +14,27 @@ const ResourceGatewayTextProfile = "openai_text_exact_v1"
 
 // ResourceGatewayPolicy is immutable and only applies to a managed exact pair.
 type ResourceGatewayPolicy struct {
+	origin             *PublicationOrigin
 	contextLength      int64
 	code               bool
 	advanced           bool
 	upstream, protocol string
 	capabilities       []string
+}
+
+type PublicationOrigin struct {
+	PublicationID   int64                       `json:"publication_id"`
+	SourceChannelID string                      `json:"source_channel_id"`
+	Sources         []ResourcePublicationSource `json:"sources"`
+}
+
+func (policy *ResourceGatewayPolicy) Origin() *PublicationOrigin {
+	if policy == nil || policy.origin == nil {
+		return nil
+	}
+	copy := *policy.origin
+	copy.Sources = append([]ResourcePublicationSource{}, policy.origin.Sources...)
+	return &copy
 }
 
 func resourceGatewayPolicyForRoute(route ResourceGatewayRoute) *ResourceGatewayPolicy {
@@ -110,6 +127,11 @@ func ReadResourceGatewayPolicy(ctx context.Context, channelID int64, group, mode
 			return nil
 		}
 		policy = resourceGatewayPolicyForRoute(route)
+		if policy != nil {
+			origin := &PublicationOrigin{PublicationID: owner.PublicationID, SourceChannelID: owner.SourceChannelID}
+			_ = json.Unmarshal([]byte(route.Sources), &origin.Sources)
+			policy.origin = origin
+		}
 		return nil
 	})
 	return policy, managed, err

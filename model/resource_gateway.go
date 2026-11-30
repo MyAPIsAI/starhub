@@ -22,6 +22,7 @@ type ResourceGatewayManagedChannel struct {
 }
 
 type ResourceGatewayRoute struct {
+	Sources           string `gorm:"type:text;not null;default:'[]'"`
 	ChannelID         int64  `gorm:"primaryKey;autoIncrement:false"`
 	UpstreamModel     string `gorm:"size:128;not null;default:''"`
 	Protocols         string `gorm:"type:text;not null;default:'[]'"`

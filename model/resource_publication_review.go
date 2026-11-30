@@ -13,6 +13,27 @@ import (
 
 func mergeResourcePublicationRoute(first, second ResourcePublicationRoute) ResourcePublicationRoute {
 	result := first
+	seen := map[ResourcePublicationSource]bool{}
+	result.Sources = nil
+	for _, source := range append(append([]ResourcePublicationSource{}, first.Sources...), second.Sources...) {
+		if !seen[source] {
+			result.Sources = append(result.Sources, source)
+			seen[source] = true
+		}
+	}
+	sort.Slice(result.Sources, func(i, j int) bool {
+		a, b := result.Sources[i], result.Sources[j]
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
+		}
+		if a.ResourceID != b.ResourceID {
+			return a.ResourceID < b.ResourceID
+		}
+		if a.SnapshotID != b.SnapshotID {
+			return a.SnapshotID < b.SnapshotID
+		}
+		return a.Sequence < b.Sequence
+	})
 	result.Capabilities = []string{}
 	for _, capability := range first.Capabilities {
 		for _, candidate := range second.Capabilities {

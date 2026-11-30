@@ -73,12 +73,22 @@ type ResourcePublicationExistingPair struct {
 }
 
 type ResourcePublicationRoute struct {
+	Sources []ResourcePublicationSource `json:"sources,omitempty"`
 	ResourcePublicationPair
 	UpstreamModel     string   `json:"upstream_model,omitempty"`
 	Protocols         []string `json:"protocols,omitempty"`
 	Capabilities      []string `json:"capabilities"`
 	ContextLength     int64    `json:"context_length"`
 	GroupDefinitionID string   `json:"group_definition_id"`
+}
+
+type ResourcePublicationSource struct {
+	Kind            string `json:"kind"`
+	ResourceID      string `json:"resource_id"`
+	SourceChannelID string `json:"source_channel_id"`
+	SnapshotID      string `json:"snapshot_id"`
+	Sequence        string `json:"sequence"`
+	PublishedAt     string `json:"published_at,omitempty"`
 }
 
 type ResourcePublicationPreview struct {
@@ -393,6 +403,15 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 					pair := ResourcePublicationPair{GatewayChannelID: ch.ID, Model: *placement.ModelID, Group: group}
 					pairs[pair] = true
 					candidate := ResourcePublicationRoute{ResourcePublicationPair: pair, Capabilities: append([]string{}, resource.Capabilities...), ContextLength: resource.ContextLength, GroupDefinitionID: strconv.FormatInt(definition.ID, 10)}
+					source := ResourcePublicationSource{Kind: "direct_channel", ResourceID: resource.ID, SourceChannelID: resource.ChannelID, SnapshotID: "channel_configuration", Sequence: strconv.FormatInt(state.context.ChannelRevision, 10)}
+					if !direct && state.catalog.Snapshot != nil {
+						snapshot := state.catalog.Snapshot
+						source.Kind = "inventory"
+						source.SnapshotID = snapshot.ID
+						source.Sequence = strconv.FormatInt(snapshot.Sequence, 10)
+						source.PublishedAt = snapshot.PublishedAt
+					}
+					candidate.Sources = []ResourcePublicationSource{source}
 					// All reviewed routes retain wire identity for conflict detection.
 					candidate.UpstreamModel = resource.UpstreamModel
 					candidate.Protocols = append([]string{}, resource.Protocols...)

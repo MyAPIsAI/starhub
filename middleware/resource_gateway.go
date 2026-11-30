@@ -24,6 +24,7 @@ func (req smartRequirements) managedTextAllowed() bool {
 }
 
 func (req smartRequirements) resourceCompatible(name, group string, ch *model.Channel) (bool, error) {
+	ch.RuntimePublication = nil
 	policy, managed, err := model.ReadResourceGatewayPolicy(req.ctx, ch.ID, group, name)
 	if err != nil || !managed {
 		return !managed && err == nil, err
@@ -31,6 +32,7 @@ func (req smartRequirements) resourceCompatible(name, group string, ch *model.Ch
 	allowed := policy.Allows(req.path, req.capabilities, req.input, req.output) && req.managedAllowed(policy)
 	if allowed {
 		ch.RuntimeModel = policy.UpstreamModel()
+		ch.RuntimePublication = policy.Origin()
 	}
 	return allowed, nil
 }
@@ -40,6 +42,7 @@ func resourceGatewayChannelCheck(r *http.Request, body []byte, multipart bool, n
 	var requirements smartRequirements
 	var parseErr error
 	return func(ch *model.Channel, group string) (bool, error) {
+		ch.RuntimePublication = nil
 		policy, managed, err := model.ReadResourceGatewayPolicy(r.Context(), ch.ID, group, name)
 		if err != nil {
 			return false, err
@@ -58,6 +61,7 @@ func resourceGatewayChannelCheck(r *http.Request, body []byte, multipart bool, n
 		}
 		if managed {
 			ch.RuntimeModel = policy.UpstreamModel()
+			ch.RuntimePublication = policy.Origin()
 		}
 		return true, nil
 	}
