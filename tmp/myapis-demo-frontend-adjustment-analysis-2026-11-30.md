@@ -438,3 +438,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-06：后台服务分组（已完成）
 
 后台分组页迁入 /console/system/admin-groups，保留现有可见性、倍率和目录配置能力及旧地址。桌面与阿语窄屏旧入口、刷新及选中状态通过并查看截图。本项提交主题：Migrate administration service groups to a dedicated route。
+
+### A23-07：资源投放（已完成）
+
+资源发布、映射与投放页迁入 /console/system/publication，沿用原服务端库存、投放和审核能力。桌面与阿语窄屏旧地址、刷新和导航选中检查通过并查看截图。本项提交主题：Migrate resource publication into the management workspace。
