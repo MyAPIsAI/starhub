@@ -13,6 +13,20 @@
   display: grid;
   gap: 16px;
 }
+.server-model-metadata .cm-search {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px 0;
+  max-width: 560px;
+}
+.server-model-metadata .cm-search input {
+  min-width: 0;
+  padding: 8px 0 12px;
+}
+.server-model-metadata .cm-table td {
+  white-space: normal;
+  min-width: 110px;
+}
 .sm-references {
   display: grid;
   gap: 10px;

@@ -94,7 +94,7 @@ export function StandardModels({ role: _role }: { role: number }) {
   const rows = data?.models ?? [],
     current = rows.find((row) => row.model === selected),
     filtered = rows.filter((row) =>
-      `${row.model} ${row.vendor} ${row.vendor_display}`
+      `${row.model} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     );
@@ -482,6 +482,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                         "السياق / أقصى إخراج",
                       )}
                     </th>
+                    <th>{text("模型说明", "Description", "الوصف")}</th>
                     <th>{text("操作", "Action", "الإجراء")}</th>
                   </tr>
                 </thead>
@@ -517,6 +518,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                             </span>
                           </bdi>
                         </td>
+                        <td>{row.description || "—"}</td>
                         <td>
                           <div className="cm-actions">
                             <Button
@@ -729,6 +731,15 @@ export function StandardModels({ role: _role }: { role: number }) {
                     }
                     onChange={(e) => patch({ [key]: e.target.value })}
                   />
+                  {key === "tags" && (
+                    <small>
+                      {text(
+                        "填写结构化标签，例如 code、vision、reasoning、function_call、responses；自然语言介绍请填写下方“模型说明”。协议标签仅声明能力，请另行测试验证。",
+                        "Use structured tags such as code, vision, reasoning, function_call, responses. Put prose in Description. Protocol tags declare capabilities and still need verification.",
+                        "استخدم وسومًا منظمة مثل code وvision وresponses. ضع الشرح في الوصف. يجب التحقق من قدرات البروتوكول بالاختبار.",
+                      )}
+                    </small>
+                  )}
                 </label>
               ))}
               {(

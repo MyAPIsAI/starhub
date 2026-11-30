@@ -115,6 +115,18 @@ try {
     await dialog.getByText("2097152 / 131072", { exact: false }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/token-count.png" });
   }
+  if (phase === "model-metadata") {
+    await api("PUT", "/api/plaza/meta", { model: "repair-a", vendor: "fixture", vendor_display: "Fixture", tags: "code,responses", description: "模型说明测试", context_length: 1048576, max_output: 131072 });
+    await page.goto(base + "/console/model-pricing");
+    await page.getByLabel("搜索服务器模型", { exact: true }).fill("模型说明测试");
+    const row = page.locator('[data-server-model="repair-a"]');
+    await row.getByText("code,responses", { exact: true }).waitFor();
+    await row.getByText("模型说明测试", { exact: true }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/model-metadata.png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }
