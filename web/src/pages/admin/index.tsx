@@ -1,3 +1,4 @@
+import { WorkspaceLayout } from "../../components/workspace-layout";
 import {
   useMoneyAdjustment,
   type MoneyAdjustmentInput,
@@ -27,11 +28,6 @@ import {
   CircleDollarSign,
   Copy,
 } from "lucide-react";
-import {
-  ProductBrand,
-  Preferences,
-  PreviewNote,
-} from "../../components/product-shell";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
@@ -293,7 +289,9 @@ export default function AdminPortal() {
     setTopUpTarget(target);
     setTopUpAmount(nanoAdjustmentInput(pending.amount_nano));
     const kind = pending.reason.split(": ", 1)[0];
-    if (["gift", "compensation", "offline_payment", "clawback"].includes(kind)) {
+    if (
+      ["gift", "compensation", "offline_payment", "clawback"].includes(kind)
+    ) {
       setTopUpType(kind as typeof topUpType);
       setTopUpReason(pending.reason.slice(kind.length + 2));
     } else setTopUpReason(pending.reason);
@@ -427,83 +425,15 @@ export default function AdminPortal() {
   };
 
   return (
-    <div
-      className="brand-home public-refined admin-refined"
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        background: "var(--neutral-2)",
-      }}
+    <WorkspaceLayout
+      management
+      title={t("adminPortal")}
+      navigation={
+        <Link className="xy-nav-link" to="/console">
+          {t("pConsole")}
+        </Link>
+      }
     >
-      <PreviewNote />
-
-      {/* Admin Darker Professional Header */}
-      <header
-        className="admin-header"
-        style={{
-          background: "var(--surface)",
-          color: "var(--text)",
-          padding: "var(--space-3) var(--space-6)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          borderBottom: "1px solid var(--border)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-          }}
-        >
-          <ProductBrand />
-          <span
-            style={{
-              fontSize: "var(--text-xs)",
-              background: "var(--brand)",
-              color: "#fff",
-              padding: "2px 8px",
-              borderRadius: "var(--radius-sm)",
-              fontWeight: 600,
-            }}
-          >
-            {t("adminPortal")}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-2)",
-              fontSize: "var(--text-xs)",
-            }}
-          >
-            <span>{isRoot ? "Root" : "Admin"}</span>
-          </div>
-
-          <Preferences />
-
-          <Button
-            asChild
-            size="small"
-            variant="secondary"
-            style={{ height: 28, fontSize: 13 }}
-          >
-            <Link to="/console">{t("pConsole")}</Link>
-          </Button>
-        </div>
-      </header>
-
       {/* Admin Navigation Tabs */}
       <div
         className="admin-tabbar"
@@ -2866,6 +2796,6 @@ export default function AdminPortal() {
           </div>
         )}
       </Modal>
-    </div>
+    </WorkspaceLayout>
   );
 }

@@ -1,0 +1,57 @@
+.myapis-workspace .xy-sidebar {
+  padding: 16px 12px 12px;
+}
+.myapis-workspace .xy-sidebar-brand {
+  margin-bottom: 24px;
+  padding-inline: 4px;
+}
+.myapis-workspace .xy-nav-link {
+  border-radius: 9px;
+  font-size: 13px;
+}
+.myapis-workspace .xy-nav-link.is-active {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.myapis-workspace .xy-topbar {
+  min-height: 64px;
+}
+.myapis-workspace .xy-breadcrumb {
+  min-width: 0;
+}
+.myapis-workspace .xy-breadcrumb strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-strong);
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.workspace-wallet b {
+  color: var(--brand);
+  background: var(--brand-soft);
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+.myapis-workspace[data-management="true"] .xy-workspace-body > main {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .workspace-wallet {
+    display: none;
+  }
+  .myapis-workspace .xy-breadcrumb > a {
+    display: none;
+  }
+  .myapis-workspace .xy-topbar-actions {
+    gap: 4px;
+  }
+}

@@ -1,0 +1,203 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ChevronRight, Menu, X, Wallet } from "lucide-react";
+import { ProductBrand, ProductSearch, Preferences } from "./product-shell";
+import { usePreferences } from "../lib/preferences";
+import { useSystemAccess, sessionUsername } from "../lib/system-access";
+import { useSpendableWallet } from "../lib/api/money-wallet";
+import { formatMoney } from "../lib/money";
+import "./console-redesign.css";
+import "./workspace-layout.css";
+
+export function WorkspaceLayout({
+  title,
+  navigation,
+  children,
+  management = false,
+}: {
+  title: ReactNode;
+  navigation: ReactNode;
+  children: ReactNode;
+  management?: boolean;
+}) {
+  const language = usePreferences((s) => s.language);
+  const text = (zh: string, en: string, ar: string, ko: string) =>
+    language === "zh"
+      ? zh
+      : language === "ar"
+        ? ar
+        : language === "ko"
+          ? ko
+          : en;
+  const session = useSystemAccess((s) => s.session);
+  const username =
+    sessionUsername(session) ?? text("账号中心", "Account", "الحساب", "계정");
+  const wallet = useSpendableWallet();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => toggle.current?.focus());
+  };
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.search]);
+  useEffect(() => {
+    if (body.current) body.current.inert = open;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        requestAnimationFrame(() => toggle.current?.focus());
+      }
+    };
+    if (open) document.addEventListener("keydown", escape);
+    if (open) sidebar.current?.querySelector<HTMLElement>("a, button")?.focus();
+    return () => {
+      document.removeEventListener("keydown", escape);
+      if (body.current) body.current.inert = false;
+    };
+  }, [open]);
+  useEffect(() => {
+    sidebar.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [location.pathname, location.search]);
+  return (
+    <div
+      className="console-preview xy-console myapis-workspace"
+      data-management={management}
+    >
+      {open && (
+        <button
+          className="xy-sidebar-shade"
+          aria-label={text(
+            "关闭导航",
+            "Close navigation",
+            "إغلاق التنقل",
+            "탐색 닫기",
+          )}
+          onClick={close}
+        />
+      )}
+      <aside
+        ref={sidebar}
+        className={`xy-sidebar ${open ? "is-open" : ""}`}
+        onKeyDown={(event) => {
+          if (!open) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            close();
+          }
+          if (event.key === "Tab") {
+            const items = Array.from(
+              sidebar.current?.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), [tabindex="0"]',
+              ) ?? [],
+            ).filter((el) => el.getClientRects().length);
+            const first = items[0],
+              last = items.at(-1);
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }
+        }}
+      >
+        <div className="xy-sidebar-brand">
+          <ProductBrand compact />
+          <button
+            className="xy-mobile-close"
+            aria-label={text(
+              "关闭导航",
+              "Close navigation",
+              "إغلاق التنقل",
+              "탐색 닫기",
+            )}
+            onClick={close}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <nav
+          className="xy-sidebar-nav"
+          aria-label={text(
+            "工作台导航",
+            "Workspace navigation",
+            "تنقل مساحة العمل",
+            "작업 공간 탐색",
+          )}
+        >
+          {navigation}
+        </nav>
+        <div className="xy-sidebar-bottom">
+          <Link className="xy-profile" to="/console/settings">
+            <span className="xy-profile-avatar" aria-hidden="true">
+              {Array.from(username).slice(0, 2).join("").toUpperCase()}
+            </span>
+            <div>
+              <strong>{username}</strong>
+              <small>
+                {text("账号中心", "Account center", "مركز الحساب", "계정 센터")}
+              </small>
+            </div>
+          </Link>
+        </div>
+      </aside>
+      <div ref={body} className="xy-workspace-body">
+        <header className="xy-topbar">
+          <div className="xy-breadcrumb">
+            <button
+              ref={toggle}
+              className="xy-menu-toggle"
+              aria-expanded={open}
+              aria-label={text(
+                "打开导航",
+                "Open navigation",
+                "افتح التنقل",
+                "탐색 열기",
+              )}
+              onClick={() => setOpen(true)}
+            >
+              <Menu size={20} />
+            </button>
+            <Link to={management ? "/admin?tab=analytics" : "/console"}>
+              {management
+                ? text(
+                    "平台管理",
+                    "Administration",
+                    "إدارة المنصة",
+                    "플랫폼 관리",
+                  )
+                : text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
+            </Link>
+            <ChevronRight size={14} className="directional" />
+            <strong>{title}</strong>
+          </div>
+          <div className="xy-topbar-actions">
+            <ProductSearch />
+            {!management && (
+              <Link className="workspace-wallet" to="/console/billing">
+                <Wallet size={15} />
+                <span>
+                  {wallet.data && !wallet.error
+                    ? formatMoney(wallet.data.balance_nano, "total")
+                    : "—"}
+                </span>
+                <b>{text("充值", "Top up", "شحن", "충전")}</b>
+              </Link>
+            )}
+            <Preferences />
+          </div>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
