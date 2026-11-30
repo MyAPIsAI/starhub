@@ -232,7 +232,7 @@ function TokenTimeEditor() {
             {text(
               "每个模型独立设置输入、输出、缓存读取、5分钟/1小时及未知期限缓存写入、音频单价，单位为美元/百万词元。新规则默认全天，可再细分时段。分组与分时倍率继续叠加；预扣按最贵输入类别保留额度，结算按上游实际分类用量。未报告期限的写入使用未知期限价格；旧规则沿用原写入价，历史请求保留原价格快照。",
               "Set all eight token prices per window in USD per million tokens. Supports synchronous and asynchronous token billing with group and time multipliers. Tasks freeze admission prices and bill reported usage; missing usage uses the labelled admission estimate (failed: refund; cancelled: half estimate).",
-              "حدد أسعار فئات الرموز الست لكل فترة بالدولار لكل مليون رمز. تدعم الطلبات المتزامنة والمهام مع معاملات المجموعة والوقت. تُثبّت أسعار القبول وتُحسب الرموز الفعلية؛ عند غيابها يُستخدم تقدير القبول المعلن، مع رد الفشل ونصف التقدير للإلغاء.",
+              "حدد أسعار فئات الرموز الثماني لكل فترة بالدولار لكل مليون رمز، بما فيها كتابة الذاكرة لخمس دقائق ولساعة وللمدة غير المعروفة. تدعم الطلبات المتزامنة والمهام مع معاملات المجموعة والوقت. تُثبّت أسعار القبول وتُحسب الرموز الفعلية؛ عند غيابها يُستخدم تقدير القبول المعلن، مع رد الفشل ونصف التقدير للإلغاء.",
             )}
           </p>
         </div>
@@ -701,7 +701,7 @@ function TokenTimeEditor() {
                   {text(
                     "每个模型最多32个不重叠周时段，结束可为24:00。八类价格均须明确填写，可为0，最多9位小数且不超过1,000,000美元/百万词元；新规则不自动继承基础价格。服务器最终校验时区和计费模式。",
                     "At most 32 non-overlapping weekly windows per model; 24:00 is allowed as an end. All eight prices are required, allow zero, and support up to 9 decimals and 1,000,000 USD per million tokens. New rules do not inherit base prices. The server validates timezone and billing mode.",
-                    "حتى 32 فترة أسبوعية غير متداخلة لكل نموذج؛ تُقبل 24:00 للنهاية. الأسعار الست مطلوبة وتقبل الصفر وحتى 9 منازل عشرية و1,000,000 دولار لكل مليون رمز، دون وراثة الأسعار الأساسية. يتحقق الخادم من المنطقة الزمنية ونمط الفوترة.",
+                    "حتى 32 فترة أسبوعية غير متداخلة لكل نموذج؛ تُقبل 24:00 للنهاية. الأسعار الثمانية مطلوبة وتقبل الصفر وحتى 9 منازل عشرية و1,000,000 دولار لكل مليون رمز، دون وراثة الأسعار الأساسية للقواعد الجديدة. يتحقق الخادم من المنطقة الزمنية ونمط الفوترة.",
                   )}
                 </small>
                 {issue && (
@@ -710,7 +710,7 @@ function TokenTimeEditor() {
                       ? text(
                           "请填写全部八类有效单价。",
                           "Enter all eight valid prices.",
-                          "أدخل الأسعار الست الصالحة.",
+                          "أدخل الأسعار الثمانية الصالحة.",
                         )
                       : issue === "overlap"
                         ? text(
