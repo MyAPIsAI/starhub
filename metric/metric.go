@@ -102,6 +102,7 @@ type AttemptSpan struct {
 	headerTime           time.Duration // request send -> response headers
 	ttft                 time.Duration // time to first token (headerTime when not streamed)
 	hasFirstToken        bool
+	firstContentAt       time.Time
 	ended                bool
 	endedAt              time.Time
 	outcome              AttemptClass
@@ -115,6 +116,14 @@ func (a *AttemptSpan) ProviderRequestID() string {
 		return ""
 	}
 	return a.upstreamReqID
+}
+
+// FirstContentTime exposes observed content timing, never response headers.
+func (a *AttemptSpan) FirstContentTime() (time.Time, bool) {
+	if a == nil || !a.hasFirstToken || a.contentTimingUnknown || a.firstContentAt.IsZero() {
+		return time.Time{}, false
+	}
+	return a.firstContentAt, true
 }
 
 // RecordUsage accepts provider-reported usage only, before billing estimates.
@@ -197,7 +206,8 @@ func (a *AttemptSpan) RecordFirstToken() {
 		return
 	}
 	a.hasFirstToken = true
-	a.ttft = time.Since(a.start)
+	a.firstContentAt = time.Now()
+	a.ttft = a.firstContentAt.Sub(a.start)
 }
 
 // RecordFirstContentAt measures upstream receipt from the actual send boundary,
@@ -213,6 +223,7 @@ func (a *AttemptSpan) RecordFirstContentAt(at time.Time) {
 	if !at.Before(start) {
 		// Consecutive reads can share one clock tick, especially on Windows.
 		a.hasFirstToken, a.ttft = true, max(time.Nanosecond, at.Sub(start))
+		a.firstContentAt = at
 	}
 }
 

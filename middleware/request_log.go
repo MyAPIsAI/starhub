@@ -21,6 +21,7 @@ type requestLogKey struct{}
 // RequestLogObservation is shared by the synchronous middleware and relay chain.
 // It never retains credentials, prompts, response content, or provider errors.
 type RequestLogObservation struct {
+	StartedAt          time.Time
 	RoutingAttempts    []model.RoutingTraceAttempt
 	DecisionCount      int64
 	Entry              model.Log
@@ -79,7 +80,7 @@ func RequestLog(next http.Handler) http.Handler {
 		}
 		w.Header().Set("X-StarHub-Request-Id", id)
 		w.Header().Set("X-Request-Id", id)
-		observation := &RequestLogObservation{Stage: "admission", Entry: model.Log{
+		observation := &RequestLogObservation{StartedAt: started, Stage: "admission", Entry: model.Log{
 			RequestID: id, RequestPath: boundedLogText(r.URL.Path, 256), RequestObserved: true,
 			AdmittedAt: started.Unix(), Protocol: "OpenAI",
 		}}

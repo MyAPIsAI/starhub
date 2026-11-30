@@ -1159,6 +1159,11 @@ loop:
 		f.sw.firstContent = f.attempt.RecordFirstToken
 		res := attempt(ch)
 		if observation := middleware.RequestObservation(f.ctx); observation != nil {
+			observation.Entry.FirstContentMS = nil
+			if first, known := f.attempt.FirstContentTime(); f.req.stream && known && !observation.StartedAt.IsZero() && !first.Before(observation.StartedAt) {
+				elapsed := max(int64(1), first.Sub(observation.StartedAt).Milliseconds())
+				observation.Entry.FirstContentMS = &elapsed
+			}
 			if res.outcome == attemptSuccess {
 				if observation.Outcome == 0 {
 					observation.Outcome = 1
