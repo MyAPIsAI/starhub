@@ -50,6 +50,8 @@ try {
   await page.goto(base+'/console/connect?test=1&key=42&model=fixture&protocol=Responses#output');
   await page.waitForURL(base+'/console/playground?key=42&model=fixture&protocol=Responses#output');
   await page.locator('.myapis-workspace').waitFor();
+  await page.goto(base+'/console/models?tag=text&source=legacy#catalog');
+  await page.waitForURL(base+'/models?tag=text&source=legacy#catalog');
   assert.deepEqual(errors,[]);
   console.log(`PASS document routes ${language}`);await page.close();
  }

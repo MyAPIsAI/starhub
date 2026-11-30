@@ -146,6 +146,7 @@ function ResultPill({ failed }: { failed: boolean }) {
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
+  if (entry.pathname.replace(/\/$/, "") === "/console/models") return <RouteRedirect to="/models" />;
   const managementSection=entry.pathname.replace(/^\/console\//, "");
   const managementTarget=Object.hasOwn(workspaceManagementPaths, managementSection) ? workspaceManagementPaths[managementSection] : undefined;
   if(managementTarget) return <RouteRedirect to={managementTarget} />;
