@@ -10,6 +10,7 @@ import (
 type ChannelProtocolProbe struct {
 	Model      string `json:"model"`
 	Protocol   string `json:"protocol"`
+	Scope      string `json:"scope,omitempty"`
 	OK         bool   `json:"ok"`
 	HTTPStatus int    `json:"http_status"`
 	ElapsedMS  int64  `json:"elapsed_ms"`

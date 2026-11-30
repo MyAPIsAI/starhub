@@ -396,13 +396,12 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := ch.Status
-	if protocol == "" {
-		status = service.ApplyProbeResult(ch, res)
-	} else {
-		if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
-			common.ApiError(w, 409, "probe finished but its connection changed or the result could not be saved")
-			return
-		}
+	protocol = resolvedChannelProbeProtocol(ch, protocol, r.URL.Query().Get("mode"), res.Scope)
+	// Manual diagnostics never change channel or credential availability.
+	// Automatic health checks own their existing recovery transitions.
+	if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, Scope: res.Scope, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
+		common.ApiError(w, 409, "probe finished but its connection changed or the result could not be saved")
+		return
 	}
 	common.ApiSuccess(w, channelTestResult{
 		Protocol:   protocol,
@@ -416,6 +415,31 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		Message:    res.Message,
 		Status:     status,
 	})
+}
+
+func resolvedChannelProbeProtocol(ch *model.Channel, requested, mode, scope string) string {
+	if requested != "" {
+		return requested
+	}
+	if mode == "image" {
+		return "Images"
+	}
+	switch scope {
+	case "catalog":
+		return "ArkCatalog"
+	case "video_api":
+		return "ArkVideoTasks"
+	}
+	switch ch.Type {
+	case channel.ChannelTypeClaude:
+		return "Anthropic"
+	case channel.ChannelTypeGemini:
+		return "Gemini"
+	case channel.ChannelTypeAWS:
+		return "Bedrock"
+	default:
+		return "OpenAI"
+	}
 }
 
 func modelInList(name string, models []string) bool {

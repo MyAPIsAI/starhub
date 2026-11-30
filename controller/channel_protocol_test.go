@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/model"
 	"testing"
 )
@@ -69,5 +71,98 @@ func TestChannelProtocolProbesUseSelectedFormatAndKeepSeparateResults(t *testing
 	current, _ = model.GetChannelByID(ch.ID)
 	if len(current.ProtocolProbes) != 0 {
 		t.Fatal("connection changes retained stale probe results")
+	}
+}
+
+func TestNativeChannelDiagnosticsNeverChangeAvailability(t *testing.T) {
+	for _, protection := range []bool{false, true} {
+		for _, initial := range []int{common.ChannelStatusEnabled, common.ChannelStatusAutoDisabled} {
+			for _, multi := range []bool{false, true} {
+				t.Run(fmt.Sprintf("protection=%t/status=%d/multi=%t", protection, initial, multi), func(t *testing.T) {
+					newTestDB(t)
+					previous := upstream.PolicyJSON()
+					t.Cleanup(func() { _ = upstream.ApplyPolicy(previous) })
+					if err := upstream.ApplyPolicy(fmt.Sprintf(`{"enabled":%t}`, protection)); err != nil {
+						t.Fatal(err)
+					}
+					success := false
+					server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						w.Header().Set("Content-Type", "application/json")
+						if !success {
+							w.WriteHeader(403)
+							fmt.Fprint(w, `{"error":{"message":"model-a not authorized"}}`)
+							return
+						}
+						fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)
+					}))
+					defer server.Close()
+					key := "fixture-key"
+					if multi {
+						key += "\nfixture-second-key"
+					}
+					ch := &model.Channel{Name: "native-diagnostic", Type: 1, Key: key, Models: "model-a,model-b", Group: "default", Status: initial, BaseURL: server.URL}
+					if err := model.InsertChannel(ch); err != nil {
+						t.Fatal(err)
+					}
+					for _, modelName := range []string{"model-a", "model-b"} {
+						result := call(TestChannel, testRequest{method: "POST", target: "/test?model=" + modelName, path: map[string]string{"id": itoa(ch.ID)}})
+						var response channelTestResult
+						decodeData(t, result, &response)
+						current, err := model.GetChannelByID(ch.ID)
+						if err != nil || current.Status != initial || current.MultiKeyStatus != ch.MultiKeyStatus || response.Status != initial || response.Protocol != "OpenAI" || response.OK != success {
+							t.Fatalf("manual probe changed availability or protocol: %+v %+v %v", response, current, err)
+						}
+						if probe, ok := current.ProtocolProbes["OpenAI|"+modelName]; !ok || probe.OK != success {
+							t.Fatalf("missing per-model diagnostic: %+v", current.ProtocolProbes)
+						}
+						success = true
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestNativeChannelDiagnosticRejectsChangedConnection(t *testing.T) {
+	newTestDB(t)
+	var tested *model.Channel
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		current, err := model.GetChannelByID(tested.ID)
+		if err == nil {
+			current.BaseURL += "/changed"
+			err = model.UpdateChannel(current)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+	tested = &model.Channel{Name: "changed-diagnostic", Type: 1, Key: "fixture", Models: "fixture", Group: "default", Status: 1, BaseURL: server.URL}
+	if err := model.InsertChannel(tested); err != nil {
+		t.Fatal(err)
+	}
+	result := call(TestChannel, testRequest{method: "POST", target: "/test?model=fixture", path: map[string]string{"id": itoa(tested.ID)}})
+	if result.Code != 409 {
+		t.Fatalf("stale diagnostic accepted: %d %s", result.Code, result.Body)
+	}
+	current, _ := model.GetChannelByID(tested.ID)
+	if len(current.ProtocolProbes) != 0 || current.Status != 1 {
+		t.Fatalf("stale result changed current channel: %+v", current)
+	}
+}
+
+func TestNativeChannelDiagnosticResolvesWireProtocol(t *testing.T) {
+	for _, item := range []struct {
+		kind              int
+		mode, scope, want string
+	}{
+		{1, "", "", "OpenAI"}, {14, "", "", "Anthropic"}, {25, "", "", "Gemini"}, {15, "", "", "Bedrock"},
+		{32, "", "catalog", "ArkCatalog"}, {32, "", "video_api", "ArkVideoTasks"}, {32, "image", "image", "Images"},
+	} {
+		if got := resolvedChannelProbeProtocol(&model.Channel{Type: item.kind}, "", item.mode, item.scope); got != item.want {
+			t.Fatalf("incorrect native protocol: %+v %s", item, got)
+		}
 	}
 }
