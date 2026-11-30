@@ -1,5 +1,6 @@
 export const workspaceManagementPaths: Record<string,string> = {
   "model-pricing": "/console/system/models",
+  "service-groups": "/console/system/groups",
 };
 
 const consolePages: Record<string, string> = {
