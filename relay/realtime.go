@@ -338,12 +338,13 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	actualUsage.RoutingEvidence = model.EncodeRoutingTrace(routingTraces)
 	actualUsage.ActualVendor = vendor
 	actualUsage.RoutingFallback = sent > 1 || upstreamChannel.RuntimeStage != model.RoutingNormal
-	if err := PostConsumeQuotaWithPrice(pd, userID, tokenID, tokenName, tokenUnlimited,
+	err = PostConsumeQuotaWithPrice(pd, userID, tokenID, tokenName, tokenUnlimited,
 		upstreamChannel.ID, modelName, actualUsage, pre,
-		fmt.Sprintf("%d", upstreamChannel.ID), time.Since(started).Milliseconds(), requestID); err != nil {
+		fmt.Sprintf("%d", upstreamChannel.ID), time.Since(started).Milliseconds(), requestID)
+	if err != nil {
 		log.Printf("post consume realtime quota failed: %v", err)
 	}
-	settled = true
+	settled = SettlementOwnsReservation(err)
 }
 
 func writeRealtimePreConsumeError(w http.ResponseWriter, err error) {

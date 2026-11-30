@@ -408,14 +408,15 @@ var (
 func settleImageAttempt(flow *relayFlow, ch *model.Channel, actual int64, bill *relay.ImageBill) {
 	if bill.BillingEvidenceError != nil {
 		service.NotifyBillingFailure(flow.req.userID, "image billing evidence could not be frozen")
-		flow.settled = true
+		flow.settled = false
 		return
 	}
-	if err := relay.PostConsumeQuotaAmountWithEvidence(bill.BillingEvidence, flow.req.userID, flow.req.tokenID, flow.req.tokenName,
-		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, actual, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), 1, flow.req.requestedModel, flow.req.protocol, middleware.CtxRequestIDValue(flow.ctx), flow.req.quotaReservationID); err != nil {
+	err := relay.PostConsumeQuotaAmountWithEvidence(bill.BillingEvidence, flow.req.userID, flow.req.tokenID, flow.req.tokenName,
+		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, actual, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), 1, flow.req.requestedModel, flow.req.protocol, middleware.CtxRequestIDValue(flow.ctx), flow.req.quotaReservationID)
+	if err != nil {
 		log.Printf("post consume image quota failed: %v", err)
 		service.NotifyBillingFailure(flow.req.userID, "image settlement failed: "+err.Error())
 		flow.observePricingFailure(err)
 	}
-	flow.settled = true
+	flow.settled = relay.SettlementOwnsReservation(err)
 }

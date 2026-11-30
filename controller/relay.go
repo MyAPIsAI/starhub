@@ -1642,7 +1642,7 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 	if err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage,
 		flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel); err != nil {
-		if relay.PricingFailureRecorded(err) {
+		if relay.SettlementOwnsReservation(err) {
 			flow.settled = true
 		}
 		log.Printf("post consume quota failed: %v", err)
@@ -1665,7 +1665,12 @@ func (f *relayFlow) observePricingFailure(err error) {
 	if !errors.Is(err, relay.ErrPricingExpression) {
 		return
 	}
-	middleware.SetRequestFailure(f.ctx, "billing", "pricing_expression_failed", "The frozen billing expression failed; no charge is collected and its reservation is refunded through the durable settlement.")
+	message := "The frozen billing expression failed; no charge is collected. Refund processing is pending."
+	var failure *relay.PricingSettlementError
+	if errors.As(err, &failure) && failure.Recorded && failure.Cause == nil {
+		message = "The frozen billing expression failed; no charge was collected and its reservation was refunded."
+	}
+	middleware.SetRequestFailure(f.ctx, "billing", "pricing_expression_failed", message)
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
 		observation.Outcome = 2
 	}

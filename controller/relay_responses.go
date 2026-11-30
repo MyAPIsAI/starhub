@@ -205,12 +205,13 @@ func settleNativeUsage(flow *relayFlow, ch *model.Channel, usage *relay.Usage, s
 	usage.RequestProtocol = flow.req.protocol
 	usage.RoutingFallback = flow.modelFallback || len(flow.trail) > 1 || ch.RuntimeStage != model.RoutingNormal
 	usage.RequestStatus = status
-	if err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName, flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel); err != nil {
+	err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName, flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
+	if err != nil {
 		log.Printf("%s quota settlement failed: %v", flow.mode, err)
 		service.NotifyBillingFailure(flow.req.userID, fmt.Sprintf("%s settlement failed: %v", flow.mode, err))
 		flow.observePricingFailure(err)
 	}
-	flow.settled = true
+	flow.settled = relay.SettlementOwnsReservation(err)
 }
 
 func relayResponsesJSON(flow *relayFlow, ch *model.Channel, resp *http.Response, req *dto.ResponsesRequest, capture *responseReferenceCapture) attemptResult {

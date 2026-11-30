@@ -1,17 +1,36 @@
 package relay
 
 import (
+	"errors"
 	"starhub/model"
 )
+
+// SettlementError distinguishes a durable handoff from an unrecorded failure.
+type SettlementError struct {
+	IntentID int64
+	Recorded bool
+	Cause    error
+}
+
+func (e *SettlementError) Error() string { return e.Cause.Error() }
+func (e *SettlementError) Unwrap() error { return e.Cause }
+
+func SettlementOwnsReservation(err error) bool {
+	if err == nil {
+		return true
+	}
+	var settlement *SettlementError
+	return PricingFailureRecorded(err) || (errors.As(err, &settlement) && settlement.Recorded)
+}
 
 func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int64, entry *model.Log) error {
 	intent, err := model.RecordQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry)
 	if err != nil {
-		return err
+		return &SettlementError{Cause: err}
 	}
 	settled, claimed, err := model.ApplyQuotaSettlement(intent.ID)
 	if err != nil {
-		return err
+		return &SettlementError{IntentID: intent.ID, Recorded: true, Cause: err}
 	}
 	if claimed {
 		*entry = *settled

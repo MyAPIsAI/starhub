@@ -9,11 +9,14 @@ import (
 // Recorded means a durable zero-charge refund owns the reservation, even if
 // applying it must be retried after a storage failure.
 type PricingSettlementError struct {
+	IntentID int64
 	Recorded bool
 	Cause    error
 }
 
-func (e *PricingSettlementError) Error() string { return ErrPricingExpression.Error() }
+func (e *PricingSettlementError) Error() string {
+	return errors.Join(ErrPricingExpression, e.Cause).Error()
+}
 func (e *PricingSettlementError) Unwrap() error { return errors.Join(ErrPricingExpression, e.Cause) }
 
 func PricingFailureRecorded(err error) bool {
@@ -43,5 +46,5 @@ func settlePricingFailure(userID, tokenID int64, unlimited bool, preQuota int64,
 		return errors.Join(ErrPricingExpression, err)
 	}
 	_, _, err = model.ApplyQuotaSettlement(intent.ID)
-	return &PricingSettlementError{Recorded: true, Cause: err}
+	return &PricingSettlementError{IntentID: intent.ID, Recorded: true, Cause: err}
 }
