@@ -66,22 +66,20 @@ func TestTaskPricingQuotaExpressionTaskStatus(t *testing.T) {
 	}
 }
 
-func TestTaskPricingQuotaExpressionEmptyVarsFallsThrough(t *testing.T) {
+func TestTaskPricingQuotaExpressionRequiresVariables(t *testing.T) {
 	resetPricingForTests()
 	defer resetPricingForTests()
 	setOptionTest(t, "model_price_expr", `{"sora-2":"seconds * 0.1 * n"}`)
 	setOptionTest(t, "model_price", `{"sora-2":0.1}`)
 
 	pd := NewPriceData("sora-2", "default")
-	// Expression configured but no ExprVars → falls to per-call path.
-	// PerCallUSD=0.1, Units=10 (seconds*n=10*1): 0.1 * 10 = 1.0 USD
+	// Missing expression facts must not select the supplied per-call tariff.
 	pricing := channel.TaskPricing{
 		PerCallUSD: 0.1,
 		Units:      10,
 	}
-	want := common.QuotaFromFloat64(0.1 * 10 * float64(common.QuotaPerUSD) * pd.EffectiveRatio())
-	if got := TaskPricingQuotaWithPriceData(pd, pricing); got != want {
-		t.Fatalf("empty ExprVars fallback = %d, want %d", got, want)
+	if got := TaskPricingQuotaWithPriceData(pd, pricing); got != InvalidPricingQuota {
+		t.Fatalf("missing facts became a valid charge: %d", got)
 	}
 }
 

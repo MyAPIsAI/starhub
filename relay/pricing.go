@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"errors"
 	"log"
 	"math"
 	"math/big"
@@ -169,18 +170,25 @@ func (p *PriceData) IsExpression() bool { return p.PriceExpr != "" }
 // IsPerCall reports whether the model is billed per call (fixed price).
 func (p *PriceData) IsPerCall() bool { return p.ModelPriceUSD > 0 }
 
-// evalExpression evaluates the pricing expression against vars and converts
-// the USD result to quota. On failure it audits with the quota_saturation
-// marker and returns (0, false) so the caller can fall back to per-call or
-// token billing. This is the single expression-evaluation entry point used
-// by ComputeUsageQuota, estimatePreConsume, and the image / video billing
-// paths — keeping the variable set consistent and the audit log uniform.
-func evalExpression(p *PriceData, vars map[string]float64) (int64, bool) {
+var ErrPricingExpression = errors.New("billing expression could not produce a valid price")
+
+// InvalidPricingQuota is an error sentinel, never a charge or a free tariff.
+// Reservation and settlement boundaries must reject it before moving funds.
+const InvalidPricingQuota int64 = -1
+
+func expressionUSD(p *PriceData, vars map[string]float64) (float64, error) {
 	usd, err := billingexpr.Eval(p.PriceExpr, vars)
+	if err != nil || usd < 0 || math.IsNaN(usd) || math.IsInf(usd, 0) {
+		return 0, ErrPricingExpression
+	}
+	return usd, nil
+}
+
+// evalExpression never substitutes another tariff for a configured expression.
+func evalExpression(p *PriceData, vars map[string]float64) (int64, bool) {
+	usd, err := expressionUSD(p, vars)
 	if err != nil {
-		log.Printf("[%s] model %s expression %q failed (%v), falling back",
-			common.QuotaSaturation, p.ModelName, p.PriceExpr, err)
-		return 0, false
+		return InvalidPricingQuota, false
 	}
 	return priceUSDToQuota(p, usd), true
 }
@@ -192,8 +200,7 @@ func evalExpression(p *PriceData, vars map[string]float64) (int64, bool) {
 //	otherwise      -> token billing with cache / audio detail
 //
 // Every float -> int conversion goes through common.QuotaFromFloat64
-// (saturating, audited); a failed expression evaluation falls back to token
-// billing and is audited with the quota_saturation marker.
+// (saturating, audited). An invalid expression returns InvalidPricingQuota.
 func ComputeUsageQuota(p *PriceData, usage *Usage) int64 {
 	if p.AmountUnit == common.MoneyUnitNano {
 		return ComputeUsageNano(p, usage)
@@ -207,9 +214,8 @@ func ComputeUsageQuota(p *PriceData, usage *Usage) int64 {
 			"completion_tokens": float64(usage.CompletionTokens),
 			"total_tokens":      float64(usage.PromptTokens + usage.CompletionTokens),
 		}
-		if q, ok := evalExpression(p, vars); ok {
-			return q
-		}
+		q, _ := evalExpression(p, vars)
+		return q
 	}
 	if p.IsPerCall() {
 		return priceUSDToQuota(p, p.ModelPriceUSD)
@@ -300,7 +306,11 @@ func max64(a, b int64) int64 {
 // preserves the pre-rounding value so logs support offline recomputation.
 func ExactFeeMicroUSD(p *PriceData, usage *Usage) int64 {
 	if p.AmountUnit == common.MoneyUnitNano {
-		return ComputeUsageNano(p, usage) / 1000
+		quota := ComputeUsageNano(p, usage)
+		if quota < 0 {
+			return InvalidPricingQuota
+		}
+		return quota / 1000
 	}
 	if usage == nil {
 		usage = &Usage{}
@@ -311,11 +321,11 @@ func ExactFeeMicroUSD(p *PriceData, usage *Usage) int64 {
 			"completion_tokens": float64(usage.CompletionTokens),
 			"total_tokens":      float64(usage.PromptTokens + usage.CompletionTokens),
 		}
-		usd, err := billingexpr.Eval(p.PriceExpr, vars)
+		usd, err := expressionUSD(p, vars)
 		if err == nil {
 			return int64(usd * float64(common.QuotaPerUSD) * p.EffectiveRatio() / float64(common.QuotaPerUSD) * 1e6)
 		}
-		// Fall through to per-call or token billing on eval failure.
+		return InvalidPricingQuota
 	}
 	if p.IsPerCall() {
 		return int64(p.ModelPriceUSD * p.EffectiveRatio() * 1e6)

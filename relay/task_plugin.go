@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"sync"
 
 	"starhub/common"
 	"starhub/model"
-	"starhub/pkg/billingexpr"
 	"starhub/pkg/pricingtime"
 	"starhub/pkg/taskplugin"
 	"starhub/relay/channel"
@@ -57,9 +55,9 @@ func PluginTaskQuota(pd *PriceData, usage taskplugin.Usage, status string) (int6
 	}
 	vars := map[string]float64{"seconds": usage.Seconds, "n": usage.N, "task_status": 1}
 	if pd.IsExpression() {
-		usd, err := billingexpr.Eval(pd.PriceExpr, vars)
-		if err != nil || math.IsNaN(usd) || math.IsInf(usd, 0) || usd < 0 {
-			return 0, errors.New("plugin task pricing expression failed")
+		usd, err := expressionUSD(pd, vars)
+		if err != nil {
+			return 0, err
 		}
 		return priceUSDToQuota(pd, usd), nil
 	}

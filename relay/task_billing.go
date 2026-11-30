@@ -74,10 +74,8 @@ func TaskPricingQuotaWithUserGroup(modelName, group, userGroup string, p channel
 //
 // A version two token contract takes priority and uses base token rates
 // outside independent windows. Other contracts retain legacy precedence.
-// The expression path takes priority when the model has a configured
-// expression AND the platform filled ExprVars. A failed expression falls
-// through to per-call / token billing (same fallback semantics as
-// ComputeUsageQuota).
+// Configured expressions require their complete variable contract. Missing
+// facts and evaluation errors return InvalidPricingQuota without repricing.
 func TaskPricingQuotaWithPriceData(pd *PriceData, p channel.TaskPricing) int64 {
 	if pd.HasIndependentTaskPricing() {
 		if p.Usage != nil {
@@ -85,11 +83,9 @@ func TaskPricingQuotaWithPriceData(pd *PriceData, p channel.TaskPricing) int64 {
 		}
 		return taskTokenReserveQuota(pd, p.PromptTokens, p.CompletionTokens)
 	}
-	if pd.IsExpression() && len(p.ExprVars) > 0 {
-		if q, ok := evalExpression(pd, p.ExprVars); ok {
-			return q
-		}
-		// expression failed: fall through to per-call / token
+	if pd.IsExpression() {
+		q, _ := evalExpression(pd, p.ExprVars)
+		return q
 	}
 	if p.PerCallUSD > 0 && p.Units > 0 {
 		if pd.AmountUnit == common.MoneyUnitNano {

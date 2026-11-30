@@ -1407,6 +1407,10 @@ func validateInboundChat(body []byte, ir *dto.ChatRequest, inbound dto.InboundFo
 }
 
 func writePreConsumeError(w http.ResponseWriter, inbound dto.InboundFormat, err error) {
+	if errors.Is(err, relay.ErrPricingExpression) {
+		dto.WriteRelayError(w, http.StatusServiceUnavailable, inbound, "server_error", "pricing_expression_failed", relay.ErrPricingExpression.Error())
+		return
+	}
 	if errors.Is(err, model.ErrNoChannel) {
 		dto.WriteRelayError(w, http.StatusServiceUnavailable, inbound, "server_error", "no_available_channel", err.Error())
 		return

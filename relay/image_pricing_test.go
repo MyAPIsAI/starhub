@@ -287,19 +287,14 @@ func TestImageBillExpressionGroupRatio(t *testing.T) {
 	}
 }
 
-func TestImageBillExpressionFailureFallback(t *testing.T) {
+func TestImageBillExpressionFailureRejectsReservation(t *testing.T) {
 	resetPricingForTests()
 	defer resetPricingForTests()
-	// A syntactically valid but eval-time-failing expression (division by
-	// zero at runtime when count is a variable... actually the engine
-	// rejects div by zero). Use a valid expression that references an
-	// unknown variable to trigger eval failure.
-	setOptionTest(t, "model_price_expr", `{"gpt-image-1":"0.04 * nonexistent_var"}`)
+	// A valid variable contract can still fail on actual arithmetic.
+	setOptionTest(t, "model_price_expr", `{"gpt-image-1":"0.04 / (count - count)"}`)
 	setOptionTest(t, "model_price", `{"gpt-image-1":0.04}`)
 	bill := &ImageBill{Model: "gpt-image-1", Group: "default", Size: "1024x1024", Prompt: "cat", Count: 2}
-	// Expression fails (unknown var) → falls back to per-call path:
-	// 0.04 * 1 (size) * 1 (quality) * 2 (count) = 0.08
-	if got := bill.PreQuota(); got != 0.04*2*500000 {
-		t.Fatalf("expr failure fallback to per-call = %d, want %v", got, 0.04*2*500000)
+	if got := bill.PreQuota(); got != InvalidPricingQuota {
+		t.Fatalf("invalid expression became a valid reservation: %d", got)
 	}
 }

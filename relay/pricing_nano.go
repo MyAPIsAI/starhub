@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"starhub/common"
-	"starhub/pkg/billingexpr"
 )
 
 func decimalRatio(value float64, name string) *big.Rat {
@@ -76,9 +75,10 @@ func ComputeUsageNano(p *PriceData, usage *Usage) int64 {
 	}
 	if p.IsExpression() {
 		vars := map[string]float64{"prompt_tokens": float64(usage.PromptTokens), "completion_tokens": float64(usage.CompletionTokens), "total_tokens": float64(usage.PromptTokens) + float64(usage.CompletionTokens)}
-		if usd, err := billingexpr.Eval(p.PriceExpr, vars); err == nil {
+		if usd, err := expressionUSD(p, vars); err == nil {
 			return priceUSDNano(p, usd)
 		}
+		return InvalidPricingQuota
 	}
 	if p.IsPerCall() {
 		return priceUSDNano(p, p.ModelPriceUSD)

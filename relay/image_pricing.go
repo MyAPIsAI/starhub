@@ -141,7 +141,7 @@ func imageQualityValue(quality string) float64 {
 // variables (count, size, quality, prompt_tokens, completion_tokens).
 // The expression result is the complete USD price — size/quality/count are
 // NOT applied as OtherRatio on top. Returns (quota, true) on success and
-// (0, false) on failure (caller falls back to per-call / token billing).
+// (InvalidPricingQuota, false) on failure; another tariff is never used.
 func (b *ImageBill) evalImageExpr(pd *PriceData, count int, promptTokens, completionTokens int64) (int64, bool) {
 	return evalExpression(pd, b.imageExprVars(count, promptTokens, completionTokens))
 }
@@ -169,10 +169,8 @@ func (b *ImageBill) PreQuota() int64 {
 		// Expression path: count/size/quality are variables in the
 		// expression, NOT OtherRatio multipliers. Pre-charge uses the
 		// requested n (already an upper bound) and prompt estimate.
-		if q, ok := b.evalImageExpr(pd, b.Count, promptEst, 0); ok {
-			return q
-		}
-		// expression failed: fall through to per-call / token fallback
+		q, _ := b.evalImageExpr(pd, b.Count, promptEst, 0)
+		return q
 	}
 	if pd.IsPerCall() {
 		return b.quotaForCount(b.Count)
@@ -208,7 +206,8 @@ func (b *ImageBill) SettleQuota(actualCount int, usage *dto.ImageUsage) int64 {
 			b.recordImageEvidence(raw, "image_expression", err)
 			return q
 		}
-		// expression failed: fall through to per-call / token fallback
+		// Invalid expression prices cannot become per-call or token prices.
+		return InvalidPricingQuota
 	}
 	if pd.IsPerCall() {
 		return b.quotaForCount(count)

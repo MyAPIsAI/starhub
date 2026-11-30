@@ -133,6 +133,10 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	pd := flow.req.priceFor(flow.settleGroup())
 	quota, err := relay.PluginTaskReservation(pd, taskReq, prepared.Usage)
 	if err != nil {
+		if errors.Is(err, relay.ErrPricingExpression) {
+			writePreConsumeError(flow.w, "", err)
+			return true
+		}
 		flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
 		return true
 	}

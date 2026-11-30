@@ -183,6 +183,9 @@ func ObserveBackgroundResponse(task *model.Task, raw []byte) (*model.Task, error
 		return task, err
 	}
 	actual := relay.ComputeUsageQuota(&snapshot.PriceData, usage)
+	if actual < 0 {
+		return task, relay.ErrPricingExpression
+	}
 	return recordAndSettleTask(task, &dto.TaskResult{Status: status}, string(meta), actual)
 }
 func FailBackgroundSubmission(task *model.Task, reason string) (*model.Task, error) {

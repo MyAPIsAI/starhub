@@ -120,11 +120,8 @@ func estimatePreConsume(pd *PriceData, promptEstimate, completionBudget int64) i
 			"completion_tokens": float64(completionBudget),
 			"total_tokens":      float64(promptEstimate + completionBudget),
 		}
-		if q, ok := evalExpression(pd, vars); ok {
-			return q
-		}
-		// expression failed: fall back to token estimate
-		return tokenReserveQuota(pd, promptEstimate, completionBudget)
+		q, _ := evalExpression(pd, vars)
+		return q
 	}
 	if pd.IsPerCall() {
 		return priceUSDToQuota(pd, pd.ModelPriceUSD)
@@ -170,6 +167,9 @@ func PreConsumeQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amount in
 }
 
 func PreConsumePricedQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amount int64, requirements []model.PricingRequirement, admissionID ...string) (int64, error) {
+	if amount < 0 {
+		return 0, ErrPricingExpression
+	}
 	amount = max(int64(1), amount)
 	if err := model.ReservePricedQuota(userID, tokenID, tokenUnlimited, amount, requirements, admissionID...); err != nil {
 		if errors.Is(err, model.ErrUserQuotaShort) {
@@ -184,6 +184,9 @@ func PreConsumePricedQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amo
 }
 
 func reservePreConsumed(userID, tokenID int64, tokenUnlimited bool, pre int64, admissionID ...string) (int64, error) {
+	if pre < 0 {
+		return 0, ErrPricingExpression
+	}
 	if pre < 1 {
 		pre = 1
 	}
@@ -244,6 +247,9 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		return errors.New("unsupported settlement log status")
 	}
 	actual := ComputeUsageQuota(pd, usage)
+	if actual < 0 {
+		return ErrPricingExpression
+	}
 	delta := actual - preQuota
 	originalModel := modelName
 	if len(requestedModel) > 0 && requestedModel[0] != "" {
@@ -328,6 +334,9 @@ func PostConsumeQuotaAmountWithEvidence(evidence string, userID, tokenID int64, 
 
 func postConsumeQuotaAmountEvidence(evidence string, userID, tokenID int64, tokenName string, tokenUnlimited bool,
 	channelID int64, modelName string, actual, preQuota int64, usedChannels string, durationMs int64, status int, originalModel, protocol, requestID string, admissionID ...string) error {
+	if actual < 0 {
+		return ErrPricingExpression
+	}
 	if status < 1 || status > 3 {
 		return errors.New("unsupported settlement log status")
 	}

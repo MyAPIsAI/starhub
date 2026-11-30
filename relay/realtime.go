@@ -347,6 +347,10 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeRealtimePreConsumeError(w http.ResponseWriter, err error) {
+	if errors.Is(err, ErrPricingExpression) {
+		common.RelayError(w, http.StatusServiceUnavailable, "server_error", "pricing_expression_failed", ErrPricingExpression.Error())
+		return
+	}
 	if errors.Is(err, model.ErrNoChannel) {
 		common.RelayError(w, http.StatusBadGateway, "server_error", "upstream_unavailable", err.Error())
 		return

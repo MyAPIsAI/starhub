@@ -199,6 +199,9 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 		}
 	}
 	actual := relay.TaskPricingQuotaWithPriceData(priceData, pricing)
+	if actual < 0 {
+		return 0, relay.ErrPricingExpression
+	}
 	if priceData.ModelName == "" {
 		priceData.ModelName = task.Model
 	}
