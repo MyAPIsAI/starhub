@@ -13,6 +13,15 @@ export function ManualCopyDialog() {
   const text = (zh: string, en: string, ar: string) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
   const field = useRef<HTMLTextAreaElement | null>(null);
+  const focusTarget = useRef<Pick<
+    NonNullable<typeof request>,
+    "identity" | "options"
+  > | null>(null);
+  if (request)
+    focusTarget.current = {
+      identity: request.identity,
+      options: request.options,
+    };
   useEffect(() => () => closeManualCopy(), [location.pathname]);
   useEffect(() => {
     if (!request) return;
@@ -42,6 +51,12 @@ export function ManualCopyDialog() {
         "لم يسمح المتصفح بالنسخ التلقائي. حدد النص وانسخه باستخدام قائمة النظام.",
       )}
       initialFocus={field}
+      onAfterClose={() => {
+        const target = focusTarget.current;
+        focusTarget.current = null;
+        if (target && validCopy(target))
+          target.options.returnFocus?.()?.focus({ preventScroll: true });
+      }}
       footer={
         <Button onClick={closeManualCopy}>
           {text("关闭", "Close", "إغلاق")}

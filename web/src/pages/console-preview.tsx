@@ -61,6 +61,7 @@ import {
 } from "../components/product-shell";
 import { copyText } from "../features/code-example";
 import { useCopyOwner } from "../lib/use-copy-owner";
+import type { CopyOptions } from "../lib/clipboard";
 import { formatMoney } from "../lib/money";
 import {
   useProductPreview,
@@ -241,10 +242,24 @@ function ConsoleWorkspace() {
   } | null>(null);
   const copyOwner = useCopyOwner(regeneratedKey ?? section);
   const currentCopyKeys = useRef(keys);
+  const pendingSecretCopy = useRef<{
+    value: string;
+    options: CopyOptions;
+  } | null>(null);
+  useEffect(
+    () => () => {
+      pendingSecretCopy.current = null;
+    },
+    [copyOwner],
+  );
   currentCopyKeys.current = keys;
   const secretCopyOptions = (key: PreviewKey, expiresAt: number) => ({
     owner: copyOwner,
     expiresAt,
+    returnFocus: () =>
+      document.querySelector<HTMLElement>(
+        `[data-key-id="${key.id}"] [data-key-action="copy"]`,
+      ),
     isCurrent: () =>
       isCurrentSession() &&
       currentCopyKeys.current.some(
@@ -611,12 +626,11 @@ function ConsoleWorkspace() {
         }));
       else {
         const key = keys.find((item) => item.id === authRevealKeyId)!;
-        void copyText(
-          secret.key,
-          t("keyCopied"),
-          t("copyFailed"),
-          secretCopyOptions(key, secret.expiresAt),
-        );
+        // Open a possible manual copy dialog only after password focus returns.
+        pendingSecretCopy.current = {
+          value: secret.key,
+          options: secretCopyOptions(key, secret.expiresAt),
+        };
       }
       setAuthRevealKeyId(null);
       setAuthPassword("");
@@ -2395,6 +2409,19 @@ function ConsoleWorkspace() {
           }
         }}
         title={t("reRevealTitle")}
+        onAfterClose={() => {
+          const pending = pendingSecretCopy.current;
+          pendingSecretCopy.current = null;
+          if (pending) {
+            pending.options.returnFocus?.()?.focus({ preventScroll: true });
+            void copyText(
+              pending.value,
+              t("keyCopied"),
+              t("copyFailed"),
+              pending.options,
+            );
+          }
+        }}
         description={t("enterPasswordToReveal")}
       >
         <form

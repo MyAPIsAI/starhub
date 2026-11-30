@@ -190,12 +190,29 @@ try {
       const { useSystemAccess } = await import("/src/lib/system-access.ts");
       useSystemAccess.getState().setSession(await getSelf());
     });
-  await api("POST", `/api/token/${token.id}/unlock`, {
-    expected_user_id: 1,
-    password: "PlaygroundChanged93",
-  });
   await page.goto(base + "/console/keys");
   await expect(copy()).toBeVisible();
+  await copy().click();
+  await page.locator("#key-auth-password").fill("PlaygroundChanged93");
+  await page.locator("#key-auth-password").press("Enter");
+  await expect(field()).toHaveValue(token.key);
+  await expect(page.locator("#key-auth-password")).toHaveCount(0);
+  await expect(field()).toBeFocused();
+  await field().press("Escape");
+  await expect(copy()).toBeFocused();
+  report.checks.push(
+    "first password unlock hands manual copying to a stable dialog and restores the original copy button focus",
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("fixture permission denied");
+        },
+      },
+    }),
+  );
   await copy().click();
   await expect(field()).toHaveValue(token.key);
   const detached = await field().elementHandle();

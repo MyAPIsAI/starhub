@@ -8,6 +8,7 @@ export interface CopyOptions {
   owner?: CopyOwner;
   expiresAt?: number;
   isCurrent?: () => boolean;
+  returnFocus?: () => HTMLElement | null;
 }
 interface ManualCopyRequest {
   value: string;
