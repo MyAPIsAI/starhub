@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"starhub/common"
 	"starhub/middleware"
@@ -61,15 +62,30 @@ func TestGuardedProfileUpdateRouteChecksCookieCSRFAndRateLimit(t *testing.T) {
 	if id, ok := middleware.Sessions.Get(session); !ok || id != owner {
 		t.Fatal("profile update replaced login")
 	}
-	middleware.ResetRateLimits()
 	wrong := fmt.Sprintf(`{"expected_user_id":%d,"expected_email":"profile@example.test","current_password":"wrong","new_password":"replacement-password"}`, owner)
-	for i := 0; i < middleware.PasswordVerificationLimitPerMinute; i++ {
-		if result := request(session, "", wrong); result.Status != 403 {
-			t.Fatalf("wrong password attempt %d: %d", i, result.Status)
+	checked := false
+	for attempt := 0; attempt < 3; attempt++ {
+		middleware.ResetRateLimits()
+		window := time.Now().Truncate(time.Minute)
+		for i := 0; i < middleware.PasswordVerificationLimitPerMinute; i++ {
+			if result := request(session, "", wrong); result.Status != 403 {
+				t.Fatalf("wrong password attempt %d: %d", i, result.Status)
+			}
 		}
+		result := request(session, "", wrong)
+		// A new fixed window legitimately starts with a fresh budget. Retry
+		// only that boundary, and still require throttling within one window.
+		if !time.Now().Truncate(time.Minute).Equal(window) {
+			continue
+		}
+		if result.Status != 429 {
+			t.Fatalf("owner-wide profile password limiter bypassed: %d", result.Status)
+		}
+		checked = true
+		break
 	}
-	if result := request(session, "", wrong); result.Status != 429 {
-		t.Fatalf("owner-wide profile password limiter bypassed: %d", result.Status)
+	if !checked {
+		t.Fatal("could not verify password throttling within one fixed window")
 	}
 	current, _ := model.GetUserByID(owner)
 	if current.Email != "profile@example.test" || !common.VerifyPassword("export-password", current.Password) {
