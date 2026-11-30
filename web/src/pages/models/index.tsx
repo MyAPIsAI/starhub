@@ -173,11 +173,20 @@ export default function ModelSquare() {
     next.set("vendor", vendor);
     setParams(next, { replace: true });
   }, [params, setParams, vendor, vendorParam]);
+  const tag = params.get("tag") ?? "";
+  const availableOnly = params.get("available") === "1";
+  const sort = params.get("sort") ?? "recommended";
+  const rawPage = Number(params.get("page") ?? "1");
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const plazaQuery = usePlazaModels(
     {
       q: search || undefined,
       vendors: vendor || undefined,
-      page_size: 200,
+      tags: tag || undefined,
+      available_only: availableOnly ? 1 : undefined,
+      sort,
+      page,
+      page_size: 24,
     },
     !vendorParam || Boolean(plazaFilters.data) || plazaFilters.isError,
   );
@@ -190,6 +199,7 @@ export default function ModelSquare() {
   const rankQuery = usePlazaRank(rankType);
   const updateFilters = (values: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(params);
+    if (!Object.hasOwn(values, "page") && Object.keys(values).some(key=>key!=="view")) next.delete("page");
     // Record view explicitly when navigating so refresh and return are exact.
     next.set("view", view);
     for (const [key, value] of Object.entries(values)) {
@@ -375,7 +385,7 @@ export default function ModelSquare() {
                 ? text("加载中…", "Loading…", "جار التحميل…")
                 : plazaQuery.isError
                   ? text("加载失败", "Load failed", "تعذر التحميل")
-                  : `${models.length} ${text("个模型", "models", "نماذج")}`}
+                  : `${plazaQuery.data?.total ?? 0} ${text("个模型", "models", "نماذج")}`}
             </span>
             <div
               className="catalog-view-switch"
@@ -402,6 +412,17 @@ export default function ModelSquare() {
               </button>
             </div>
           </div>
+        </div>
+        <div className="catalog-filters">
+          <label>{text("用途", "Capability", "القدرة")} <select value={tag} onChange={event=>updateFilters({tag:event.target.value})}>
+            <option value="">{text("全部用途", "All capabilities", "كل القدرات")}</option>
+            {(plazaFilters.data?.tags ?? []).map(item=><option key={item.value} value={item.value}>{capabilities[item.value] ?? item.label} ({item.count})</option>)}
+            {tag && !plazaFilters.data?.tags.some(item=>item.value===tag) && <option value={tag}>{tag}</option>}
+          </select></label>
+          <label>{text("排序", "Sort", "الترتيب")} <select value={sort} onChange={event=>updateFilters({sort:event.target.value})}>
+            {[["recommended",text("推荐顺序", "Recommended", "موصى به")],["price_asc",text("价格从低到高", "Lowest price", "الأقل سعراً")],["context_desc",text("上下文从大到小", "Largest context", "أكبر سياق")],["newest",text("最新上架", "Newest", "الأحدث")],["name_asc",text("名称", "Name", "الاسم")]].map(([id,label])=><option key={id} value={id}>{label}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={availableOnly} onChange={event=>updateFilters({available:event.target.checked?"1":""})} />{text("仅显示当前可用", "Available to this group", "المتاح لهذه المجموعة")}</label>
         </div>
         <div className="catalog-price-context">
           <Info size={14} aria-hidden="true" />
@@ -461,7 +482,7 @@ export default function ModelSquare() {
                   if (plazaQuery.isError) {
                     void plazaQuery.refetch();
                     if (plazaFilters.isError) void plazaFilters.refetch();
-                  } else updateFilters({ q: "", vendor: "" });
+                  } else updateFilters({ q: "", vendor: "", tag:"", available:"", sort:"" });
                 }}
               >
                 {plazaQuery.isError
@@ -496,15 +517,16 @@ export default function ModelSquare() {
                     <ArrowUpRight size={17} />
                   </Link>
                   <ModelIdCopy id={model.id} />
+                  <span className="catalog-availability" data-available={model.online}>{model.online ? text("当前分组可用", "Available in this group", "متاح في هذه المجموعة") : text("当前分组不可用", "Unavailable in this group", "غير متاح في هذه المجموعة")}</span>
                   <div className="catalog-model-meta">
                     {renderCapabilities(model)}
                     {model.protocols.length > 0 && model.kind !== "smart" && (
                       <span
                         className="catalog-context-info"
                         title={text(
-                          "演示上下文",
-                          "Demo context",
-                          "السياق التجريبي",
+                          "模型上下文",
+                          "Model context",
+                          "سياق النموذج",
                         )}
                       >
                         <bdi>{model.contextDisplay}</bdi>
@@ -586,6 +608,11 @@ export default function ModelSquare() {
         )}
 
         {/* Model ranking */}
+        {!plazaQuery.isError && plazaQuery.data && <nav className="catalog-pagination" aria-label={text("模型分页", "Catalog pages", "صفحات النماذج")}>
+          <Button disabled={page<=1 || plazaQuery.isFetching} onClick={()=>updateFilters({page:String(page-1)})}>{text("上一页", "Previous", "السابق")}</Button>
+          <span>{page} / {Math.max(1,Math.ceil(plazaQuery.data.total/24))}</span>
+          <Button disabled={page*24>=plazaQuery.data.total || plazaQuery.isFetching} onClick={()=>updateFilters({page:String(page+1)})}>{text("下一页", "Next", "التالي")}</Button>
+        </nav>}
         <section
           className="catalog-ranking"
           style={{ marginTop: "var(--space-8)" }}
