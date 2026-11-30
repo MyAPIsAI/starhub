@@ -30,6 +30,7 @@ import {
 import { canonicalModelId } from "../lib/smart-model";
 import { copyText } from "./code-example";
 import "../components/access-center.css";
+import { connectionModelIssue } from "../lib/connection-model";
 
 const DRAFT_KEY = "veyra-connect-draft-v1";
 type Draft = {
@@ -149,6 +150,12 @@ export default function AccessCenter({
     [key, draft.target, choices],
   );
   const selectedModel = findClientModel(models, draft.model);
+  const modelIssue = connectionModelIssue(
+    key,
+    draft.model,
+    draft.target === "codex" ? "Responses" : clientProtocols[draft.target],
+    choices,
+  );
   const unlocked = Boolean(
     key && validDemoSecret(key.keySecret) && (revealed[key.id] ?? 0) > clock,
   );
@@ -445,11 +452,30 @@ export default function AccessCenter({
           }
           {draft.model && !selectedModel && (
             <div role="alert" className="access-notice access-error">
-              {text(
-                `模型 ${draft.model} 未获当前密钥授权、已不可用或不兼容此工具。请明确选择其他模型或密钥；不会自动替换。`,
-                `Model ${draft.model} is unauthorized, unavailable, or incompatible. Explicitly choose another model or key; it will not be substituted.`,
-                `النموذج ${draft.model} غير مصرح أو غير متاح أو غير متوافق. اختر نموذجًا أو مفتاحًا آخر صراحةً.`,
-              )}
+              <bdi>{draft.model}</bdi>：
+              {modelIssue === "unauthorized"
+                ? text(
+                    "密钥未授权此模型。请在密钥管理中检查模型白名单。",
+                    "This key does not authorize this model. Check its model allowlist.",
+                    "المفتاح لا يسمح بهذا النموذج. تحقق من قائمة النماذج المسموحة.",
+                  )
+                : modelIssue === "unavailable"
+                  ? text(
+                      "当前分组没有此模型的可用渠道。请检查渠道状态与分组配置。",
+                      "No available channel serves this model in the key's group. Check channels and group configuration.",
+                      "لا توجد قناة متاحة لهذا النموذج في مجموعة المفتاح. تحقق من القنوات والمجموعة.",
+                    )
+                  : modelIssue === "protocol"
+                    ? text(
+                        "密钥已授权此模型，但当前分组未声明支持此工具所需协议。请检查协议能力，或选择兼容工具。",
+                        "The model is authorized, but its group does not declare the protocol required by this tool. Check protocol capabilities or select a compatible tool.",
+                        "النموذج مصرح به لكن المجموعة لا تعلن دعم بروتوكول الأداة. تحقق من القدرات أو اختر أداة متوافقة.",
+                      )
+                    : text(
+                        "无法确认当前密钥或模型配置，请刷新后重试。",
+                        "The key or model configuration could not be confirmed. Refresh and retry.",
+                        "تعذر تأكيد إعداد المفتاح أو النموذج. حدّث وأعد المحاولة.",
+                      )}
             </div>
           )}
           {key && !key.active && (

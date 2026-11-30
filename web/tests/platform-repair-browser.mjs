@@ -80,6 +80,13 @@ try {
     assert.equal(await dialog.locator('#native-key-group option[value="empty"]').evaluate((node) => node.disabled), true);
     await page.screenshot({ path: "test-results/platform-repairs/group-diagnostics.png" });
   }
+  if (phase === "connection") {
+    const key = await api("POST", "/api/token", { name: "Connection fixture", group: "default", model_limits: "repair-a", unlimited_quota: true });
+    await page.goto(base + `/console/connect?key=${key.id}&model=repair-a`);
+    await page.getByLabel("接入工具", { exact: true }).selectOption("codex");
+    await page.getByText("密钥已授权此模型，但当前分组未声明支持此工具所需协议。", { exact: false }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/protocol-diagnostic.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }
