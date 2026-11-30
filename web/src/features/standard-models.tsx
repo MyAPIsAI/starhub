@@ -476,7 +476,22 @@ export function StandardModels({ role: _role }: { role: number }) {
                     <OfficialReferenceSource meta={current} />
                     <ModelIdentifierCorrection
                       model={current.model}
-                      onCorrected={selectModel}
+                      onCorrected={(id, pricingReady, reloadPending) => {
+                        selectModel(id);
+                        setNotice(
+                          pricingReady && !reloadPending
+                            ? text(
+                                "模型标识已迁移，当前进程已加载对应费率。其他进程接单时会校验版本。",
+                                "Model ID migrated and this process loaded the prices. Other processes check their versions at admission.",
+                                "رُحّل المعرف وحمّلت العملية الأسعار؛ تتحقق العمليات الأخرى من الإصدار عند القبول.",
+                              )
+                            : text(
+                                "模型标识迁移已提交，配置同步尚未完成。请核对配置状态；未加载所需费率的进程会拒绝相关新请求，不要再次迁移模型。",
+                                "The model ID migration is committed; configuration synchronization is pending. Check configuration status. Processes missing the required prices reject affected new requests. Do not migrate the model again.",
+                                "تم اعتماد ترحيل المعرف ولا تزال مزامنة الإعدادات معلقة. تحقق من الحالة؛ ترفض العمليات غير المحدثة الطلبات الجديدة المتأثرة. لا تكرر الترحيل.",
+                              ),
+                        );
+                      }}
                     />
                   </section>
                 </div>

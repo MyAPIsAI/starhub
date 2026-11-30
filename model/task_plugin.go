@@ -126,11 +126,19 @@ func guardTaskPluginChannel(tx *gorm.DB, previous *Channel, next *Channel) error
 
 // ReservePluginTask commits the reservation and a durable submission record
 // together. Pending rows protect channel credentials without a process lock.
-func ReservePluginTask(task *Task, expected *Channel) error {
+func ReservePluginTask(task *Task, expected *Channel, pricing ...PricingRequirement) error {
 	if task == nil || expected == nil || task.TaskPluginID <= 0 || task.Status != TaskStatusSubmitting || task.TaskID != "" || task.Quota < 1 || task.ChannelID != expected.ID {
 		return errors.New("invalid plugin task admission")
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
+		if len(pricing) > 0 {
+			if err := lockOptionRevisionTx(tx); err != nil {
+				return ErrPricingNotReady
+			}
+			if err := validatePricingAdmission(tx, pricing); err != nil {
+				return err
+			}
+		}
 		// The first balance write also takes SQLite's writer before channel reads.
 		if err := reserveQuota(tx, task.UserID, task.TokenID, task.TokenUnlimited, task.Quota, task.QuotaReservationID); err != nil {
 			return err

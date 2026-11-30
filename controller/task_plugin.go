@@ -99,6 +99,10 @@ func TestTaskPlugin(w http.ResponseWriter, r *http.Request) {
 // submitPluginTask returns false only when the candidate cannot accept new tasks.
 // A durable task protects channel credentials before HTTP is sent.
 func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
+	if flow.req.pricingErr != nil {
+		writePreConsumeError(flow.w, "", model.ErrPricingNotReady)
+		return true
+	}
 	ch, err := model.GetChannelByID(picked.ID)
 	if err != nil || ch.Type != channel.ChannelTypeTaskPlugin || ch.Status != common.ChannelStatusEnabled || !slices.Contains(model.SplitList(ch.Models), flow.req.modelName) || !slices.Contains(model.ChannelGroups(ch), flow.settleGroup()) {
 		return false
@@ -146,7 +150,7 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	task := &model.Task{QuotaReservationID: flow.req.quotaReservationID, TaskPluginID: ch.TaskPluginID, Platform: plugin.Meta.Key, Action: dto.TaskActionVideo, Status: model.TaskStatusSubmitting,
 		Model: flow.req.modelName, RequestedModel: flow.req.requestedModel, Protocol: flow.req.protocol, UserID: flow.req.userID, TokenID: flow.req.tokenID, TokenName: flow.req.tokenName,
 		TokenUnlimited: flow.req.tokenUnlimited, ChannelID: ch.ID, Group: flow.settleGroup(), UserGroup: flow.req.userGroup, Quota: max(1, quota), RequestMeta: string(request), PricingMeta: string(pricing)}
-	if err := model.ReservePluginTask(task, ch); err != nil {
+	if err := model.ReservePluginTask(task, ch, flow.req.pricingRequirements()...); err != nil {
 		if errors.Is(err, model.ErrTaskPluginChannelChanged) {
 			flow.lastErr = err
 			return false

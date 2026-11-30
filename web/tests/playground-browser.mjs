@@ -222,7 +222,10 @@ try {
     "Reply with the fixture response.",
   );
   assert.ok(BigInt(await usage()) > BigInt(before));
-  const calls = (await api("GET", "/api/log")).items;
+  // Rejected unlock attempts may also appear in the audit/usage log listing.
+  const calls = (await api("GET", "/api/log")).items.filter(
+    (row) => row.token_id === token.id && BigInt(row.quota_nano ?? "0") > 0n,
+  );
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, "glm-5.2");
   assert.equal(calls[0].prompt_tokens, 7);

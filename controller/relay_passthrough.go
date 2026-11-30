@@ -290,7 +290,7 @@ func runPassthroughMode(w http.ResponseWriter, r *http.Request, req relayRequest
 		return
 	}
 
-	pre, err := relay.PreConsumeQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited, preQuota, req.quotaReservationID)
+	pre, err := req.reserveQuota(preQuota)
 	if err != nil {
 		writePreConsumeError(w, "", err)
 		return

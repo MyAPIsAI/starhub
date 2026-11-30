@@ -118,7 +118,7 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 		Pricing:   req.priceFor(req.billingGroup()),
 	}
 
-	pre, err := relay.PreConsumeQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited, bill.PreQuota(), req.quotaReservationID)
+	pre, err := req.reserveQuota(bill.PreQuota())
 	if err != nil {
 		writePreConsumeError(w, "", err)
 		return

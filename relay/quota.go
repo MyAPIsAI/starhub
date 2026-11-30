@@ -157,6 +157,20 @@ func PreConsumeQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amount in
 	return reservePreConsumed(userID, tokenID, tokenUnlimited, amount, admissionID...)
 }
 
+func PreConsumePricedQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amount int64, requirements []model.PricingRequirement, admissionID ...string) (int64, error) {
+	amount = max(int64(1), amount)
+	if err := model.ReservePricedQuota(userID, tokenID, tokenUnlimited, amount, requirements, admissionID...); err != nil {
+		if errors.Is(err, model.ErrUserQuotaShort) {
+			return 0, ErrInsufficientUserQuota
+		}
+		if errors.Is(err, model.ErrTokenQuotaShort) {
+			return 0, ErrInsufficientTokenQuota
+		}
+		return 0, err
+	}
+	return amount, nil
+}
+
 func reservePreConsumed(userID, tokenID int64, tokenUnlimited bool, pre int64, admissionID ...string) (int64, error) {
 	if pre < 1 {
 		pre = 1

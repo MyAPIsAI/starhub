@@ -54,6 +54,10 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	if group == common.AutoGroup && len(autoGroups) > 0 {
 		billingGroup = autoGroups[0]
 	}
+	if err := model.EnsureModelPricing(ctx, []string{modelName}); err != nil {
+		writeRealtimePreConsumeError(w, err)
+		return
+	}
 	pd := NewPriceDataWithUserGroup(modelName, billingGroup, userGroup)
 	pd.AmountUnit = common.MoneyUnitNano
 	preUsage := &Usage{}
@@ -64,7 +68,7 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 	preQuota := ComputeUsageQuota(pd, preUsage)
 	admissionID := common.NewNanoReservationID()
 	pd.QuotaReservationID = admissionID
-	pre, err := PreConsumeQuotaAmount(userID, tokenID, tokenUnlimited, preQuota, admissionID)
+	pre, err := PreConsumePricedQuotaAmount(userID, tokenID, tokenUnlimited, preQuota, []model.PricingRequirement{{Model: modelName, Version: pd.PriceVersion}}, admissionID)
 	if err != nil {
 		writeRealtimePreConsumeError(w, err)
 		return
@@ -308,6 +312,14 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeRealtimePreConsumeError(w http.ResponseWriter, err error) {
+	if errors.Is(err, model.ErrNoChannel) {
+		common.RelayError(w, http.StatusBadGateway, "server_error", "upstream_unavailable", err.Error())
+		return
+	}
+	if errors.Is(err, model.ErrPricingNotReady) {
+		common.RelayError(w, http.StatusServiceUnavailable, "server_error", "pricing_not_ready", model.ErrPricingNotReady.Error())
+		return
+	}
 	if err == ErrInsufficientTokenQuota || err == ErrInsufficientUserQuota {
 		common.RelayError(w, http.StatusForbidden, "insufficient_quota", "insufficient_quota", err.Error())
 		return

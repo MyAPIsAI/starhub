@@ -168,6 +168,7 @@ type relayRequest struct {
 	channelCheck          func(*model.Channel, string) (bool, error)
 	chainAdmission        func() error
 	pricing               map[string]relay.PriceData
+	pricingErr            error
 	// Request fields consumed by rule-driven affinity (path, user-agent and
 	// headers). Populated from *http.Request by relayRequestFromContext.
 	requestPath string
@@ -213,8 +214,13 @@ func relayRequestFromContext(r *http.Request) relayRequest {
 	if req.group == common.AutoGroup {
 		groups = append(groups, req.autoGroups...)
 	}
-	req.pricing = relay.CapturePricing(req.modelName, groups, req.userGroup)
 	req.fallbacks, _ = ctx.Value(common.CtxSmartFallbacks).([]middleware.SmartFallback)
+	names := []string{req.modelName}
+	for _, candidate := range req.fallbacks {
+		names = append(names, candidate.Model)
+	}
+	req.pricingErr = model.EnsureModelPricing(r.Context(), names)
+	req.pricing = relay.CapturePricing(req.modelName, groups, req.userGroup)
 	req.fallbackPricing = map[string]map[string]relay.PriceData{}
 	for _, candidate := range req.fallbacks {
 		req.fallbackPricing[candidate.Model] = relay.CapturePricing(candidate.Model, groups, req.userGroup)
@@ -237,6 +243,38 @@ func (req relayRequest) priceFor(group string) *relay.PriceData {
 		p.AmountUnit = common.MoneyUnitNano
 	}
 	return p
+}
+
+func (req relayRequest) pricingRequirements() []model.PricingRequirement {
+	versions := map[string]int64{}
+	add := func(prices map[string]relay.PriceData) {
+		for _, price := range prices {
+			if version, found := versions[price.ModelName]; !found || price.PriceVersion < version {
+				versions[price.ModelName] = price.PriceVersion
+			}
+		}
+	}
+	add(req.pricing)
+	for _, prices := range req.fallbackPricing {
+		add(prices)
+	}
+	if len(versions) == 0 {
+		price := req.priceFor(req.billingGroup())
+		versions[req.modelName] = price.PriceVersion
+	}
+	result := make([]model.PricingRequirement, 0, len(versions))
+	for name, version := range versions {
+		result = append(result, model.PricingRequirement{Model: name, Version: version})
+	}
+	return result
+}
+
+func (req relayRequest) reserveQuota(amount int64, operation ...string) (int64, error) {
+	if req.pricingErr != nil {
+		return 0, model.ErrPricingNotReady
+	}
+	ids := append([]string{req.quotaReservationID}, operation...)
+	return relay.PreConsumePricedQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited, amount, req.pricingRequirements(), ids...)
 }
 
 // billingGroup returns the group used for the pre-charge: the first auto
@@ -1295,7 +1333,7 @@ func relayChat(w http.ResponseWriter, r *http.Request, inbound dto.InboundFormat
 		estimate = relay.EstimatePreConsumeQuotaWithPriceData(flow.req.priceFor(billingGroup), flow.req.body)
 	}
 	middleware.SetRequestStage(flow.ctx, "billing")
-	preQuota, preErr := relay.PreConsumeQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited, estimate, req.quotaReservationID)
+	preQuota, preErr := req.reserveQuota(estimate)
 	if preErr != nil {
 		writePreConsumeError(flow.w, inbound, preErr)
 		return
@@ -1330,6 +1368,14 @@ func validateInboundChat(body []byte, ir *dto.ChatRequest, inbound dto.InboundFo
 }
 
 func writePreConsumeError(w http.ResponseWriter, inbound dto.InboundFormat, err error) {
+	if errors.Is(err, model.ErrNoChannel) {
+		dto.WriteRelayError(w, http.StatusServiceUnavailable, inbound, "server_error", "no_available_channel", err.Error())
+		return
+	}
+	if errors.Is(err, model.ErrPricingNotReady) {
+		dto.WriteRelayError(w, http.StatusServiceUnavailable, inbound, "server_error", "pricing_not_ready", model.ErrPricingNotReady.Error())
+		return
+	}
 	if errors.Is(err, relay.ErrInsufficientTokenQuota) || errors.Is(err, relay.ErrInsufficientUserQuota) {
 		dto.WriteRelayError(w, http.StatusForbidden, inbound,
 			"insufficient_quota", "insufficient_quota", err.Error())

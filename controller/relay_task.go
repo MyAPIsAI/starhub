@@ -80,8 +80,7 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 	if priceData.HasIndependentTaskPricing() {
 		pricing = relay.TaskTokenEstimate(taskReq)
 	}
-	pre, err := relay.PreConsumeQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited,
-		relay.TaskPricingQuotaWithPriceData(priceData, pricing), req.quotaReservationID)
+	pre, err := req.reserveQuota(relay.TaskPricingQuotaWithPriceData(priceData, pricing))
 	if err != nil {
 		writePreConsumeError(w, "", err)
 		return

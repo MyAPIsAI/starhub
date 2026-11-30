@@ -206,7 +206,16 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   );
+  const acknowledged = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/plaza/meta/identifier") &&
+      response.request().method() === "PUT",
+  );
   await submit.click();
+  const receipt = (await (await acknowledged).json()).data;
+  assert.equal(receipt.committed, true);
+  assert.equal(receipt.pricing_ready, true);
+  assert.ok(receipt.active_pricing_version >= receipt.pricing_version);
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/model=gpt-4o/);
   const metadata = await api("GET", "/api/plaza/meta/configuration");
@@ -227,6 +236,81 @@ try {
   );
   report.checks.push(
     "unregistered built-in target requires separate explicit price and impact confirmation; source tariff and key grants survive real migration",
+  );
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Model ID migrated and this process loaded the prices",
+    }),
+  ).toBeVisible();
+  const response = await context.request.post(base + "/v1/chat/completions", {
+    headers: { Authorization: "Bearer " + token.key },
+    data: {
+      model: "gpt-4o",
+      messages: [{ role: "user", content: "fixture" }],
+      max_tokens: 16,
+    },
+  });
+  assert.equal(response.status(), 200);
+  const entries = (await api("GET", "/api/log")).items;
+  const entry = entries.find(
+    (row) => row.model === "gpt-4o" && row.prompt_tokens === 7,
+  );
+  assert.ok(entry && entry.price_version >= receipt.pricing_version);
+  assert.equal(entry.quota_nano, "38000");
+  report.checks.push(
+    "real registered gateway request after migration bills 7 input and 3 output tokens at the preserved 2/4 rates and a current snapshot version",
+  );
+  await page
+    .getByRole("button", { name: "Correct model ID", exact: true })
+    .click();
+  await dialog
+    .getByLabel("New model ID", { exact: true })
+    .fill("pricing-final");
+  await dialog
+    .getByRole("button", { name: "Review affected references", exact: true })
+    .click();
+  await dialog.getByRole("checkbox").last().check();
+  const retries = [];
+  await page.route("**/api/plaza/meta/identifier", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    retries.push(route.request().postDataJSON());
+    const response = await route.fetch({
+      headers: {
+        ...(await route.request().allHeaders()),
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    assert.equal(response.status(), 200);
+    if (retries.length === 1)
+      return route.fulfill({
+        status: 503,
+        json: { success: false, message: "fixture acknowledgement lost" },
+      });
+    const body = await response.json();
+    // Backend failure injection is covered in Go; this controls the UI state.
+    body.data.reload_pending = true;
+    body.data.pricing_ready = false;
+    await route.fulfill({ response, json: body });
+  });
+  await dialog
+    .getByRole("button", { name: "Confirm model ID migration", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", {
+      name: "Retry and confirm migration result",
+      exact: true,
+    })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "configuration synchronization is pending" }),
+  ).toBeVisible();
+  assert.equal(retries.length, 2);
+  assert.deepEqual(retries[0], retries[1]);
+  report.checks.push(
+    "lost commit acknowledgement retains one digest for safe retry; committed-but-pending UI state does not claim complete synchronization",
   );
   assert.deepEqual(report.pageErrors, []);
   console.log(JSON.stringify(report, null, 2));

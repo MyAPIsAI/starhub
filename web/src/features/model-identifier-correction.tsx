@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
-import { apiRequest } from "../lib/api/http";
+import { apiRequest, ApiError } from "../lib/api/http";
 import {
   useSessionQueryIdentity,
   sessionQueryIdentity,
@@ -11,6 +11,10 @@ import {
 import { useSettingsText } from "./settings-text";
 
 type Plan = {
+  committed?: boolean;
+  pricing_version?: number;
+  pricing_ready?: boolean;
+  reload_pending?: boolean;
   pricing_policy?: "preserve_source";
   pricing_conflicts?: { option: string; source: unknown; target: unknown }[];
   old_model: string;
@@ -31,7 +35,11 @@ export function ModelIdentifierCorrection({
   onCorrected,
 }: {
   model: string;
-  onCorrected: (id: string) => void;
+  onCorrected: (
+    id: string,
+    pricingReady: boolean,
+    reloadPending: boolean,
+  ) => void;
 }) {
   const identity = useSessionQueryIdentity();
   return (
@@ -47,7 +55,11 @@ function CorrectionEditor({
   onCorrected,
 }: {
   model: string;
-  onCorrected: (id: string) => void;
+  onCorrected: (
+    id: string,
+    pricingReady: boolean,
+    reloadPending: boolean,
+  ) => void;
 }) {
   const { text } = useSettingsText(),
     client = useQueryClient(),
@@ -59,6 +71,7 @@ function CorrectionEditor({
     [error, setError] = useState(""),
     [ack, setAck] = useState(false);
   const [priceAck, setPriceAck] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const submit = async () => {
     setBusy(true);
     setError("");
@@ -84,6 +97,14 @@ function CorrectionEditor({
       )
         throw Error("Administrative session changed");
       if (plan) {
+        if (
+          result.committed !== true ||
+          typeof result.pricing_ready !== "boolean" ||
+          typeof result.reload_pending !== "boolean"
+        )
+          throw Error(
+            "Migration acknowledgement is unconfirmed; refresh the model catalog before retrying.",
+          );
         for (const key of [
           "plaza-meta",
           "plaza-models",
@@ -111,17 +132,31 @@ function CorrectionEditor({
         ])
           void client.invalidateQueries({ queryKey: [key] });
         setOpen(false);
-        onCorrected(result.new_model);
+        onCorrected(
+          result.new_model,
+          result.pricing_ready,
+          result.reload_pending,
+        );
       } else {
         setPlan(result);
         setAck(false);
         setPriceAck(false);
+        setUncertain(false);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-      setPlan(null);
-      setAck(false);
-      setPriceAck(false);
+      if (
+        plan &&
+        !(caught instanceof ApiError && [400, 409].includes(caught.status))
+      ) {
+        // Retain the original digest so an uncertain write retries one receipt.
+        setUncertain(true);
+      } else {
+        setPlan(null);
+        setAck(false);
+        setPriceAck(false);
+        setUncertain(false);
+      }
     } finally {
       setBusy(false);
     }
@@ -136,6 +171,7 @@ function CorrectionEditor({
           setNext("");
           setAck(false);
           setPriceAck(false);
+          setUncertain(false);
         }}
       >
         {text("纠正模型标识", "Correct model ID", "تصحيح معرف النموذج")}
@@ -158,7 +194,7 @@ function CorrectionEditor({
             </Button>
             {plan && (
               <Button
-                disabled={busy}
+                disabled={busy || uncertain}
                 onClick={() => {
                   setPlan(null);
                   setAck(false);
@@ -178,17 +214,23 @@ function CorrectionEditor({
               }
               onClick={() => void submit()}
             >
-              {plan
+              {uncertain
                 ? text(
-                    "确认迁移模型标识",
-                    "Confirm model ID migration",
-                    "تأكيد ترحيل المعرف",
+                    "重试并确认迁移结果",
+                    "Retry and confirm migration result",
+                    "أعد المحاولة وأكد نتيجة الترحيل",
                   )
-                : text(
-                    "检查关联范围",
-                    "Review affected references",
-                    "مراجعة المراجع المتأثرة",
-                  )}
+                : plan
+                  ? text(
+                      "确认迁移模型标识",
+                      "Confirm model ID migration",
+                      "تأكيد ترحيل المعرف",
+                    )
+                  : text(
+                      "检查关联范围",
+                      "Review affected references",
+                      "مراجعة المراجع المتأثرة",
+                    )}
             </Button>
           </>
         }

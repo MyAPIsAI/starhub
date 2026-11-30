@@ -52,7 +52,7 @@ func RelayGemini(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	pre, err := relay.PreConsumeQuotaAmount(req.userID, req.tokenID, req.tokenUnlimited, relay.EstimateGeminiPreConsumeQuotaWithPriceData(req.priceFor(flow.settleGroup()), parsed), req.quotaReservationID)
+	pre, err := req.reserveQuota(relay.EstimateGeminiPreConsumeQuotaWithPriceData(req.priceFor(flow.settleGroup()), parsed))
 	if err != nil {
 		writePreConsumeError(flow.w, dto.InboundGemini, err)
 		return
