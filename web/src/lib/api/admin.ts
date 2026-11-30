@@ -96,6 +96,17 @@ export interface ChannelResourceState {
 }
 
 export interface AdminChannel {
+  protocol_probes?: Record<
+    string,
+    {
+      model: string;
+      protocol: string;
+      ok: boolean;
+      http_status: number;
+      elapsed_ms: number;
+      checked_at: number;
+    }
+  >;
   resource_state?: ChannelResourceState;
   model_capabilities?: Record<string, string>;
   task_plugin_id?: number;
@@ -119,6 +130,7 @@ export interface AdminChannel {
 
 /** Backend channelTestResult (controller/channel.go:232). */
 export interface ChannelTestResult {
+  protocol?: string;
   diagnostic?: {
     upstream_status: number;
     provider_code?: string;
@@ -252,13 +264,15 @@ export function useTestChannel() {
       id,
       model,
       mode,
+      protocol,
     }: {
       id: number;
       model?: string;
       mode?: "image";
+      protocol?: string;
     }) =>
       apiPost<ChannelTestResult>(
-        `/api/channel/test/${id}?${new URLSearchParams({ ...(model ? { model } : {}), ...(mode ? { mode } : {}) })}`,
+        `/api/channel/test/${id}?${new URLSearchParams({ ...(model ? { model } : {}), ...(mode ? { mode } : {}), ...(protocol ? { protocol } : {}) })}`,
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_CHANNELS_KEY });

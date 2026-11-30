@@ -24,6 +24,7 @@ try {
   });
   await api("POST", "/api/user/2fa/skip");
   const page = await context.newPage();
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await mkdir("test-results/platform-repairs", { recursive: true });
@@ -249,6 +250,27 @@ try {
     await dialog.getByRole("button", { name: "预览服务器变更", exact: true }).click();
     await dialog.getByRole("button", { name: "确认服务器定价", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
+  }
+  if (phase === "channel-probe") {
+    const channels = await api("GET", "/api/channel");
+    const channel = channels.find((item) => item.name === "Repair fixture");
+    await page.route(`**/api/channel/test/${channel.id}?*`, (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      assert.equal(query.get("model"), "repair-b");
+      assert.equal(query.get("protocol"), "Responses");
+      return route.fulfill({ json: { success: true, data: { ok: true, protocol: "Responses", model: "repair-b", elapsed_ms: 12, message: "Responses probe succeeded", status: 1 } } });
+    });
+    await page.goto(base + "/admin?tab=channels");
+    await page.locator("tbody tr").filter({ hasText: "Repair fixture" }).getByRole("button", { name: "测试连通", exact: true }).click();
+    await page.getByRole("heading", { name: "渠道连接测试", exact: true }).waitFor();
+    const dialog = page.getByRole("dialog");
+    assert.equal(await dialog.getByLabel("测试协议", { exact: true }).inputValue(), "OpenAI");
+    await dialog.getByLabel("测试模型", { exact: true }).selectOption("repair-b");
+    await dialog.getByLabel("测试协议", { exact: true }).selectOption("Responses");
+    await dialog.getByRole("button", { name: "开始连接测试", exact: true }).click();
+    await dialog.getByText("repair-b", { exact: true }).last().waitFor();
+    await dialog.locator('.channel-probe-result[data-ok="true"]').waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/channel-probe-protocol.png" });
   }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);

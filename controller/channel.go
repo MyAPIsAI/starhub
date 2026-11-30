@@ -319,6 +319,7 @@ func DeleteChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 type channelTestResult struct {
+	Protocol   string                           `json:"protocol,omitempty"`
 	Diagnostic *service.ChannelModelsDiagnostic `json:"diagnostic,omitempty"`
 	ImageURL   string                           `json:"image_url,omitempty"`
 	Code       string                           `json:"code,omitempty"`
@@ -331,6 +332,17 @@ type channelTestResult struct {
 }
 
 func TestChannel(w http.ResponseWriter, r *http.Request) {
+	protocol := r.URL.Query().Get("protocol")
+	if protocol != "" && r.URL.Query().Get("mode") != "" {
+		common.ApiError(w, 400, "choose either a native media probe or an explicit protocol")
+		return
+	}
+	switch protocol {
+	case "", "OpenAI", "Anthropic", "Gemini", "Responses":
+	default:
+		common.ApiError(w, 400, "unsupported channel probe protocol")
+		return
+	}
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -341,7 +353,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ch.Type == channel.ChannelTypeTaskPlugin {
-		if r.URL.Query().Get("mode") != "" {
+		if r.URL.Query().Get("mode") != "" || protocol != "" {
 			common.ApiError(w, http.StatusBadRequest, "unsupported channel probe mode")
 			return
 		}
@@ -372,7 +384,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 	var res service.ProbeResult
 	switch mode := r.URL.Query().Get("mode"); mode {
 	case "":
-		res = service.ProbeChannel(r.Context(), ch, modelName)
+		res = service.ProbeChannelProtocol(r.Context(), ch, modelName, protocol)
 	case "image":
 		if ch.Type != channel.ChannelTypeArk {
 			common.ApiError(w, http.StatusBadRequest, "image probe requires an Ark channel")
@@ -383,8 +395,17 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusBadRequest, "unsupported channel probe mode")
 		return
 	}
-	status := service.ApplyProbeResult(ch, res)
+	status := ch.Status
+	if protocol == "" {
+		status = service.ApplyProbeResult(ch, res)
+	} else {
+		if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
+			common.ApiError(w, 409, "probe finished but its connection changed or the result could not be saved")
+			return
+		}
+	}
 	common.ApiSuccess(w, channelTestResult{
+		Protocol:   protocol,
 		Diagnostic: res.Diagnostic,
 		ImageURL:   res.ImageURL,
 		Code:       res.Code,
@@ -470,6 +491,7 @@ func maskedChannel(c *model.Channel) map[string]any {
 		"priority":           c.Priority,
 		"weight":             c.Weight,
 		"response_time":      c.ResponseTime,
+		"protocol_probes":    c.ProtocolProbes,
 		"used_quota":         c.UsedQuota, "used_quota_nano": common.QuotaMoney(c.UsedQuota, c.UsedQuotaRemainderNano).String(),
 		"created_at": c.CreatedAt,
 	}

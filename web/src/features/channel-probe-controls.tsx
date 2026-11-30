@@ -13,6 +13,7 @@ import { ChannelProbeResult } from "./channel-probe-result";
 import { useSettingsText } from "./settings-text";
 import { isArkVideoModel } from "./ark-video-models";
 import "./channel-probe-controls.css";
+import { Modal } from "../components/ui/overlay";
 
 export function ChannelProbeControls({ channel }: { channel: AdminChannel }) {
   const identity = useSessionQueryIdentity();
@@ -33,6 +34,11 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
   const test = useTestChannel();
   const [result, setResult] = useState<ChannelTestResult>();
   const [image, setImage] = useState<ChannelTestResult>();
+  const [probeOpen, setProbeOpen] = useState(false);
+  const [probeModel, setProbeModel] = useState(
+    channel.models.split(",")[0]?.trim() ?? "",
+  );
+  const [protocol, setProtocol] = useState(channel.type === 1 ? "OpenAI" : "");
   const imagePending = test.isPending && test.variables?.mode === "image";
   const hasVideo =
     channel.type === 32 &&
@@ -43,7 +49,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           channel.model_capabilities?.[id.trim()] === "VideoGeneration" ||
           isArkVideoModel(id.trim()),
       );
-  const run = (model?: string, mode?: "image") => {
+  const run = (model?: string, mode?: "image", selectedProtocol?: string) => {
     if (test.isPending) return;
     setResult(undefined);
     if (mode === "image") setImage(undefined);
@@ -52,7 +58,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
       if (mode === "image") setImage(response);
     };
     test.mutate(
-      { id: channel.id, model, mode },
+      { id: channel.id, model, mode, protocol: selectedProtocol },
       {
         onSuccess: finish,
         onError: (error) =>
@@ -79,7 +85,11 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
       className={`channel-probe-controls${hasVideo ? " channel-probe-controls--video" : ""}`}
     >
       <div className="channel-probe-actions">
-        <Button size="small" disabled={test.isPending} onClick={() => run()}>
+        <Button
+          size="small"
+          disabled={test.isPending}
+          onClick={() => setProbeOpen(true)}
+        >
           <Activity size={14} aria-hidden="true" />
           {test.isPending && !imagePending
             ? text("测试中…", "Testing…", "اختبار…")
@@ -94,6 +104,131 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
         />
         <ArkVideoProbe channel={channel} disabled={test.isPending} />
       </div>
+      <Modal
+        open={probeOpen}
+        onOpenChange={(open) => !test.isPending && setProbeOpen(open)}
+        title={text(
+          "渠道连接测试",
+          "Channel connection test",
+          "اختبار اتصال القناة",
+        )}
+        description={text(
+          "选择模型及实际请求格式。测试可能产生上游费用，结果只代表所选模型和协议。",
+          "Choose a model and wire protocol. Tests may incur upstream charges; results apply only to that model and protocol.",
+          "اختر النموذج وبروتوكول الطلب. قد يترتب على الاختبار رسوم ويخص النموذج والبروتوكول المحددين فقط.",
+        )}
+        footer={
+          <>
+            <Button
+              disabled={test.isPending}
+              onClick={() => setProbeOpen(false)}
+            >
+              {text("关闭", "Close", "إغلاق")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={test.isPending || !probeModel}
+              onClick={() => run(probeModel, undefined, protocol)}
+            >
+              {text(
+                "开始连接测试",
+                "Run connection test",
+                "بدء اختبار الاتصال",
+              )}
+            </Button>
+          </>
+        }
+      >
+        <div className="cm-form">
+          <label>
+            {text("测试模型", "Test model", "نموذج الاختبار")}
+            <select
+              aria-label={text("测试模型", "Test model", "نموذج الاختبار")}
+              value={probeModel}
+              disabled={test.isPending}
+              onChange={(event) => setProbeModel(event.target.value)}
+            >
+              {channel.models
+                .split(",")
+                .map((model) => model.trim())
+                .filter(Boolean)
+                .map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {text("测试协议", "Test protocol", "بروتوكول الاختبار")}
+            <select
+              aria-label={text("测试协议", "Test protocol", "بروتوكول الاختبار")}
+              value={protocol}
+              disabled={test.isPending}
+              onChange={(event) => setProtocol(event.target.value)}
+            >
+              <option value="">
+                {text(
+                  "渠道原生协议",
+                  "Channel native protocol",
+                  "بروتوكول القناة الأصلي",
+                )}
+              </option>
+              <option value="OpenAI">OpenAI Chat (/v1/chat/completions)</option>
+              <option value="Responses">
+                OpenAI Responses (/v1/responses)
+              </option>
+              <option value="Anthropic">Anthropic (/v1/messages)</option>
+              <option value="Gemini">Gemini (generateContent)</option>
+            </select>
+          </label>
+        </div>
+        {result && (
+          <>
+            <p>
+              <bdi>{result.model}</bdi> ·{" "}
+              {result.protocol ||
+                text("渠道原生协议", "Native protocol", "البروتوكول الأصلي")}
+            </p>
+            <ChannelProbeResult result={result} />
+          </>
+        )}
+        {!!Object.keys(channel.protocol_probes ?? {}).length && (
+          <details>
+            <summary>
+              {text(
+                "已保存的协议测试",
+                "Saved protocol tests",
+                "اختبارات البروتوكول المحفوظة",
+              )}
+            </summary>
+            <ul>
+              {Object.values(channel.protocol_probes ?? {}).map((entry) => (
+                <li key={`${entry.model}/${entry.protocol}`}>
+                  <bdi>
+                    {entry.model} · {entry.protocol}
+                  </bdi>{" "}
+                  ·{" "}
+                  {entry.ok
+                    ? text("成功", "Passed", "نجح")
+                    : text("失败", "Failed", "فشل")}{" "}
+                  · {entry.elapsed_ms} ms ·{" "}
+                  <time>
+                    {new Date(entry.checked_at * 1000).toLocaleString()}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </Modal>
+      {result?.protocol && (
+        <small>
+          <bdi>
+            {result.model} · {result.protocol}
+          </bdi>
+        </small>
+      )}
       {result && <ChannelProbeResult result={result} compact />}
       {hasVideo && (
         <details className="channel-probe-video">

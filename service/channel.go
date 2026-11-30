@@ -102,6 +102,14 @@ type ProbeResult struct {
 // ProbeChannel checks Ark capabilities before selecting a catalog-only or chat probe.
 // It shares probe admission with recovery checks; ApplyProbeResult updates legacy health.
 func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) ProbeResult {
+	return ProbeChannelProtocol(ctx, ch, modelName, "")
+}
+
+func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, protocol string) ProbeResult {
+	capability := map[string]string{"Responses": "responses", "Anthropic": "claude", "Gemini": "gemini"}[protocol]
+	if capability == "" {
+		capability = "chat"
+	}
 	copy := *ch
 	ch = &copy
 	upstreamKey, keyIdx := ch.SelectKey()
@@ -109,7 +117,7 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 	if p.Enabled {
 		allowed := false
 		for _, group := range model.ChannelGroups(ch) {
-			ok, err := model.PrepareUpstreamAdmission(ch, group, modelName, upstream.Profile{Capability: "chat"})
+			ok, err := model.PrepareUpstreamAdmission(ch, group, modelName, upstream.Profile{Capability: capability})
 			if err != nil {
 				return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "probe admission unavailable"}
 			}
@@ -123,7 +131,7 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 		}
 		upstreamKey, keyIdx = ch.ProtectedKey(upstreamKey, keyIdx)
 		identity := model.UpstreamIdentity(ch, modelName, upstreamKey)
-		identity.Capability = "chat"
+		identity.Capability = capability
 		lease, err := upstream.ClaimCheck(model.DB.WithContext(ctx), identity, p)
 		if err != nil || lease == "" {
 			return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "probe deferred by resource protection", KeyIdx: keyIdx}
@@ -142,7 +150,7 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 			modelName = ch.RuntimeModel
 		}
 	}
-	if ch.Type == channel.ChannelTypeArk {
+	if ch.Type == channel.ChannelTypeArk && protocol == "" {
 		if upstreamKey == "" {
 			return ProbeResult{Scope: "catalog", KeyIdx: keyIdx, Message: "models_key_required"}
 		}
@@ -159,7 +167,20 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 		Messages:  []dto.ChatMessage{{Role: "user", Text: "ping"}},
 		MaxTokens: 1,
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptorType := ch.Type
+	if protocol == "OpenAI" {
+		adaptorType = channel.ChannelTypeOpenAI
+	}
+	if protocol == "Anthropic" {
+		adaptorType = channel.ChannelTypeClaude
+	}
+	if protocol == "Gemini" {
+		adaptorType = channel.ChannelTypeGemini
+	}
+	if adaptorType != ch.Type && ch.BaseURL == "" {
+		return ProbeResult{Code: "probe_base_url_required", Message: "An explicit base URL is required when probing another protocol"}
+	}
+	adaptor, err := relay.GetChatAdaptor(adaptorType)
 	if err != nil {
 		return ProbeResult{Message: err.Error()}
 	}
@@ -167,8 +188,16 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 	if err != nil {
 		return ProbeResult{Message: "build probe failed: " + err.Error()}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		adaptor.ChatURL(ch.BaseURL, upstreamKey, modelName, false), bytes.NewReader(body))
+	endpoint := adaptor.ChatURL(ch.BaseURL, upstreamKey, modelName, false)
+	if protocol == "Responses" {
+		state := upstream.State{}
+		state.Capability, state.Model = "responses", modelName
+		body, endpoint, err = protectionProbeRequest(adaptor, ch, state, upstreamKey)
+		if err != nil {
+			return ProbeResult{Code: "probe_protocol_unsupported", Message: err.Error()}
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return ProbeResult{Message: "build request failed: " + err.Error()}
 	}
@@ -195,6 +224,12 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 			Message: fmt.Sprintf("upstream returned %d: %s",
 				resp.StatusCode, strings.TrimSpace(string(body))),
 		}
+	}
+	if protocol == "Responses" {
+		state := upstream.State{}
+		state.Capability = "responses"
+		ok := protectionProbeComplete(adaptor, state, resp)
+		return ProbeResult{OK: ok, KeyIdx: keyIdx, ElapsedMs: elapsed, HTTPStatus: resp.StatusCode, Message: map[bool]string{true: "Responses probe succeeded", false: "Invalid Responses probe response"}[ok]}
 	}
 	parsed, parseErr := adaptor.ParseChatResponse(resp)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || parseErr != nil || parsed == nil || parsed.FinishReason == "" {

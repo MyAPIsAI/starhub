@@ -1,0 +1,48 @@
+package model
+
+import (
+	"context"
+	"errors"
+	"gorm.io/gorm"
+	"time"
+)
+
+type ChannelProtocolProbe struct {
+	Model      string `json:"model"`
+	Protocol   string `json:"protocol"`
+	OK         bool   `json:"ok"`
+	HTTPStatus int    `json:"http_status"`
+	ElapsedMS  int64  `json:"elapsed_ms"`
+	CheckedAt  int64  `json:"checked_at"`
+}
+
+func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result ChannelProtocolProbe) error {
+	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&Channel{}).Where("id = ?", tested.ID).UpdateColumn("response_time", gorm.Expr("response_time")).Error; err != nil {
+			return err
+		}
+		var current Channel
+		if err := tx.First(&current, tested.ID).Error; err != nil {
+			return err
+		}
+		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.Key != tested.Key || current.Models != tested.Models {
+			return errors.New("channel changed during probe")
+		}
+		if current.ProtocolProbes == nil {
+			current.ProtocolProbes = map[string]ChannelProtocolProbe{}
+		}
+		result.CheckedAt = time.Now().Unix()
+		current.ProtocolProbes[result.Protocol+"|"+result.Model] = result
+		if len(current.ProtocolProbes) > 256 {
+			oldest := ""
+			at := int64(1<<63 - 1)
+			for key, value := range current.ProtocolProbes {
+				if value.CheckedAt < at {
+					oldest, at = key, value.CheckedAt
+				}
+			}
+			delete(current.ProtocolProbes, oldest)
+		}
+		return tx.Model(&current).Select("protocol_probes").Updates(&current).Error
+	})
+}
