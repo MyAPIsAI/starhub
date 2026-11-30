@@ -884,3 +884,13 @@
     display: none;
   }
 }
+
+.rf-page .rf-page-card { border-radius:18px; box-shadow:0 6px 24px rgb(0 0 0 / .025); }
+.rf-page .rf-presets { gap:12px; }
+.rf-page .rf-presets button { min-height:72px; border-radius:12px; font-size:21px; }
+.rf-page .rf-presets button[aria-pressed="true"] { color:var(--brand); background:var(--brand-soft); border-color:var(--brand); }
+.rf-page .rf-summary { border:1px solid var(--border); background:var(--subtle); border-radius:14px; padding:22px; align-self:start; }
+.rf-page .rf-steps { background:var(--subtle); border:0; border-radius:12px; padding:16px; }
+.rf-page .rf-steps li.is-current > span { background:var(--brand); color:var(--brand-contrast,white); }
+.rf-page .rf-payment-method label { border-radius:12px; }
+@media(max-width:640px) { .rf-page .rf-summary { padding:16px; } .rf-page .rf-presets button { min-height:62px; font-size:18px; } }

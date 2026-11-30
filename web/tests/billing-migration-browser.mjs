@@ -16,6 +16,10 @@ return route.fulfill({json:{success:true,data}});
 });
 await page.goto(base+'/console/billing');await page.waitForFunction(()=>document.querySelector('.bc-balance strong')?.textContent.includes('120.12'));
 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:`test-results/billing-migration/billing-${language}-${width}.png`});
+await page.locator('.bc-wallet-actions button').click();await page.waitForURL(/billing\/recharge$/);await page.locator('.rf-presets button').first().click();
+assert.equal(await page.locator('.rf-input-wrap input').inputValue(),'50');
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:`test-results/billing-migration/recharge-${language}-${width}.png`});
+await page.locator('.rf-page-back').click();await page.waitForURL(/console\/billing$/);
 unavailable=true;await page.reload();await page.locator('[data-wallet-error="true"]').waitFor();assert.equal(await page.locator('.bc-balance strong').innerText(),'—');
 assert.deepEqual(errors,[]);console.log(`PASS billing ${language} ${width}`);await page.close();
 }}finally{await browser?.close();await server.close();}
