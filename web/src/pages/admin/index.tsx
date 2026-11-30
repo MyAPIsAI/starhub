@@ -29,6 +29,8 @@ import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
 import { StandardModels } from "../../features/standard-models";
 import { ChannelGroupPicker } from "../../features/channel-group-picker";
+import { ServiceGroups } from "../../features/service-groups";
+import { ResourceInventory } from "../../features/resource-inventory";
 import {
   useSystemAccess,
   isAdmin,
@@ -119,7 +121,11 @@ export default function AdminPortal() {
     "customers",
     "models",
     "analytics",
-    "resources",
+    "pricing",
+    "channels",
+    "configuration",
+    "groups",
+    "publication",
     "incidents",
     "audit",
     "redemption",
@@ -127,11 +133,19 @@ export default function AdminPortal() {
     "plugins",
   ] as const;
   type AdminTab = (typeof validTabs)[number];
+  const resolveTab = (value: string | null): AdminTab =>
+    value === "resources"
+      ? hash === "#channels" || searchParams.has("create_channel")
+        ? "channels"
+        : hash === "#regions"
+          ? "configuration"
+          : "pricing"
+      : validTabs.includes(value as AdminTab)
+        ? (value as AdminTab)
+        : "customers";
   const [tab, setTab] = useState<AdminTab>(() => {
     const urlTab = searchParams.get("tab");
-    return validTabs.includes(urlTab as AdminTab)
-      ? (urlTab as AdminTab)
-      : "customers";
+    return resolveTab(urlTab);
   });
   const [modelCatalogVisited, setModelCatalogVisited] = useState(
     tab === "models",
@@ -152,9 +166,7 @@ export default function AdminPortal() {
   // React to browser back/forward navigation.
   useEffect(() => {
     const urlTab = searchParams.get("tab");
-    const target: AdminTab = validTabs.includes(urlTab as AdminTab)
-      ? (urlTab as AdminTab)
-      : "customers";
+    const target = resolveTab(urlTab);
     if (target !== tab) setTab(target);
   }, [searchParams]);
 
@@ -181,7 +193,7 @@ export default function AdminPortal() {
   const [channelForm, setChannelForm] = useState<ChannelInput>(newChannelForm);
   useEffect(() => {
     if (
-      tab !== "resources" ||
+      tab !== "channels" ||
       searchParams.get("create_channel") !== "ark" ||
       !isAdmin(authRole)
     )
@@ -195,7 +207,7 @@ export default function AdminPortal() {
     navigate({ search: `?${next}`, hash }, { replace: true });
   }, [tab, searchParams, navigate, hash, authRole]);
   useEffect(() => {
-    if (tab !== "resources" || hash !== "#channels" || channelModalOpen) return;
+    if (tab !== "channels" || hash !== "#channels" || channelModalOpen) return;
     const frame = requestAnimationFrame(() => {
       channelsSection.current?.scrollIntoView({ block: "start" });
       channelsSection.current?.focus({ preventScroll: true });
@@ -461,7 +473,31 @@ export default function AdminPortal() {
               Icon: CircleDollarSign,
             },
             { id: "analytics", label: t("adminAnalytics"), Icon: BarChart3 },
-            { id: "resources", label: t("adminResources"), Icon: RefreshCw },
+            {
+              id: "pricing",
+              label: text("模型定价", "Model pricing", "تسعير النماذج"),
+              Icon: CircleDollarSign,
+            },
+            {
+              id: "channels",
+              label: text("渠道管理", "Channels", "القنوات"),
+              Icon: Radio,
+            },
+            {
+              id: "groups",
+              label: text("服务分组", "Service groups", "مجموعات الخدمة"),
+              Icon: Users,
+            },
+            {
+              id: "publication",
+              label: text("资源发布", "Resource publication", "نشر الموارد"),
+              Icon: RefreshCw,
+            },
+            {
+              id: "configuration",
+              label: text("配置同步", "Configuration sync", "مزامنة الإعدادات"),
+              Icon: RefreshCw,
+            },
             {
               id: "plugins",
               label: text("视频插件", "Video plugins", "إضافات الفيديو"),
@@ -1096,7 +1132,16 @@ export default function AdminPortal() {
         )}
 
         {/* Tab 4: Resources & Sync */}
-        {tab === "resources" && (
+        {tab === "pricing" && <ServerTokenPricing />}
+        {tab === "configuration" && (
+          <div className="catalog-management">
+            <ConfigurationSync />
+            <ResourceRegions />
+          </div>
+        )}
+        {tab === "groups" && <ServiceGroups role={authRole} />}
+        {tab === "publication" && <ResourceInventory />}
+        {tab === "channels" && (
           <div>
             <div
               className="admin-section-heading"
@@ -1115,7 +1160,7 @@ export default function AdminPortal() {
                     margin: 0,
                   }}
                 >
-                  {t("adminResources")}
+                  {text("渠道管理", "Channels", "القنوات")}
                 </h1>
                 <p
                   style={{
@@ -1125,17 +1170,13 @@ export default function AdminPortal() {
                   }}
                 >
                   {text(
-                    "查看上游渠道及共享配置数据库的加载和心跳状态。",
-                    "View upstream channels and shared-configuration load and heartbeat status.",
-                    "عرض القنوات وحالة تحميل الإعدادات المشتركة والنبضات.",
+                    "维护上游连接、模型、分组与协议测试。",
+                    "Manage upstream connections, models, groups and protocol tests.",
+                    "إدارة اتصالات المنبع والنماذج والمجموعات واختبارات البروتوكول.",
                   )}
                 </p>
               </div>
             </div>
-
-            <ServerTokenPricing />
-            <ConfigurationSync />
-            <ResourceRegions />
 
             {/* Channel list from backend */}
             <section

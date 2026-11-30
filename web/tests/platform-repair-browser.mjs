@@ -170,6 +170,23 @@ try {
     await checkbox.check();
     await page.screenshot({ path: "test-results/platform-repairs/channel-groups.png" });
   }
+  if (phase === "admin-navigation") {
+    await page.goto(base + "/admin?tab=resources#channels");
+    await page.getByRole("button", { name: "新建渠道", exact: true }).waitFor();
+    assert.ok(page.url().includes("tab=channels"));
+    assert.equal(await page.getByRole("heading", { name: "服务器模型定价", exact: true }).count(), 0);
+    await page.locator(".admin-tabbar").getByRole("button", { name: "模型定价", exact: true }).click();
+    await page.getByRole("heading", { name: "服务器模型定价", exact: true }).waitFor();
+    assert.ok(page.url().includes("tab=pricing"));
+    assert.equal(await page.getByRole("button", { name: "新建渠道", exact: true }).count(), 0);
+    await page.screenshot({ path: "test-results/platform-repairs/admin-pricing.png" });
+    await page.locator(".admin-tabbar").getByRole("button", { name: "配置同步", exact: true }).click();
+    await page.waitForURL("**/admin?tab=configuration*");
+    assert.equal(await page.getByRole("heading", { name: "服务器模型定价", exact: true }).count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: "test-results/platform-repairs/admin-config-mobile.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }
