@@ -135,6 +135,11 @@ func InsertFailedLog(l *Log) error {
 		if err := DB.First(&reservation, "id = ? AND user_id = ? AND token_id = ?", l.QuotaReservationID, l.UserID, l.TokenID).Error; err != nil {
 			return err
 		}
+		// A frozen terminal bill owns both the money and its metering record,
+		// even when the foreground could not confirm its durable handoff.
+		if reservation.SettlementSnapshot != "" {
+			return nil
+		}
 		l.AdmittedAt, l.QuotaPeriodID = reservation.AdmittedAt, reservation.PeriodID
 		assignReservationDay(l, reservation)
 		at := time.Unix(reservation.AdmittedAt, 0).UTC()

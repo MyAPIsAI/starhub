@@ -143,6 +143,9 @@ func TestReservationAnchorOwnsRefundAndRetainsFirstFrozenBill(t *testing.T) {
 			if err != nil || len(anchors) != 1 {
 				t.Fatalf("anchors: %+v %v", anchors, err)
 			}
+			if err := InsertFailedLog(&Log{UserID: user.ID, TokenID: token.ID, ChannelID: 1, QuotaReservationID: id, Model: "fallback"}); err != nil {
+				t.Fatal(err)
+			}
 			if err := ReleaseQuota(user.ID, token.ID, false, pre, id); !errors.Is(err, ErrQuotaReservation) {
 				t.Fatalf("direct refund took frozen reservation: %v", err)
 			}
