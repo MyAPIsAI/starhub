@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/model"
 	"starhub/relay/dto"
 	"starhub/setting"
@@ -25,27 +26,38 @@ func newRetryFlow(t *testing.T, ctx context.Context, modelName string) (*relayFl
 	return flow, rr
 }
 
-// The failover loop must stop after RetryTimes extra sends (RetryTimes+1
-// total), no matter how many candidate channels exist.
+// The failover loop must respect the configured transport send budget,
+// no matter how many candidate channels exist.
 func TestRunChannelsRespectsRetryBudget(t *testing.T) {
 	newTestDB(t)
 	for i := 0; i < 8; i++ {
 		mustChannel(t, fmt.Sprintf("rb-%d", i), "retry-model", "sk", common.ChannelStatusEnabled)
 	}
 	flow, rr := newRetryFlow(t, context.Background(), "retry-model")
+	prior := upstream.PolicyJSON()
+	t.Cleanup(func() { _ = upstream.ApplyPolicy(prior) })
+	if err := upstream.ApplyPolicy(`{"max_attempts":3}`); err != nil {
+		t.Fatal(err)
+	}
+	limit := upstream.CurrentPolicy().MaxAttempts
 
 	sends := 0
 	flow.runChannels(func(ch *model.Channel) attemptResult {
 		sends++
+		// The fake transport must report a classified, actually sent attempt.
+		// Unsent or unclassified local errors intentionally cannot be retried.
+		flow.sent++
+		flow.tried[ch.ID] = true
+		flow.protection = relayProtection{sent: true, status: http.StatusBadGateway, verdict: upstream.HTTP(http.StatusBadGateway, nil, "", upstream.CurrentPolicy())}
 		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusBadGateway,
 			cause: errors.New("upstream down")}
 	})
 
-	if sends != common.RetryTimes+1 {
-		t.Fatalf("upstream sends = %d, want %d (RetryTimes+1)", sends, common.RetryTimes+1)
+	if sends != limit {
+		t.Fatalf("upstream sends = %d, want %d", sends, limit)
 	}
-	if len(flow.tried) != common.RetryTimes+1 {
-		t.Fatalf("tried channels = %d, want %d distinct", len(flow.tried), common.RetryTimes+1)
+	if len(flow.tried) != limit {
+		t.Fatalf("tried channels = %d, want %d distinct", len(flow.tried), limit)
 	}
 	if !flow.budgetStop {
 		t.Fatal("budgetStop should be set when the attempt budget is exhausted")
