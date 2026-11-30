@@ -1,0 +1,13 @@
+.usage-report { min-width:0; }
+.usage-report > p { color:var(--text-muted); line-height:1.6; }
+.usage-report-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem; margin-block:1.5rem; }
+.usage-report-filters label { display:grid;gap:.4rem;font-size:.85rem; }
+.usage-report-filters input,.usage-report-filters select { width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;padding:.7rem;background:var(--surface);color:var(--text); }
+.usage-report-summary,.usage-report-actions { display:flex;flex-wrap:wrap;gap:1rem;margin-block:1rem; }
+.usage-report-summary { padding:1.2rem;background:var(--surface);border:1px solid var(--border);border-radius:12px; }
+.usage-report-table { overflow:auto;max-width:100%; }
+.usage-report table { width:100%;border-collapse:collapse;font-size:.85rem; }
+.usage-report th,.usage-report td { padding:.8rem;text-align:start;border-block-end:1px solid var(--border); }
+.usage-report progress { display:block;width:7rem;height:.6rem;accent-color:var(--primary);margin-block-end:.4rem; }
+
+.usage-report-summary > *,.request-report-scope { overflow-wrap:anywhere; }

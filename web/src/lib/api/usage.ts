@@ -11,6 +11,7 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   requestTimeBounds,
+  explicitRequestBounds,
   type RequestTimeRange,
   type RequestHistoryStatus,
 } from "../request-history";
@@ -330,7 +331,7 @@ export function useBackendRequests(pageSize: number = 20) {
   ).includes(rawStatus)
     ? rawStatus
     : "all";
-  const bounds = requestTimeBounds({
+  const bounds = explicitRequestBounds(params) ?? requestTimeBounds({
     range,
     start: params.get("start") || "",
     end: params.get("end") || "",
@@ -340,6 +341,7 @@ export function useBackendRequests(pageSize: number = 20) {
     page_size: String(pageSize),
     status,
   });
+  for (const key of ["model","token_id","group","vendor","call_type","request_mode","scope"]) if(params.get(key)) search.set(key,params.get(key)!);
   if (Number.isFinite(bounds.from))
     search.set("from", String(Math.floor(bounds.from / 1000)));
   if (Number.isFinite(bounds.until))
@@ -369,7 +371,7 @@ export function useBackendRequests(pageSize: number = 20) {
     page,
     summary: data?.summary,
     loading: isLoading,
-    error,
+    error: bounds.error ? new Error("Invalid report time range") : error,
     refetch,
   };
 }

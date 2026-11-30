@@ -11,6 +11,12 @@ export type RequestHistoryFilters = {
 };
 export type RequestRangeError =
   "missing_dates" | "invalid_date" | "reversed_dates";
+export function explicitRequestBounds(params: URLSearchParams): {from:number;until:number;error?:RequestRangeError} | null {
+  if (!params.has("from") && !params.has("until")) return null;
+  const from=Number(params.get("from")), until=Number(params.get("until"));
+  if (!params.get("from") || !params.get("until") || !Number.isSafeInteger(from) || !Number.isSafeInteger(until) || from<0 || until<=from || until>253402300799) return {from:0,until:0,error:"invalid_date"};
+  return {from:from*1000,until:until*1000};
+}
 const DAY = 86_400_000;
 const DUBAI_OFFSET = 4 * 60 * 60 * 1000;
 

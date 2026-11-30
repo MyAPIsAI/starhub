@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adaptLogRow, type LogRow } from "./usage";
-import { filterRequestHistory } from "../request-history";
+import { filterRequestHistory, explicitRequestBounds } from "../request-history";
 import type { PreviewRequest } from "../product-preview";
 import { serializeRequestExport } from "../request-export";
 
@@ -23,6 +23,12 @@ const log: LogRow = {
 };
 
 describe("backend log model attribution", () => {
+  it("preserves exact report timestamps without applying the legacy timezone", () => {
+    expect(explicitRequestBounds(new URLSearchParams("from=3600&until=7200"))).toEqual({from:3600000,until:7200000});
+    expect(explicitRequestBounds(new URLSearchParams("range=7d"))).toBeNull();
+    for(const query of ["from=1", "from=2&until=1", "from=bad&until=2", "from=-1&until=2"])
+      expect(explicitRequestBounds(new URLSearchParams(query))?.error).toBe("invalid_date");
+  });
   it("retains an explicit estimated task bill without inventing measured tokens", () => {
     expect(
       adaptLogRow({

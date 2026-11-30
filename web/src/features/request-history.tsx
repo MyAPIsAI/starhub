@@ -16,6 +16,7 @@ import { formatMoney } from "../lib/money";
 import type { PreviewRequest } from "../lib/product-preview";
 import {
   dubaiDate,
+  explicitRequestBounds,
   filterRequestHistory,
   type RequestTimeRange,
   type RequestHistoryStatus,
@@ -53,6 +54,8 @@ export default function RequestHistory({
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
+  const reportBounds = explicitRequestBounds(params);
+  const reportUTC = !!reportBounds;
   const rawRange = params.get("range") as RequestTimeRange;
   const range = ranges.includes(rawRange) ? rawRange : "7d";
   const rawStatus = params.get("status") as RequestHistoryStatus;
@@ -85,6 +88,7 @@ export default function RequestHistory({
       (previous) => {
         const next = new URLSearchParams(previous);
         next.delete("page");
+        if ("range" in updates || "start" in updates || "end" in updates) { next.delete("from"); next.delete("until"); }
         Object.entries(updates).forEach(([key, value]) =>
           value ? next.set(key, value) : next.delete(key),
         );
@@ -94,7 +98,7 @@ export default function RequestHistory({
     );
   };
   const clear = () =>
-    change({ range: "all", start: null, end: null, query: null, status: null });
+    change({ range: "all", start: null, end: null, query: null, status: null, model:null, token_id:null, group:null, vendor:null, call_type:null, request_mode:null });
   const hasFilters = range !== "all" || status !== "all" || !!query.trim();
   const rangeLabel = {
     today: c("今日", "Today", "اليوم"),
@@ -142,6 +146,7 @@ export default function RequestHistory({
           </small>
         </div>
       </header>
+      {reportBounds && !reportBounds.error && <p className="request-report-scope">UTC · {new Date(reportBounds.from).toISOString()} → {new Date(reportBounds.until).toISOString()} · {c("结束不包含", "End exclusive", "النهاية غير مشمولة")} · {['model','token_id','group','vendor','call_type','request_mode'].filter(key=>params.get(key)).map(key=>`${key}: ${params.get(key)}`).join(' · ')}</p>}
       <div className="request-history-panel">
         {server?.loading && (
           <p role="status">
@@ -315,9 +320,9 @@ export default function RequestHistory({
           </span>
           <span>
             {c(
-              "日期与时间均按迪拜时区（世界协调时 +4）",
-              "Dates and times use Dubai (UTC+4)",
-              "التواريخ والأوقات بتوقيت دبي (UTC+4)",
+              reportUTC ? "日期与时间按 UTC，沿用报表筛选" : "日期与时间均按迪拜时区（世界协调时 +4）",
+              reportUTC ? "Dates and times use UTC and the report filters" : "Dates and times use Dubai (UTC+4)",
+              reportUTC ? "التواريخ والأوقات بتوقيت UTC مع مرشحات التقرير" : "التواريخ والأوقات بتوقيت دبي (UTC+4)",
             )}
           </span>
         </div>
@@ -345,7 +350,7 @@ export default function RequestHistory({
               <thead>
                 <tr>
                   <th>
-                    {c("时间（迪拜时区）", "Time (UTC+4)", "الوقت (UTC+4)")}
+                    {reportUTC ? "Time (UTC)" : c("时间（迪拜时区）", "Time (UTC+4)", "الوقت (UTC+4)")}
                   </th>
                   <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
                   <th>
@@ -374,7 +379,7 @@ export default function RequestHistory({
                   <tr key={row.trace_id} onClick={() => onSelect(row)}>
                     <td className="mono">
                       {new Date(row.time).toLocaleString("en-GB", {
-                        timeZone: "Asia/Dubai",
+                        timeZone: reportUTC ? "UTC" : "Asia/Dubai",
                         hour12: false,
                       })}
                     </td>
