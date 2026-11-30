@@ -418,3 +418,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-01：经营看板与管理导航基础（已完成）
 
 后台共用分组侧栏，按经营、模型资源、运维系统组织，保留所有未迁移页面入口。经营看板迁入 /console/system，旧 tab=analytics 自动兼容；后台选择由 URL 驱动，消除原双向 effect 同步。四角色桌面/窄屏通过，验证权限、旧参数、刷新及唯一选中项；类型检查和路由测试通过。A23 仍按页继续。本项提交主题：Migrate analytics into grouped administration navigation。
+
+### A23-02：账号管理（已完成）
+
+账号管理迁入 /console/system/accounts，默认 /admin 与旧 customers 参数兼容，查询参数和锚点保留；原用户查询、角色与资金操作组件未改。桌面与阿语窄屏访问、刷新及导航选中检查通过并查看截图。本项提交主题：Migrate account administration to its workspace route。
