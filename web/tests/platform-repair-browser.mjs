@@ -283,6 +283,18 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: "test-results/platform-repairs/billing-mobile.png", fullPage: true });
   }
+  if (phase === "vendor-logos") {
+    const catalog = await api("GET", "/api/plaza/meta/configuration");
+    const meta = catalog.models.find(model => model.model === "repair-a");
+    await api("PUT", "/api/plaza/meta", { ...meta, vendor: "zai", vendor_display: "智谱 AI" });
+    await page.goto(base + "/models");
+    const logo = page.locator('[data-model-id="repair-a"] .vendor-mark img');
+    await logo.waitFor();
+    assert.equal(await logo.getAttribute("src"), "/vendor-logos/zai.svg");
+    await page.waitForFunction(() => [...document.querySelectorAll(".vendor-mark img")].every(image => image.complete && image.naturalWidth > 0));
+    await page.getByRole("link", { name: "进入控制台", exact: true }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/vendor-logos.png", fullPage: true });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

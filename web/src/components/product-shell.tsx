@@ -180,7 +180,7 @@ export function PublicHeader() {
               to="/console"
               onClick={() => setMenuOpen(false)}
             >
-              {text("进入工作台", "Open console", "لوحة التحكم")}
+              {text("进入控制台", "Open console", "لوحة التحكم")}
               <ArrowUpRight size={15} className="directional" />
             </Link>
           </div>
@@ -192,7 +192,7 @@ export function PublicHeader() {
             className="veyra-public-console veyra-public-desktop-console"
             to="/console"
           >
-            {text("进入工作台", "Open console", "لوحة التحكم")}
+            {text("进入控制台", "Open console", "لوحة التحكم")}
             <ArrowUpRight size={15} className="directional" />
           </Link>
           <button

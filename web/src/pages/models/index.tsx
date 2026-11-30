@@ -24,6 +24,7 @@ import { useModelPricing } from "../../lib/model-pricing";
 import { catalogVendor } from "../../lib/catalog-browser";
 import { CatalogPriceSummary } from "../../components/catalog-price-summary";
 import { ModelIdCopy } from "../../components/model-id-copy";
+import { VendorMark } from "../../components/vendor-mark";
 import { type PlazaQuote } from "../../lib/plaza-pricing";
 import {
   usePlazaModels,
@@ -330,6 +331,12 @@ export default function ModelSquare() {
                 aria-pressed={vendor === item.value}
                 onClick={() => updateFilters({ vendor: item.value })}
               >
+                {item.value && (
+                  <VendorMark
+                    key={item.value}
+                    vendor={item.value + " " + item.label}
+                  />
+                )}
                 {!item.value
                   ? text("全部厂商", "All vendors", "كل الموردين")
                   : vendorLabel(item.label || item.value)}
@@ -475,13 +482,10 @@ export default function ModelSquare() {
                   {...detailTargetEvents}
                 >
                   <div className="catalog-card-top">
-                    <span className="catalog-vendor-mark" aria-hidden="true">
-                      {catalogVendor(model) === "Veyra" ? (
-                        <Sparkles size={22} />
-                      ) : (
-                        catalogVendor(model).slice(0, 1)
-                      )}
-                    </span>
+                    <VendorMark
+                      key={catalogVendor(model)}
+                      vendor={catalogVendor(model)}
+                    />
                     <span className="catalog-vendor">
                       {vendorLabel(catalogVendor(model))}
                     </span>
