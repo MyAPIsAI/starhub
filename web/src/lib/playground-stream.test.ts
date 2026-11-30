@@ -1,0 +1,28 @@
+import {describe, expect, it} from "vitest";
+import {readGatewayStream, sseEvents} from "./playground-stream";
+
+function response(text: string) {
+ const bytes = new TextEncoder().encode(text);
+ return new Response(new ReadableStream({start(controller) {for(const byte of bytes) controller.enqueue(new Uint8Array([byte])); controller.close();}}), {headers:{"Content-Type":"text/event-stream"}});
+}
+describe("playground stream evidence", () => {
+ it("decodes fragmented UTF-8, CRLF, comments and multiline data", async () => {
+  const frames=[]; for await(const frame of sseEvents(response(': ping\r\nevent: token\r\ndata: 世\r\ndata: 界\r\n\r\n').body!)) frames.push(frame);
+  expect(frames).toEqual([{event:"token",data:"世\n界"}]);
+ });
+ it("requires explicit completion and retains real usage", async () => {
+  const progress: string[]=[];
+  const result=await readGatewayStream(response('data: {"model":"actual","choices":[{"index":0,"delta":{"content":"世界"}}]}\n\ndata: {"choices":[{"index":0,"finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":2}}\n\ndata: [DONE]'),"OpenAI",state=>progress.push(state.content));
+  expect(result).toEqual({content:"世界",inputTokens:7,outputTokens:2,actualModel:"actual",complete:true});
+  expect(progress[0]).toBe("世界");
+ });
+ it("rejects early EOF, malformed data and upstream errors", async () => {
+  for(const text of ['data: {}\n\n','data: {bad}\n\n','data: {"error":{"message":"rejected"}}\n\n','data: [DONE]\n\n']) {
+   await expect(readGatewayStream(response(text),"OpenAI",()=>{})).rejects.toThrow();
+  }
+ });
+ it("does not treat token-limit truncation as a complete conversation turn", async () => {
+  const result=await readGatewayStream(response('data: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n'),"OpenAI",()=>{});
+  expect(result.complete).toBe(false);expect(result.inputTokens).toBeNull();
+ });
+});

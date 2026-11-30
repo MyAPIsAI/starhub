@@ -1,0 +1,74 @@
+import type { DemoProtocol } from "./request-contract";
+
+export type StreamSnapshot = {
+  content: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  actualModel?: string;
+  complete: boolean;
+};
+const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+export async function* sseEvents(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8", {fatal: true});
+  let buffer = "", data: string[] = [], event = "";
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      buffer += decoder.decode(chunk.value, {stream: !chunk.done});
+      if (buffer.length + data.join("\n").length > 1_048_576) throw Error("Stream event exceeds the display limit");
+      let match: RegExpExecArray | null;
+      while ((match = /\r\n|\r|\n/.exec(buffer))) {
+        if (!chunk.done && match[0] === "\r" && match.index === buffer.length - 1) break;
+        const line = buffer.slice(0, match.index); buffer = buffer.slice(match.index + match[0].length);
+        if (!line) {
+          if (data.length) yield {event, data: data.join("\n")};
+          data = []; event = "";
+        } else if (!line.startsWith(":")) {
+          const colon = line.indexOf(":");
+          const field = colon < 0 ? line : line.slice(0, colon);
+          const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
+          if (field === "data") data.push(value);
+          if (field === "event") event = value;
+        }
+      }
+      if (chunk.done) {
+        // Accept a final terminal frame without a trailing blank line.
+        if (buffer.startsWith("data:")) data.push(buffer.slice(5).replace(/^ /, ""));
+        if (data.length) yield {event, data: data.join("\n")};
+        break;
+      }
+    }
+  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+}
+
+export async function readGatewayStream(response: Response, protocol: DemoProtocol, onProgress: (state: StreamSnapshot) => void): Promise<StreamSnapshot> {
+  if (protocol !== "OpenAI") throw Error("Unsupported streaming protocol");
+  if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) throw Error("Expected an event stream");
+  const state: StreamSnapshot = {content: "", inputTokens: null, outputTokens: null, complete: false};
+  let finishReason = "";
+  for await (const frame of sseEvents(response.body)) {
+    if (frame.data === "[DONE]") {
+      if (!finishReason) throw Error("Stream ended without a finish reason");
+      state.complete = finishReason === "stop";
+      onProgress({...state});
+      return state;
+    }
+    const data = object(JSON.parse(frame.data));
+    if (data.error || frame.event === "error") throw Error(typeof object(data.error).message === "string" ? object(data.error).message as string : "Upstream stream error");
+    if (typeof data.model === "string") state.actualModel = data.model;
+    const usage = object(data.usage);
+    state.inputTokens = count(usage.prompt_tokens) ?? state.inputTokens;
+    state.outputTokens = count(usage.completion_tokens) ?? state.outputTokens;
+    const choices = Array.isArray(data.choices) ? data.choices : [];
+    const choice = object(choices.find(value => object(value).index === 0) ?? choices[0]);
+    const delta = object(choice.delta);
+    if (typeof delta.content === "string") state.content += delta.content;
+    if (typeof choice.finish_reason === "string") finishReason = choice.finish_reason;
+    if (state.content.length > 4_194_304) throw Error("Stream response exceeds the display limit");
+    onProgress({...state});
+  }
+  throw Error("Stream ended before its terminal event");
+}
