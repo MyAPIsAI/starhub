@@ -18,29 +18,36 @@ import (
 var ErrModelIdentifierConflict = errors.New("model identifier migration changed; preview again")
 
 type ModelIdentifierChange struct {
-	ID        int64 `gorm:"primaryKey"`
-	ActorID   int64
-	OldModel  string `gorm:"size:128;not null"`
-	NewModel  string `gorm:"size:128;not null"`
-	Digest    string `gorm:"size:64;not null;uniqueIndex"`
-	Impact    string `gorm:"type:text;not null"`
-	CreatedAt int64  `gorm:"autoCreateTime"`
+	PricingVersion int64 `gorm:"not null;default:0"`
+	ID             int64 `gorm:"primaryKey"`
+	ActorID        int64
+	OldModel       string `gorm:"size:128;not null"`
+	NewModel       string `gorm:"size:128;not null;index"`
+	Digest         string `gorm:"size:64;not null;uniqueIndex"`
+	Impact         string `gorm:"type:text;not null"`
+	CreatedAt      int64  `gorm:"autoCreateTime"`
 }
 type ModelIdentifierPreview struct {
-	PricingPolicy     string                         `json:"pricing_policy,omitempty"`
-	PricingConflicts  []ModelIdentifierPriceConflict `json:"pricing_conflicts,omitempty"`
-	OldModel          string                         `json:"old_model"`
-	NewModel          string                         `json:"new_model"`
-	Digest            string                         `json:"digest"`
-	Channels          int                            `json:"channels"`
-	Tokens            int                            `json:"tokens"`
-	Regions           int                            `json:"regions"`
-	Placements        int                            `json:"placements"`
-	InventoryModels   int                            `json:"inventory_models"`
-	RoutingChains     int64                          `json:"routing_chains"`
-	PricingOptions    []string                       `json:"pricing_options"`
-	RepublishChannels []string                       `json:"republish_channels"`
-	AffinityReview    bool                           `json:"affinity_review"`
+	Committed            bool                           `json:"committed,omitempty"`
+	PricingVersion       int64                          `json:"pricing_version,omitempty"`
+	LoadedVersion        int64                          `json:"loaded_version,omitempty"`
+	ActivePricingVersion int64                          `json:"active_pricing_version,omitempty"`
+	PricingReady         bool                           `json:"pricing_ready"`
+	ReloadPending        bool                           `json:"reload_pending"`
+	PricingPolicy        string                         `json:"pricing_policy,omitempty"`
+	PricingConflicts     []ModelIdentifierPriceConflict `json:"pricing_conflicts,omitempty"`
+	OldModel             string                         `json:"old_model"`
+	NewModel             string                         `json:"new_model"`
+	Digest               string                         `json:"digest"`
+	Channels             int                            `json:"channels"`
+	Tokens               int                            `json:"tokens"`
+	Regions              int                            `json:"regions"`
+	Placements           int                            `json:"placements"`
+	InventoryModels      int                            `json:"inventory_models"`
+	RoutingChains        int64                          `json:"routing_chains"`
+	PricingOptions       []string                       `json:"pricing_options"`
+	RepublishChannels    []string                       `json:"republish_channels"`
+	AffinityReview       bool                           `json:"affinity_review"`
 }
 type identifierToken struct {
 	ID              int64
@@ -435,6 +442,7 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 				return ErrModelIdentifierConflict
 			}
 			result = &preview
+			result.PricingVersion = prior.PricingVersion
 			return nil
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
@@ -542,22 +550,30 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 		if len(tokenWindows[next].Windows) == 0 && slices.Contains(optionOrder, setting.OptionKeyModelTimeTokenPrices) {
 			optionOrder = append([]string{setting.OptionKeyModelTimeTokenPrices}, slices.DeleteFunc(optionOrder, func(key string) bool { return key == setting.OptionKeyModelTimeTokenPrices })...)
 		}
+		result.Committed = true
+		result.PricingVersion = state.OptionVersion
 		for _, key := range optionOrder {
-			if _, err := saveOptionTx(tx, key, state.NewOptions[key], actorID, -1); err != nil {
+			version, err := saveOptionTx(tx, key, state.NewOptions[key], actorID, -1)
+			if err != nil {
 				return err
 			}
+			result.PricingVersion = version
 		}
 		impact, err := json.Marshal(preview)
 		if err != nil {
 			return err
 		}
-		return tx.Create(&ModelIdentifierChange{ActorID: actorID, OldModel: old, NewModel: next, Digest: digest, Impact: string(impact)}).Error
+		return tx.Create(&ModelIdentifierChange{ActorID: actorID, OldModel: old, NewModel: next, Digest: digest, Impact: string(impact), PricingVersion: result.PricingVersion}).Error
 	})
 	if err != nil {
 		return nil, err
 	}
-	// The database transaction is authoritative. Replica watchers retry a failed
-	// local reload; callers never mistake a committed migration for a retryable write.
-	_ = LoadOptionsToSettings()
+	// A committed receipt is never reported as an uncommitted write failure.
+	// Other processes independently fence their own request price snapshots.
+	result.Committed = true
+	result.ReloadPending = LoadOptionsToSettings() != nil
+	result.LoadedVersion = LoadedOptionVersion()
+	result.ActivePricingVersion = setting.CurrentPricingVersion()
+	result.PricingReady = result.ActivePricingVersion >= result.PricingVersion
 	return result, nil
 }

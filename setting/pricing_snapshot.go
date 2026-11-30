@@ -27,6 +27,14 @@ type PricingInputs struct {
 
 var pricingVersion int64
 
+// CurrentPricingVersion describes the applied snapshot, including when a
+// subsequent compatibility backfill has not completed yet.
+func CurrentPricingVersion() int64 {
+	optionMu.RLock()
+	defer optionMu.RUnlock()
+	return pricingVersion
+}
+
 // ResolveCatalogPricing captures tariffs and group membership at one instant.
 func ResolveCatalogPricing(models, groups []string) (map[string]PricingInputs, map[string]float64) {
 	optionMu.RLock()
