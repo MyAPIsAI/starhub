@@ -44,9 +44,10 @@ function ResourceInventoryView() {
   const { text } = useSettingsText();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const view =
-    params.get("view") ??
-    (location.hash === "#gateway-publication" ? "publication" : "inventory");
+  const requestedView = params.get("view");
+  const view = requestedView && ["inventory", "publication", "health"].includes(requestedView)
+    ? requestedView
+    : (location.hash === "#gateway-publication" ? "publication" : "inventory");
   const chooseView = (next: string) =>
     setParams((previous) => {
       const result = new URLSearchParams(previous);

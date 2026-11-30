@@ -143,6 +143,9 @@ try {
     await page.screenshot({ path: "test-results/platform-repairs/ledger-call.png", fullPage: true });
   }
   if (phase === "responses") {
+    const catalog = await api("GET", "/api/plaza/meta/configuration");
+    const meta = catalog.models.find(item => item.model === "repair-a");
+    await api("PUT", "/api/plaza/meta", { ...meta, tags: "responses" });
     const key = await api("POST", "/api/token", { name: "Responses fixture", group: "default", model_limits: "repair-a", unlimited_quota: true });
     await page.route(`**/api/playground/${key.id}/status`, (route) => route.fulfill({ json: { success: true, data: { user_id: 1, token_id: key.id, unlocked: true } } }));
     await page.route(`**/api/playground/${key.id}/responses`, (route) => {
@@ -206,6 +209,7 @@ try {
     const catalog = await api("GET", "/api/resource");
     await api("PUT", "/api/resource", { expected_revision: catalog.revision, snapshot: { id: "repair-inventory", sequence: (catalog.snapshot?.sequence ?? 0) + 1, publishedAt: new Date().toISOString(), source: "repair-fixture", channels: [{ id: "fixture", name: "Fixture supplier", provider: "", enabled: true }], instances: [{ id: "repair-resource", channelId: "fixture", upstreamModel: "repair-a", canonicalModel: "repair-a", protocols: ["OpenAI"], capabilities: ["text"], contextLength: 1048576, region: "", status: "available", latencyMs: 12 }] } });
     await page.goto(base + "/console/channels");
+    await page.goto(base + "/console/channels?view=unknown");
     await page.getByRole("button", { name: "资源详情", exact: true }).click();
     await page.getByRole("dialog").getByText("1048576", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
