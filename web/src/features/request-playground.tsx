@@ -1,3 +1,4 @@
+import {readGatewayStream, type StreamSnapshot} from "../lib/playground-stream";
 import {boundedConversation, conversationMessages, conversationStorageKey, readConversation, type ConversationTurn} from "../lib/playground-conversation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -120,6 +121,9 @@ export default function Playground({
     try { if (conversationKey) sessionStorage.setItem(conversationKey, JSON.stringify(limited)); } catch { /* Keep this session usable when browser storage is full. */ }
   };
   useEffect(() => { setIncludeHistory(false); setRelayResult(null); }, [conversationKey]);
+  const [stream, setStream] = useState(false);
+  const [streamState, setStreamState] = useState<StreamSnapshot | null>(null);
+  useEffect(() => setStreamState(null), [conversationKey]);
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [unlocking, setUnlocking] = useState(false);
@@ -171,6 +175,7 @@ export default function Playground({
     setUnlocking(false);
   }, [keyId]);
   const request: DemoRequest = {
+    stream: stream && protocol === "OpenAI",
     model,
     messages: [
       ...(system ? [{ role: "system" as const, content: system }] : []),
@@ -285,6 +290,8 @@ export default function Playground({
     pending.current = true;
     setBusy(true);
     setRelayResult(null);
+    setStreamState(null);
+    let partial: StreamSnapshot | null = null;
     const snapshot = structuredClone(request);
     const credential = currentKey.id;
     const attempt = ++operation.current;
@@ -299,6 +306,19 @@ export default function Playground({
         identity,
         controller.current.signal,
       );
+      if (res.ok && snapshot.stream) {
+        const streamed = await readGatewayStream(res, snapshot.protocol, state => {
+          partial = state;
+          if (active()) setStreamState(state);
+        });
+        if (!active()) return;
+        if (streamed.complete && streamed.content) updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: streamed.content}]);
+        setRelayResult({source: "api", trace_id: trace, time: new Date().toISOString(), model: snapshot.model, requested_model: snapshot.model,
+          actual_model: streamed.actualModel, protocol: snapshot.protocol, vendor: resolveVendor(snapshot.model), status: streamed.complete ? "success" : "failed",
+          cost_nano: "0", key_id: credential, duration_ms: Math.round(performance.now() - started), input_tokens: streamed.inputTokens ?? 0, output_tokens: streamed.outputTokens ?? 0,
+          response_text: streamed.content, error_code: streamed.complete ? "" : "stream_incomplete", error_message: streamed.complete ? "" : c("响应未完整结束，请查看日志。", "Response was incomplete. Check request logs.", "الرد غير مكتمل. راجع السجلات.")} as PreviewRequest);
+        return;
+      }
       const data = await res.json();
       if (!active()) return;
       if (!res.ok) {
@@ -390,6 +410,8 @@ export default function Playground({
       } as PreviewRequest);
     } catch {
       if (!active()) return;
+      const stopped = controller.current?.signal.aborted;
+      const lastPartial = partial as StreamSnapshot | null;
       // A real request may have executed; never retry it as a simulation.
       setRelayResult({
         source: "api",
@@ -404,8 +426,10 @@ export default function Playground({
         duration_ms: Math.round(performance.now() - started),
         input_tokens: 0,
         output_tokens: 0,
-        error_code: "network_error",
-        error_message: c(
+        response_text: lastPartial?.content,
+        actual_model: lastPartial?.actualModel,
+        error_code: stopped ? "user_cancelled" : "network_error",
+        error_message: stopped ? c("已停止接收；上游可能已执行，请查看日志确认用量和结算。", "Receiving stopped; the upstream may have executed. Check logs for usage and settlement.", "توقف الاستقبال؛ ربما نُفذ الطلب. راجع السجلات للاستخدام والتسوية.") : c(
           "调用结果未知，请先查看调用日志再决定是否重试。",
           "Request outcome unknown. Check request logs before retrying.",
           "نتيجة الطلب غير معروفة. راجع السجلات قبل إعادة المحاولة.",
@@ -465,7 +489,7 @@ export default function Playground({
               </p>
             </div>
           ) : !keys.length ? (
-            <div className="verify-empty">
+            <div className="verify-empty" hidden={busy}>
               <h3>
                 {c(
                   "先创建一把密钥",
@@ -807,6 +831,7 @@ export default function Playground({
                   />
                 </Field>
               </details>
+              {protocol === "OpenAI" && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
               <div className="verify-send">
                 <span>
                   {!unlocked
@@ -837,6 +862,7 @@ export default function Playground({
                     ? c("正在发送…", "Sending…", "جارٍ الإرسال…")
                     : c("发送请求", "Send request", "إرسال الطلب")}
                 </Button>
+                {busy && <Button data-stop-stream onClick={() => controller.current?.abort()}>{c("停止接收", "Stop receiving", "إيقاف الاستقبال")}</Button>}
               </div>
             </>
           )}
@@ -848,6 +874,7 @@ export default function Playground({
               {c("接口调用", "API CALL", "استدعاء")}
             </span>
           </div>
+          {busy && streamState && <section><p role="status">{c("正在接收响应…", "Receiving response…", "جارٍ استقبال الرد…")}</p><pre className="verify-output">{streamState.content}</pre></section>}
           {last ? (
             <>
               <div
@@ -899,7 +926,7 @@ export default function Playground({
                     )}
                   </dt>
                   <dd>
-                    {last.input_tokens} / {last.output_tokens}
+                    {streamState ? streamState.inputTokens ?? "—" : last.input_tokens} / {streamState ? streamState.outputTokens ?? "—" : last.output_tokens}
                   </dd>
                 </div>
                 <div>

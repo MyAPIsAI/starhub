@@ -3,6 +3,7 @@ import type { ModelItem } from "../config/models";
 export type DemoProtocol = ModelItem["protocols"][number];
 export type DemoCapability = ModelItem["capabilities"][number];
 export interface DemoRequest {
+  stream?: boolean;
   model: string;
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   temperature: number;
@@ -114,6 +115,7 @@ export function simulateDemoResponse(
 /** Export exactly the request fields the simulator reads; JSON handles quotes/newlines. */
 export function requestPayload(request: DemoRequest) {
   return {
+    ...(request.stream ? {stream: true} : {}),
     model: request.model,
     messages: request.messages,
     temperature: request.temperature,
@@ -159,7 +161,7 @@ export function responsesRequestPayload(request: DemoRequest) {
     input: request.messages,
     max_output_tokens: request.max_tokens,
     temperature: request.temperature,
-    stream: false,
+    stream: request.stream ?? false,
   };
 }
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`;
@@ -211,5 +213,5 @@ export function buildCurlRequest(
     .map((header) => " \\\n  -H " + shellQuote(header))
     .join("");
   return `# MyAPIs gateway request; set the full credential before running.
-# X-MyAPIs headers are gateway routing metadata.\ncurl ${shellQuote(endpoint)} \\\n  -H ${authorization} \\\n  -H 'Content-Type: application/json'${protocol === "Anthropic" ? " \\\n  -H 'anthropic-version: 2023-06-01'" : ""} \\\n  --data-raw ${shellQuote(JSON.stringify(body, null, 2))}${routingHeaders}`;
+# X-MyAPIs headers are gateway routing metadata.\ncurl${request.stream ? " -N" : ""} ${shellQuote(endpoint)} \\\n  -H ${authorization} \\\n  -H 'Content-Type: application/json'${protocol === "Anthropic" ? " \\\n  -H 'anthropic-version: 2023-06-01'" : ""} \\\n  --data-raw ${shellQuote(JSON.stringify(body, null, 2))}${routingHeaders}`;
 }

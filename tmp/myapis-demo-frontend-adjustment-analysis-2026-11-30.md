@@ -514,3 +514,7 @@ B01-01 已提交批量日志接口；本步接入可空时间，非法时间保�
 ### B03-01：OpenAI 流式解析基础（已完成）
 
 新增增量 SSE 解析，支持拆分 UTF-8、CRLF、多行 data 和末尾终止帧；以明确终止事件判断完成，早断、错误事件及非法 JSON 报错，缺失用量保持未知，截断响应不进入完整上下文。设置事件与展示大小上限。4 项针对性单元及类型检查通过。本项提交主题：Parse incremental OpenAI streams with explicit terminal evidence。
+
+### B03-02：OpenAI 流式接入及停止（已完成）
+
+调试台增加 OpenAI 流式开关与停止接收，实时显示片段；早断、上游错误和用户停止保留已接收文本，不添加成功历史，不自动重试或假定退款，用量缺失显示未知。导出同步包含 stream 与 curl -N。类型检查、协议与解析 17 项测试通过（2 项既有跳过），四语真实 HTTP 分段浏览器验证成功、早断、错误和停止，已查看截图。本项提交主题：Enable cancellable OpenAI streaming in the playground。另：B01 后端全量回归结束，31 个顶层失败与既有基线一致，无新增失败，比较记录见 tmp/migration-go-test-comparison.json。
