@@ -37,7 +37,9 @@ func ValidateTokenPriceModes(values map[string]string) error {
 	if err != nil {
 		return err
 	}
-	expressions, err := parseModelPriceExpr(values[OptionKeyModelPriceExpr])
+	// Mode compatibility is independent of whether a historical expression
+	// references a variable that is available on its runtime path.
+	expressions, err := parseStoredModelPriceExpr(values[OptionKeyModelPriceExpr])
 	if err != nil {
 		return err
 	}

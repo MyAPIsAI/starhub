@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -79,5 +80,69 @@ func TestInvalidExpressionsRejectBeforeMoneyOrUpstream(t *testing.T) {
 				t.Fatal("invalid pricing created money movements or task state")
 			}
 		})
+	}
+}
+
+func TestLegacyExpressionVariablesDoNotBlockUnrelatedModelsOrRepair(t *testing.T) {
+	newTestDB(t)
+	const legacy = `{"legacy-bad":"true ? 0.01 : typo_tokens","healthy":"0.01"}`
+	// Simulate a rule accepted by the pre-upgrade syntax-only validator.
+	if err := model.DB.Model(&model.Option{}).Where("key = ?", setting.OptionKeyModelPriceExpr).Update("value", legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Model(&model.OptionRevision{}).Where("id = 1").Update("version", gorm.Expr("version + 1")).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.LoadOptionsToSettings(); err != nil {
+		t.Fatalf("legacy variable rejected the entire persisted configuration: %v", err)
+	}
+	if expression, ok := setting.ModelPriceExpr("legacy-bad"); !ok || expression != "true ? 0.01 : typo_tokens" {
+		t.Fatal("legacy expression was removed or silently repriced")
+	}
+	if _, err := model.SaveOption(setting.OptionKeyModelPriceExpr, legacy, 1); err == nil {
+		t.Fatal("new save bypassed strict validation")
+	}
+	if err := setting.UpdatePricing(setting.OptionKeyModelPriceExpr, legacy); err == nil {
+		t.Fatal("live pricing update bypassed strict validation")
+	}
+	if err := setting.ApplyVersionedOptions(map[string]string{setting.OptionKeyModelPriceExpr: legacy}, 10); err == nil {
+		t.Fatal("untrusted replacement bypassed strict validation")
+	}
+	var hits atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)
+	}))
+	defer server.Close()
+	ch := &model.Channel{Name: "legacy expression", Type: 1, Models: "legacy-bad,healthy", BaseURL: server.URL, Key: "fixture", Group: "default", Status: 1}
+	if err := model.InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	user := newUser(t, "legacy-expression", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	handler := middleware.TokenAuth(middleware.Distribute(dto.InboundOpenAI)(http.HandlerFunc(RelayChat)))
+	send := func(name string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(fmt.Sprintf(`{"model":%q,"messages":[{"role":"user","content":"ping"}]}`, name)))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Authorization", "Bearer "+token.PlaintextKey())
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	if result := send("legacy-bad"); result.Code != 503 || hits.Load() != 0 {
+		t.Fatalf("legacy invalid model was admitted: %d %s", result.Code, result.Body)
+	}
+	if result := send("healthy"); result.Code != 200 || hits.Load() != 1 {
+		t.Fatalf("unrelated model was blocked: %d %s", result.Code, result.Body)
+	}
+	if _, err := model.SaveOption(setting.OptionKeyModelPriceExpr, `{"legacy-bad":"0.01","healthy":"0.01"}`, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.LoadOptionsToSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if result := send("legacy-bad"); result.Code != 200 || hits.Load() != 2 {
+		t.Fatalf("operator could not repair the legacy model: %d %s", result.Code, result.Body)
 	}
 }

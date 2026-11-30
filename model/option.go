@@ -283,7 +283,7 @@ func LoadOptionsToSettings() error {
 		if !setting.IsOptionKey(o.Key) {
 			continue
 		}
-		normalized, err := setting.NormalizeOption(o.Key, o.Value)
+		normalized, err := setting.NormalizeStoredOption(o.Key, o.Value)
 		if err != nil {
 			return fmt.Errorf("validate option %s: %w", o.Key, err)
 		}
@@ -292,7 +292,7 @@ func LoadOptionsToSettings() error {
 			backfills[o.Key] = normalized
 		}
 	}
-	if err := setting.ApplyVersionedOptions(values, version); err != nil {
+	if err := setting.ApplyStoredVersionedOptions(values, version); err != nil {
 		return err
 	}
 	// A compatibility backfill may not overwrite a newer operator update or

@@ -107,6 +107,17 @@ func TestModelPriceExprValidation(t *testing.T) {
 	}
 }
 
+func TestStoredExpressionCompatibilityRetainsAllOtherGuards(t *testing.T) {
+	for _, value := range []string{`{"m":"tier(1)"}`, `{"m":"1 +"}`, `{"m":"floor(1,2)"}`, `{"":"0.01"}`, `[]`} {
+		if _, err := NormalizeStoredOption(OptionKeyModelPriceExpr, value); err == nil {
+			t.Fatalf("invalid stored expression accepted: %s", value)
+		}
+	}
+	if _, err := NormalizeStoredOption(OptionKeyModelPriceExpr, `{"m":"true ? 0.01 : legacy_variable"}`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDetailRatios(t *testing.T) {
 	resetPricing(t)
 

@@ -10,6 +10,19 @@ import (
 	"starhub/pkg/pricingtime"
 )
 
+// NormalizeStoredOption permits only variable-name compatibility for old
+// expressions. Syntax, function, length and all other option checks remain.
+func NormalizeStoredOption(key, value string) (string, error) {
+	if key != OptionKeyModelPriceExpr {
+		return NormalizeOption(key, value)
+	}
+	expressions, err := parseStoredModelPriceExpr(value)
+	if err != nil {
+		return "", err
+	}
+	return marshalStable(expressions)
+}
+
 // NormalizeOption validates an option and returns its canonical persisted form.
 func NormalizeOption(key, value string) (string, error) {
 	if config.IsOptionKey(key) {

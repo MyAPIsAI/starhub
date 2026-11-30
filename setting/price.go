@@ -95,8 +95,22 @@ func ApplyOptions(values map[string]string) error {
 // ApplyVersionedOptions publishes prices and their persisted revision under
 // the same barrier used by request snapshots. Zero denotes unversioned input.
 func ApplyVersionedOptions(values map[string]string, version int64) error {
+	return applyVersionedOptions(values, version, false)
+}
+
+// ApplyStoredVersionedOptions retains historically accepted variable contracts.
+// Runtime evaluation rejects unavailable variables before any reservation.
+func ApplyStoredVersionedOptions(values map[string]string, version int64) error {
+	return applyVersionedOptions(values, version, true)
+}
+
+func applyVersionedOptions(values map[string]string, version int64, stored bool) error {
 	for key, value := range values {
-		if _, err := NormalizeOption(key, value); err != nil {
+		normalize := NormalizeOption
+		if stored {
+			normalize = NormalizeStoredOption
+		}
+		if _, err := normalize(key, value); err != nil {
 			return err
 		}
 	}
@@ -106,6 +120,16 @@ func ApplyVersionedOptions(values map[string]string, version int64) error {
 		return err
 	}
 	for key, value := range values {
+		if stored && key == OptionKeyModelPriceExpr {
+			expressions, err := parseStoredModelPriceExpr(value)
+			if err != nil {
+				return err
+			}
+			priceMu.Lock()
+			modelPriceExpr = expressions
+			priceMu.Unlock()
+			continue
+		}
 		if err := updateOption(key, value); err != nil {
 			return err
 		}
@@ -311,6 +335,14 @@ func parseModelPrice(value string) (map[string]float64, error) {
 }
 
 func parseModelPriceExpr(value string) (map[string]string, error) {
+	return parseModelPriceExprContract(value, true)
+}
+
+func parseStoredModelPriceExpr(value string) (map[string]string, error) {
+	return parseModelPriceExprContract(value, false)
+}
+
+func parseModelPriceExprContract(value string, strict bool) (map[string]string, error) {
 	m := map[string]string{}
 	if err := json.Unmarshal([]byte(value), &m); err != nil {
 		return nil, err
@@ -319,7 +351,11 @@ func parseModelPriceExpr(value string) (map[string]string, error) {
 		if k == "" {
 			return nil, fmt.Errorf("empty expression key")
 		}
-		if err := billingexpr.ValidateVariables(expr, billingexpr.PricingVariables()...); err != nil {
+		validate := billingexpr.Validate(expr)
+		if strict {
+			validate = billingexpr.ValidateVariables(expr, billingexpr.PricingVariables()...)
+		}
+		if err := validate; err != nil {
 			return nil, fmt.Errorf("invalid expression for %q: %w", k, err)
 		}
 	}
