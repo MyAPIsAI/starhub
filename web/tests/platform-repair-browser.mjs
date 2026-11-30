@@ -102,6 +102,19 @@ try {
     await page.getByRole("button", { name: "刷新账号资料", exact: true }).click();
     await page.screenshot({ path: "test-results/platform-repairs/account.png", fullPage: true });
   }
+  if (phase === "token-count") {
+    await api("PUT", "/api/plaza/meta", { model: "repair-a", vendor: "fixture", vendor_display: "Fixture", context_length: 1048576, max_output: 131072 });
+    await page.goto(base + "/console/model-pricing");
+    const row = page.locator('[data-server-model="repair-a"]');
+    await row.getByText("1M", { exact: true }).waitFor();
+    await row.getByText("128K", { exact: true }).waitFor();
+    await row.getByRole("button", { name: "编辑元数据", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("上下文上限（0 表示未知）", { exact: true }).fill("2M");
+    await dialog.getByRole("button", { name: "预览元数据变更", exact: true }).click();
+    await dialog.getByText("2097152 / 131072", { exact: false }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/token-count.png" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

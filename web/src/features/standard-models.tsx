@@ -14,6 +14,8 @@ import { ApiError } from "../lib/api/http";
 import { useSettingsText } from "./settings-text";
 import "../components/catalog-management.css";
 import "./standard-models.css";
+import { formatTokenCount } from "../lib/token-count";
+import { TokenCountInput } from "../components/token-count-input";
 
 const DemoModelPricing = lazy(() =>
   import("./model-pricing-admin").then((module) => ({
@@ -409,7 +411,13 @@ export function StandardModels({ role: _role }: { role: number }) {
                   )}
                   :{" "}
                   <bdi>
-                    {current.context_length} / {current.max_output}
+                    <span title={`${current.context_length} tokens`}>
+                      {formatTokenCount(current.context_length)}
+                    </span>{" "}
+                    /{" "}
+                    <span title={`${current.max_output} tokens`}>
+                      {formatTokenCount(current.max_output)}
+                    </span>
                   </bdi>
                 </p>
                 {reference(current)}
@@ -496,8 +504,17 @@ export function StandardModels({ role: _role }: { role: number }) {
                         </td>
                         <td>
                           <bdi>
-                            {row.context_length || "—"} /{" "}
-                            {row.max_output || "—"}
+                            <span title={`${row.context_length} tokens`}>
+                              {row.context_length
+                                ? formatTokenCount(row.context_length)
+                                : "—"}
+                            </span>{" "}
+                            /{" "}
+                            <span title={`${row.max_output} tokens`}>
+                              {row.max_output
+                                ? formatTokenCount(row.max_output)
+                                : "—"}
+                            </span>
                           </bdi>
                         </td>
                         <td>
@@ -740,12 +757,19 @@ export function StandardModels({ role: _role }: { role: number }) {
               ).map(([key, label]) => (
                 <label key={key}>
                   {label}
-                  <input
-                    type="number"
-                    step="1"
-                    value={draft.row[key]}
-                    onChange={(e) => patch({ [key]: Number(e.target.value) })}
-                  />
+                  {key === "sort_weight" ? (
+                    <input
+                      type="number"
+                      step="1"
+                      value={draft.row[key]}
+                      onChange={(e) => patch({ [key]: Number(e.target.value) })}
+                    />
+                  ) : (
+                    <TokenCountInput
+                      value={draft.row[key]}
+                      onChange={(value) => patch({ [key]: value })}
+                    />
+                  )}
                 </label>
               ))}
               <label className="cm-wide">

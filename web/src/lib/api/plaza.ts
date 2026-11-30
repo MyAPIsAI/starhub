@@ -7,6 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./http";
+import { formatTokenCount } from "../token-count";
 import { useSessionQueryIdentity } from "../system-access";
 import type { DirectoryModel } from "../../config/model-directory";
 import type { TierId } from "../../config/placeholders";
@@ -216,9 +217,7 @@ function usePlazaIdentity() {
 
 function formatContextDisplay(length: number): string {
   if (length <= 0) return "";
-  if (length >= 1_000_000) return `${(length / 1_000_000).toFixed(0)}M`;
-  if (length >= 1000) return `${Math.round(length / 1000)}K`;
-  return String(length);
+  return formatTokenCount(length);
 }
 
 const TIER_IDS: TierId[] = ["ultra", "pro", "standard", "lite"];
