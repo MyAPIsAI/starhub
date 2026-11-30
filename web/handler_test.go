@@ -30,3 +30,23 @@ func TestConsoleForwardsNativeProtocolPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestConsoleModelDeepLinksKeepAssetErrors(t *testing.T) {
+	handler := serveConsole(http.NotFoundHandler(), fstest.MapFS{"index.html": {Data: []byte("SPA")}})
+	for _, target := range []string{"/models/glm-5.3", "/models/glm-5.2", "/models/vendor%2Fmodel.v1"} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(method, target, nil))
+			if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-cache" {
+				t.Fatalf("deep link %s %s: %d", method, target, w.Code)
+			}
+		}
+	}
+	for _, target := range []string{"/assets/missing.js", "/assets/missing.css", "/missing.js"} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil))
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("missing asset %s: %d", target, w.Code)
+		}
+	}
+}

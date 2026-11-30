@@ -32,8 +32,8 @@ func serveConsole(api http.Handler, root fs.FS) http.Handler {
 			name = "index.html"
 		}
 		isAsset := strings.HasPrefix(p, "/assets/") || p == "/favicon.svg"
-		if !isAsset && path.Ext(name) == "" {
-			// No file extension: treat as a client-side route.
+		if !isAsset && (path.Ext(name) == "" || strings.HasPrefix(p, "/models/")) {
+			// Model identifiers may contain dots that are not asset extensions.
 			name = "index.html"
 		}
 		data, err := fs.ReadFile(root, name)
