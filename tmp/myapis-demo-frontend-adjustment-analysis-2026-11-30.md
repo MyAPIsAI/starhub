@@ -458,3 +458,7 @@ A21-01 已独立提交账单布局；本步调整充值金额卡、步骤导航�
 ### A23-11：审计日志（已完成）
 
 审计页迁入 /console/system/audit，保留原审计查询与权限。桌面与阿语窄屏旧入口、刷新和选中状态检查通过并查看截图。本项提交主题：Migrate audit logs into system administration。
+
+### A23-12：兑换码管理（已完成）
+
+兑换码迁入 /console/system/redemption，保留原创建、禁用、删除等服务端操作。桌面与阿语窄屏旧入口、刷新和选中状态检查通过并查看截图。本项提交主题：Migrate redemption management into the system workspace。
