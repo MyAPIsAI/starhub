@@ -39,6 +39,7 @@ import {
 import { Button } from "./components/ui/button";
 import StaffSecuritySetup from "./features/staff-security-setup";
 import { ManualCopyDialog } from "./components/manual-copy-dialog";
+import { loginReturnURL } from "./lib/auth-return";
 
 const DesignSystem = lazy(() => import("./pages/design-system"));
 const BrandHome = lazy(() => import("./pages/brand-home"));
@@ -133,6 +134,7 @@ function FinanceOnly({ children }: { children: React.ReactNode }) {
  * unauthenticated users are redirected to the login dialog.
  */
 function RequireAuth({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
   const { status, retry } = useSessionRestore();
   const language = usePreferences((s) => s.language);
   const isLoggedIn = useSystemAccess((s) => s.session.accountId !== null);
@@ -160,7 +162,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (!isLoggedIn) return <Navigate to="/login" replace />;
+  if (!isLoggedIn)
+    return (
+      <Navigate
+        to={loginReturnURL(location.pathname + location.search + location.hash)}
+        replace
+      />
+    );
   if (securitySetupRequired) return <StaffSecuritySetup />;
   return <>{children}</>;
 }
@@ -198,7 +206,11 @@ function App() {
         // Hard redirect: the session is gone, so the full app state
         // must be discarded. This also avoids stale React Query caches.
         if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+          window.location.href = loginReturnURL(
+            window.location.pathname +
+              window.location.search +
+              window.location.hash,
+          );
         }
       },
       () => JSON.stringify(sessionQueryIdentity(useSystemAccess.getState())),

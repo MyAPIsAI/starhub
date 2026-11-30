@@ -35,7 +35,7 @@ async function enter(page) {
   } else await page.locator(".veyra-public-desktop-console").click();
 }
 async function expectLogin(page) {
-  await page.waitForURL(`${base}/login`);
+  await page.waitForURL(url => url.pathname === "/login");
   await page.getByRole("dialog").waitFor();
   assert.ok(await page.locator("#auth-account").isVisible());
   assert.equal(await page.locator(".xy-sidebar").count(), 0);
@@ -70,7 +70,7 @@ try {
       await page.locator("#auth-password").fill("p6-password");
       await page.locator("#auth-consent").check();
       await page.locator('.auth-form button[type="submit"]').click();
-      await page.waitForURL(`${base}/console`);
+      await page.waitForURL(`${base}/console/keys`);
       await page.locator(".xy-sidebar").waitFor({ state: "attached" });
       await page.goto(base + "/");
       await page

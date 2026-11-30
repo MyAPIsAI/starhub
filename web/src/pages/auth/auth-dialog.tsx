@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { safeAuthReturn } from "../../lib/auth-return";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Info, X } from "lucide-react";
 import { BrandMark } from "../../components/brand";
@@ -171,12 +172,16 @@ export default function AuthDialog() {
   }
   function changeMode(next: AuthMode) {
     setRegistered(false);
+    const returnTo = new URLSearchParams(location.search).get("returnTo");
+    const search = returnTo
+      ? `?${new URLSearchParams({ returnTo: safeAuthReturn(returnTo) })}`
+      : "";
     navigate(
-      next === "register"
+      (next === "register"
         ? "/register"
         : next === "reset"
           ? "/forgot-password"
-          : "/login",
+          : "/login") + search,
       { replace: true },
     );
   }
@@ -332,7 +337,13 @@ export default function AuthDialog() {
         setConfirmPassword("");
         setRegistered(true);
         // Registration creates an account but does not establish a server session.
-        navigate("/login", { replace: true });
+        const returnTo = new URLSearchParams(location.search).get("returnTo");
+        navigate(
+          returnTo
+            ? `/login?${new URLSearchParams({ returnTo: safeAuthReturn(returnTo) })}`
+            : "/login",
+          { replace: true },
+        );
         return;
       } else {
         const result = factorRequired
@@ -361,9 +372,12 @@ export default function AuthDialog() {
       setPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      navigate("/console", {
-        replace: true,
-      });
+      navigate(
+        safeAuthReturn(new URLSearchParams(location.search).get("returnTo")),
+        {
+          replace: true,
+        },
+      );
     } catch (caught) {
       if (ticket === operation.current) {
         setError(explain(caught));
