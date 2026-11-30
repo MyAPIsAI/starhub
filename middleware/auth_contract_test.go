@@ -8,7 +8,7 @@ import (
 )
 
 func TestMissingAPIKeyContract(t *testing.T) {
-	for _, path := range []string{"/v1/models", "/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1beta/models/fixture:generateContent"} {
+	for _, path := range []string{"/v1/models", "/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1beta/models", "/v1beta/models/fixture:generateContent"} {
 		for _, value := range []string{"", "Bearer ", "Basic invalid"} {
 			r := httptest.NewRequest(http.MethodPost, path, nil)
 			r.Header.Set("Authorization", value)

@@ -335,6 +335,8 @@ func New() http.Handler {
 				middleware.TokenRateLimit(http.HandlerFunc(relay.RelayRealtime))))))
 
 	mux.Handle("GET /v1/models", middleware.TokenAuth(http.HandlerFunc(controller.ListModels)))
+	mux.Handle("GET /v1beta/models", middleware.TokenReadOnlyAuth(http.HandlerFunc(controller.ListGeminiModels)))
+	mux.Handle("GET /v1beta/models/{model}", middleware.TokenReadOnlyAuth(http.HandlerFunc(controller.ListGeminiModels)))
 
 	// Dispatch the compatibility probe path before ServeMux: its wildcard
 	// intersects the existing /channel/{id}/upstream-usage management route.

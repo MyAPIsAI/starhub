@@ -10,7 +10,7 @@ import (
 )
 
 func isGeminiPath(path string) bool {
-	return strings.HasPrefix(path, "/v1beta/models/")
+	return path == "/v1beta/models" || strings.HasPrefix(path, "/v1beta/models/")
 }
 
 func writeRelayRequestError(w http.ResponseWriter, r *http.Request, status int, errType, code, message string) {

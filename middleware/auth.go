@@ -100,6 +100,7 @@ func tokenAuth(next http.Handler, readOnly, control bool) http.Handler {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Add("Vary", "Authorization")
 			w.Header().Add("Vary", "X-Api-Key")
+			w.Header().Add("Vary", "X-Goog-Api-Key")
 		}
 		if readOnly && !control && r.Method != http.MethodGet && r.Method != http.MethodHead {
 			writeRelayRequestError(w, r, http.StatusMethodNotAllowed, "invalid_request_error", "read_only_auth", "this authorization path only supports existing-resource reads")
