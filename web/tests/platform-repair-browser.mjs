@@ -234,6 +234,22 @@ try {
     await page.getByText("最大输入", { exact: true }).waitFor();
     await page.screenshot({ path: "test-results/platform-repairs/model-price-comparison.png" });
   }
+  if (phase === "expression") {
+    await page.goto(base + "/admin?tab=pricing");
+    await page.locator(".server-token-pricing tbody tr").filter({ hasText: "repair-a" }).getByRole("button").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("计价方式", { exact: true }).selectOption("expression");
+    await dialog.getByLabel("计费表达式（基础美元金额）", { exact: true }).fill("tier(1)");
+    await dialog.getByRole("button", { name: "校验并试算", exact: true }).click();
+    await dialog.getByText('function "tier" is not allowed', { exact: false }).waitFor();
+    await dialog.getByLabel("计费表达式（基础美元金额）", { exact: true }).fill("prompt_tokens * 0.000002 + completion_tokens * 0.000008");
+    await dialog.getByRole("button", { name: "校验并试算", exact: true }).click();
+    await dialog.getByText("样例基础费用: $0.006", { exact: true }).waitFor();
+    await page.screenshot({ path: "test-results/platform-repairs/expression-preview.png" });
+    await dialog.getByRole("button", { name: "预览服务器变更", exact: true }).click();
+    await dialog.getByRole("button", { name: "确认服务器定价", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

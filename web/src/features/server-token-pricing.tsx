@@ -24,6 +24,7 @@ import "./server-token-pricing.css";
 import { ServerDetailPricing } from "./server-detail-pricing";
 import { ServerTimePricingEditor } from "./server-time-pricing";
 import { ServerTokenTimePricingEditor } from "./server-time-token-pricing";
+import { ExpressionPreview } from "./expression-preview";
 
 type Draft = {
   base: ServerPricing;
@@ -49,6 +50,7 @@ export function ServerTokenPricing() {
     [review, setReview] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [validatedExpression, setValidatedExpression] = useState("");
   if (!allowed) return null;
   const data = query.isError ? undefined : query.data;
   const models = catalog.isError ? [] : (catalog.data?.models ?? []);
@@ -84,7 +86,8 @@ export function ServerTokenPricing() {
         (values) => ownPrice<string | number>(values, draft.id) !== undefined,
       )) &&
     (draft.kind === "expression"
-      ? validServerExpression(draft.expression)
+      ? validServerExpression(draft.expression) &&
+        validatedExpression === draft.expression
       : draft.kind === "per_request"
         ? validServerRequestPrice(draft.request)
         : validServerRatio(draft.input) && validServerRatio(draft.completion));
@@ -102,6 +105,7 @@ export function ServerTokenPricing() {
     setError("");
     setNotice("");
     setReview(false);
+    setValidatedExpression("");
     setDraft({
       base: data,
       id,
@@ -156,9 +160,9 @@ export function ServerTokenPricing() {
             )
           : caught instanceof ApiError && caught.status === 400
             ? text(
-                "服务器拒绝了此配置，草稿已保留。请检查输入及配置限制。",
-                "The server rejected this configuration; the draft is retained. Check values and configuration limits.",
-                "رفض الخادم هذا الإعداد واحتُفظ بالمسودة. تحقق من القيم وحدود الإعداد.",
+                `服务器拒绝了此配置：${caught.message}。草稿已保留。`,
+                `The server rejected this configuration: ${caught.message}. The draft is retained.`,
+                `رفض الخادم هذا الإعداد: ${caught.message}. احتُفظ بالمسودة.`,
               )
             : text(
                 "无法确认保存或重载结果。请刷新核对数据库与进程版本，勿直接重复提交旧草稿。",
@@ -674,6 +678,10 @@ export function ServerTokenPricing() {
                         "استخدم تعبيرًا غير فارغ لا يتجاوز 512 بايت UTF-8. يدعم الأعداد العشرية والحساب والمقارنة والشرط الثلاثي والدوال min/max/floor/ceil/round/abs. المتغيرات العامة prompt_tokens وcompletion_tokens وtotal_tokens؛ ومتغيرات الصور والفيديو خاصة بمساراتها. صحة الصياغة لا تضمن نجاح كل تقييم؛ المتغير المجهول أو القسمة على صفر يعيدان التسعير السابق لكل طلب أو رمز.",
                       )}
                     </small>
+                    <ExpressionPreview
+                      expression={draft.expression}
+                      onValidated={setValidatedExpression}
+                    />
                   </>
                 ) : draft.kind === "per_request" ? (
                   <>

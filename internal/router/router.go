@@ -186,6 +186,7 @@ func New() http.Handler {
 	mux.Handle("PUT /api/option/routing_affinity", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateGlobalAffinityOptions))))
 	mux.Handle("DELETE /api/option/routing_affinity_cache", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.ClearRoutingAffinityCache))))
 	mux.Handle("GET /api/option/pricing", middleware.AdminAuth(http.HandlerFunc(controller.GetPricingOptions)))
+	mux.Handle("POST /api/option/pricing/expression/preview", middleware.AdminAuth(http.HandlerFunc(controller.PreviewPricingExpression)))
 	mux.Handle("PUT /api/option/pricing", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdatePricingOptions))))
 	mux.Handle("GET /api/option/time-pricing", middleware.AdminAuth(http.HandlerFunc(controller.GetTimePricing)))
 	mux.Handle("GET /api/option/time-token-pricing", middleware.AdminAuth(http.HandlerFunc(controller.GetTokenTimePricing)))

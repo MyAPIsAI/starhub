@@ -125,3 +125,11 @@
     flex-basis: 100%;
   }
 }
+.stp-expression-preview {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.stp-expression-preview label { display: grid; gap: 6px; }
+.stp-expression-preview input, .stp-expression-preview select { width: 100%; min-width: 0; }
