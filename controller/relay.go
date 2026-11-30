@@ -1376,9 +1376,9 @@ func writePreConsumeError(w http.ResponseWriter, inbound dto.InboundFormat, err 
 		dto.WriteRelayError(w, http.StatusServiceUnavailable, inbound, "server_error", "pricing_not_ready", model.ErrPricingNotReady.Error())
 		return
 	}
-	if errors.Is(err, relay.ErrInsufficientTokenQuota) || errors.Is(err, relay.ErrInsufficientUserQuota) {
-		dto.WriteRelayError(w, http.StatusForbidden, inbound,
-			"insufficient_quota", "insufficient_quota", err.Error())
+	if status, code := relay.QuotaAdmissionError(err); status != 0 {
+		dto.WriteRelayError(w, status, inbound,
+			"insufficient_quota", code, err.Error())
 		return
 	}
 	dto.WriteRelayError(w, http.StatusInternalServerError, inbound,

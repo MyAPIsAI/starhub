@@ -320,8 +320,8 @@ func writeRealtimePreConsumeError(w http.ResponseWriter, err error) {
 		common.RelayError(w, http.StatusServiceUnavailable, "server_error", "pricing_not_ready", model.ErrPricingNotReady.Error())
 		return
 	}
-	if err == ErrInsufficientTokenQuota || err == ErrInsufficientUserQuota {
-		common.RelayError(w, http.StatusForbidden, "insufficient_quota", "insufficient_quota", err.Error())
+	if status, code := QuotaAdmissionError(err); status != 0 {
+		common.RelayError(w, status, "insufficient_quota", code, err.Error())
 		return
 	}
 	common.RelayError(w, http.StatusInternalServerError, "server_error", "pre_consume_failed", err.Error())

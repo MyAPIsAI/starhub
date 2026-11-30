@@ -3,6 +3,7 @@ package relay
 import (
 	"errors"
 	"log"
+	"net/http"
 	"strconv"
 
 	"starhub/common"
@@ -14,6 +15,17 @@ var (
 	ErrInsufficientTokenQuota = errors.New("token quota is not enough to process this request")
 	ErrInsufficientUserQuota  = errors.New("user quota is not enough to process this request")
 )
+
+// QuotaAdmissionError preserves the distinction between account funds and key limits.
+func QuotaAdmissionError(err error) (int, string) {
+	if errors.Is(err, ErrInsufficientUserQuota) {
+		return http.StatusPaymentRequired, "insufficient_balance"
+	}
+	if errors.Is(err, ErrInsufficientTokenQuota) {
+		return http.StatusForbidden, "token_quota_exhausted"
+	}
+	return 0, ""
+}
 
 // estimateReserveTokens pads the prompt estimate: the char-based tokenizer
 // under-counts (special tokens, JSON overhead), and the pre-charge must err

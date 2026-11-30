@@ -157,7 +157,7 @@ func TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs(t *testin
 	}
 	payload := map[string]any{"model": "gpt-4o", "messages": []map[string]string{{"role": "user", "content": "local"}}, "max_tokens": 32}
 	denied := doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, payload)
-	if denied.Status != 403 || !strings.Contains(denied.Body, "insufficient_quota") || calls.Load() != 0 {
+	if denied.Status != 402 || !strings.Contains(denied.Body, "insufficient_balance") || calls.Load() != 0 {
 		t.Fatalf("maximum-class reservation bypassed: %d %s calls%d", denied.Status, denied.Body, calls.Load())
 	}
 	if err := model.DB.Model(&model.User{}).Where("id = ?", env.rootID).Update("quota", 100_000_000).Error; err != nil {
