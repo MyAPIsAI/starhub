@@ -52,6 +52,19 @@ try {
     assert.equal(await status.evaluate((node) => getComputedStyle(node).color), "rgb(180, 35, 24)");
     await page.screenshot({ path: "test-results/platform-repairs/disabled-key.png" });
   }
+  if (phase === "key-unlock") {
+    const key = await api("POST", "/api/token", { name: "Unlock fixture", group: "default", model_limits: "repair-a", unlimited_quota: true });
+    await api("POST", `/api/token/${key.id}/unlock`, { expected_user_id: 1, password: "RepairChanged93" });
+    await page.goto(base + "/console/keys");
+    await page.reload();
+    await page.getByRole("button", { name: "查看 Unlock fixture 的密钥", exact: true }).click();
+    await page.getByRole("button", { name: "隐藏 Unlock fixture 的密钥", exact: true }).waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(await page.locator(`[data-key-id="${key.id}"] .key-list-credential code`).textContent(), key.key);
+    await page.getByRole("button", { name: "隐藏 Unlock fixture 的密钥", exact: true }).click();
+    assert.notEqual(await page.locator(`[data-key-id="${key.id}"] .key-list-credential code`).textContent(), key.key);
+    console.log("PASS refreshed unlock reuses only server-held grant");
+  }
   assert.deepEqual(errors, []);
   console.log(`PASS platform repair ${phase}`);
 } finally { await browser.close(); }

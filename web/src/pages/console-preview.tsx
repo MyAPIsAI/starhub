@@ -521,11 +521,12 @@ function ConsoleWorkspace() {
 
   const requestKeySecret = async (key: PreviewKey, intent: KeySecretAction) => {
     if (authPendingRef.current || !isCurrentSession()) return;
-    if (revealedKeyIds[key.id] > Date.now()) {
+    {
       try {
         const secret = await readTokenSecret(Number(key.id), sessionScope);
         if (!isCurrentSession()) return;
         setPlaintextKeys((state) => ({ ...state, [key.id]: secret.key }));
+        setRevealedKeyIds((state) => ({ ...state, [key.id]: secret.expiresAt }));
         if (intent === "view")
           setVisibleKeyIds((visible) => ({ ...visible, [key.id]: true }));
         else void copyText(secret.key, t("keyCopied"), t("copyFailed"));
