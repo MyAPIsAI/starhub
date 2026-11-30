@@ -207,9 +207,9 @@ export default function ModelDetail() {
                       >
                         <Terminal size={15} />
                         {text(
-                          "可选：模拟验证",
-                          "Optional: demo validation",
-                          "اختياري: تحقق تجريبي",
+                          "真实调用测试（按用量计费）",
+                          "Test a real call (usage charges apply)",
+                          "اختبار طلب فعلي (برسوم الاستخدام)",
                         )}
                       </Link>
                     </Button>
