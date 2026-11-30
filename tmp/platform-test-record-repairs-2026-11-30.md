@@ -121,4 +121,50 @@
 - 起始工作区：干净。
 - `web/HANDOFF.md` 为 2026-09-28 演示版交接，部分边界已不适用于当前真实 Go 网关；本轮以当前代码和验证为准。
 - `tmp/` 被 Git 忽略；仅将本修复记录显式加入版本管理，其他临时文件不提交。
-- 扩大渠道回归时发现既有 `TestRunChannelsRespectsRetryBudget` 失败（上游次数 1，旧断言期望 4），与本轮分组变更无关；最终全量验证时核对并记录。
+- 扩大渠道回归时发现既有 `TestRunChannelsRespectsRetryBudget` 失败（上游次数1，旧断言期望4），后续已核对起始提交并修正夹具，详见以上记录。
+
+## 最终验证结果
+
+- 25条反馈已全部处理；第6条拆为6a/6b，执行表共26项，均为“已完成”。每项及后续回归修正均独立本地提交。
+- 分析原文与初始文档提交 `afe348f` 的原文区域逐字比较一致；后续仅更新执行记录。
+- `go build ./...`、`go vet ./...` 通过。
+- 前端类型检查、生产构建通过；86个测试文件通过，1006项测试通过、4项既有跳过。
+- 新增功能浏览器流程通过；24组中文/英文/阿拉伯语、明暗主题、桌面/390px页面布局和Axe文字对比度检查通过。
+- 七个既有完整浏览器脚本通过：渠道发现、模型登记、供应商、资源状态、任务插件、上游用量、平台渠道。平台渠道脚本已适配分视图、资源快照入口和“释放并恢复普通调用”的现有确认流程，覆盖发布、投放/快照变更、响应丢失、刷新、权限退出及无障碍。
+- **Go全量测试未全绿。** 起始提交 `2f139cc` 在独立工作区同样有34个失败的顶层测试；本轮最终为32个，包含子测试的失败项从40减至38。逐项对照没有新增失败；已消除调试台链路与重试预算两项既有失败。新增分组校验触发的两项旧夹具问题也已单独修正并通过。
+- 以下32项既有基线失败单独保留记录，不冒充本轮修复成功；相关完整输出位于本机 `tmp/baseline-full-go-test.log` 与 `tmp/final-go-test-reviewed.log`。验证使用隔离数据库与本地上游夹具。
+
+```text
+Test6xxClientCancellation
+TestAffinitySkipRetryRequiresActualHit
+TestArkCapabilityProbes
+TestBILL002FullFailureRefund
+TestBILL005ConcurrentPreConsume
+TestBILL007RechargeThenConsume
+TestBytePlusVideoConnectivityWithoutCapabilities
+TestClaudeStreamRetainsKnownInputAtEarlyEOF
+TestCommercialRetryBudgetAndUncertainBoundary
+TestFailedRelayModelAttribution
+TestGroupAccountPolicyControlsRealRelayAndPublicCatalog
+TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable
+TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs
+TestLocalCircuitHalfOpenAndLateSuccessFence
+TestMetricsPersistedUsage
+TestNativeProtocolsUseRegisteredAuthRateAndBillingChain
+TestNativeResponseLifecycleActualRouterRetainsOriginalAccount
+TestP0EndToEndRelayFlow
+TestP1BackgroundChannelTestRecovers
+TestP1MultiKeyChannelKeyIsolation
+TestP1RelayFailoverRefundAndTrace
+TestP2ConcurrentPreConsumeNoOverdraft
+TestP3ClaudeInboundToOpenAIChannel
+TestP3OpenAIInToGeminiChannel
+TestP3TaskLifecycle
+TestP5Observability
+TestPricingOptionDispatcher
+TestRelayFlowRuleAffinitySkipRetry
+TestScoredRoutingConstraintsSurviveStaleSnapshot
+TestSmartRetryChecksEveryCandidate
+TestSyncRelaySettlementRecoversWithoutCallingUpstream
+TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts
+```

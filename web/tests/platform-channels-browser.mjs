@@ -109,7 +109,7 @@ try {
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
-  await page.goto(base + "/console/channels");
+  await page.goto(base + "/console/channels?view=publication");
   const panel = page.locator("#platform-channels");
   await panel
     .getByText("No channels have been created on this platform.", {
@@ -147,7 +147,7 @@ try {
     await panel
       .getByRole("link", { name: "Manage channels", exact: true })
       .getAttribute("href"),
-    "/admin?tab=resources#channels",
+    "/admin?tab=channels",
   );
   assert.equal(await page.locator("#platform-channels").count(), 1);
   assert.ok(
@@ -230,18 +230,23 @@ try {
     await dialog.getByRole("button", { name: "Confirm save" }).click();
     await dialog.waitFor({ state: "hidden" });
   };
-  await page.getByRole("button", { name: "New persistent binding" }).click();
-  await page.getByRole("button", { name: "Import resource snapshot" }).click();
+  await page.getByRole("button",{name:"New persistent binding",exact:true}).click();
+  await dialog.getByText("Other source: resource snapshot",{exact:true}).click();
+  await dialog.getByRole("button",{name:"Use the resource snapshot workflow",exact:true}).click();
+  await dialog.waitFor({state:"hidden"});
+  await page.getByRole("button", {name:"Inventory",exact:true}).click();
+  await page.getByRole("button", { name: "Import snapshot" }).click();
   await dialog.getByLabel("Snapshot JSON").fill(JSON.stringify(snapshot));
   await saveDraft();
-  await page.getByLabel("Source to bind").selectOption("supplier");
-  await page.getByRole("button", { name: "Configure placement" }).click();
+  await page.getByRole("button", { name: "Edit placement" }).click();
   await dialog.getByLabel("Standard model identifier").fill("gpt-4.1");
   await dialog
     .getByLabel("Group identifiers (comma-separated)")
     .fill("default");
   await dialog.getByLabel("Enable inventory placement").check();
   await saveDraft();
+  await page.getByRole("button",{name:"Publication and bindings",exact:true}).click();
+  await page.getByLabel("Source to bind").selectOption("supplier");
   assert.equal(
     await page.getByLabel("Source to bind").inputValue(),
     "supplier",
@@ -263,6 +268,8 @@ try {
     .getByLabel("Gateway channel: supplier", { exact: true })
     .selectOption(String(gateway.id));
   const expectState = async (label) => {
+    const tab=page.getByRole("button",{name:"Publication and bindings",exact:true});
+    if(await tab.getAttribute("aria-pressed")!=="true")await tab.click();
     await gatewayRow.getByText(label, { exact: true }).waitFor();
     const current = (await api("GET", "/api/channel")).find(
       (channel) => channel.id === gateway.id,
@@ -273,6 +280,8 @@ try {
     );
   };
   const publish = async () => {
+    const tab=page.getByRole("button",{name:"Publication and bindings",exact:true});
+    if(await tab.getAttribute("aria-pressed")!=="true")await tab.click();
     await publication
       .getByRole("button", { name: "Generate server preview", exact: true })
       .click();
@@ -295,14 +304,15 @@ try {
         name:
           operation === "revoke"
             ? "Confirm route revocation"
-            : "Confirm binding release",
+            : "Release and restore routing",
         exact: true,
       })
       .click();
     await dialog.waitFor({ state: "hidden" });
-    await expectState("Closed");
+    await expectState(operation === "release" ? "Enabled" : "Closed");
   };
   const placement = async (enabled) => {
+    await page.getByRole("button",{name:"Inventory",exact:true}).click();
     await page
       .locator('[data-resource-id="resource"]')
       .getByRole("button", { name: "Edit placement", exact: true })
@@ -325,12 +335,11 @@ try {
       String(id),
     gateway.id,
   );
-  await changeBinding("revoke");
-  await publish();
   await placement(false);
   await expectState("Closed");
   await placement(true);
   await publish();
+  await page.getByRole("button",{name:"Inventory",exact:true}).click();
   await page
     .getByRole("button", { name: "Import snapshot", exact: true })
     .click();
@@ -368,13 +377,13 @@ try {
     });
   });
   await publication
-    .getByRole("button", { name: `Revoke routes: ${gateway.id}`, exact: true })
+    .getByRole("button", { name: `Release binding: ${gateway.id}`, exact: true })
     .click();
   await dialog
-    .getByRole("button", { name: "Confirm route revocation", exact: true })
+    .getByRole("button", { name: "Release and restore routing", exact: true })
     .click();
   await dialog.getByRole("alert").waitFor();
-  await expectState("Closed");
+  await gatewayRow.getByText("Enabled",{exact:true}).waitFor();
   await page.unroute(`**/api/resource/bindings/${gateway.id}`);
   await dialog.getByText("Close", { exact: true }).click();
   await publish();
@@ -661,7 +670,7 @@ try {
     );
     await api("POST", "/api/user/logout");
     await page.reload();
-    await page.waitForURL(base + "/");
+    await page.waitForURL(base + "/login");
     assert.equal(await page.locator("#platform-channels").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
