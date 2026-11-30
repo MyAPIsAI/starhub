@@ -1,3 +1,4 @@
+import { FinanceHistory } from "./finance-history";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
@@ -96,6 +97,7 @@ export function FinanceOverview() {
           )}
         </div>
       )}
+      <FinanceHistory />
       {data && (
         <>
           <p className="finance-window" dir="auto">
