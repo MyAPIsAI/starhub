@@ -1,0 +1,4 @@
+.workspace-tabs { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--border); margin-block-end:20px; padding-block-end:12px; }
+.workspace-tabs a { padding:10px 16px; border-radius:var(--radius-md); color:var(--muted); font-size:13px; }
+.workspace-tabs a[aria-current="page"] { background:var(--brand-soft); color:var(--brand); font-weight:600; }
+.workspace-tabs a:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }

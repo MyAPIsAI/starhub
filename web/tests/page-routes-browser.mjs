@@ -31,6 +31,15 @@ try {
   await page.goto(base+'/docs?article=claudeCode');
   await page.waitForURL(base+'/docs/claude-code');
   await page.locator('.docs-article').waitFor();
+  await page.goto(base+'/console/settings?tab=devices&source=legacy#devices');
+  await page.waitForURL(base+'/console/account?tab=devices&source=legacy#devices');
+  await page.locator('#ac-devices-title').waitFor();
+  await page.locator('.workspace-tabs a[href*="tab=security"]').click();
+  await page.locator('.ac-close').waitFor();
+  await page.locator('.workspace-tabs a[href*="tab=profile"]').click();
+  await page.locator('#account-username').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:`test-results/page-routes/account-${language}.png`});
   assert.deepEqual(errors,[]);
   console.log(`PASS document routes ${language}`);await page.close();
  }

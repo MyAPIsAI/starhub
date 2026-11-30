@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom";
+import { PageTabs } from "../components/page-tabs";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,6 +62,10 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
   const navigate = useNavigate();
   const c = (zh: string, en: string, ar: string) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
+  const [params] = useSearchParams();
+  const selected = params.get("tab");
+  const tab = selected === "security" || selected === "devices" ? selected : "profile";
+  const tabs = [["profile", c("个人资料", "Profile", "الملف الشخصي")], ["security", c("账号安全", "Security", "الأمان")], ["devices", c("登录设备", "Devices", "الأجهزة")]];
   const [notice, setNotice] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -154,13 +160,14 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
           </Button>
         )}
       </header>
+      <PageTabs label={c("账号中心分类", "Account sections", "أقسام الحساب")} items={tabs.map(([id,label])=>{const next=new URLSearchParams(params);next.set("tab",id);return {id,label,to:{search:next.toString()},active:tab===id};})} />
       {notice && (
         <div role="status" className="ac-notice">
           <Info size={16} />
           <span>{notice}</span>
         </div>
       )}
-      <section
+      <div hidden={tab!=="profile"}><section
         className="ac-card ac-profile"
         aria-labelledby="ac-profile-title"
       >
@@ -320,8 +327,9 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
           </div>
         )}
       </section>
-      <AccountSecurity profile={profile} />
-      <div className="ac-lower-grid">
+      </div>
+      <div hidden={tab!=="security"}><AccountSecurity profile={profile} /><AccountSecurityHistory /></div>
+      <div hidden={tab!=="devices"}>
         <section className="ac-card" aria-labelledby="ac-devices-title">
           <div className="ac-section-heading">
             <div>
@@ -480,9 +488,8 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             </Button>
           </div>
         </section>
-        <AccountSecurityHistory />
       </div>
-      <section className="ac-close">
+      <section className="ac-close" style={tab!=="security" ? {display:"none"} : undefined}>
         <div>
           <h2>{c("注销账号", "Close account", "إغلاق الحساب")}</h2>
           <p>

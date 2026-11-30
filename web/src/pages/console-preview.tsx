@@ -145,6 +145,7 @@ function ResultPill({ failed }: { failed: boolean }) {
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
+  if (entry.pathname === "/console/settings") return <RouteRedirect to="/console/account" />;
   if (entry.pathname === "/console/gateway-settings") return <RouteRedirect to="/console/system/gateway" />;
   if (entry.pathname.endsWith("/playground")) {
     const params = new URLSearchParams(entry.search);
@@ -741,7 +742,7 @@ function ConsoleWorkspace() {
               )}
               <Link
                 to={
-                  path === "models"
+                  path === "settings" ? "/console/account" : path === "models"
                     ? "/models"
                     : `/console${path ? `/${path}` : ""}`
                 }

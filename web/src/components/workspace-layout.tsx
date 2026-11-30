@@ -137,7 +137,7 @@ export function WorkspaceLayout({
           {navigation}
         </nav>
         <div className="xy-sidebar-bottom">
-          <Link className="xy-profile" to="/console/settings">
+          <Link className="xy-profile" to="/console/account">
             <span className="xy-profile-avatar" aria-hidden="true">
               {Array.from(username).slice(0, 2).join("").toUpperCase()}
             </span>
