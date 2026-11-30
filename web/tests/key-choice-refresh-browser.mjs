@@ -225,6 +225,9 @@ try {
       width: language === "en" ? 1440 : 390,
       height: 1000,
     });
+    await dialog
+      .locator("[data-overlay-body]")
+      .evaluate((node) => (node.scrollTop = 0));
     await page.screenshot({
       path: path.join(out, "changed-" + language + ".png"),
     });

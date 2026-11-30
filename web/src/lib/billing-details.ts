@@ -1,6 +1,7 @@
 export interface BillingDetails {
   schema: "billing_details_v1";
   available: boolean;
+  error?: string;
   kind?: string;
   mode?: string;
   group?: string;

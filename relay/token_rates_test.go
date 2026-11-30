@@ -104,8 +104,8 @@ func TestIndependentTokenRatesPreserveModePrecedenceAndLegacyFallback(t *testing
 		t.Fatalf("expression pricing precedence: %d", got)
 	}
 	p.PriceExpr, p.ModelPriceUSD = "invalid(", 0
-	if got := ComputeUsageQuota(p, u); got != 100 {
-		t.Fatalf("expression failure must use captured token tariff: %d", got)
+	if got := ComputeUsageQuota(p, u); got != InvalidPricingQuota {
+		t.Fatalf("expression failure must not select the captured token tariff: %d", got)
 	}
 	var legacy PriceData
 	if err := json.Unmarshal([]byte(`{"ModelRatio":2,"CompletionRatio":3,"GroupRatio":1,"OtherRatio":1,"CacheRatio":0.5,"AudioRatio":40}`), &legacy); err != nil {

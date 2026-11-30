@@ -37,6 +37,18 @@ export function FrozenBillingDetails({
   };
   return (
     <>
+      {details.error === "pricing_expression_failed" && (
+        <div>
+          <dt>{text("计费异常", "Billing error", "خطأ في الفوترة")}</dt>
+          <dd role="alert">
+            {text(
+              "调用时的表达式未能计算有效费用。本次未扣费，预扣已退还；下方保留原费率和用量依据。",
+              "The expression captured for this call could not produce a valid price. No charge was collected and the reservation was refunded. The original prices and usage remain below.",
+              "تعذر على الصيغة المثبتة لهذا الطلب حساب رسوم صالحة. لم تُحصّل رسوم وأُعيد المبلغ المحجوز. تُحفظ الأسعار والاستخدام الأصليان أدناه.",
+            )}
+          </dd>
+        </div>
+      )}
       <div>
         <dt>
           {text(
