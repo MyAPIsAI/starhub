@@ -2,10 +2,12 @@ import { RouteRedirect, PreviewConsoleRedirect } from "./components/route-redire
 import React, { useEffect, useRef, lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  createRoutesFromElements,
+  RouterProvider,
+  Outlet,
   Navigate,
   Route,
-  Routes,
   useLocation,
 } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -175,67 +177,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function App() {
-  const { language, theme } = usePreferences();
+function RoutedApp() {
+  return <><RouteContext /><Suspense fallback={<div className="route-loading" role="status">{i18n.t("loading")}</div>}><Outlet /></Suspense><PublicFooter /><ManualCopyDialog /></>;
+}
 
-  // Allow clearing the demo-auth lockout via ?unlock — visit
-  // /login?unlock to reset the client-side auth state. (demoAuth)
-  useEffect(() => {
-    if (window.location.search.includes("unlock")) {
-      try {
-        sessionStorage.removeItem("veyra.demo-auth.v2");
-      } catch {
-        /* Storage may be blocked; continue. */
-      }
-      window.location.replace("/login");
-    }
-  }, []);
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<RoutedApp />}>
 
-  useEffect(() => {
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-    document.documentElement.dataset.theme = theme;
-    void i18n.changeLanguage(language);
-  }, [language, theme]);
-
-  // Bind global auth loss to the request's confirmed session scope.
-  useEffect(() => {
-    return onAuthLoss(
-      () => {
-        useProductPreview.getState().logout();
-        useSystemAccess.getState().setSession(null);
-        queryClient.clear();
-        // Hard redirect: the session is gone, so the full app state
-        // must be discarded. This also avoids stale React Query caches.
-        if (window.location.pathname !== "/login") {
-          window.location.href = loginReturnURL(
-            window.location.pathname +
-              window.location.search +
-              window.location.hash,
-          );
-        }
-      },
-      () => JSON.stringify(sessionQueryIdentity(useSystemAccess.getState())),
-      () => useSystemAccess.getState().session.accountId,
-    );
-  }, []);
-
-  return (
-    <DirectionProvider dir={language === "ar" ? "rtl" : "ltr"}>
-      <TooltipProvider delayDuration={250}>
-        <MotionConfig reducedMotion="user">
-          <BrowserRouter
-            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-          >
-            <RouteContext />
-            <Suspense
-              fallback={
-                <div className="route-loading" role="status">
-                  {i18n.t("loading")}
-                </div>
-              }
-            >
-              <Routes>
                 {/* Public Marketing & Specs */}
                 <Route path="/" element={<BrandHome />} />
                 <Route path="/preview/home" element={<BrandHome />} />
@@ -299,11 +247,60 @@ function App() {
 
                 {/* Catch-all */}
                 <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-            <PublicFooter />
-            <ManualCopyDialog />
-          </BrowserRouter>
+
+  </Route>
+), { future: { v7_relativeSplatPath: true } });
+
+function App() {
+  const { language, theme } = usePreferences();
+
+  // Allow clearing the demo-auth lockout via ?unlock — visit
+  // /login?unlock to reset the client-side auth state. (demoAuth)
+  useEffect(() => {
+    if (window.location.search.includes("unlock")) {
+      try {
+        sessionStorage.removeItem("veyra.demo-auth.v2");
+      } catch {
+        /* Storage may be blocked; continue. */
+      }
+      window.location.replace("/login");
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+    document.documentElement.dataset.theme = theme;
+    void i18n.changeLanguage(language);
+  }, [language, theme]);
+
+  // Bind global auth loss to the request's confirmed session scope.
+  useEffect(() => {
+    return onAuthLoss(
+      () => {
+        useProductPreview.getState().logout();
+        useSystemAccess.getState().setSession(null);
+        queryClient.clear();
+        // Hard redirect: the session is gone, so the full app state
+        // must be discarded. This also avoids stale React Query caches.
+        if (window.location.pathname !== "/login") {
+          window.location.href = loginReturnURL(
+            window.location.pathname +
+              window.location.search +
+              window.location.hash,
+          );
+        }
+      },
+      () => JSON.stringify(sessionQueryIdentity(useSystemAccess.getState())),
+      () => useSystemAccess.getState().session.accountId,
+    );
+  }, []);
+
+  return (
+    <DirectionProvider dir={language === "ar" ? "rtl" : "ltr"}>
+      <TooltipProvider delayDuration={250}>
+        <MotionConfig reducedMotion="user">
+          <RouterProvider router={router} future={{v7_startTransition:true}} />
 
           <Toaster
             theme={theme}

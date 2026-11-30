@@ -1,3 +1,4 @@
+import { GatewayDraftGuard } from "./gateway-draft-guard";
 import { GatewayHistory } from "./gateway-history";
 import { Link, useSearchParams } from "react-router-dom";
 import { RetainedSection } from "../components/retained-section";
@@ -39,7 +40,7 @@ export function GatewaySettings() {
         </Button>
       </section>
     );
-  return <GatewayWorkspace key={JSON.stringify(identity)} />;
+  return <GatewayDraftGuard key={JSON.stringify(identity)}><GatewayWorkspace /></GatewayDraftGuard>;
 }
 
 

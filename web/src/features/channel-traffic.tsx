@@ -1,3 +1,4 @@
+import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/button";
@@ -226,6 +227,7 @@ export function ChannelTrafficSettings() {
       ...change,
     }));
   };
+  useGatewayDraft(!!draft || mutation.isPending);
   useEffect(() => {
     if (!draft) return;
     const protect = (event: BeforeUnloadEvent) => {

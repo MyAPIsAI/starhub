@@ -87,7 +87,7 @@ try {
         } else data={version:trafficVersion,channel_revision:1,mode:"local",policy:{rules:[trafficRule]},candidates:[{channel_id:"1",name:"fixture",group:"default",model:"fixture",weight:1,priority:0,eligible:true}],history:[]};
       }
       else if (path === "/api/option/status")
-        data = { in_sync: true, database_version: version };
+        data = { in_sync: true, database_version: version, loaded_version: version, instances: [] };
       else
         return route.fulfill({
           status: 404,
@@ -121,6 +121,12 @@ try {
     await page.keyboard.press("Space");
     assert.equal(await toggle.isChecked(), false);
     await page.locator("#upstream-fallback_interval_seconds").fill("45");
+    await page.locator('.gateway-shortcuts a[href$="/sync"]').click();
+    await page.getByRole('alertdialog').waitFor();
+    await page.getByRole('alertdialog').locator('button').first().click();
+    await page.getByRole('alertdialog').waitFor({state:'hidden'});
+    assert.ok(new URL(page.url()).pathname.endsWith('/system/gateway'));
+    assert.equal(await page.locator('#upstream-fallback_interval_seconds').inputValue(),'45');
     await panel.locator('button[type="submit"]').click();
     await page.waitForFunction(
       () =>
@@ -153,8 +159,31 @@ try {
     const historySelect=page.locator('.gateway-panel select:visible');
     await historySelect.selectOption('traffic');
     await page.waitForURL(/history=traffic/);
-    assert.equal(await historySelect.inputValue(),'traffic');
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.gateway-panel select')).some(el=>el.value==='traffic'));
     await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
+    await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
+    await page.locator('#gateway-ip_rate_limit').fill('222');
+    await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
+    await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
+    assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'222');
+    assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),true);
+    await page.locator('.gateway-shortcuts a[href$="/sync"]').click();
+    await page.getByRole('alertdialog').waitFor();
+    await page.getByRole('alertdialog').locator('button').last().click();
+    await page.waitForURL(/system\/sync$/);
+    if(width===390) await page.locator('.xy-menu-toggle').click();
+    await page.locator('.xy-nav-link[href="/console/system/gateway"]').click();
+    await page.locator('#gateway-ip_rate_limit').fill('333');
+    await page.evaluate(()=>history.back());
+    await page.getByRole('alertdialog').waitFor();
+    await page.getByRole('alertdialog').locator('button').first().click();
+    await page.getByRole('alertdialog').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'333');
+    await page.evaluate(()=>history.back());
+    await page.getByRole('alertdialog').waitFor();
+    await page.getByRole('alertdialog').locator('button').last().click();
+    await page.waitForURL(/system\/sync$/);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/console/system/gateway?tab=protection`);
     await page.route(url=>url.pathname==='/api/option/upstream' ,route=>route.fulfill({json:{success:true,data:{version:1,value:"{invalid",history:[]}}}));
     await page.reload();
     await page.locator('.upstream-panel [role="alert"]').waitFor();

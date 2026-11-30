@@ -1,3 +1,4 @@
+import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
@@ -150,6 +151,7 @@ export function GatewayLimits() {
       ]);
     },
   });
+  useGatewayDraft(dirty || save.isPending);
   useEffect(() => {
     if (!dirty) return;
     const protect = (event: BeforeUnloadEvent) => {
