@@ -97,7 +97,7 @@ export function ArkVideoIntegration() {
           </Link>
         </Button>
         <Button asChild>
-          <Link to="/admin?tab=channels">
+          <Link to="/admin?tab=channels#channels">
             {text("管理渠道", "Manage channels", "إدارة القنوات")}
           </Link>
         </Button>

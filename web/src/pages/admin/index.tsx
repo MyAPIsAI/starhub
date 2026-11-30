@@ -102,6 +102,7 @@ export default function AdminPortal() {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const channelsSection = useRef<HTMLElement>(null);
+  const returnToChannels = useRef(false);
   const lang = i18n.language.startsWith("zh")
     ? "zh"
     : i18n.language.startsWith("ar")
@@ -199,6 +200,7 @@ export default function AdminPortal() {
     )
       return;
     setEditingChannel(null);
+    returnToChannels.current = true;
     setChannelForm(newChannelForm(32));
     setChannelModalOpen(true);
     // Consume the action so canceling or refreshing does not reopen the modal.
@@ -466,7 +468,11 @@ export default function AdminPortal() {
         >
           {[
             { id: "customers", label: t("adminCustomers"), Icon: Users },
-            { id: "models", label: text("标准模型", "Model metadata", "بيانات النماذج"), Icon: Cpu },
+            {
+              id: "models",
+              label: text("标准模型", "Model metadata", "بيانات النماذج"),
+              Icon: Cpu,
+            },
             {
               id: "finance",
               label: text("财务", "Finance", "المالية"),
@@ -1217,18 +1223,28 @@ export default function AdminPortal() {
                       {text("渠道列表", "Channels", "القنوات")} (
                       {channelsQuery.data?.length ?? 0})
                     </span>
-                    <Button
-                      size="small"
-                      variant="primary"
-                      onClick={() => {
-                        setEditingChannel(null);
-                        setChannelForm(newChannelForm());
-                        setChannelModalOpen(true);
-                      }}
-                    >
-                      <Plus size={14} style={{ marginInlineEnd: 4 }} />
-                      {text("新建渠道", "New channel", "قناة جديدة")}
-                    </Button>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <Button
+                        size="small"
+                        disabled={channelsQuery.isFetching}
+                        onClick={() => void channelsQuery.refetch()}
+                      >
+                        <RefreshCw size={14} aria-hidden="true" />
+                        {text("刷新渠道", "Refresh channels", "تحديث القنوات")}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="primary"
+                        onClick={() => {
+                          setEditingChannel(null);
+                          setChannelForm(newChannelForm());
+                          setChannelModalOpen(true);
+                        }}
+                      >
+                        <Plus size={14} style={{ marginInlineEnd: 4 }} />
+                        {text("新建渠道", "New channel", "قناة جديدة")}
+                      </Button>
+                    </div>
                   </div>
                 </h3>
               </div>
@@ -2209,6 +2225,12 @@ export default function AdminPortal() {
         preventOutsideClose
         open={channelModalOpen}
         onOpenChange={setChannelModalOpen}
+        onAfterClose={() => {
+          if (returnToChannels.current) {
+            returnToChannels.current = false;
+            channelsSection.current?.focus({ preventScroll: true });
+          }
+        }}
         title={
           editingChannel
             ? text("编辑渠道", "Edit channel", "تعديل القناة")

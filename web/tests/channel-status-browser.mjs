@@ -86,8 +86,11 @@ try {
   const relay = (model) => context.request.post(base + "/v1/chat/completions", {
     headers: { Authorization: `Bearer ${token.key}` }, data: { model, messages: [{ role: "user", content: "hello" }] },
   });
-  assert.equal((await relay("gpt-4")).status(), 401);
-  assert.deepEqual((await api("GET", `/api/channel/${full.id}`)).multi_key_status, [2, 1]);
+  assert.equal((await relay("gpt-4")).status(), 502);
+  // Credential protection is temporary health state; it does not rewrite the
+  // operator's legacy key switches. Bulk availability must preserve those flags.
+  const keyStatuses = (await api("GET", `/api/channel/${full.id}`)).multi_key_status;
+  assert.deepEqual(keyStatuses, [1, 1]);
   assert.equal((await api("GET", `/api/channel/${full.id}`)).resource_state.state, "enabled");
   const anonymous = await browser.newContext();
   assert.equal((await anonymous.request.put(base + `/api/channel/${partial.id}/resource-status`, {data:{model:"gpt-4o",enabled:false}})).status(), 401);
@@ -113,7 +116,7 @@ try {
   const enableAll = () => dialog.locator('[data-channel-bulk="enable"]');
   const closeAll = () => dialog.locator('[data-channel-bulk="close"]');
   const waitState = (state) => page.waitForFunction((state) => [...document.querySelectorAll("tr")].find((el) => el.textContent.includes("Partial fixture"))?.querySelector("[data-channel-status]")?.dataset.channelStatus === state, state);
-  await page.goto(base + "/admin?tab=resources#regions", {waitUntil:"domcontentloaded"});
+  await page.goto(base + "/admin?tab=channels", {waitUntil:"domcontentloaded"});
   await status("Partial fixture").waitFor();
   assert.equal(await status("Partial fixture").innerText(), "启用");
   assert.equal(await status("Full fixture").innerText(), "启用");
@@ -241,10 +244,10 @@ try {
   await waitState("enabled");
   await closeResources();
   assert.equal((await api("GET", `/api/channel/${full.id}`)).status, 1);
-  assert.deepEqual((await api("GET", `/api/channel/${full.id}`)).multi_key_status, [2,1]);
+  assert.deepEqual((await api("GET", `/api/channel/${full.id}`)).multi_key_status, keyStatuses);
   await api("PUT", `/api/channel/${full.id}/status`, {enabled:false});
   await api("PUT", `/api/channel/${full.id}/status`, {enabled:true});
-  assert.deepEqual((await api("GET", `/api/channel/${full.id}`)).multi_key_status, [2,1]);
+  assert.deepEqual((await api("GET", `/api/channel/${full.id}`)).multi_key_status, keyStatuses);
   report.checks.push("partial state exposes both bulk actions, pending writes prevent duplicates and dismissal, bulk failures support retry or individual recovery without stale errors, and all-disabled models can recover individually while a closed channel requires Enable all");
 
   // A revoked managed channel can retain configured models but have no published resources.

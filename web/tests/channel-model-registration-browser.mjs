@@ -70,7 +70,7 @@ try {
   page.on("pageerror", (error) => report.pageErrors.push(String(error)));
   let catalogReads = 0;
   page.on("request", (request) => { if (new URL(request.url()).pathname === "/api/plaza/meta/configuration") catalogReads++; });
-  await page.goto(base + "/admin?tab=resources");
+  await page.goto(base + "/admin?tab=pricing");
   const pricing = page.locator(".server-token-pricing");
   await pricing.getByText("No matching registered models.", { exact: false }).waitFor();
   assert.equal(await pricing.locator("[data-server-priced-model]").count(), 0);
@@ -79,6 +79,7 @@ try {
   report.checks.push("seeded pricing defaults do not create display rows when no platform models are registered");
   await pricing.getByLabel("Search models", { exact: true }).fill("catalog-case");
   const readsBefore = catalogReads;
+  await page.goto(base + "/admin?tab=channels");
   await page.getByRole("button", { name: "New channel", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.locator("#ch-name").fill("Catalog fixture");
@@ -87,6 +88,8 @@ try {
   await dialog.locator("#ch-models").fill("catalog-case, catalog-case, catalog-case-video");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
+  await page.goto(base + "/admin?tab=pricing");
+  await pricing.getByLabel("Search models", {exact:true}).fill("catalog-case");
   const row = (id) => pricing.locator(`tr[data-server-priced-model="${id}"]`);
   await row("catalog-case").getByText("Awaiting pricing", { exact: true }).waitFor();
   assert.ok(catalogReads > readsBefore, "channel save must invalidate the active catalog cache");
@@ -98,10 +101,12 @@ try {
     assert.equal(model.per_request_usd, null);
   }
   report.checks.push("creating a channel registers distinct models and refreshes pricing rows immediately without writing prices");
+  await page.goto(base + "/admin?tab=channels");
   await page.getByRole("row").filter({ hasText: "Catalog fixture" }).getByRole("button", { name: "Edit", exact: true }).click();
   await dialog.locator("#ch-models").fill("catalog-case,catalog-case-video,catalog-case-added");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
+  await page.goto(base + "/admin?tab=pricing");
   await row("catalog-case-added").getByRole("button", { name: "Set pricing", exact: true }).waitFor();
   await pricing.getByLabel("Search models", { exact: true }).fill("");
   assert.equal(await pricing.locator("[data-server-priced-model]").count(), 3);

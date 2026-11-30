@@ -71,7 +71,7 @@ try {
   const native = page.locator(".task-plugin-native");
   await native.getByText("豆包 Seedance", { exact: true }).waitFor();
   assert.equal(await native.getByRole("button").count(), 0);
-  assert.equal(await native.getByRole("link", { name: "配置渠道", exact: true }).getAttribute("href"), "/admin?tab=resources&create_channel=ark#channels");
+  assert.equal(await native.getByRole("link", { name: "配置渠道", exact: true }).getAttribute("href"), "/admin?tab=channels&create_channel=ark");
   assert.deepEqual((await (await context.request.get(`${base}/api/task-plugin`)).json()).data, []);
   report.checks.push("Doubao native integration remains discoverable without installing a plugin");
 
@@ -115,7 +115,7 @@ try {
     if (failChannels) return route.fulfill({ status: 503, json: { success: false, message: "Fixture unavailable" } });
     const response = await route.fetch();
     const body = await response.json();
-    body.data = body.data.map(entry => entry.id === partial.id ? { ...entry, multi_key_status: [2, 1] } : entry);
+    body.data = body.data.map(entry => entry.id === partial.id ? { ...entry, multi_key_status: [2, 1], resource_state:{state:"partial",total:2,enabled:1,resources:[]} } : entry);
     await route.fulfill({ response, json: body });
   });
   await page.goto(`${base}/admin?tab=plugins`);
@@ -162,7 +162,7 @@ try {
   const conflict = await context.request.post(`${base}/api/task-plugin`, { data: { source: changed } });
   assert.equal(conflict.status(), 409);
   report.checks.push("reject source overwrite");
-  await page.goto(`${base}/admin?tab=resources`);
+  await page.goto(`${base}/admin?tab=channels`);
   await page.getByRole("button", { name: "新建渠道", exact: true }).click();
   await page.getByLabel("渠道类型", { exact: true }).selectOption("61");
   await page.getByLabel("插件版本", { exact: true }).selectOption(String(plugin.id));
@@ -201,7 +201,7 @@ try {
     report.screenshots.push(name);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    await page.goto(`${base}/admin?tab=resources`);
+    await page.goto(`${base}/admin?tab=channels`);
     await page.getByRole("button", { name: language === "zh" ? "新建渠道" : language === "ar" ? "قناة جديدة" : "New channel", exact: true }).click();
     await page.locator("#ch-type").selectOption("61");
     await page.locator("#ch-plugin-help").waitFor();

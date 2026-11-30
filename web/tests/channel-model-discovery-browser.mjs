@@ -35,7 +35,7 @@ try {
     if (req.url.startsWith("/slow/"))
       await new Promise((resolve) => setTimeout(resolve, 500));
     res.setHeader("Content-Type", "application/json");
-    if (req.url.startsWith("/auth/") || req.url.startsWith("/forbidden/") || req.headers.authorization === "Bearer rejected-key") {
+    if (req.url.startsWith("/auth/") || req.url.startsWith("/forbidden/") || ["Bearer rejected-key", "Bearer selection-rejected-key"].includes(req.headers.authorization)) {
       res.setHeader("X-Request-Id", "fixture-request-401");
       res.writeHead(req.url.startsWith("/forbidden/") ? 403 : 401);
       res.end(JSON.stringify({ error: {code: "AuthenticationError.InvalidApiKey", message: "fixture authentication failed"} }));
@@ -215,8 +215,17 @@ try {
   });
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => report.pageErrors.push(String(error)));
-  await page.goto(base + "/admin?tab=resources");
+  await page.goto(base + "/admin?tab=channels");
   const dialog = page.getByRole("dialog");
+  const runConnectionProbe = async (row) => {
+    await row.getByRole("button", {name:"Test",exact:true}).click();
+    await dialog.getByLabel("Test protocol",{exact:true}).selectOption("");
+    await dialog.getByRole("button",{name:"Run connection test",exact:true}).click();
+    await dialog.locator(".channel-probe-result").waitFor();
+    await dialog.locator(".task-dialog-footer").getByRole("button",{name:"Close",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+  };
+
   const discover = () =>
     dialog.getByRole("button", { name: "Fetch upstream models", exact: true });
   const capture = async (name) => {
@@ -244,7 +253,7 @@ try {
     await search.press("Enter");
     assert.equal(channelWrites, writes);
     assert.equal(await dialog.isVisible(), true);
-    assert.equal(await dialog.getByRole("checkbox").count(), 1);
+    assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 1);
     for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
       const prevented = await search.evaluate((node, init) => {
         const event = new KeyboardEvent("keydown", {
@@ -337,7 +346,7 @@ try {
   await dialog.locator("#ch-base-url").fill(upstreamBase + "/video");
   await discover().click();
   await dialog.getByRole("checkbox", { name: "sora-2", exact: true }).waitFor();
-  assert.equal(await dialog.getByRole("checkbox").count(), 2);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 2);
   assert.equal(hits.at(-1).authorization, "Bearer fixture-key");
   await dialog
     .getByRole("button", { name: "Select search results", exact: true })
@@ -530,9 +539,7 @@ try {
       },
     }),
   );
-  await arkRow
-    .getByRole("button", { name: "Test", exact: true })
-    .click();
+  await runConnectionProbe(arkRow);
   const diagnosis = arkRow.getByRole("alert");
   await diagnosis.getByText(/not in the upstream catalog/).waitFor();
   for (const [language, expected] of [
@@ -562,9 +569,7 @@ try {
   report.checks.push(
     "catalog failures show localized reasons, the tested model and elapsed time without hovering in three narrow-screen languages",
   );
-  await arkRow
-    .getByRole("button", { name: "Test", exact: true })
-    .click();
+  await runConnectionProbe(arkRow);
   await arkRow.getByText(/Catalog accessible/).waitFor();
   assert.equal(
     hits.filter((hit) => hit.path.endsWith("/images/generations")).length,
@@ -696,9 +701,7 @@ try {
   assert.equal(hits.filter(hit=>hit.path.endsWith("/images/generations")).length,beforeImageTests+1);
   await capture("ark-image-result-restored");
   await dialog.locator(".task-dialog-footer").getByRole("button",{name:"Close",exact:true}).click();
-  await arkRow
-    .getByRole("button", { name: "Test", exact: true })
-    .click();
+  await runConnectionProbe(arkRow);
   await arkRow.getByText(/Catalog accessible/).waitFor();
   await page.route("**/probe.svg", (route) =>
     route.fulfill({ status: 410, body: "expired fixture" }),
@@ -922,7 +925,7 @@ try {
   const videoRow = page.getByRole("row").filter({hasText:"Ark video channel"});
   const generatedBeforeVideo = hits.filter(hit => hit.method === "POST" && (hit.path.endsWith("/images/generations") || hit.path.includes("/contents/generations/tasks"))).length;
   assert.equal(await videoRow.getByRole("button", {name:"Test image generation (upstream charges)", exact:true}).count(),0);
-  await videoRow.getByRole("button", {name:"Test",exact:true}).click();
+  await runConnectionProbe(videoRow);
   await videoRow.getByText("Video API accessible (generation not tested)",{exact:true}).waitFor();
   await videoRow.locator(".channel-probe-video summary").click();
   for (const language of ["zh","ar","en"]) {
@@ -983,12 +986,12 @@ try {
     .waitFor();
   assert.equal(await dialog.locator("#ch-models").inputValue(), "");
   assert.equal((await api("GET", "/api/channel")).length, 0);
-  assert.equal(await dialog.getByRole("checkbox").count(), 3);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 3);
   assert.equal(hits.at(-1).authorization, "Bearer fixture-key");
   await dialog
     .getByRole("searchbox", { name: "Search upstream models" })
     .fill("Model-B");
-  assert.equal(await dialog.getByRole("checkbox").count(), 1);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 1);
   await dialog
     .getByRole("button", { name: "Select search results", exact: true })
     .click();
@@ -1131,7 +1134,7 @@ try {
     .waitFor();
   await dialog.locator("#ch-base-url").fill(upstreamBase);
   await page.waitForTimeout(650);
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   await dialog
     .getByText("Connection settings changed.", { exact: false })
     .waitFor();
@@ -1145,7 +1148,7 @@ try {
     .filter({ hasText: "Discovery channel" })
     .getByRole("button", { name: "Edit", exact: true })
     .click();
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   report.checks.push("late requests cannot populate changed or reopened forms");
   await dialog.locator("#ch-key").fill("replacement-fixture-key");
   await dialog.locator("#ch-base-url").fill(upstreamBase + "/slow");
@@ -1164,7 +1167,7 @@ try {
     });
   });
   await page.waitForTimeout(650);
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   await dialog.locator("#ch-base-url").fill(upstreamBase);
   await dialog.locator("#ch-key").fill("");
   report.checks.push(
@@ -1253,7 +1256,7 @@ try {
   );
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await api("POST", "/api/channel", {
-    name: "Credential selection", type: 32, key: "rejected-key\naccepted-key\nthird-key",
+    name: "Credential selection", type: 32, key: "selection-rejected-key\naccepted-key\nthird-key",
     models: "doubao-seedance-2-0-260128", base_url: upstreamBase + "/slow", group: "default",
   });
   const credentialChannel = (await api("GET", "/api/channel")).find((ch) => ch.name === "Credential selection");
@@ -1277,13 +1280,13 @@ try {
   await dialog.getByRole("checkbox").first().waitFor();
   assert.equal(hits.at(-1).authorization, "Bearer accepted-key");
   await keySelect.selectOption("2");
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   const pending = page.waitForRequest((req) => req.url().endsWith("/api/channel/fetch_models"));
   await discover().click();
   await pending;
   await keySelect.selectOption("1");
   await page.waitForTimeout(700);
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   await dialog.locator("#ch-key").fill("draft-selection-key");
   assert.equal(await keySelect.count(), 0);
   await discover().click();
@@ -1291,7 +1294,7 @@ try {
   assert.equal(hits.at(-1).authorization, "Bearer draft-selection-key");
   await dialog.locator("#ch-key").fill("");
   assert.equal(await keySelect.inputValue(), "0");
-  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.equal(await dialog.locator(".channel-model-discovery").getByRole("checkbox").count(), 0);
   await keySelect.selectOption("1");
   await discover().click();
   await dialog.getByRole("checkbox").first().waitFor();
@@ -1407,7 +1410,7 @@ try {
   const offlineRow = page.getByRole("row").filter({hasText:"Offline video channel"});
   const beforeProbe = hits.length;
   const generatedBeforeProbe = hits.filter(hit => hit.method === "POST" && hit.path.includes("generations")).length;
-  await offlineRow.getByRole("button",{name:"Test",exact:true}).click();
+  await runConnectionProbe(offlineRow);
   await offlineRow.getByText("Video API connection failed",{exact:true}).waitFor();
   await offlineRow.getByText(/Upstream returned 401: video API authentication failed/).waitFor();
   assert.equal(hits.length,beforeProbe+1);

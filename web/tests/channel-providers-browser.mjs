@@ -90,7 +90,7 @@ try {
     [24, "Kimi (Moonshot)", "https://api.moonshot.cn/v1", "/v1/models"],
     [45, "DeepSeek", "https://api.deepseek.com", "/models"],
   ]) {
-    await page.goto(base + "/admin?tab=resources#regions", { waitUntil: "domcontentloaded" });
+    await page.goto(base + "/admin?tab=channels", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "New channel", exact: true }).click();
     assert.equal(await dialog.locator("#ch-type option").count(), 9);
     await dialog.locator("#ch-name").fill(name);

@@ -176,7 +176,7 @@ try {
   });
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => report.pageErrors.push(String(error)));
-  await page.goto(base + "/admin?tab=resources");
+  await page.goto(base + "/admin?tab=channels");
   await api("POST", "/api/channel", {
     name: "Usage fixture",
     type: 1,
@@ -461,9 +461,7 @@ try {
           new URL(response.url()).pathname === "/api/channel" &&
           response.request().method() === "GET",
       );
-      await row
-        .getByRole("button", { name: "Test", exact: true, includeHidden: true })
-        .evaluate((node) => node.click());
+      await page.getByRole("button",{name:"Refresh channels",exact:true,includeHidden:true}).evaluate(node=>node.click());
       await refreshed;
     } else {
       await page.goto(base + "/admin?tab=models");
@@ -479,7 +477,7 @@ try {
     );
     assert.equal(await dialog.count(), 0, `stale response after ${change}`);
     await page.unroute(pattern);
-    if (change === "navigation") await page.goto(base + "/admin?tab=resources");
+    if (change === "navigation") await page.goto(base + "/admin?tab=channels");
     await row.getByRole("button", { name: "Reconcile", exact: true }).waitFor();
   }
   report.checks.push(
