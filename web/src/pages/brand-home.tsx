@@ -317,7 +317,7 @@ export default function BrandHome() {
       : `curl "$YOUR_BASE_URL/chat/completions" \\\n  -H "Authorization: Bearer $YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{\n    "model": "${selected.id}",\n    "messages": [{"role": "user", "content": "Hello!"}]\n  }'`;
   const copyCode = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await (await import("../lib/clipboard")).copyToClipboard(code);
       setCopyFailed(false);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);

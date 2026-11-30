@@ -22,6 +22,7 @@ import {
 import { ApiError } from "../lib/api/http";
 import { usePreferences } from "../lib/preferences";
 import "./account-center.css";
+import { copyToClipboard } from "../lib/clipboard";
 
 export default function AccountCenter(props: { onDeactivate: () => void }) {
   const identity = useSessionQueryIdentity();
@@ -73,7 +74,7 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
   async function copyId() {
     if (accountId === null) return;
     try {
-      await navigator.clipboard.writeText(accountId);
+      await copyToClipboard(accountId);
       setCopied(true);
       setNotice(
         c("用户 ID（标识）已复制。", "User ID copied.", "نُسخ معرّف المستخدم."),

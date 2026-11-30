@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { usePreferences } from "../lib/preferences";
 import "./model-id-copy.css";
+import { copyToClipboard } from "../lib/clipboard";
 
 /** Copy the exact client-facing identifier, never the localized display name. */
 export function ModelIdCopy({ id }: { id: string }) {
@@ -24,7 +25,7 @@ export function ModelIdCopy({ id }: { id: string }) {
     clearTimeout(timer.current);
     setStatus("idle");
     try {
-      await navigator.clipboard.writeText(id);
+      await copyToClipboard(id);
       if (attempt !== generation.current) return;
       setStatus("copied");
       timer.current = setTimeout(() => {

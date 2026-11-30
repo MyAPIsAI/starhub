@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "../components/ui/button";
 import * as Tabs from "@radix-ui/react-tabs";
 import { placeholders } from "../config/placeholders";
+import { copyToClipboard } from "../lib/clipboard";
 
 export async function copyText(
   value: string,
@@ -12,7 +13,7 @@ export async function copyText(
   failure: string,
 ) {
   try {
-    await navigator.clipboard.writeText(value);
+    await copyToClipboard(value);
     toast.success(success);
     return true;
   } catch {
