@@ -19,6 +19,13 @@ import {
   verifyLoginFactor,
 } from "../../lib/api/auth";
 import { ApiError } from "../../lib/api/http";
+import {
+  registrationCopy,
+  registrationServerField,
+  validateRegistration,
+  type RegistrationErrors,
+  type RegistrationField,
+} from "../../lib/registration-validation";
 import { useSessionRestore } from "../../lib/session-restore";
 import "./auth-dialog.css";
 import {
@@ -67,7 +74,9 @@ export default function AuthDialog() {
   const [username, setUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [confirmError, setConfirmError] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
+  const [fieldFocus, setFieldFocus] = useState<RegistrationField | null>(null);
+  const registrationText = registrationCopy(language);
   const [agreed, setAgreed] = useState(false);
   const [visiblePasswords, setVisiblePasswords] = useState<
     Record<string, boolean>
@@ -119,6 +128,8 @@ export default function AuthDialog() {
     operation.current += 1;
     setBusy(false);
     setError("");
+    setFieldErrors({});
+    setFieldFocus(null);
     setVisiblePasswords({});
     setFactorRequired(false);
     setFactorCode("");
@@ -209,6 +220,31 @@ export default function AuthDialog() {
   }
   function explain(caught: unknown): string {
     if (caught instanceof ApiError) {
+      if (mode === "register") {
+        if (caught.status === 429)
+          return c(
+            "注册尝试过于频繁，请稍后重试。",
+            "Too many registration attempts. Try again later.",
+            "محاولات تسجيل كثيرة. حاول لاحقًا.",
+          );
+        if (caught.status === 409)
+          return c(
+            "注册规则已更新，请重新阅读并确认协议后重试。",
+            "Registration settings changed. Review and accept the current terms, then retry.",
+            "تغيّرت إعدادات التسجيل. راجع الشروط الحالية ووافق عليها ثم حاول مجددًا.",
+          );
+        if (caught.status === 403)
+          return c(
+            "当前暂不开放注册，请稍后重试。",
+            "Registration is currently unavailable. Try again later.",
+            "التسجيل غير متاح حاليًا. حاول لاحقًا.",
+          );
+        return c(
+          "注册未完成，请稍后重试。输入内容已保留。",
+          "Registration could not be completed. Your inputs are preserved; please retry.",
+          "تعذر إكمال التسجيل. تم الاحتفاظ بالمدخلات؛ حاول مجددًا.",
+        );
+      }
       if (mode === "login" && method === "phone") {
         if (caught.status === 429)
           return c(
@@ -282,30 +318,32 @@ export default function AuthDialog() {
       );
       return;
     }
-    if (mode === "register" && newPassword !== confirmPassword) {
-      setConfirmError(true);
-      setError(
-        c(
-          "两次输入的密码不一致，请重新确认。",
-          "Passwords do not match. Please confirm your password again.",
-          "كلمتا المرور غير متطابقتين. أكّد كلمة المرور مجددًا.",
-        ),
+    if (mode === "register") {
+      const errors = validateRegistration(
+        username,
+        newPassword,
+        confirmPassword,
       );
-      return;
+      setFieldErrors(errors);
+      if (Object.keys(errors).length) {
+        focusRegistrationError(errors);
+        return;
+      }
     }
-    setConfirmError(false);
     const ticket = ++operation.current;
     setBusy(true);
     try {
       if (mode === "register") {
-        if (!regionPolicy || !regionPolicy.registration_enabled)
-          throw new Error(
+        if (!regionPolicy || !regionPolicy.registration_enabled) {
+          setError(
             c(
               "当前暂不开放注册。",
               "Registration is currently unavailable.",
               "التسجيل غير متاح حاليًا.",
             ),
           );
+          return;
+        }
         const current = await getPublicRegionPolicy();
         if (ticket !== operation.current) return;
         if (
@@ -315,16 +353,17 @@ export default function AuthDialog() {
         ) {
           setRegionPolicy(current);
           setAgreed(false);
-          throw new Error(
+          setError(
             c(
               "注册规则已更新，请重新阅读并确认。",
               "Registration settings changed. Review and accept the current terms.",
               "تغيّرت إعدادات التسجيل. راجع الشروط الحالية ووافق عليها.",
             ),
           );
+          return;
         }
         const user = await registerUser(
-          username,
+          username.trim(),
           newPassword,
           "",
           regionPolicy.legal_version,
@@ -380,7 +419,24 @@ export default function AuthDialog() {
       );
     } catch (caught) {
       if (ticket === operation.current) {
-        setError(explain(caught));
+        const fields =
+          mode === "register" && caught instanceof ApiError
+            ? registrationServerField(caught.status, caught.message)
+            : null;
+        if (fields) {
+          setFieldErrors(fields);
+          focusRegistrationError(fields);
+        } else {
+          if (
+            mode === "register" &&
+            caught instanceof ApiError &&
+            caught.status === 409
+          ) {
+            setAgreed(false);
+            setRegionAttempt((value) => value + 1);
+          }
+          setError(explain(caught));
+        }
         if (factorRequired) {
           setFactorRequired(false);
           setFactorCode("");
@@ -432,6 +488,40 @@ export default function AuthDialog() {
             "سجّل الدخول وبدّل النماذج في أدواتك المفضلة.",
           );
 
+  useEffect(() => {
+    if (!fieldFocus || busy) return;
+    const id =
+      fieldFocus === "username"
+        ? "auth-username"
+        : fieldFocus === "password"
+          ? "auth-new-password"
+          : "auth-confirm-password";
+    document.getElementById(id)?.focus();
+    setFieldFocus(null);
+  }, [fieldFocus, busy]);
+
+  function focusRegistrationError(errors: RegistrationErrors) {
+    setFieldFocus(
+      (["username", "password", "confirm"] as const).find(
+        (key) => errors[key],
+      ) ?? null,
+    );
+  }
+  function clearFieldError(field: RegistrationField) {
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      ...(field === "password" ? { confirm: undefined } : {}),
+    }));
+  }
+  function fieldFeedback(field: RegistrationField, id: string) {
+    const issue = fieldErrors[field];
+    return issue ? (
+      <p id={`${id}-error`} className="auth-field-error" role="alert">
+        {registrationText[issue]}
+      </p>
+    ) : null;
+  }
   function passwordField(
     id: string,
     label: string,
@@ -439,6 +529,7 @@ export default function AuthDialog() {
     update: (v: string) => void,
     isNew = false,
   ) {
+    const field = id === "auth-confirm-password" ? "confirm" : "password";
     return (
       <div className="auth-field">
         <label htmlFor={id}>{label}</label>
@@ -450,14 +541,22 @@ export default function AuthDialog() {
             value={value}
             onChange={(e) => {
               update(e.target.value);
-              setConfirmError(false);
+              if (isNew) clearFieldError(field);
               setError("");
             }}
-            aria-invalid={
-              (id === "auth-confirm-password" && confirmError) || undefined
+            aria-invalid={(isNew && Boolean(fieldErrors[field])) || undefined}
+            aria-describedby={
+              isNew
+                ? [
+                    field === "password" ? "auth-password-hint" : "",
+                    fieldErrors[field] ? `${id}-error` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                : undefined
             }
+            disabled={isNew && busy}
             required
-            minLength={isNew ? 6 : undefined}
             maxLength={64}
             placeholder={
               id === "auth-confirm-password"
@@ -467,7 +566,7 @@ export default function AuthDialog() {
                     "أدخل كلمة المرور مجددًا",
                   )
                 : isNew
-                  ? c("至少 6 位", "At least 6 characters", "6 أحرف على الأقل")
+                  ? registrationText.placeholder
                   : c("请输入密码", "Enter your password", "أدخل كلمة المرور")
             }
           />
@@ -490,6 +589,12 @@ export default function AuthDialog() {
             {visiblePasswords[id] ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </div>
+        {isNew && fieldFeedback(field, id)}
+        {isNew && field === "password" && (
+          <p id="auth-password-hint" className="auth-field-hint">
+            {registrationText.password}
+          </p>
+        )}
       </div>
     );
   }
@@ -794,7 +899,11 @@ export default function AuthDialog() {
                     </Button>
                   </div>
                 ) : (
-                  <form onSubmit={submit} className="auth-form">
+                  <form
+                    onSubmit={submit}
+                    className="auth-form"
+                    noValidate={mode === "register"}
+                  >
                     {error && (
                       <div
                         className="auth-error"
@@ -929,29 +1038,31 @@ export default function AuthDialog() {
                             value={username}
                             onChange={(e) => {
                               setUsername(e.target.value);
+                              clearFieldError("username");
                               setError("");
                             }}
                             required
-                            minLength={3}
-                            maxLength={64}
-                            pattern="(?:[a-zA-Z0-9_.]|-){3,64}"
+                            minLength={2}
+                            maxLength={24}
+                            pattern="[a-zA-Z0-9_.\-]{2,24}"
+                            disabled={busy}
+                            aria-invalid={
+                              Boolean(fieldErrors.username) || undefined
+                            }
                             autoComplete="username"
                             placeholder={c(
                               "请输入用户名",
                               "Choose a username",
                               "اختر اسم مستخدم",
                             )}
-                            aria-describedby="auth-username-hint"
+                            aria-describedby={`auth-username-hint${fieldErrors.username ? " auth-username-error" : ""}`}
                           />
+                          {fieldFeedback("username", "auth-username")}
                           <p
                             id="auth-username-hint"
                             className="auth-field-hint"
                           >
-                            {c(
-                              "3–64 位英文字母、数字、下划线、短横线或点号",
-                              "3–64 ASCII letters, digits, underscores, hyphens or dots",
-                              "3–64 حرفًا لاتينيًا أو رقمًا أو شرطة سفلية أو شرطة أو نقطة",
-                            )}
+                            {registrationText.username}
                           </p>
                         </div>
                         {passwordField(

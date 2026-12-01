@@ -528,3 +528,10 @@
     margin-top: 14px;
   }
 }
+
+.auth-field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.7;
+}
