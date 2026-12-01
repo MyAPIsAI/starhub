@@ -283,8 +283,15 @@ try {
       const closureSidebar = await page.locator(".ac-sidebar").boundingBox();
       if (width === 1920) {
         assert.equal(Math.round(closure.y), Math.round(closureSidebar.y));
-        assert.ok(closure.height < closureSidebar.height);
-      }
+        assert.ok(
+          Math.abs(
+            closure.y +
+              closure.height -
+              closureSidebar.y -
+              closureSidebar.height,
+          ) <= 1,
+        );
+      } else assert.ok(closureSidebar.y >= closure.y + closure.height);
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,

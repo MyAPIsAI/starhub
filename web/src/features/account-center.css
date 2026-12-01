@@ -739,6 +739,9 @@
   flex: 1;
   flex-direction: column;
 }
+.ac-main-panels > .ac-closure {
+  flex: 1;
+}
 .ac-sidebar {
   display: flex;
   flex-direction: column;
