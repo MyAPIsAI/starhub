@@ -34,6 +34,10 @@ func ParseClaudeChatRequest(body []byte) (*ChatRequest, error) {
 		Stream        bool             `json:"stream"`
 		Tools         []claudeWireTool `json:"tools"`
 		ToolChoice    json.RawMessage  `json:"tool_choice"`
+		Thinking      *struct {
+			Type         string `json:"type"`
+			BudgetTokens int64  `json:"budget_tokens"`
+		} `json:"thinking"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
@@ -46,6 +50,9 @@ func ParseClaudeChatRequest(body []byte) (*ChatRequest, error) {
 		Stop:        req.StopSequences,
 		Stream:      req.Stream,
 		ToolChoice:  req.ToolChoice,
+	}
+	if req.Thinking != nil && req.Thinking.Type == "enabled" {
+		ir.ReasoningEffort = ReasoningEffortFromBudget(req.Thinking.BudgetTokens)
 	}
 	if system := claudeSystemText(req.System); system != "" {
 		ir.Messages = append(ir.Messages, ChatMessage{Role: "system", Text: system})
@@ -64,6 +71,7 @@ func ParseClaudeChatRequest(body []byte) (*ChatRequest, error) {
 		}
 		ir.Messages = append(ir.Messages, msg)
 	}
+	resolveToolNames(ir.Messages)
 	return ir, nil
 }
 

@@ -123,16 +123,22 @@ func TestGeminiNativeRejectsBeforeCharge(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, body string
 		kind, status     int
+		logs             int
 	}{
-		{"unsupported channel", "gpt-4o:generateContent", `{"contents":[{"parts":[{"text":"x"}]}]}`, channel.ChannelTypeOpenAI, 503},
-		{"missing contents", "gpt-4o:generateContent", `{}`, channel.ChannelTypeGemini, 400},
-		{"excess output", "gpt-4o:generateContent", `{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"maxOutputTokens":100001}}`, channel.ChannelTypeGemini, 400},
-		{"stream array", "gpt-4o:streamGenerateContent", `{"contents":[{"parts":[{"text":"x"}]}]}`, channel.ChannelTypeGemini, 400},
-		{"unsupported method", "gpt-4o:countTokens", `{"contents":[{"parts":[{"text":"x"}]}]}`, channel.ChannelTypeGemini, 400},
+		// OpenAI channels now serve native Gemini requests through the IR
+		// conversion, so the pre-charge rejection is reserved for models
+		// without any channel (503, nothing charged or logged).
+		{"no channel", "gpt-4o:generateContent", `{"contents":[{"parts":[{"text":"x"}]}]}`, 0, 503, 0},
+		{"missing contents", "gpt-4o:generateContent", `{}`, channel.ChannelTypeGemini, 400, 0},
+		{"excess output", "gpt-4o:generateContent", `{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"maxOutputTokens":100001}}`, channel.ChannelTypeGemini, 400, 0},
+		{"stream array", "gpt-4o:streamGenerateContent", `{"contents":[{"parts":[{"text":"x"}]}]}`, channel.ChannelTypeGemini, 400, 0},
+		{"unsupported method", "gpt-4o:countTokens", `{"contents":[{"parts":[{"text":"x"}]}]}`, channel.ChannelTypeGemini, 400, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			newTestDB(t)
-			responsesTestChannel(t, "http://127.0.0.1:1", tc.kind)
+			if tc.kind != 0 {
+				responsesTestChannel(t, "http://127.0.0.1:1", tc.kind)
+			}
 			user := newUser(t, "gemini-rejected", common.RoleUser, 1000000)
 			token := mustToken(t, user.ID, 1000000)
 			rec := httptest.NewRecorder()
@@ -145,9 +151,140 @@ func TestGeminiNativeRejectsBeforeCharge(t *testing.T) {
 			err := json.Unmarshal(rec.Body.Bytes(), &body)
 			after, _ := model.GetUserByID(user.ID)
 			count, _ := model.CountLogs(user.ID)
-			if rec.Code != tc.status || err != nil || body.Error.Code != tc.status || after.Quota != user.Quota || count != 0 {
+			if rec.Code != tc.status || err != nil || body.Error.Code != tc.status || after.Quota != user.Quota || count != int64(tc.logs) {
 				t.Fatalf("rejection failed: %d %s user=%+v logs=%d err=%v", rec.Code, rec.Body, after, count, err)
 			}
 		})
 	}
+}
+
+// TestGeminiCrossProtocolRelay covers the P3.2 matrix for native Gemini
+// inbound: non-gemini channels answer with IR-converted requests and
+// Gemini-format responses (usage and attribution preserved).
+func TestGeminiCrossProtocolRelay(t *testing.T) {
+	t.Run("openai channel non-stream", func(t *testing.T) {
+		newTestDB(t)
+		var calls atomic.Int32
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			sent, _ := io.ReadAll(r.Body)
+			var req struct {
+				Model    string `json:"model"`
+				Messages []struct {
+					Role    string          `json:"role"`
+					Content json.RawMessage `json:"content"`
+				} `json:"messages"`
+			}
+			if err := json.Unmarshal(sent, &req); err != nil {
+				t.Errorf("converted body is not JSON: %s", sent)
+			}
+			if r.URL.Path != "/v1/chat/completions" || req.Model != "gpt-4o" || string(req.Messages[0].Content) != `"hello"` {
+				t.Errorf("converted request unexpected: %s %s", r.URL.Path, sent)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"chatcmpl-1","model":"gpt-4o","choices":[{"message":{"role":"assistant","content":"Hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":7}}`)
+		}))
+		defer upstream.Close()
+		responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
+		user := newUser(t, "gemini-cross", common.RoleUser, 1000000)
+		token := mustToken(t, user.ID, 1000000)
+		rec := httptest.NewRecorder()
+		geminiTestHandler().ServeHTTP(rec, geminiTestRequest(token.PlaintextKey(), "/v1beta/models/gpt-4o:generateContent",
+			`{"contents":[{"role":"user","parts":[{"text":"hello"}]}],"generationConfig":{"maxOutputTokens":16,"temperature":0.7}}`))
+		var resp struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+				FinishReason string `json:"finishReason"`
+			} `json:"candidates"`
+			UsageMetadata *struct {
+				Prompt     int64 `json:"promptTokenCount"`
+				Candidates int64 `json:"candidatesTokenCount"`
+			} `json:"usageMetadata"`
+		}
+		if rec.Code != 200 || calls.Load() != 1 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil ||
+			len(resp.Candidates) != 1 || len(resp.Candidates[0].Content.Parts) != 1 || resp.Candidates[0].Content.Parts[0].Text != "Hi" ||
+			resp.Candidates[0].FinishReason != "STOP" || resp.UsageMetadata == nil || resp.UsageMetadata.Prompt != 11 || resp.UsageMetadata.Candidates != 7 {
+			t.Fatalf("gemini envelope lost: %d %s", rec.Code, rec.Body)
+		}
+		logs, count, err := model.ListLogs(user.ID, 1, 10, "")
+		if err != nil || count != 1 || logs[0].PromptTokens != 11 || logs[0].CompletionTokens != 7 || logs[0].Status != 1 || logs[0].Protocol != "Gemini" {
+			t.Fatalf("cross-protocol attribution lost: %d %+v %v", count, logs, err)
+		}
+		after, _ := model.GetUserByID(user.ID)
+		if common.QuotaMoney(after.Quota, after.QuotaRemainderNano).Int64() != common.QuotaMoney(user.Quota, user.QuotaRemainderNano).Int64()-common.QuotaMoney(logs[0].Quota, logs[0].QuotaRemainderNano).Int64() {
+			t.Fatalf("cross-protocol charge lost: before=%d after=%d quota=%d", user.Quota, after.Quota, logs[0].Quota)
+		}
+	})
+
+	t.Run("openai channel stream", func(t *testing.T) {
+		newTestDB(t)
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"Hi\"}}]}\n\n"+
+				"data: {\"choices\":[{\"delta\":{\"content\":\"!\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2}}\n\n"+
+				"data: [DONE]\n\n")
+		}))
+		defer upstream.Close()
+		responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
+		user := newUser(t, "gemini-cross-stream", common.RoleUser, 1000000)
+		token := mustToken(t, user.ID, 1000000)
+		rec := httptest.NewRecorder()
+		geminiTestHandler().ServeHTTP(rec, geminiTestRequest(token.PlaintextKey(), "/v1beta/models/gpt-4o:streamGenerateContent?alt=sse",
+			`{"contents":[{"role":"user","parts":[{"text":"hello"}]}],"generationConfig":{"maxOutputTokens":16}}`))
+		body := rec.Body.String()
+		if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") ||
+			!strings.Contains(body, `"text":"Hi"`) || !strings.Contains(body, `"text":"!"`) ||
+			!strings.Contains(body, `"finishReason":"STOP"`) || strings.Contains(body, "[DONE]") {
+			t.Fatalf("gemini stream envelope lost: %d %s", rec.Code, body)
+		}
+		logs, count, err := model.ListLogs(user.ID, 1, 10, "")
+		if err != nil || count != 1 || logs[0].PromptTokens != 11 || logs[0].CompletionTokens != 2 || logs[0].Status != 1 {
+			t.Fatalf("stream attribution lost: %d %+v %v", count, logs, err)
+		}
+	})
+
+	t.Run("claude channel non-stream", func(t *testing.T) {
+		newTestDB(t)
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/v1/messages" || r.Header.Get("x-api-key") != "supplier-key" {
+				t.Errorf("claude request unexpected: %s %v", r.URL.Path, r.Header)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-3","content":[{"type":"text","text":"Hi"}],"stop_reason":"end_turn","usage":{"input_tokens":9,"output_tokens":4}}`)
+		}))
+		defer upstream.Close()
+		responsesTestChannel(t, upstream.URL, channel.ChannelTypeClaude)
+		user := newUser(t, "gemini-cross-claude", common.RoleUser, 1000000)
+		token := mustToken(t, user.ID, 1000000)
+		rec := httptest.NewRecorder()
+		geminiTestHandler().ServeHTTP(rec, geminiTestRequest(token.PlaintextKey(), "/v1beta/models/gpt-4o:generateContent",
+			`{"contents":[{"role":"user","parts":[{"text":"hello"}]}],"generationConfig":{"maxOutputTokens":16}}`))
+		var resp struct {
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+				FinishReason string `json:"finishReason"`
+			} `json:"candidates"`
+			UsageMetadata *struct {
+				Prompt     int64 `json:"promptTokenCount"`
+				Candidates int64 `json:"candidatesTokenCount"`
+			} `json:"usageMetadata"`
+		}
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil ||
+			len(resp.Candidates) != 1 || len(resp.Candidates[0].Content.Parts) != 1 || resp.Candidates[0].Content.Parts[0].Text != "Hi" ||
+			resp.Candidates[0].FinishReason != "STOP" || resp.UsageMetadata == nil || resp.UsageMetadata.Prompt != 9 || resp.UsageMetadata.Candidates != 4 {
+			t.Fatalf("gemini envelope lost: %d %s", rec.Code, rec.Body)
+		}
+		logs, count, err := model.ListLogs(user.ID, 1, 10, "")
+		if err != nil || count != 1 || logs[0].PromptTokens != 9 || logs[0].CompletionTokens != 4 || logs[0].Status != 1 || logs[0].Protocol != "Gemini" {
+			t.Fatalf("cross-protocol attribution lost: %d %+v %v", count, logs, err)
+		}
+	})
 }

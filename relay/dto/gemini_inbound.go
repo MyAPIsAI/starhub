@@ -1,0 +1,391 @@
+package dto
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+)
+
+// ---------------------------------------------------------------------------
+// Gemini -> IR (native /v1beta inbound parsed for cross-protocol channels)
+// ---------------------------------------------------------------------------
+
+// ParseGeminiChatRequest parses a native Gemini generateContent body into
+// IR. It runs only after ParseGeminiRequest admitted the body, so it stays
+// lenient: parts it cannot represent (thought signatures, hosted execution)
+// are skipped instead of rejected.
+func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
+	if trimmed := bytes.TrimSpace(body); len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, errors.New("Gemini request must be a JSON object")
+	}
+	canonical, err := canonicalGeminiFields(body, map[string]string{
+		"system_instruction": "systemInstruction",
+		"generation_config":  "generationConfig",
+		"tool_config":        "toolConfig",
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Protobuf JSON accepts snake_case inside generationConfig too.
+	var topLevel map[string]json.RawMessage
+	if err := json.Unmarshal(canonical, &topLevel); err != nil {
+		return nil, err
+	}
+	if raw := topLevel["generationConfig"]; len(raw) > 0 && string(raw) != "null" {
+		if normalized, err := canonicalGeminiFields(raw, map[string]string{
+			"max_output_tokens": "maxOutputTokens",
+			"stop_sequences":    "stopSequences",
+			"thinking_config":   "thinkingConfig",
+		}); err == nil {
+			topLevel["generationConfig"] = normalized
+			if remarshaled, err := json.Marshal(topLevel); err == nil {
+				canonical = remarshaled
+			}
+		}
+	}
+	var req struct {
+		Contents          []geminiRequestContent `json:"contents"`
+		SystemInstruction *geminiRequestContent  `json:"systemInstruction"`
+		Tools             []json.RawMessage      `json:"tools"`
+		ToolConfig        json.RawMessage        `json:"toolConfig"`
+		GenerationConfig struct {
+			MaxOutputTokens *int64          `json:"maxOutputTokens"`
+			Temperature     *float64        `json:"temperature"`
+			TopP            *float64        `json:"topP"`
+			StopSequences   []string        `json:"stopSequences"`
+			ThinkingConfig  json.RawMessage `json:"thinkingConfig"`
+		} `json:"generationConfig"`
+	}
+	if err := json.Unmarshal(canonical, &req); err != nil {
+		return nil, err
+	}
+	var toolConfig *struct {
+		FunctionCallingConfig *struct {
+			Mode                 string   `json:"mode"`
+			AllowedFunctionNames []string `json:"allowedFunctionNames"`
+		} `json:"functionCallingConfig"`
+	}
+	if len(req.ToolConfig) > 0 && string(req.ToolConfig) != "null" {
+		normalized, err := canonicalGeminiFields(req.ToolConfig, map[string]string{
+			"function_calling_config": "functionCallingConfig",
+		})
+		if err != nil {
+			return nil, err
+		}
+		// The mode and function names nest one level deeper.
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(normalized, &fields); err == nil {
+			if raw := fields["functionCallingConfig"]; len(raw) > 0 {
+				if inner, err := canonicalGeminiFields(raw, map[string]string{
+					"allowed_function_names": "allowedFunctionNames",
+				}); err == nil {
+					fields["functionCallingConfig"] = inner
+					if remarshaled, err := json.Marshal(fields); err == nil {
+						normalized = remarshaled
+					}
+				}
+			}
+		}
+		if err := json.Unmarshal(normalized, &toolConfig); err != nil {
+			return nil, err
+		}
+	}
+	ir := &ChatRequest{
+		MaxTokens:       0,
+		Temperature:     req.GenerationConfig.Temperature,
+		TopP:            req.GenerationConfig.TopP,
+		Stop:            req.GenerationConfig.StopSequences,
+	}
+	if req.GenerationConfig.MaxOutputTokens != nil {
+		ir.MaxTokens = *req.GenerationConfig.MaxOutputTokens
+	}
+	ir.ReasoningEffort = ReasoningEffortFromGeminiThinking(req.GenerationConfig.ThinkingConfig)
+	if toolConfig != nil && toolConfig.FunctionCallingConfig != nil {
+		config := toolConfig.FunctionCallingConfig
+		switch config.Mode {
+		case "NONE":
+			ir.ToolChoice = json.RawMessage(`{"type":"none"}`)
+		case "ANY":
+			if len(config.AllowedFunctionNames) == 1 {
+				ir.ToolChoice = mustJSON(map[string]any{
+					"type": "function", "function": map[string]any{"name": config.AllowedFunctionNames[0]},
+				})
+			} else {
+				ir.ToolChoice = json.RawMessage(`{"type":"required"}`)
+			}
+		}
+	}
+	for _, raw := range req.Tools {
+		ir.Tools = append(ir.Tools, parseGeminiToolDeclarations(raw)...)
+	}
+	if req.SystemInstruction != nil {
+		if text := geminiContentText(req.SystemInstruction.Parts); text != "" {
+			ir.Messages = append(ir.Messages, ChatMessage{Role: "system", Text: text})
+		}
+	}
+	// callIDs synthesizes deterministic OpenAI-style call IDs so replayed
+	// function calls and their responses keep referencing each other after
+	// the conversion (Gemini identifies calls by function name only).
+	issued := map[string]int{}
+	pending := map[string][]string{}
+	nextGeminiCallID := func(name string) string {
+		issued[name]++
+		id := "call_" + name
+		if issued[name] > 1 {
+			id += "_" + strconv.Itoa(issued[name])
+		}
+		pending[name] = append(pending[name], id)
+		return id
+	}
+	pairGeminiCallID := func(name string) string {
+		if queue := pending[name]; len(queue) > 0 {
+			id := queue[0]
+			pending[name] = queue[1:]
+			return id
+		}
+		// A response whose call was not replayed: fall back to the base ID.
+		return "call_" + name
+	}
+	for _, content := range req.Contents {
+		role := "user"
+		if content.Role == "model" {
+			role = "assistant"
+		}
+		var text strings.Builder
+		var images []ImageInput
+		var calls []ToolCall
+		var responses []ChatMessage
+		for _, raw := range content.Parts {
+			part, err := canonicalGeminiFields(raw, map[string]string{
+				"inline_data": "inlineData", "file_data": "fileData",
+				"function_call": "functionCall", "function_response": "functionResponse",
+			})
+			if err != nil {
+				continue
+			}
+			var fields map[string]json.RawMessage
+			if json.Unmarshal(part, &fields) != nil {
+				continue
+			}
+			switch {
+			case len(fields["text"]) > 0:
+				var textPart string
+				if json.Unmarshal(fields["text"], &textPart) == nil && textPart != "" {
+					text.WriteString(textPart)
+					text.WriteByte(' ')
+				}
+			case len(fields["inlineData"]) > 0:
+				var media struct {
+					MimeType string `json:"mimeType"`
+					Data     string `json:"data"`
+				}
+				if json.Unmarshal(fields["inlineData"], &media) == nil && media.Data != "" {
+					images = append(images, ImageInput{Base64: media.Data, MediaType: media.MimeType})
+				}
+			case len(fields["fileData"]) > 0:
+				var media struct {
+					MimeType string `json:"mimeType"`
+					FileURI  string `json:"fileUri"`
+				}
+				if json.Unmarshal(fields["fileData"], &media) == nil &&
+					(strings.HasPrefix(media.FileURI, "http://") || strings.HasPrefix(media.FileURI, "https://")) {
+					images = append(images, ImageInput{URL: media.FileURI, MediaType: media.MimeType})
+				}
+			case len(fields["functionCall"]) > 0:
+				var call struct {
+					Name string          `json:"name"`
+					Args json.RawMessage `json:"args"`
+				}
+				if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
+					calls = append(calls, ToolCall{
+						ID:        nextGeminiCallID(call.Name),
+						Name:      call.Name,
+						Arguments: geminiArguments(call.Args),
+					})
+				}
+			case len(fields["functionResponse"]) > 0:
+				var resp struct {
+					Name     string          `json:"name"`
+					Response json.RawMessage `json:"response"`
+				}
+				if json.Unmarshal(fields["functionResponse"], &resp) == nil && resp.Name != "" {
+					payload := string(resp.Response)
+					if payload == "" || payload == "null" {
+						payload = "{}"
+					}
+					responses = append(responses, ChatMessage{
+						Role: "tool", ToolName: resp.Name,
+						ToolCallID: pairGeminiCallID(resp.Name),
+						Text:       payload,
+					})
+				}
+			}
+		}
+		body := strings.TrimSpace(text.String())
+		if len(responses) > 0 {
+			if body != "" {
+				ir.Messages = append(ir.Messages, ChatMessage{Role: role, Text: body})
+			}
+			ir.Messages = append(ir.Messages, responses...)
+			continue
+		}
+		if len(calls) > 0 {
+			// An assistant turn with function calls: text and calls share
+			// one IR message (the OpenAI shape).
+			ir.Messages = append(ir.Messages, ChatMessage{
+				Role: "assistant", Text: body, Images: images, ToolCalls: calls,
+			})
+			continue
+		}
+		msg := ChatMessage{Role: role, Text: body, Images: images}
+		if body == "" && len(images) == 0 {
+			continue
+		}
+		ir.Messages = append(ir.Messages, msg)
+	}
+	return ir, nil
+}
+
+// parseGeminiToolDeclarations reads one tools[] entry. Server-side tools
+// (googleSearch and friends) have no IR representation and are skipped.
+func parseGeminiToolDeclarations(raw json.RawMessage) []Tool {
+	var entry map[string]json.RawMessage
+	if json.Unmarshal(raw, &entry) != nil {
+		return nil
+	}
+	declarations := entry["functionDeclarations"]
+	if declarations == nil {
+		declarations = entry["function_declarations"]
+	}
+	if len(declarations) == 0 {
+		return nil
+	}
+	var decs []struct {
+		Name        string          `json:"name"`
+		Description string          `json:"description"`
+		Parameters  json.RawMessage `json:"parameters"`
+	}
+	if json.Unmarshal(declarations, &decs) != nil {
+		return nil
+	}
+	tools := make([]Tool, 0, len(decs))
+	for _, dec := range decs {
+		if dec.Name != "" {
+			tools = append(tools, Tool{Name: dec.Name, Description: dec.Description, Parameters: dec.Parameters})
+		}
+	}
+	return tools
+}
+
+func geminiContentText(parts []json.RawMessage) string {
+	var sb strings.Builder
+	for _, raw := range parts {
+		var part struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(raw, &part) == nil && part.Text != "" {
+			sb.WriteString(part.Text)
+			sb.WriteByte(' ')
+		}
+	}
+	return strings.TrimSpace(sb.String())
+}
+
+func geminiArguments(args json.RawMessage) string {
+	if len(args) == 0 || string(args) == "null" {
+		return "{}"
+	}
+	return string(args)
+}
+
+// ---------------------------------------------------------------------------
+// IR -> Gemini (gemini-in clients served by non-gemini channels)
+// ---------------------------------------------------------------------------
+
+// BuildGeminiChatResponse serializes a non-stream IR chat response into a
+// native Gemini generateContent envelope (the mirror of
+// ParseGeminiChatResponse on the client side).
+func BuildGeminiChatResponse(resp *ChatResponse) ([]byte, error) {
+	parts := make([]map[string]any, 0, 1+len(resp.ToolCalls))
+	if resp.Text != "" {
+		parts = append(parts, map[string]any{"text": resp.Text})
+	}
+	for _, tc := range resp.ToolCalls {
+		args := "{}"
+		if strings.TrimSpace(tc.Arguments) != "" {
+			args = tc.Arguments
+		}
+		parts = append(parts, map[string]any{"functionCall": map[string]any{
+			"name": tc.Name, "args": json.RawMessage(args),
+		}})
+	}
+	if len(parts) == 0 {
+		parts = append(parts, map[string]any{"text": ""})
+	}
+	finish := GeminiFinishReason(resp.FinishReason)
+	body := map[string]any{
+		"candidates": []map[string]any{{
+			"content":      map[string]any{"role": "model", "parts": parts},
+			"finishReason": finish,
+			"index":        0,
+		}},
+	}
+	if resp.Model != "" {
+		body["modelVersion"] = resp.Model
+	}
+	if usage := GeminiUsageMetadata(resp.Usage); usage != nil {
+		body["usageMetadata"] = usage
+	}
+	return json.Marshal(body)
+}
+
+// GeminiFinishReason maps an IR finish reason onto the native enum.
+func GeminiFinishReason(finish string) string {
+	switch finish {
+	case "", "stop", "tool_calls":
+		return "STOP"
+	case "length":
+		return "MAX_TOKENS"
+	}
+	return finish
+}
+
+// GeminiUsageMetadata renders IR usage as native usageMetadata (the mirror
+// of ParseGeminiUsage).
+func GeminiUsageMetadata(usage *Usage) map[string]any {
+	if usage == nil {
+		return nil
+	}
+	metadata := map[string]any{
+		"promptTokenCount":     usage.PromptTokens,
+		"candidatesTokenCount": usage.CompletionTokens,
+		"totalTokenCount":      usage.TotalTokens(),
+	}
+	if usage.CompletionTokensDetails != nil && usage.CompletionTokensDetails.ReasoningTokens > 0 {
+		metadata["thoughtsTokenCount"] = usage.CompletionTokensDetails.ReasoningTokens
+	}
+	if usage.CachedTokens() > 0 {
+		metadata["cachedContentTokenCount"] = usage.CachedTokens()
+	}
+	return metadata
+}
+
+// BuildGeminiStreamChunk serializes one IR stream delta as a native
+// streamGenerateContent SSE payload. The terminal chunk carries the finish
+// reason and the usage snapshot; Gemini has no [DONE] sentinel.
+func BuildGeminiStreamChunk(delta string, finish string, usage *Usage) ([]byte, error) {
+	candidate := map[string]any{"index": 0}
+	if delta != "" {
+		candidate["content"] = map[string]any{"role": "model", "parts": []map[string]any{{"text": delta}}}
+	}
+	if finish != "" {
+		candidate["finishReason"] = GeminiFinishReason(finish)
+	}
+	body := map[string]any{"candidates": []map[string]any{candidate}}
+	if usage != nil {
+		body["usageMetadata"] = GeminiUsageMetadata(usage)
+	}
+	return json.Marshal(body)
+}

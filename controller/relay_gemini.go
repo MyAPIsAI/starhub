@@ -15,7 +15,9 @@ import (
 	"starhub/relay/dto"
 )
 
-// RelayGemini forwards native model-path requests to Gemini channels only.
+// RelayGemini forwards native model-path requests. Gemini-native channels
+// receive the byte-faithful passthrough; every other chat channel is served
+// through the IR conversion matrix (P3.2) and re-serialized as Gemini.
 func RelayGemini(w http.ResponseWriter, r *http.Request) {
 	req := relayRequestFromContext(r)
 	parsed, err := dto.ParseGeminiRequest(req.body)
@@ -29,18 +31,30 @@ func RelayGemini(w http.ResponseWriter, r *http.Request) {
 		dto.WriteRelayError(w, 400, dto.InboundGemini, "invalid_request_error", "invalid_request_body", err.Error())
 		return
 	}
-	previousCheck := req.channelCheck
-	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
-		if previousCheck != nil {
-			ok, err := previousCheck(ch, group)
-			if err != nil || !ok {
-				return ok, err
+	// The IR conversion only needs to exist when a non-gemini channel is
+	// selected; a failed IR parse (degenerate body shapes) falls back to
+	// native-only routing instead of failing the request.
+	ir, irErr := dto.ParseGeminiChatRequest(req.body)
+	if irErr == nil {
+		ir.Model = req.modelName
+		ir.Stream = req.stream
+	} else {
+		previousCheck := req.channelCheck
+		req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
+			if previousCheck != nil {
+				ok, err := previousCheck(ch, group)
+				if err != nil || !ok {
+					return ok, err
+				}
 			}
+			adaptor, err := relay.GetChatAdaptor(ch.Type)
+			return err == nil && adaptor.NativeInboundFormat() == dto.InboundGemini, nil
 		}
-		adaptor, err := relay.GetChatAdaptor(ch.Type)
-		return err == nil && adaptor.NativeInboundFormat() == dto.InboundGemini, nil
 	}
 	flow := newRelayFlow(r.Context(), w, req, dto.InboundGemini, "gemini")
+	if irErr == nil {
+		flow.chatIR = ir
+	}
 	defer flow.finish()
 	if _, err := flow.pick(); err != nil {
 		if errors.Is(err, model.ErrStrictAffinity) {
@@ -61,19 +75,57 @@ func RelayGemini(w http.ResponseWriter, r *http.Request) {
 	flow.preQuota = pre
 	defer flow.refundUnlessSettled()
 	flow.runChannels(func(ch *model.Channel) attemptResult {
-		adaptor, _ := relay.GetChatAdaptor(ch.Type)
-		key, index := flow.selectKey(ch)
-		url := adaptor.ChatURL(ch.BaseURL, key, req.modelName, req.stream)
-		resp, fail := flow.callUpstream(ch, adaptor, upstreamCall{method: http.MethodPost, url: url, contentType: "application/json", body: req.body, key: key, keyIdx: index, sideEffect: true})
-		if fail != nil {
-			return *fail
+		adaptor, aerr := relay.GetChatAdaptor(ch.Type)
+		if aerr != nil {
+			return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("channel %d: %v", ch.ID, aerr)}
 		}
-		defer resp.Body.Close()
-		if req.stream {
-			return relayGeminiStream(flow, ch, resp, parsed)
+		if adaptor.NativeInboundFormat() == dto.InboundGemini || irErr != nil {
+			return relayGeminiNative(flow, ch, adaptor, req, parsed)
 		}
-		return relayGeminiJSON(flow, ch, resp, parsed)
+		return geminiConvertedAttempt(flow, ch, adaptor, ir)
 	})
+}
+
+// relayGeminiNative is the byte-faithful passthrough path of a gemini-native
+// channel (the pre-conversion behavior).
+func relayGeminiNative(flow *relayFlow, ch *model.Channel, adaptor channel.ChatAdaptor, req relayRequest, parsed *dto.GeminiRequest) attemptResult {
+	key, index := flow.selectKey(ch)
+	url := adaptor.ChatURL(ch.BaseURL, key, req.modelName, req.stream)
+	resp, fail := flow.callUpstream(ch, adaptor, upstreamCall{method: http.MethodPost, url: url, contentType: "application/json", body: req.body, key: key, keyIdx: index, sideEffect: true})
+	if fail != nil {
+		return *fail
+	}
+	defer resp.Body.Close()
+	if req.stream {
+		return relayGeminiStream(flow, ch, resp, parsed)
+	}
+	return relayGeminiJSON(flow, ch, resp, parsed)
+}
+
+// geminiConvertedAttempt serves a native Gemini request through a
+// non-gemini channel: the IR built from the native body is serialized into
+// the channel protocol and the response is re-serialized as Gemini.
+func geminiConvertedAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.ChatAdaptor, ir *dto.ChatRequest) attemptResult {
+	ir.Model = flow.req.modelName
+	outBody, err := adaptor.ConvertChatRequest(ir)
+	if err != nil {
+		return attemptResult{outcome: attemptUpstreamError,
+			cause: fmt.Errorf("channel %d: convert request: %v", ch.ID, err)}
+	}
+	key, index := flow.selectKey(ch)
+	call := upstreamCall{
+		method: http.MethodPost,
+		url:    adaptor.ChatURL(ch.BaseURL, key, flow.req.modelName, flow.req.stream),
+		body:   outBody,
+		key:    key,
+		keyIdx: index,
+	}
+	resp, fail := flow.callUpstream(ch, adaptor, call)
+	if fail != nil {
+		return *fail
+	}
+	defer resp.Body.Close()
+	return convertedChatAttempt(flow, ch, adaptor, ir, dto.InboundGemini, resp)
 }
 
 type geminiAccounting struct {

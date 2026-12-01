@@ -21,6 +21,14 @@ func WriteChatResponse(w http.ResponseWriter, inbound dto.InboundFormat, resp *d
 		_, err = w.Write(body)
 		return err
 	}
+	if inbound == dto.InboundGemini {
+		body, err := dto.BuildGeminiChatResponse(resp)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(body)
+		return err
+	}
 	id := resp.ID
 	if id == "" {
 		id = "chatcmpl-starhub"
@@ -86,7 +94,38 @@ func NewChatStreamEmitter(w http.ResponseWriter, inbound dto.InboundFormat, mode
 	if inbound == dto.InboundClaude {
 		return &claudeStreamEmitter{w: w, model: model, usage: &Usage{}}
 	}
+	if inbound == dto.InboundGemini {
+		return &geminiStreamEmitter{w: w}
+	}
 	return &openAIStreamEmitter{w: w, model: model}
+}
+
+// geminiStreamEmitter re-serializes IR stream events as native Gemini
+// streamGenerateContent SSE payloads (data-only frames, no [DONE]).
+type geminiStreamEmitter struct {
+	w http.ResponseWriter
+}
+
+func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
+	if ev.TextDelta == "" {
+		return nil // finish-only events carry no client-visible delta
+	}
+	chunk, err := dto.BuildGeminiStreamChunk(ev.TextDelta, "", nil)
+	if err != nil {
+		return err
+	}
+	return writeSSE(e.w, "data: "+string(chunk))
+}
+
+func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
+	if finishReason == "" {
+		finishReason = "stop"
+	}
+	chunk, err := dto.BuildGeminiStreamChunk("", finishReason, usage)
+	if err != nil {
+		return err
+	}
+	return writeSSE(e.w, "data: "+string(chunk))
 }
 
 type openAIStreamEmitter struct {

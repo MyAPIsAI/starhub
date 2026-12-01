@@ -9,7 +9,7 @@ StarHub is an LLM API gateway written in Go. It aggregates multiple upstream cha
 ## Features
 
 - **Multi-protocol relay (P3)**
-  - **Any inbound protocol × any outbound channel**: requests to `/v1/chat/completions` (OpenAI format) and `/v1/messages` (Claude format) can be routed to any channel type. The unified intermediate representation (IR) in `relay/dto` handles bidirectional protocol conversion; when the channel speaks the same protocol as the client, the body passes through byte-faithfully
+  - **Any inbound protocol × any outbound channel**: requests to `/v1/chat/completions` (OpenAI format), `/v1/messages` (Claude format) and `/v1beta/models/{model}:generateContent` (native Gemini format) can be routed to any channel type. The unified intermediate representation (IR) in `relay/dto` handles bidirectional protocol conversion; when the channel speaks the same protocol as the client, the body passes through byte-faithfully
   - **Multiple channel types**: OpenAI-compatible (1), Claude (14), Gemini (25), AWS Bedrock (15 — requests signed with SigV4, streaming responses parsed from the AWS binary event stream). These cover the three typical differences between providers (different auth headers / different path styles / SigV4 signing). A new channel only needs to implement `relay/channel.ChatAdaptor` and register itself in `relay/relay_adaptor.go`
   - **Full endpoint family**: `/v1/embeddings`, `/v1/rerank`, `/v1/audio/speech` (TTS), `/v1/audio/transcriptions|translations` (STT, replayable multipart), `/v1/images/generations|edits` (per-image billing, streaming image SSE), `/v1/video/generations` (Sora-style task API), `/v1/realtime` (WebSocket, an RFC 6455 implementation with zero third-party dependencies)
   - **Task-style API (submit-and-poll)**: the `TaskAdaptor` interface has billing hooks built in (`ValidateRequestAndSetAction → EstimateBilling (pre-charge) → submit → poll ParseTaskResult → AdjustBillingOnComplete (terminal reconciliation)`). A background reaper finishes tasks nobody polled, and failed tasks are refunded in full
@@ -246,9 +246,9 @@ Supported channel types:
 | `1` | OpenAI-compatible | `Authorization: Bearer`, standard paths such as `/v1/chat/completions` | API key (separate multiple keys with newlines) |
 | `14` | Anthropic Claude | `x-api-key` + `anthropic-version`, `/v1/messages` | API key |
 | `15` | AWS Bedrock | SigV4 signing, `/model/{modelId}/invoke[-with-response-stream]` | `accessKeyId\|secretAccessKey\|region` |
-| `25` | Google Gemini | `x-goog-api-key`, `/v1beta/models/{model}:generateContent` | API key |
+| `25` | Google Gemini | `x-goog-api-key`, `/v1beta/models/{model}:generateContent` (a channel pins the API version by ending its base URL with `/v1` or `/v1beta`; anything else defaults to `v1beta`) | API key |
 
-Any inbound protocol can route to any channel type: for example, a client sending Claude format (`/v1/messages`) asking for `gpt-4o-mini` gets the DTOs converted on the way out to an OpenAI channel, and the response converted back to Claude format (including streaming events and error envelopes). When the protocols match (Claude inbound → Claude channel) the body passes through byte-faithfully.
+Any inbound protocol can route to any channel type: for example, a client sending Claude format (`/v1/messages`) asking for `gpt-4o-mini` gets the DTOs converted on the way out to an OpenAI channel, and the response converted back to Claude format (including streaming events and error envelopes). Native Gemini requests (`/v1beta/models/{model}:generateContent`) convert the same way into non-Gemini channels and come back as Gemini envelopes. When the protocols match (Claude inbound → Claude channel, Gemini inbound → Gemini channel) the body passes through byte-faithfully. Cross-protocol tool loops stay paired (function responses carry the function name), URL-referenced images become Gemini `fileData` parts, and the OpenAI `reasoning_effort` / Claude thinking budget map onto Gemini `thinkingConfig` (budget on the 2.5 family, level on Gemini 3/4).
 
 ### 3. Create an API Token
 

@@ -32,7 +32,14 @@ func (Adaptor) ChatURL(baseURL, _, model string, stream bool) string {
 	if stream {
 		method = "streamGenerateContent?alt=sse"
 	}
-	return strings.TrimSuffix(trimBase(baseURL), "/v1beta") + "/v1beta/models/" + model + ":" + method
+	// A channel pins the API version by ending its base URL with /v1 or
+	// /v1beta; any other base URL gets the public default v1beta.
+	base := trimBase(baseURL)
+	version := "/v1beta"
+	if strings.HasSuffix(base, "/v1") || strings.HasSuffix(base, "/v1beta") {
+		version = ""
+	}
+	return base + version + "/models/" + model + ":" + method
 }
 
 func (Adaptor) ModeURL(_ string, _ channel.RelayMode) (string, error) {

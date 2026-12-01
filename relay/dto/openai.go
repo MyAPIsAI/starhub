@@ -70,16 +70,18 @@ func ParseOpenAIChatRequest(body []byte) (*ChatRequest, error) {
 		Stream              bool                `json:"stream"`
 		Tools               []openAIWireTool    `json:"tools"`
 		ToolChoice          json.RawMessage     `json:"tool_choice"`
+		ReasoningEffort     string              `json:"reasoning_effort"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
 	}
 	ir := &ChatRequest{
-		Model:       req.Model,
-		Temperature: req.Temperature,
-		TopP:        req.TopP,
-		Stream:      req.Stream,
-		ToolChoice:  req.ToolChoice,
+		Model:           req.Model,
+		Temperature:     req.Temperature,
+		TopP:            req.TopP,
+		Stream:          req.Stream,
+		ToolChoice:      req.ToolChoice,
+		ReasoningEffort: normalizeReasoningEffort(req.ReasoningEffort),
 	}
 	if req.MaxTokens != nil {
 		ir.MaxTokens = *req.MaxTokens
@@ -103,6 +105,7 @@ func ParseOpenAIChatRequest(body []byte) (*ChatRequest, error) {
 		}
 		ir.Messages = append(ir.Messages, msg)
 	}
+	resolveToolNames(ir.Messages)
 	return ir, nil
 }
 

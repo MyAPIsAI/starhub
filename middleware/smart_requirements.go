@@ -209,9 +209,9 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 		if _, _, pathErr := dto.ParseGeminiPath("/v1beta/models/" + name + ":generateContent"); pathErr != nil {
 			return false, nil
 		}
-		if err == nil && adaptor.NativeInboundFormat() != dto.InboundGemini {
-			return false, nil
-		}
+		// Native Gemini requests convert into any chat channel's protocol
+		// (the P3.2 matrix), so the Gemini-native restriction no longer
+		// applies to auto selection.
 	case "/v1/responses", "/v1/responses/compact":
 		if err == nil {
 			_, err = adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses)

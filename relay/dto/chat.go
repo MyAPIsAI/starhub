@@ -45,13 +45,16 @@ type Tool struct {
 
 // ChatMessage is the IR message. Roles: system, user, assistant, tool.
 // A tool result carries ToolCallID (OpenAI tool_call_id / Claude
-// tool_use_id); an assistant tool call carries ToolCalls.
+// tool_use_id) and ToolName (the invoked function's name; Gemini's
+// functionResponse identifies results by name, not by call ID). An
+// assistant tool call carries ToolCalls.
 type ChatMessage struct {
 	Role       string
 	Text       string
 	Images     []ImageInput
 	ToolCalls  []ToolCall
 	ToolCallID string
+	ToolName   string
 }
 
 // ChatRequest is the IR of a chat completion request. Every inbound protocol
@@ -66,6 +69,10 @@ type ChatRequest struct {
 	Stream      bool
 	Tools       []Tool
 	ToolChoice  json.RawMessage // passed through; converters map the common shapes
+	// ReasoningEffort is the portable thinking strength ("minimal", "low",
+	// "medium" or "high"; from OpenAI reasoning_effort or a native thinking
+	// config). Converters map it onto provider-specific controls.
+	ReasoningEffort string
 }
 
 // ChatResponse is the IR of a non-stream chat completion (single choice).
@@ -100,6 +107,32 @@ func (r *ChatRequest) PromptText() string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// resolveToolNames fills ToolName of tool-result messages by looking up the
+// matching assistant tool call (the OpenAI tool_call_id and Claude
+// tool_use_id reference the call, while Gemini function responses carry the
+// function name itself).
+func resolveToolNames(messages []ChatMessage) {
+	for i := range messages {
+		if messages[i].Role != "tool" || messages[i].ToolCallID == "" || messages[i].ToolName != "" {
+			continue
+		}
+		for j := i - 1; j >= 0; j-- {
+			if messages[j].Role != "assistant" {
+				continue
+			}
+			for _, call := range messages[j].ToolCalls {
+				if call.ID == messages[i].ToolCallID {
+					messages[i].ToolName = call.Name
+					break
+				}
+			}
+			if messages[i].ToolName != "" {
+				break
+			}
+		}
+	}
 }
 
 // EstimateTokens is the char-based tokenizer approximation used by the

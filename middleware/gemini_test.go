@@ -40,7 +40,9 @@ func TestSmartGeminiCapabilities(t *testing.T) {
 		{"", "", channel.ChannelTypeGemini, 503},
 		{"text", "", channel.ChannelTypeGemini, 503},
 		{"gemini", "", channel.ChannelTypeGemini, 204},
-		{"gemini", "", channel.ChannelTypeOpenAI, 503},
+		// Non-gemini channels serve native Gemini requests through the IR
+		// conversion, so they are eligible for auto selection too.
+		{"gemini", "", channel.ChannelTypeOpenAI, 204},
 		{"gemini", `,"tools":[{"functionDeclarations":[{"name":"lookup"}]}]`, channel.ChannelTypeGemini, 503},
 		{"gemini,function_call", `,"tools":[{"functionDeclarations":[{"name":"lookup"}]}]`, channel.ChannelTypeGemini, 204},
 		{"gemini", `,"generationConfig":{"maxOutputTokens":64}`, channel.ChannelTypeGemini, 503},

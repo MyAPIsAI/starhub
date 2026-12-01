@@ -62,7 +62,14 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 				content.Parts = append(content.Parts, geminiPart{Text: m.Text})
 			}
 			for _, img := range m.Images {
-				if img.URL == "" && img.Base64 != "" {
+				if img.URL != "" {
+					// Referenced media: Gemini fetches the file_uri itself.
+					content.Parts = append(content.Parts, geminiPart{
+						FileData: &geminiFileData{MimeType: img.MediaType, FileURI: img.URL},
+					})
+					continue
+				}
+				if img.Base64 != "" {
 					mime := img.MediaType
 					if mime == "" {
 						mime = "image/png"
@@ -93,13 +100,19 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 			}
 			out.Contents = append(out.Contents, content)
 		case "tool":
+			// Gemini identifies a function response by the function name,
+			// never by the caller-side call ID.
+			name := m.ToolName
+			if name == "" {
+				name = m.ToolCallID
+			}
+			if name == "" {
+				name = m.Text
+			}
 			resp := &struct {
 				Name     string          `json:"name"`
 				Response json.RawMessage `json:"response"`
-			}{Name: m.ToolCallID}
-			if resp.Name == "" {
-				resp.Name = m.Text
-			}
+			}{Name: name}
 			resp.Response = mustJSON(map[string]any{"result": m.Text})
 			out.Contents = append(out.Contents, geminiContent{
 				Role:  "user",
@@ -133,6 +146,9 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 	}
 	if len(ir.Stop) > 0 {
 		cfg["stopSequences"] = ir.Stop
+	}
+	if thinking, ok := GeminiThinkingConfigForModel(ir.Model, ir.ReasoningEffort); ok {
+		cfg["thinkingConfig"] = thinking
 	}
 	if len(cfg) > 0 {
 		out.GenerationConfig = cfg
