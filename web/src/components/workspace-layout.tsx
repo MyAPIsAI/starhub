@@ -3,14 +3,7 @@ import { useSidebarPreferences } from "../lib/sidebar-preferences";
 import { ManagementSectionNavigation } from "./management-section-navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  ChevronRight,
-  Menu,
-  X,
-  Wallet,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { Menu, X, Wallet, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ProductBrand, ProductSearch, Preferences } from "./product-shell";
 import { usePreferences } from "../lib/preferences";
 import { useSystemAccess, sessionUsername } from "../lib/system-access";
@@ -221,36 +214,43 @@ export function WorkspaceLayout({
         </aside>
         <div ref={body} className="xy-workspace-body">
           <header className="xy-topbar">
-            <div className="xy-breadcrumb">
-              <button
-                ref={toggle}
-                className="xy-menu-toggle"
-                aria-expanded={open}
-                aria-label={text(
-                  "打开导航",
-                  "Open navigation",
-                  "افتح التنقل",
-                  "탐색 열기",
-                )}
-                onClick={() => setOpen(true)}
-              >
-                <Menu size={20} />
-              </button>
-              <Link to={management ? "/console/system" : "/console"}>
-                {management
-                  ? text(
-                      "平台管理",
-                      "Administration",
-                      "إدارة المنصة",
-                      "플랫폼 관리",
-                    )
-                  : text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
-              </Link>
-              <ChevronRight size={14} className="directional" />
-              <strong>{title}</strong>
+            <div className="workspace-topbar-leading">
+              <div className="xy-breadcrumb">
+                <button
+                  ref={toggle}
+                  className="xy-menu-toggle"
+                  aria-expanded={open}
+                  aria-label={text(
+                    "打开导航",
+                    "Open navigation",
+                    "افتح التنقل",
+                    "탐색 열기",
+                  )}
+                  onClick={() => setOpen(true)}
+                >
+                  <Menu size={20} />
+                </button>
+                <Link to={management ? "/console/system" : "/console"}>
+                  {management
+                    ? text(
+                        "平台管理",
+                        "Administration",
+                        "إدارة المنصة",
+                        "플랫폼 관리",
+                      )
+                    : text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
+                </Link>
+                <span
+                  className="workspace-breadcrumb-separator"
+                  aria-hidden="true"
+                >
+                  /
+                </span>
+                <strong>{title}</strong>
+              </div>
+              <ProductSearch />
             </div>
             <div className="xy-topbar-actions">
-              <ProductSearch />
               {!management && (
                 <Link className="workspace-wallet" to="/console/billing">
                   <Wallet size={15} />

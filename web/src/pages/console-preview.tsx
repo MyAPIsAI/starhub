@@ -1,3 +1,4 @@
+import ConsoleOverview from "../features/console-overview";
 import UsageReport from "../features/usage-report";
 import { WorkspaceNavigation } from "../components/workspace-navigation";
 import { PageTabs } from "../components/page-tabs";
@@ -6,7 +7,6 @@ import { ConfigurationSync } from "../features/configuration-sync";
 import { RouteRedirect } from "../components/route-redirect";
 import { consoleSection, workspaceManagementPaths } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
-import { quotaMoneyNano } from "../lib/money";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import BillingCenter from "../features/billing-center";
@@ -20,20 +20,10 @@ import { keyQuotaSummary } from "../lib/key-quota-summary";
 import RechargeFlow from "../features/recharge-flow";
 import { useTranslation } from "react-i18next";
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip as ChartTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
   Activity,
   ArrowRight,
-  Check,
-  CircleAlert,
   CircleCheck,
+  CircleAlert,
   CircleDollarSign,
   Copy,
   Network,
@@ -46,13 +36,8 @@ import {
   Download,
   Settings,
   ShieldCheck,
-  Sparkles,
   AlertTriangle,
-  ArrowUpRight,
-  ChevronRight,
   BookOpen,
-  Zap,
-  CreditCard,
   Boxes,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -62,7 +47,6 @@ import { Quickstart } from "../components/product-shell";
 import { copyText } from "../features/code-example";
 import { useCopyOwner } from "../lib/use-copy-owner";
 import type { CopyOptions } from "../lib/clipboard";
-import { formatMoney } from "../lib/money";
 import {
   useProductPreview,
   type PreviewKey,
@@ -112,13 +96,7 @@ import {
 } from "../lib/api/exports";
 import { ApiError } from "../lib/api/http";
 import AccountDeactivation from "../features/account-deactivation";
-import {
-  useUserUsage,
-  useLogs,
-  useBackendRequests,
-  type LogRow,
-} from "../lib/api/usage";
-import { useAdminMetrics } from "../lib/api/admin";
+import { useBackendRequests } from "../lib/api/usage";
 
 const navigation = [
   { path: "", key: "pOverview", Icon: LayoutDashboard },
@@ -131,16 +109,6 @@ const navigation = [
   { path: "billing", key: "billingTitle", Icon: Wallet },
   { path: "settings", key: "settingsTitle", Icon: Settings },
 ];
-
-function ResultPill({ failed }: { failed: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <span className={`result-pill ${failed ? "is-failed" : ""}`}>
-      {failed ? <CircleAlert size={13} /> : <Check size={13} />}{" "}
-      {t(failed ? "pFailed" : "pSucceeded")}
-    </span>
-  );
-}
 
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
@@ -254,29 +222,10 @@ function ConsoleWorkspace() {
   const exportsQuery = useExports();
   const createExportMut = useCreateExport();
   const backendExports: ExportRecord[] = exportsQuery.data ?? [];
-  // Overview metrics come from the backend usage summary and logs.
-  const [days, setDays] = useState<"7" | "30">("7");
-  const usageQuery = useUserUsage(days === "7" ? 7 : 30);
-  const logsQuery = useLogs(1, 5);
-  const backendLogs: LogRow[] = logsQuery.error
-    ? []
-    : (logsQuery.data?.items ?? []);
   // Backend filtering and pagination for the requests page.
   const requestPage = useBackendRequests(20);
   const { rows: backendRequests, refetch: refreshRequests } = requestPage;
-  // Admin metrics for the health card; gracefully degrades to null
-  // when the current user is not an admin.
-  const metricsQuery = useAdminMetrics();
   const chooseKey = useProductPreview((s) => s.chooseKey);
-  // Onboarding completion is derived from real backend state: the
-  // user has at least one key and a positive balance. A local
-  // "dismissed" flag lets the user hide the banner for the session
-  // without needing a backend field.
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const onboardingComplete =
-    onboardingDismissed ||
-    keys.length > 0 ||
-    (balanceKnown && BigInt(balance) > 0n);
   // Password verification and every subsequent read are bound to this session.
   const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, number>>(
     {},
@@ -318,9 +267,6 @@ function ConsoleWorkspace() {
     (key) => keyQuotaSummary(key, quotaAt).nearLimit,
   );
 
-  const [chartMetric, setChartMetric] = useState<
-    "requests" | "cost" | "latency"
-  >("requests");
   const [selected, setSelected] = useState<PreviewRequest | null>(null);
   const previousTrace = useRef<string | null>(null);
   useEffect(() => {
@@ -436,37 +382,6 @@ function ConsoleWorkspace() {
 
   // Deactivate modal
   const [deactivateOpen, setDeactivateOpen] = useState(false);
-
-  const usageKnown = !usageQuery.isPending && !usageQuery.isError;
-  const usageItems = usageKnown ? (usageQuery.data?.items ?? []) : [];
-  const metricUnavailable = usageQuery.isPending ? t("loading") : "—";
-  const chartActivity = usageItems.map((item) => ({
-    date: item.date.slice(5, 10).replace("-", "/"),
-    requests: item.requests,
-    success: item.requests > 0 ? (item.success_count / item.requests) * 100 : 0,
-    cost: Number(quotaMoneyNano(item.quota_nano, item.quota)) / 1e9,
-    latency: null,
-  }));
-  const totalRequests = usageItems.reduce((sum, row) => sum + row.requests, 0);
-  const summary = {
-    count: totalRequests,
-    cost: usageItems
-      .reduce(
-        (sum, row) => sum + BigInt(quotaMoneyNano(row.quota_nano, row.quota)),
-        0n,
-      )
-      .toString(),
-    success:
-      totalRequests > 0
-        ? Number(
-            (
-              (usageItems.reduce((sum, row) => sum + row.success_count, 0) /
-                totalRequests) *
-              100
-            ).toFixed(2),
-          )
-        : 0,
-  };
 
   const isLowBalance = balanceKnown && BigInt(balance) < 5000000000n; // < $5.00
   const isZeroBalance = balanceKnown && BigInt(balance) <= 0n;
@@ -637,38 +552,6 @@ function ConsoleWorkspace() {
       : []),
   ];
   const systemSection = systemNavigation.find((item) => item.path === section);
-  const activeKeyCount = keys.filter((key) => key.active).length;
-  const overviewMetric = !usageKnown
-    ? metricUnavailable
-    : chartMetric === "cost"
-      ? formatMoney(summary.cost, "total")
-      : chartMetric === "latency"
-        ? "—"
-        : summary.count.toLocaleString();
-  const byModel = usageKnown ? (usageQuery.data?.by_model ?? []) : [];
-  const modelBreakdown = Object.entries(
-    byModel.reduce<Record<string, number>>((acc, item) => {
-      acc[item.model] = (acc[item.model] || 0) + item.requests;
-      return acc;
-    }, {}),
-  ).sort((a, b) => b[1] - a[1]);
-  const breakdownTotal = byModel.reduce((sum, item) => sum + item.requests, 0);
-  const modelShares = modelBreakdown.map(([, count]) =>
-    Math.floor((count / (breakdownTotal || 1)) * 100),
-  );
-  const remainingShare = breakdownTotal
-    ? 100 - modelShares.reduce((sum, value) => sum + value, 0)
-    : 0;
-  // Distribute rounding remainders so the visible shares always total 100%.
-  modelBreakdown
-    .map(([, count], index) => ({
-      index,
-      remainder: (count / (breakdownTotal || 1)) * 100 - modelShares[index],
-    }))
-    .sort((a, b) => b.remainder - a.remainder)
-    .slice(0, remainingShare)
-    .forEach(({ index }) => modelShares[index]++);
-
   return (
     <WorkspaceLayout
       management={location.pathname.startsWith("/console/system/")}
@@ -677,7 +560,9 @@ function ConsoleWorkspace() {
           ? c("账户充值", "Add credits", "إضافة رصيد")
           : section === "settings"
             ? settingsLabel
-            : systemSection?.label || t(activeSection.key)
+            : section === ""
+              ? c("工作台概览", "Workspace overview", "نظرة عامة على مساحة العمل")
+              : systemSection?.label || t(activeSection.key)
       }
       navigation={<WorkspaceNavigation keyWarningCount={keysNearQuota.length} />}
     >
@@ -702,30 +587,6 @@ function ConsoleWorkspace() {
           {id:"exports",label:c("数据导出", "Exports", "التصدير"),pathname:"/console/usage/exports"},
         ].map(item=>({id:item.id,label:item.label,to:{pathname:item.pathname,search:location.search},active:section===item.id}))} />}
         {section === null && <section className="xy-card" style={{padding:28}}><h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1><Link to="/console">{t("pOverview")}</Link></section>}
-        {(section === "overview" || section === "usage") &&
-          usageQuery.isError && (
-            <p role="alert">
-              {c(
-                "用量读取失败，请重试。",
-                "Usage could not be loaded. Retry.",
-                "تعذر تحميل الاستخدام. أعد المحاولة.",
-              )}{" "}
-              <Button onClick={() => void usageQuery.refetch()}>
-                {t("retry")}
-              </Button>
-            </p>
-          )}
-        {(section === "overview" || section === "usage") &&
-          usageKnown &&
-          summary.count === 0 && (
-            <p role="status">
-              {c(
-                "当前周期暂无真实调用记录。",
-                "No real requests in this period.",
-                "لا توجد طلبات فعلية خلال هذه الفترة.",
-              )}
-            </p>
-          )}
         {section === "gateway-settings" && <GatewaySettings />}
         {isSystemAdmin && section === "upstream-health" && <div className="gateway-settings"><UpstreamHealth /><UpstreamEvents /></div>}
         {isSystemAdmin && section === "configuration-sync" && <ConfigurationSync />}
@@ -771,766 +632,16 @@ function ConsoleWorkspace() {
         )}
         {section === "service-quality" && <ServiceQuality />}
         {section === "smart-routing" && <SmartRouting />}
-        {(section === "" || section === "console") && (
-          <div className="xy-overview">
-            <div className="xy-page-heading">
-              <div>
-                <div className="xy-eyebrow">
-                  {c(
-                    "一切尽在掌握",
-                    "YOUR WORKSPACE, AT A GLANCE",
-                    "مساحة عملك بنظرة واحدة",
-                  )}
-                </div>
-                <h1>{c("工作台概览", "Overview", "نظرة عامة")}</h1>
-                <p>
-                  {c(
-                    "欢迎回来，来看看你的模型今天表现如何。",
-                    "Welcome back. Here’s how your models are performing.",
-                    "مرحبًا بعودتك. إليك أداء نماذجك.",
-                  )}
-                </p>
-              </div>
-              <div className="xy-heading-actions">
-                <button
-                  className="xy-secondary"
-                  onClick={() => navigate("/console/connect")}
-                >
-                  <BookOpen size={16} />
-                  {c("接入指南", "Quickstart", "دليل البدء")}
-                </button>
-                <button
-                  className="xy-primary"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  <Plus size={17} />
-                  {t("pCreateKey")}
-                </button>
-              </div>
-            </div>
-            {!onboardingComplete && (
-              <section className="xy-onboarding">
-                <div>
-                  <span className="xy-onboarding-icon">
-                    <Sparkles size={20} />
-                  </span>
-                  <div>
-                    <h2>{t("onboardingTitle")}</h2>
-                    <p>
-                      {c(
-                        "完成以下步骤，开启第一次模型调用。",
-                        "A few simple steps to your first model request.",
-                        "خطوات بسيطة لطلبك الأول.",
-                      )}
-                    </p>
-                  </div>
-                  <button onClick={() => setOnboardingDismissed(true)}>
-                    {t("dismissOnboarding")}
-                  </button>
-                </div>
-                <div className="xy-onboarding-steps">
-                  {[
-                    {
-                      title: c(
-                        "创建或复用密钥",
-                        "Create or reuse a key",
-                        "إنشاء مفتاح أو إعادة استخدامه",
-                      ),
-                      Icon: KeyRound,
-                      action: () => setCreateOpen(true),
-                    },
-                    {
-                      title: c(
-                        "选择工具并获取配置",
-                        "Configure your tool",
-                        "إعداد الأداة",
-                      ),
-                      Icon: BookOpen,
-                      action: () => navigate("/console/connect"),
-                    },
-                    {
-                      title: c(
-                        "补充预付费余额",
-                        "Add prepaid balance",
-                        "إضافة رصيد مسبق",
-                      ),
-                      Icon: CreditCard,
-                      action: () => openRecharge(),
-                    },
-                    {
-                      title: c(
-                        "查看调用与费用",
-                        "View calls and costs",
-                        "عرض الطلبات والتكلفة",
-                      ),
-                      Icon: Zap,
-                      action: () => navigate("/console/requests"),
-                    },
-                  ].map(({ title, Icon, action }, index) => (
-                    <button key={title} onClick={action}>
-                      <span>0{index + 1}</span>
-                      <Icon size={16} />
-                      <strong>{title}</strong>
-                      <ArrowUpRight size={15} />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-            <div className="overview-actionable">
-              {backendLogs.length === 0 && !logsQuery.isLoading && (
-                <span>
-                  {c("暂无调用记录", "No requests yet", "لا توجد طلبات بعد")}
-                </span>
-              )}
-              {/* Failed-request alerts: the backend Log has no
-                    status field, so we show a general link when logs
-                    exist. The keys-near-quota alerts come from real
-                    backend key data. */}
-              {keysNearQuota.map((k) => (
-                <Link key={k.id} to="/console/keys">
-                  {k.name} ·{" "}
-                  {keyQuotaSummary(k, quotaAt).exhausted
-                    ? c("额度已用尽", "Quota exhausted", "الحصة مستنفدة")
-                    : c(
-                        "额度即将耗尽",
-                        "Quota nearly exhausted",
-                        "الحصة قاربت النفاد",
-                      )}{" "}
-                  →
-                </Link>
-              ))}
-            </div>
-            <div className="xy-metrics">
-              {[
-                {
-                  label: c("请求总量", "Total requests", "إجمالي الطلبات"),
-                  value: usageKnown
-                    ? summary.count.toLocaleString()
-                    : metricUnavailable,
-                  note: c(
-                    `近 ${days} 天累计调用`,
-                    `Requests in the last ${days} days`,
-                    `الطلبات خلال ${days} يومًا`,
-                  ),
-                  Icon: Activity,
-                  series: chartActivity.map((item) => item.requests),
-                  color: "blue",
-                },
-                {
-                  label: c("累计消费", "Total spend", "إجمالي الإنفاق"),
-                  value: usageKnown
-                    ? formatMoney(summary.cost, "total")
-                    : metricUnavailable,
-                  note: c(
-                    "按实际用量计费",
-                    "Pay only for what you use",
-                    "ادفع مقابل استخدامك فقط",
-                  ),
-                  Icon: Wallet,
-                  series: chartActivity.map((item) => item.cost),
-                  color: "purple",
-                },
-                {
-                  label: c("请求成功率", "Success rate", "معدل النجاح"),
-                  value: !usageKnown
-                    ? metricUnavailable
-                    : summary.count
-                      ? `${summary.success}%`
-                      : "—",
-                  note: c(
-                    "所选周期内成功请求占比",
-                    "Successful requests this period",
-                    "الطلبات الناجحة في هذه الفترة",
-                  ),
-                  Icon: CircleCheck,
-                  series: chartActivity.map((item) => item.success),
-                  color: "green",
-                },
-                {
-                  label: c("有效密钥", "Active keys", "المفاتيح النشطة"),
-                  value: String(activeKeyCount).padStart(2, "0"),
-                  note: c(
-                    `共 ${keys.length} 个密钥`,
-                    `${keys.length} keys in your account`,
-                    `${keys.length} مفاتيح في مساحة عملك`,
-                  ),
-                  Icon: KeyRound,
-                  series: chartActivity.map(() => activeKeyCount),
-                  color: "amber",
-                },
-              ].map(({ label, value, note, Icon, series, color }) => (
-                <section className={`xy-metric-card is-${color}`} key={label}>
-                  <div className="xy-metric-label">
-                    <span>{label}</span>
-                    <Icon size={18} />
-                  </div>
-                  <div className="xy-metric-middle">
-                    <strong>{value}</strong>
-                    <svg
-                      viewBox="0 0 90 34"
-                      className="xy-sparkline"
-                      aria-hidden="true"
-                    >
-                      <polyline
-                        points={series
-                          .map(
-                            (v, index) =>
-                              `${(index / (series.length - 1 || 1)) * 88 + 1},${30 - ((v - Math.min(...series)) / (Math.max(...series) - Math.min(...series) || 1)) * 24}`,
-                          )
-                          .join(" ")}
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-                  <div className="xy-metric-note">
-                    <span className="xy-tiny-dot" />
-                    {note}
-                  </div>
-                </section>
-              ))}
-            </div>
-            <div className="xy-dashboard-grid">
-              <div className="xy-dashboard-primary">
-                <section className="xy-card xy-chart-card">
-                  <div className="xy-card-heading">
-                    <div>
-                      <h2>
-                        {c("用量趋势", "Usage overview", "نظرة على الاستخدام")}
-                      </h2>
-                      <p>
-                        {c(
-                          "让每一次调用，都清晰可见",
-                          "A clearer picture of every request",
-                          "صورة أوضح لكل طلب",
-                        )}
-                      </p>
-                    </div>
-                    <div
-                      className="xy-period-tabs"
-                      aria-label={c(
-                        "统计周期",
-                        "Time period",
-                        "الفترة الزمنية",
-                      )}
-                    >
-                      {(["7", "30"] as const).map((day) => (
-                        <button
-                          key={day}
-                          className={days === day ? "is-active" : ""}
-                          onClick={() => setDays(day)}
-                        >
-                          {c(`近 ${day} 天`, `${day} days`, `${day} يومًا`)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="xy-chart-summary">
-                    <strong>{overviewMetric}</strong>
-                    <div className="xy-chart-legend">
-                      <span />
-                      {chartMetric === "requests"
-                        ? c("调用请求", "Requests", "الطلبات")
-                        : chartMetric === "cost"
-                          ? c("消费金额", "Spend", "الإنفاق")
-                          : c("平均延迟", "Average latency", "متوسط الاستجابة")}
-                    </div>
-                  </div>
-                  <div className="xy-chart-controls">
-                    {(
-                      [
-                        {
-                          id: "requests",
-                          label: c("请求数", "Requests", "الطلبات"),
-                        },
-                        { id: "cost", label: c("消费", "Spend", "الإنفاق") },
-                        {
-                          id: "latency",
-                          label: c("延迟", "Latency", "الاستجابة"),
-                        },
-                      ] as const
-                    ).map((metric) => (
-                      <button
-                        key={metric.id}
-                        className={chartMetric === metric.id ? "is-active" : ""}
-                        onClick={() => setChartMetric(metric.id)}
-                      >
-                        {metric.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="xy-chart">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart
-                        data={chartActivity}
-                        margin={{ top: 18, right: 8, bottom: 0, left: -18 }}
-                      >
-                        <defs>
-                          <linearGradient
-                            id="xyUsageGradient"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor="var(--brand)"
-                              stopOpacity={0.18}
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor="var(--brand)"
-                              stopOpacity={0.01}
-                            />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid
-                          vertical={false}
-                          strokeDasharray="4 5"
-                          stroke="var(--border)"
-                        />
-                        <XAxis
-                          dataKey="date"
-                          stroke="var(--muted)"
-                          fontSize={11}
-                          axisLine={false}
-                          tickLine={false}
-                          tickMargin={14}
-                          minTickGap={24}
-                        />
-                        <YAxis
-                          stroke="var(--muted)"
-                          fontSize={11}
-                          axisLine={false}
-                          tickLine={false}
-                          tickMargin={10}
-                        />
-                        <ChartTooltip
-                          contentStyle={{
-                            background: "var(--surface)",
-                            border: "1px solid var(--border)",
-                            borderRadius: 10,
-                            fontSize: 13,
-                            boxShadow: "0 8px 32px #16264a12",
-                          }}
-                          formatter={(value: number) => [
-                            chartMetric === "cost"
-                              ? `$${value.toFixed(4)}`
-                              : value.toLocaleString(),
-                            chartMetric === "requests"
-                              ? c("请求数", "Requests", "الطلبات")
-                              : chartMetric === "cost"
-                                ? c("消费", "Spend", "الإنفاق")
-                                : c(
-                                    "延迟（毫秒）",
-                                    "Latency (ms)",
-                                    "الاستجابة",
-                                  ),
-                          ]}
-                        />
-                        <Area
-                          isAnimationActive={false}
-                          type="monotone"
-                          dataKey={chartMetric}
-                          stroke="var(--brand)"
-                          strokeWidth={2.6}
-                          fill="url(#xyUsageGradient)"
-                          activeDot={{
-                            r: 5,
-                            stroke: "var(--surface)",
-                            strokeWidth: 3,
-                          }}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="xy-model-breakdown">
-                    {modelBreakdown.map(([vendor, count], index) => (
-                      <div key={vendor}>
-                        <span>
-                          <i
-                            style={{
-                              background: [
-                                "#2e68fa",
-                                "#8062e7",
-                                "#48bb98",
-                                "#f3ae5b",
-                                "#df7e9a",
-                              ][index],
-                            }}
-                          />
-                          {vendor}
-                        </span>
-                        <strong>
-                          {modelShares[index]}
-                          <small>%</small>
-                        </strong>
-                        <div className="xy-share-track">
-                          <i
-                            style={{
-                              width: `${(count / (breakdownTotal || 1)) * 100}%`,
-                              background: [
-                                "#2e68fa",
-                                "#8062e7",
-                                "#48bb98",
-                                "#f3ae5b",
-                                "#df7e9a",
-                              ][index],
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-                <section className="xy-card xy-recent-card">
-                  <div className="xy-card-heading">
-                    <div>
-                      <h2>
-                        {c("最近调用", "Recent requests", "الطلبات الأخيرة")}
-                      </h2>
-                      <p>
-                        {c(
-                          "追踪请求状态与每一笔消费",
-                          "Track status and cost, down to the request",
-                          "تتبع الحالة والتكلفة لكل طلب",
-                        )}
-                      </p>
-                    </div>
-                    <Link to="/console/requests" className="xy-text-link">
-                      {c("查看全部", "View all", "عرض الكل")}
-                      <ArrowUpRight size={15} />
-                    </Link>
-                  </div>
-                  <div className="xy-table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{c("模型", "Model", "النموذج")}</th>
-                          <th>
-                            {c("时间（迪拜）", "Time · Dubai", "الوقت · دبي")}
-                          </th>
-                          <th>{c("状态", "Status", "الحالة")}</th>
-                          <th>{c("费用", "Cost", "التكلفة")}</th>
-                          <th>
-                            <span className="sr-only">
-                              {c("查看详情", "View details", "عرض التفاصيل")}
-                            </span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {backendLogs.map((log, index) => (
-                          <tr key={log.id}>
-                            <td>
-                              <div className="xy-table-model">
-                                <span
-                                  className={`xy-model-icon is-model-${index % 3}`}
-                                >
-                                  {log.model.charAt(0).toUpperCase()}
-                                </span>
-                                <div>
-                                  <strong>{log.model}</strong>
-                                  <small>{log.token_name}</small>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              {new Date(
-                                log.created_at * 1000,
-                              ).toLocaleTimeString("en-GB", {
-                                timeZone: "Asia/Dubai",
-                                hour12: false,
-                              })}
-                            </td>
-                            <td>
-                              <ResultPill failed={log.status !== 1} />
-                            </td>
-                            <td className="xy-cost">
-                              {formatMoney(
-                                quotaMoneyNano(log.quota_nano, log.quota),
-                                "call",
-                              )}
-                            </td>
-                            <td>
-                              <Link
-                                className="xy-row-detail"
-                                to="/console/requests"
-                                aria-label={c(
-                                  "查看调用详情",
-                                  "View request details",
-                                  "عرض تفاصيل الطلب",
-                                )}
-                              >
-                                <ArrowUpRight size={16} />
-                              </Link>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!backendLogs.length && !logsQuery.isLoading && (
-                      <p className="xy-empty">
-                        {c(
-                          "暂无调用，前往调试台开始第一次请求。",
-                          "No requests yet. Configure your preferred tool to get started.",
-                          "لا توجد طلبات بعد. جرّب طلبك الأول.",
-                        )}
-                      </p>
-                    )}
-                  </div>
-                </section>
-              </div>
-              <aside className="xy-dashboard-secondary">
-                <section className="xy-wallet-card">
-                  <div className="xy-wallet-top">
-                    <span>
-                      <Wallet size={17} />
-                      {t("availableBalance")}
-                    </span>
-                    <span className="xy-wallet-tag">
-                      {c("预付费", "PREPAID", "مدفوع مسبقًا")}
-                    </span>
-                  </div>
-                  <strong
-                    tabIndex={balanceKnown ? 0 : undefined}
-                    style={{
-                      maxWidth: "100%",
-                      overflowX: "auto",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {balanceKnown ? formatMoney(balance) : "—"}
-                  </strong>
-                  <p>
-                    {c(
-                      "调用余额 · 模拟充值不会增加余额",
-                      "API funds. Simulated top-ups do not add funds.",
-                      "رصيد الواجهة. الشحن التجريبي لا يضيف أموالاً.",
-                    )}
-                  </p>
-                  <div className="xy-wallet-art" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                  <button onClick={() => openRecharge()}>
-                    <Plus size={17} />
-                    {c("为账户充值", "Add funds", "إضافة رصيد")}
-                    <ArrowUpRight size={16} />
-                  </button>
-                </section>
-                <section className="xy-card xy-health-card">
-                  <div className="xy-card-heading">
-                    <h2>{c("服务状态", "Service health", "حالة الخدمة")}</h2>
-                    <Link
-                      to="/status"
-                      aria-label={c(
-                        "查看服务状态",
-                        "View service status",
-                        "عرض حالة الخدمة",
-                      )}
-                    >
-                      <ArrowUpRight size={17} />
-                    </Link>
-                  </div>
-                  {(() => {
-                    const reqs = metricsQuery.data?.requests ?? [];
-                    const total = reqs.reduce((s, r) => s + r.count, 0);
-                    const errors = reqs
-                      .filter(
-                        (r) =>
-                          r.class !== "success" && r.class !== "client_error",
-                      )
-                      .reduce((s, r) => s + r.count, 0);
-                    const hasIssue = total > 0 && errors / total > 0.01;
-                    return (
-                      <>
-                        <div
-                          className={`xy-health-summary ${hasIssue ? "has-issue" : ""}`}
-                        >
-                          <span>
-                            <ShieldCheck size={23} />
-                          </span>
-                          <div>
-                            <strong>
-                              {!total
-                                ? c(
-                                    "暂无请求",
-                                    "No requests yet",
-                                    "لا طلبات بعد",
-                                  )
-                                : hasIssue
-                                  ? c(
-                                      "部分上游异常",
-                                      "Upstream degraded",
-                                      "تدهور خدمة المزود",
-                                    )
-                                  : c(
-                                      "运行正常",
-                                      "Operational",
-                                      "جميع الأنظمة تعمل",
-                                    )}
-                            </strong>
-                            <small>
-                              {total > 0
-                                ? c(
-                                    `${total} 次请求 · ${errors} 错误`,
-                                    `${total} requests · ${errors} errors`,
-                                    `${total} طلبات · ${errors} أخطاء`,
-                                  )
-                                : c(
-                                    "等待第一次调用",
-                                    "Awaiting first request",
-                                    "بانتظار أول طلب",
-                                  )}
-                            </small>
-                          </div>
-                        </div>
-                        <div className="xy-health-bars" aria-hidden="true">
-                          {Array.from({ length: 36 }, (_, index) => (
-                            <i
-                              key={index}
-                              className={
-                                hasIssue && index > 30 ? "has-issue" : ""
-                              }
-                            />
-                          ))}
-                        </div>
-                        <div className="xy-health-caption">
-                          <span>
-                            {c("平台状态", "Platform status", "حالة المنصة")}
-                          </span>
-                          <strong>
-                            {!total
-                              ? c(
-                                  "尚无请求，待验证",
-                                  "No requests · unverified",
-                                  "لا طلبات · غير متحقق",
-                                )
-                              : hasIssue
-                                ? c(
-                                    "检测到上游异常",
-                                    "Upstream issues detected",
-                                    "تم رصد مشكلات",
-                                  )
-                                : c(
-                                    "查看调用结果",
-                                    "See request results",
-                                    "راجع نتائج الطلبات",
-                                  )}
-                          </strong>
-                        </div>
-                        <div className="xy-health-divider" />
-                        <div className="xy-health-line">
-                          <span>
-                            {c("网关区域", "Gateway region", "منطقة البوابة")}
-                          </span>
-                          <strong>
-                            {c("迪拜", "Dubai", "دبي")}
-                            <span className="xy-status-dot" />
-                          </strong>
-                        </div>
-                        <div className="xy-health-line">
-                          <span>
-                            {c("活跃密钥", "Active keys", "المفاتيح النشطة")}
-                          </span>
-                          <strong>{keys.length}</strong>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </section>
-                <section className="xy-card xy-shortcuts">
-                  <h2>
-                    {c("下一步，创造更多", "Keep building", "واصل البناء")}
-                  </h2>
-                  <button onClick={() => navigate("/console/playground")}>
-                    <span className="xy-shortcut-icon">
-                      <Terminal size={18} />
-                    </span>
-                    <span>
-                      <strong>
-                        {c(
-                          "在线调试台",
-                          "Open playground",
-                          "افتح ساحة التجربة",
-                        )}
-                      </strong>
-                      <small>
-                        {c(
-                          "即刻尝试你的模型",
-                          "Try a model in seconds",
-                          "جرّب نموذجًا في ثوانٍ",
-                        )}
-                      </small>
-                    </span>
-                    <ChevronRight size={16} className="directional" />
-                  </button>
-                  <button onClick={() => navigate("/console/connect")}>
-                    <span className="xy-shortcut-icon is-purple">
-                      <BookOpen size={18} />
-                    </span>
-                    <span>
-                      <strong>
-                        {c("快速接入", "Integration guide", "دليل التكامل")}
-                      </strong>
-                      <small>
-                        {c(
-                          "只需几行代码即可开始",
-                          "Get started in a few lines",
-                          "ابدأ ببضعة أسطر",
-                        )}
-                      </small>
-                    </span>
-                    <ChevronRight size={16} className="directional" />
-                  </button>
-                </section>
-              </aside>
-            </div>
-            {keysNearQuota.length > 0 && (
-              <div className="xy-quota-note">
-                <AlertTriangle size={16} />
-                <span>
-                  {c(
-                    "部分密钥已接近或达到消费额度。",
-                    "Some keys are near or at their spending limit.",
-                    "بعض المفاتيح قريبة من حد الإنفاق أو بلغت الحد.",
-                  )}
-                </span>
-                <Link to="/console/keys">
-                  {c("查看密钥", "Review keys", "مراجعة المفاتيح")}
-                  <ArrowRight size={14} />
-                </Link>
-              </div>
-            )}
-            <footer className="xy-dashboard-footer">
-              <span>
-                © 2026{" "}
-                {c(
-                  "MyAPIs · 让智能触手可及",
-                  "MyAPIs · Intelligence, within reach",
-                  "MyAPIs · الذكاء بين يديك",
-                )}
-              </span>
-              <span>
-                {c("演示数据", "Demo data", "بيانات تجريبية")}
-                {isSystemAdmin && (
-                  <>
-                    <i />{" "}
-                    <Link to="/console/model-pricing">
-                      {c("系统设置", "System settings", "إعدادات النظام")}
-                    </Link>
-                  </>
-                )}
-              </span>
-            </footer>
-          </div>
+        {section === "" && (
+          <ConsoleOverview
+            keys={keys}
+            keysLoading={tokensLoading}
+            keysError={tokensError}
+            balance={balance}
+            balanceKnown={balanceKnown}
+            onCreate={() => setCreateOpen(true)}
+            onRecharge={() => openRecharge()}
+          />
         )}
 
         {section === "keys" && keyActionError && (

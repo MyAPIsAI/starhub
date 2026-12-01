@@ -1,0 +1,981 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import {
+  Activity,
+  ArrowUpRight,
+  Boxes,
+  CalendarDays,
+  Check,
+  Copy,
+  KeyRound,
+  Plus,
+  Server,
+  ShieldCheck,
+  Target,
+  Terminal,
+  Wallet,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { usePreferences } from "../lib/preferences";
+import {
+  sessionUsername,
+  useSessionQueryIdentity,
+  useSystemAccess,
+} from "../lib/system-access";
+import { apiGet } from "../lib/api/http";
+import { useLogs } from "../lib/api/usage";
+import { formatMoney, quotaMoneyNano } from "../lib/money";
+import { keyQuotaSummary } from "../lib/key-quota-summary";
+import type { PreviewKey } from "../lib/product-preview";
+import {
+  overviewQualitySummary,
+  overviewTotals,
+  overviewWindow,
+  readOverviewQuality,
+  readOverviewReport,
+  type OverviewQuality,
+  type OverviewReport,
+} from "../lib/console-overview";
+import { copyText } from "./code-example";
+import { callReference } from "../lib/call-reference";
+import "./console-overview.css";
+
+export default function ConsoleOverview({
+  keys,
+  keysLoading,
+  keysError,
+  balance,
+  balanceKnown,
+  onCreate,
+  onRecharge,
+}: {
+  keys: PreviewKey[];
+  keysLoading: boolean;
+  keysError: Error | null;
+  balance: string;
+  balanceKnown: boolean;
+  onCreate: () => void;
+  onRecharge: () => void;
+}) {
+  const language = usePreferences((state) => state.language);
+  const text = (zh: string, en: string, ar: string, ko = en) =>
+    language === "zh"
+      ? zh
+      : language === "ar"
+        ? ar
+        : language === "ko"
+          ? ko
+          : en;
+  const session = useSystemAccess((state) => state.session);
+  const identity = useSessionQueryIdentity();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const [days, setDays] = useState(7);
+  const [metric, setMetric] = useState<"cost" | "requests">("cost");
+  const period = overviewWindow(now);
+  const usage = useQuery({
+    queryKey: ["overview-usage", identity, period.from, period.until],
+    enabled: identity[1] !== null,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      readOverviewReport(
+        await apiGet<OverviewReport>(
+          `/api/user/usage-report?from=${period.from}&until=${period.until}&dimension=day`,
+          signal,
+        ),
+        period.from,
+        period.until,
+      ),
+  });
+  const useQuality = (count: number) => {
+    const from = period.today - (count - 1) * 86400;
+    return useQuery({
+      queryKey: ["quality-report", identity, from, period.until],
+      enabled: identity[1] !== null,
+      retry: false,
+      queryFn: async ({ signal }) =>
+        readOverviewQuality(
+          await apiGet<OverviewQuality>(
+            `/api/user/quality-report?from=${from}&until=${period.until}`,
+            signal,
+          ),
+          from,
+          period.until,
+        ),
+    });
+  };
+  const qualityWeek = useQuality(7);
+  const qualityMonth = useQuality(30);
+  const modelFrom = period.today - (days - 1) * 86400;
+  const modelCosts = useQuery({
+    queryKey: ["overview-model-cost", identity, modelFrom, period.until],
+    enabled: identity[1] !== null,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      readOverviewReport(
+        await apiGet<OverviewReport>(
+          `/api/user/usage-report?from=${modelFrom}&until=${period.until}&dimension=model`,
+          signal,
+        ),
+        modelFrom,
+        period.until,
+        "model",
+      ),
+  });
+  const models =
+    modelCosts.data && !modelCosts.isError
+      ? [...modelCosts.data.rows].sort((a, b) =>
+          BigInt(a.amount_nano) > BigInt(b.amount_nano)
+            ? -1
+            : BigInt(a.amount_nano) < BigInt(b.amount_nano)
+              ? 1
+              : a.value.localeCompare(b.value),
+        )
+      : [];
+  const modelTotal = models.reduce(
+    (sum, row) => sum + BigInt(row.amount_nano),
+    0n,
+  );
+  const logs = useLogs(1, 5);
+  const totals =
+    usage.data && !usage.isError
+      ? overviewTotals(usage.data.rows, now, days)
+      : null;
+  const week =
+    qualityWeek.data && !qualityWeek.isError
+      ? overviewQualitySummary(qualityWeek.data.rows)
+      : null;
+  const month =
+    qualityMonth.data && !qualityMonth.isError
+      ? overviewQualitySummary(qualityMonth.data.rows)
+      : null;
+  const date = new Date(now).toISOString().slice(0, 10);
+  const hour = new Date(now).getUTCHours();
+  const greeting =
+    hour < 6
+      ? text("夜深了", "Good night", "مساء الخير", "늦은 밤입니다")
+      : hour < 12
+        ? text("早上好", "Good morning", "صباح الخير", "좋은 아침입니다")
+        : hour < 18
+          ? text("下午好", "Good afternoon", "طاب نهارك", "좋은 오후입니다")
+          : text("晚上好", "Good evening", "مساء الخير", "좋은 저녁입니다");
+  const username = sessionUsername(session);
+  const endpoint = `${globalThis.location.origin}/v1`;
+  const [copied, setCopied] = useState(false);
+  const expired = (key: PreviewKey) =>
+    Boolean(key.validUntil && Date.parse(key.validUntil) <= now);
+  const attention = keys.filter(
+    (key) =>
+      expired(key) ||
+      (key.active &&
+        (keyQuotaSummary(key, new Date(now).toISOString()).nearLimit ||
+          keyQuotaSummary(key, new Date(now).toISOString()).exhausted)),
+  );
+  const unavailable = text(
+    "读取失败",
+    "Unavailable",
+    "غير متاح",
+    "불러오기 실패",
+  );
+  const loading = text("加载中…", "Loading…", "جارٍ التحميل…", "불러오는 중…");
+  const noSamples = text(
+    "暂无有效样本",
+    "No eligible samples",
+    "لا توجد عينات مؤهلة",
+    "유효한 표본 없음",
+  );
+  const value = (known: ReactNode, pending: boolean) =>
+    pending ? loading : (known ?? "—");
+  const previousWeek = totals ? BigInt(totals.previousWeekNano) : 0n;
+  const runway =
+    balanceKnown && previousWeek > 0n
+      ? ((BigInt(balance) * 7n) / previousWeek).toString()
+      : null;
+
+  return (
+    <div
+      className="console-overview xy-overview"
+      data-testid="console-overview"
+    >
+      <div className="overview-heading">
+        <div>
+          <div className="overview-eyebrow">
+            <i />
+            {text(
+              "工作台概览",
+              "Workspace overview",
+              "نظرة عامة على مساحة العمل",
+              "워크스페이스 개요",
+            )}
+          </div>
+          <h1>
+            {greeting}
+            {username ? text("，", ", ", "، ", ", ") + username : ""}
+          </h1>
+          <p>
+            <CalendarDays size={14} />
+            {date} ·{" "}
+            {text(
+              "统计时区 UTC",
+              "Reporting timezone UTC",
+              "المنطقة الزمنية للإحصاء UTC",
+              "통계 시간대 UTC",
+            )}
+          </p>
+        </div>
+        <div className="overview-actions">
+          <Link className="xy-secondary" to="/console/playground">
+            <Terminal size={16} />
+            {text("调试台", "Playground", "ساحة التجربة", "플레이그라운드")}
+          </Link>
+          <button className="xy-primary" onClick={onCreate}>
+            <Plus size={16} />
+            {text("创建密钥", "Create key", "إنشاء مفتاح", "키 만들기")}
+          </button>
+        </div>
+      </div>
+      <div className="overview-connection">
+        <span>
+          <Terminal size={16} />
+          {text("你的应用", "Your app", "تطبيقك", "내 앱")}
+        </span>
+        <i />
+        <span>
+          <Server size={16} />
+          {text(
+            "MyAPIs（统一网关）",
+            "MyAPIs gateway",
+            "بوابة MyAPIs",
+            "MyAPIs 통합 게이트웨이",
+          )}
+        </span>
+        <i />
+        <span>
+          <Boxes size={16} />
+          {text(
+            "多模型服务",
+            "Multiple models",
+            "خدمات نماذج متعددة",
+            "멀티 모델 서비스",
+          )}
+        </span>
+        <div className="overview-endpoint">
+          <code dir="ltr" title={endpoint}>
+            {endpoint}
+          </code>
+          <button
+            className="overview-icon-button"
+            aria-label={text(
+              "复制基础地址",
+              "Copy base URL",
+              "نسخ العنوان الأساسي",
+              "기본 주소 복사",
+            )}
+            onClick={async () =>
+              setCopied(
+                await copyText(
+                  endpoint,
+                  text(
+                    "基础地址已复制",
+                    "Base URL copied",
+                    "تم نسخ العنوان",
+                    "기본 주소 복사됨",
+                  ),
+                  text("复制失败", "Copy failed", "فشل النسخ", "복사 실패"),
+                ),
+              )
+            }
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+          <Link to="/console/connect">
+            {text("快速接入", "Quickstart", "البدء السريع", "빠른 시작")}
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
+      </div>
+      <div className="console-overview-metrics">
+        <section className="overview-wallet" data-overview-metric="balance">
+          <div className="overview-wallet-label">
+            {text(
+              "可用余额",
+              "Available balance",
+              "الرصيد المتاح",
+              "사용 가능 잔액",
+            )}
+            <span>
+              {!balanceKnown
+                ? text("待确认", "Unconfirmed", "غير مؤكد", "미확인")
+                : BigInt(balance) <= 0n
+                  ? text("已用尽", "Depleted", "مستنفد", "소진됨")
+                  : BigInt(balance) < 5000000000n
+                    ? text("余额较低", "Low balance", "رصيد منخفض", "잔액 부족")
+                    : text("正常", "Normal", "طبيعي", "정상")}
+            </span>
+          </div>
+          <strong>{balanceKnown ? formatMoney(balance) : "—"}</strong>
+          <p>
+            {!totals || !balanceKnown
+              ? text(
+                  "数据确认后估算可用天数",
+                  "Runway requires confirmed usage and balance",
+                  "يتطلب التقدير بيانات مؤكدة",
+                  "사용량과 잔액 확인 후 이용 가능 기간 추정",
+                )
+              : runway !== null
+                ? text(
+                    `按此前 7 个完整自然日日均消耗计，约可用 ${runway} 天`,
+                    `About ${runway} days at the prior 7 complete days' average`,
+                    `يكفي لحوالي ${runway} يومًا بمتوسط الأيام السبعة السابقة`,
+                    `지난 7일의 일평균 사용량 기준 약 ${runway}일 사용 가능`,
+                  )
+                : text(
+                    "此前 7 个完整自然日没有消耗，暂不估算可用天数",
+                    "No spend in the prior 7 complete days; no runway estimate",
+                    "لا إنفاق خلال الأيام السبعة السابقة؛ لا تقدير للمدة",
+                    "이전 7일간 사용 금액이 없어 기간을 추정하지 않습니다",
+                  )}
+          </p>
+          <div>
+            <button onClick={onRecharge}>
+              <Wallet size={16} />
+              {text("充值", "Top up", "شحن", "충전")}
+            </button>
+            <Link to="/console/billing">
+              <Activity size={16} />
+              {text("流水", "Ledger", "السجل المالي", "거래 내역")}
+            </Link>
+          </div>
+        </section>
+        <MetricCard
+          name="month"
+          icon={<Activity size={17} />}
+          label={text(
+            "本月消耗",
+            "Month to date spend",
+            "إنفاق الشهر",
+            "이번 달 사용 금액",
+          )}
+          value={value(
+            totals ? formatMoney(totals.monthNano) : null,
+            usage.isPending,
+          )}
+          note={text(
+            "自然月累计",
+            "Calendar month total",
+            "مجموع الشهر التقويمي",
+            "해당 월 누적",
+          )}
+        />
+        <MetricCard
+          name="today"
+          icon={<Boxes size={17} />}
+          label={text("今日调用", "Calls today", "مكالمات اليوم", "오늘 호출")}
+          value={value(totals?.todayCalls.toLocaleString(), usage.isPending)}
+          note={
+            <>
+              {text("费用", "Cost", "التكلفة", "비용")}{" "}
+              {totals ? formatMoney(totals.todayNano, "total") : "—"}
+            </>
+          }
+        />
+        <MetricCard
+          name="success"
+          icon={<Target size={17} />}
+          label={text(
+            "近 7 天最终成功率",
+            "7-day final success rate",
+            "نسبة النجاح النهائية خلال 7 أيام",
+            "최근 7일 최종 성공률",
+          )}
+          value={value(
+            week
+              ? week.rate === null
+                ? noSamples
+                : `${week.rate.toFixed(2)}%`
+              : null,
+            qualityWeek.isPending,
+          )}
+          empty={week?.rate === null}
+          note={
+            <Link to="/console/quality">
+              {qualityWeek.isError
+                ? unavailable
+                : text(
+                    "查看有效质量样本 →",
+                    "View eligible quality samples →",
+                    "عرض عينات الجودة المؤهلة ←",
+                    "유효한 품질 표본 보기 →",
+                  )}
+            </Link>
+          }
+        />
+      </div>
+      {!keysLoading &&
+        !keysError &&
+        !keys.length &&
+        balanceKnown &&
+        BigInt(balance) === 0n && (
+          <div className="overview-onboarding">
+            {text(
+              "创建密钥并补充余额，开始第一次模型调用。",
+              "Create a key and add funds for your first model request.",
+              "أنشئ مفتاحًا وأضف رصيدًا لطلبك الأول.",
+              "키를 만들고 잔액을 충전하여 첫 모델 호출을 시작하세요.",
+            )}
+            <button onClick={onCreate}>
+              {text("创建密钥", "Create key", "إنشاء مفتاح", "키 만들기")}
+            </button>
+          </div>
+        )}
+      <div className="overview-dashboard-grid">
+        <section className="overview-card overview-trend">
+          <div className="overview-card-heading">
+            <div>
+              <h2>
+                {metric === "cost"
+                  ? text(
+                      "消耗趋势",
+                      "Spend trend",
+                      "اتجاه الإنفاق",
+                      "사용 금액 추이",
+                    )
+                  : text(
+                      "调用趋势",
+                      "Call trend",
+                      "اتجاه المكالمات",
+                      "호출 추이",
+                    )}
+              </h2>
+              <p>
+                {text(
+                  `近 ${days} 天`,
+                  `Last ${days} days`,
+                  `آخر ${days} يومًا`,
+                  `최근 ${days}일`,
+                )}{" "}
+                {totals
+                  ? metric === "cost"
+                    ? formatMoney(totals.chartNano, "total")
+                    : totals.chartCalls.toLocaleString()
+                  : "—"}{" "}
+                · {text("按日期统计", "By date", "حسب التاريخ", "날짜별 통계")}
+              </p>
+            </div>
+            <div className="overview-chart-actions">
+              <div
+                className="overview-segments"
+                role="group"
+                aria-label={text(
+                  "统计周期",
+                  "Time period",
+                  "الفترة الزمنية",
+                  "통계 기간",
+                )}
+              >
+                {[7, 30].map((day) => (
+                  <button
+                    key={day}
+                    aria-pressed={days === day}
+                    onClick={() => setDays(day)}
+                  >
+                    {text(
+                      `${day} 天`,
+                      `${day} days`,
+                      `${day} يومًا`,
+                      `${day}일`,
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="overview-segments"
+                role="group"
+                aria-label={text("统计指标", "Metric", "المؤشر", "통계 지표")}
+              >
+                {(["cost", "requests"] as const).map((item) => (
+                  <button
+                    key={item}
+                    aria-pressed={metric === item}
+                    onClick={() => setMetric(item)}
+                  >
+                    {item === "cost"
+                      ? text("费用", "Cost", "التكلفة", "비용")
+                      : text("调用", "Calls", "المكالمات", "호출")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="overview-chart-legend">
+            <i />
+            {text("全部密钥", "All keys", "كل المفاتيح", "모든 키")}
+          </div>
+          <div className="overview-chart" dir="ltr">
+            {totals ? (
+              <>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={totals.chart}
+                    margin={{ top: 16, right: 8, left: 0, bottom: 8 }}
+                  >
+                    <defs>
+                      <linearGradient
+                        id="overviewUsageFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="var(--brand)"
+                          stopOpacity={0.16}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor="var(--brand)"
+                          stopOpacity={0.01}
+                        />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="var(--border-strong)"
+                      strokeDasharray="2 4"
+                    />
+                    <XAxis
+                      dataKey="date"
+                      tickFormatter={(date: string) =>
+                        date.slice(5).replace("-", "/")
+                      }
+                      axisLine={false}
+                      tickLine={false}
+                      fontSize={11}
+                      minTickGap={24}
+                      tick={{ fill: "var(--muted)" }}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      fontSize={11}
+                      width={52}
+                      allowDecimals={metric === "cost"}
+                      tick={{ fill: "var(--muted)" }}
+                      tickFormatter={(value: number) =>
+                        metric === "cost"
+                          ? `$${value.toFixed(2)}`
+                          : value.toLocaleString()
+                      }
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--surface)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        color: "var(--text)",
+                      }}
+                      formatter={(_value: number, _name: string, item) => [
+                        metric === "cost"
+                          ? formatMoney(item.payload.amount_nano, "total")
+                          : item.payload.requests.toLocaleString(),
+                        text("全部密钥", "All keys", "كل المفاتيح", "모든 키"),
+                      ]}
+                    />
+                    <Area
+                      dataKey={metric}
+                      stroke="var(--brand)"
+                      fill="url(#overviewUsageFill)"
+                      strokeWidth={2}
+                      type="linear"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+                {!totals.chartCalls && (
+                  <span className="overview-chart-empty">
+                    {text(
+                      "所选范围内暂无数据",
+                      "No data in this period",
+                      "لا توجد بيانات في هذه الفترة",
+                      "선택한 기간에 데이터가 없습니다",
+                    )}
+                  </span>
+                )}
+              </>
+            ) : (
+              <div
+                className="overview-empty"
+                role={usage.isError ? "alert" : "status"}
+              >
+                {usage.isError ? unavailable : loading}
+                {usage.isError && (
+                  <button onClick={() => void usage.refetch()}>
+                    {text("重试", "Retry", "إعادة المحاولة", "재시도")}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+        <aside className="overview-side">
+          <section className="overview-card overview-attention">
+            <div className="overview-card-heading">
+              <div>
+                <h2>
+                  {text(
+                    "需要关注",
+                    "Needs attention",
+                    "يحتاج إلى متابعة",
+                    "주의 필요",
+                  )}
+                </h2>
+                <p>
+                  {text(
+                    "额度 ≥ 90%、已用尽或已过期的密钥",
+                    "Keys above 90% quota, exhausted or expired",
+                    "مفاتيح تجاوزت 90% أو نفدت أو انتهت",
+                    "할당량 90% 이상, 소진 또는 만료된 키",
+                  )}
+                </p>
+              </div>
+              <span className="overview-count">
+                {keysError || keysLoading ? "—" : attention.length}
+              </span>
+            </div>
+            <div className="overview-attention-items">
+              {keysError || keysLoading ? (
+                <p className="overview-empty">
+                  {keysError ? unavailable : loading}
+                </p>
+              ) : !attention.length ? (
+                <p className="overview-empty">
+                  <ShieldCheck size={24} />
+                  {text(
+                    "所有密钥状态正常",
+                    "All keys are healthy",
+                    "كل المفاتيح سليمة",
+                    "모든 키가 정상입니다",
+                  )}
+                </p>
+              ) : (
+                attention.map((key) => {
+                  const quota = keyQuotaSummary(
+                    key,
+                    new Date(now).toISOString(),
+                  );
+                  return (
+                    <Link key={key.id} to="/console/keys">
+                      <div>
+                        <KeyRound size={14} />
+                        <strong>{key.name}</strong>
+                        <span>
+                          {expired(key)
+                            ? text("已过期", "Expired", "منتهي", "만료됨")
+                            : quota.exhausted
+                              ? text("已用尽", "Exhausted", "مستنفد", "소진됨")
+                              : `${Math.round(quota.percentage ?? 0)}%`}
+                        </span>
+                      </div>
+                      {quota.limitNano !== null && (
+                        <>
+                          <progress
+                            aria-label={key.name}
+                            max={100}
+                            value={quota.percentage ?? 0}
+                          />
+                          <small>
+                            {formatMoney(quota.usedNano)} /{" "}
+                            {formatMoney(quota.limitNano)}
+                          </small>
+                        </>
+                      )}
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </section>
+          <section className="overview-card overview-quality">
+            <div className="overview-card-heading">
+              <h2>
+                <ShieldCheck size={17} />
+                {text(
+                  "服务质量",
+                  "Service quality",
+                  "جودة الخدمة",
+                  "서비스 품질",
+                )}
+              </h2>
+              <Link to="/console/quality">
+                {text("查看 →", "View →", "عرض ←", "보기 →")}
+              </Link>
+            </div>
+            <strong>
+              {qualityMonth.isPending
+                ? loading
+                : qualityMonth.isError
+                  ? "—"
+                  : month?.units
+                    ? `${month.passed} / ${month.units}`
+                    : text(
+                        "暂无可判定单元",
+                        "No assessable units",
+                        "لا توجد وحدات قابلة للتقييم",
+                        "평가 가능한 단위 없음",
+                      )}
+            </strong>
+            <p>
+              {text(
+                "单元达标 · 近 30 天",
+                "Units meeting target · last 30 days",
+                "وحدات تحقق الهدف · آخر 30 يومًا",
+                "목표 충족 단위 · 최근 30일",
+              )}
+            </p>
+            {qualityMonth.isError && (
+              <button onClick={() => void qualityMonth.refetch()}>
+                {text(
+                  "重新读取质量",
+                  "Retry quality",
+                  "إعادة تحميل الجودة",
+                  "품질 다시 불러오기",
+                )}
+              </button>
+            )}
+          </section>
+        </aside>
+        <section className="overview-card overview-recent">
+          <div className="overview-card-heading">
+            <h2>
+              {text(
+                "最近调用",
+                "Recent calls",
+                "المكالمات الأخيرة",
+                "최근 호출",
+              )}
+            </h2>
+            <Link to="/console/usage/logs">
+              {text(
+                "全部明细 →",
+                "All call details →",
+                "كل التفاصيل ←",
+                "전체 내역 →",
+              )}
+            </Link>
+          </div>
+          <div
+            className="overview-table-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label={text(
+              "最近调用表格",
+              "Recent calls table",
+              "جدول المكالمات الأخيرة",
+              "최근 호출 표",
+            )}
+          >
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    text("时间", "Time", "الوقت", "시간"),
+                    text("模型", "Model", "النموذج", "모델"),
+                    text("密钥", "Key", "المفتاح", "키"),
+                    text("结果", "Result", "النتيجة", "결과"),
+                    text("费用", "Cost", "التكلفة", "비용"),
+                  ].map((label) => (
+                    <th key={label}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {!logs.isError &&
+                  logs.data?.items.map((log) => (
+                    <tr key={log.id}>
+                      <td>
+                        {new Date(log.created_at * 1000)
+                          .toISOString()
+                          .slice(5, 19)
+                          .replace("T", " ")}
+                      </td>
+                      <td>
+                        <Link
+                          to={`/console/usage/logs?trace=${callReference(log.id)}`}
+                        >
+                          {log.actual_model || log.model}
+                        </Link>
+                      </td>
+                      <td>{log.token_name}</td>
+                      <td>
+                        {log.status === 1
+                          ? text("成功", "Success", "نجاح", "성공")
+                          : log.status === 3
+                            ? text("已取消", "Cancelled", "ملغى", "취소됨")
+                            : text("失败", "Failed", "فشل", "실패")}
+                      </td>
+                      <td>
+                        {formatMoney(
+                          quotaMoneyNano(log.quota_nano, log.quota),
+                          "call",
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          {(logs.isPending || logs.isError || !logs.data?.items.length) && (
+            <p className="overview-empty">
+              {logs.isPending
+                ? loading
+                : logs.isError
+                  ? unavailable
+                  : text(
+                      "暂无调用记录",
+                      "No calls yet",
+                      "لا توجد مكالمات بعد",
+                      "호출 내역 없음",
+                    )}
+            </p>
+          )}
+        </section>
+        <section className="overview-card overview-model-cost">
+          <div className="overview-card-heading">
+            <div>
+              <h2>
+                {text(
+                  "模型费用分布",
+                  "Costs by model",
+                  "التكاليف حسب النموذج",
+                  "모델별 비용",
+                )}
+              </h2>
+              <p>
+                {text(
+                  `近 ${days} 天 · 按实际模型统计`,
+                  `Last ${days} days · Actual model`,
+                  `آخر ${days} يومًا · النموذج الفعلي`,
+                  `최근 ${days}일 · 실제 모델 기준`,
+                )}
+              </p>
+            </div>
+          </div>
+          {modelCosts.isPending || modelCosts.isError || !models.length ? (
+            <p className="overview-empty">
+              {modelCosts.isPending
+                ? loading
+                : modelCosts.isError
+                  ? unavailable
+                  : text(
+                      "暂无费用记录",
+                      "No cost records",
+                      "لا توجد سجلات تكلفة",
+                      "비용 내역 없음",
+                    )}
+            </p>
+          ) : (
+            models.slice(0, 6).map((row) => (
+              <div className="overview-model-cost-row" key={row.value}>
+                <div>
+                  <span>
+                    {row.value ||
+                      text(
+                        "未知模型",
+                        "Unknown model",
+                        "نموذج غير معروف",
+                        "알 수 없는 모델",
+                      )}
+                  </span>
+                  <strong>{formatMoney(row.amount_nano, "total")}</strong>
+                </div>
+                <progress
+                  aria-label={
+                    row.value ||
+                    text(
+                      "未知模型",
+                      "Unknown model",
+                      "نموذج غير معروف",
+                      "알 수 없는 모델",
+                    )
+                  }
+                  max={100}
+                  value={
+                    modelTotal > 0n
+                      ? Number(
+                          (BigInt(row.amount_nano) * 10000n) / modelTotal,
+                        ) / 100
+                      : 0
+                  }
+                />
+              </div>
+            ))
+          )}
+          <Link
+            className="overview-model-details"
+            to={{
+              pathname: "/console/usage",
+              search: new URLSearchParams({
+                from: String(modelFrom),
+                until: String(period.until),
+                dimension: "model",
+              }).toString(),
+            }}
+          >
+            {text(
+              "查看全部模型 →",
+              "View all models →",
+              "عرض كل النماذج ←",
+              "전체 모델 보기 →",
+            )}
+          </Link>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({
+  name,
+  icon,
+  label,
+  value,
+  note,
+  empty,
+}: {
+  name: string;
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  note: ReactNode;
+  empty?: boolean;
+}) {
+  return (
+    <section
+      className={`overview-metric overview-card is-${name}`}
+      data-overview-metric={name}
+    >
+      <div className="overview-metric-label">
+        <span>{icon}</span>
+        {label}
+      </div>
+      <strong className={empty ? "overview-metric-empty" : undefined}>
+        {value}
+      </strong>
+      <p>{note}</p>
+      {name !== "success" && <div className="overview-metric-rule" />}
+    </section>
+  );
+}
