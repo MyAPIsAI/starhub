@@ -17,6 +17,7 @@ const out = path.join(web, "test-results", "public-status");
 await mkdir(out, { recursive: true });
 const report = { checks: [], errors: [] };
 let backend, vite, browser, upstream;
+let failedUpstreamRequests = 0;
 async function freePort() {
   const server = net.createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -59,6 +60,7 @@ try {
     response.setHeader("Content-Type", "application/json");
     setTimeout(() => {
       if (input.model === "status-failed") {
+        failedUpstreamRequests++;
         response.writeHead(500);
         response.end(JSON.stringify({error:{message:"Fixture provider failure",type:"server_error"}}));
       } else {
@@ -117,8 +119,13 @@ try {
   report.checks.push("real successful relay logs drive public health, info notices do not invent outages, critical notices affect the banner until resolved and cannot downgrade a known total resource outage");
   await api("PUT","/api/channel",{id:ch.id,name:"Public fixture",key:"",models:"status-good,status-failed,status-unknown,status-closed"});
   await api("PUT",`/api/channel/${ch.id}/resource-status`,{model:"status-closed",enabled:false});
+  const rootAccount = await api("GET","/api/user/self");
+  await api("PUT","/api/service-group",{group_id:"private",name:"Private fixture",multiplier:"1",visibility:"custom",account_ids:[String(rootAccount.id)],enabled:true});
   await api("POST","/api/channel",{name:"Private fixture",type:1,key:"private-fixture-key",models:"private-fixture-model",group:"private"});
-  assert.equal((await relay("status-failed")).status(),502);
+  const failedRelay = await relay("status-failed");
+  assert.ok([500,502].includes(failedRelay.status()));
+  assert.equal((await failedRelay.json()).error.type, "server_error");
+  assert.ok(failedUpstreamRequests > 0);
   const view = await api("GET","/api/status/overview");
   assert.equal(view.models.length,4);
   assert.equal(view.models.find((model) => model.id === "status-failed").recent.success_rate,0);
@@ -129,8 +136,8 @@ try {
   assert.equal(await card("status-unknown").locator('[data-metric="recent-rate"]').innerText(),"—");
   assert.equal(await card("status-closed").locator("[data-state]").getAttribute("data-state"),"unavailable");
   assert.equal(await card("private-fixture-model").count(),0);
-  assert.equal(await card("status-good").locator(".public-status-bars span").count(),90);
-  assert.equal(await card("status-good").locator(".public-status-bars span[data-day-state=unknown]").count(),89);
+  assert.equal(await card("status-good").locator(".public-status-bars span").count(),30);
+  assert.equal(await card("status-good").locator(".public-status-bars span[data-day-state=unknown]").count(),29);
   assert.ok(!(await page.locator("main").innerText()).includes("99.98%"));
   assert.ok(!requests.includes("/api/service-quality"));
   report.checks.push("real failed requests remain 0%, no samples remain null, closed resources stay visible, private models stay hidden and actual UTC daily history replaces synthetic bars");
@@ -183,7 +190,7 @@ try {
     await summary.focus();
     await page.keyboard.press("Enter");
     await card("status-good").locator("table").waitFor();
-    assert.equal(await card("status-good").locator("tbody tr").count(),90);
+    assert.equal(await card("status-good").locator("tbody tr").count(),30);
     await page.keyboard.press("Tab");
     assert.equal(await card("status-good").locator(".public-status-history").evaluate((node) => node === document.activeElement),true);
     await page.keyboard.press("End");

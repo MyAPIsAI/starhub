@@ -38,6 +38,7 @@
     "test:browser:analytics": "node tests/admin-analytics-browser.mjs",
     "test:browser:incidents": "node tests/incidents-browser.mjs",
     "test:browser:status": "node tests/public-status-browser.mjs",
+    "test:browser:status-layout": "node tests/status-layout-browser.mjs",
     "test:browser:auth": "node tests/auth-browser.mjs",
     "test:browser:public-auth": "node tests/public-auth-browser.mjs",
     "test:browser:registration": "node tests/registration-validation-browser.mjs",

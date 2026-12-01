@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { Activity, AlertCircle, CheckCircle2, Search } from "lucide-react";
+import { VendorMark } from "../components/vendor-mark";
+import { publicStatusPeriodRate } from "../lib/public-status";
 import { PublicHeader } from "../components/product-shell";
 import { Button } from "../components/ui/button";
 import { IncidentList } from "../features/incident-list";
@@ -27,6 +31,28 @@ export default function StatusPage() {
   const query = usePublicStatus();
   const notices = usePublicIncidents();
   const view = query.isError ? undefined : query.data;
+  const [period, setPeriod] = useState<30 | 90>(30);
+  const [search, setSearch] = useState("");
+  const [sampleFilter, setSampleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const allModels = view?.models ?? [];
+  const matchingModels = allModels.filter(
+    (model) =>
+      `${model.id} ${model.vendor} ${model.vendor_display}`
+        .toLocaleLowerCase()
+        .includes(search.trim().toLocaleLowerCase()) &&
+      (sampleFilter === "all" ||
+        (sampleFilter === "sampled"
+          ? model.recent.total_requests > 0
+          : model.recent.total_requests === 0)) &&
+      (statusFilter === "all" ||
+        (statusFilter === "unknown"
+          ? model.state === "unknown"
+          : model.state === "degraded" || model.state === "unavailable")),
+  );
+  const counts = { operational: 0, degraded: 0, unknown: 0, unavailable: 0 };
+  for (const model of allModels) counts[model.state]++;
+  const filtered = search || sampleFilter !== "all" || statusFilter !== "all";
   const incidentImpact =
     !notices.isError &&
     notices.data?.some(
@@ -62,7 +88,7 @@ export default function StatusPage() {
     ),
   };
   const groups = new Map<string, PublicStatusModel[]>();
-  for (const model of view?.models ?? []) {
+  for (const model of matchingModels) {
     const vendor =
       model.vendor === "unknown"
         ? text("其他", "Other", "أخرى")
@@ -84,60 +110,152 @@ export default function StatusPage() {
   const noSamples = text("暂无样本", "No samples", "لا توجد عينات");
   return (
     <div
-      className="brand-home public-refined status-refined"
+      className="brand-home public-refined status-refined status-aligned"
       style={{ minHeight: "100vh" }}
     >
       <PublicHeader />
       <main className="status-content public-status-content">
-        <section
-          className="public-status-banner"
-          data-status-state={state}
-          aria-busy={query.isFetching}
-        >
-          <h1>
-            {query.isPending
-              ? text(
-                  "正在读取服务状态…",
-                  "Loading service status…",
-                  "جارٍ تحميل حالة الخدمة…",
-                )
-              : unconfirmed && state === "unknown"
-                ? text(
-                    "服务状态待确认",
-                    "Service status unconfirmed",
-                    "حالة الخدمة غير مؤكدة",
-                  )
-                : view?.models.length === 0 && !incidentImpact
-                  ? text(
-                      "暂无公开模型",
-                      "No public models",
-                      "لا توجد نماذج عامة",
-                    )
-                  : labels[state]}
-          </h1>
-          <p>
-            {text(
-              "根据实际请求与当前公开资源统计，每分钟更新。请求成功率不代表连续在线率。",
-              "Based on recorded requests and current public resources, refreshed every minute. Request success rate is not continuous uptime.",
-              "استنادًا إلى الطلبات المسجلة والموارد العامة الحالية، مع تحديث كل دقيقة. معدل نجاح الطلبات لا يمثل التوفر المستمر.",
-            )}
-          </p>
-          {updated && (
+        <header className="public-status-page-heading">
+          <div>
+            <div className="public-status-eyebrow">
+              <Activity size={15} />
+              {text("服务运行概览", "Service overview", "نظرة عامة على الخدمة")}
+            </div>
+            <h1>{text("服务状态", "Service status", "حالة الخدمة")}</h1>
             <p>
-              {text("更新于", "Updated", "آخر تحديث")}{" "}
+              {text(
+                "查看公开模型的近期表现与每日历史，快速定位请求异常。",
+                "Review recent requests and daily history for public models.",
+                "راجع الطلبات الأخيرة والسجل اليومي للنماذج العامة.",
+              )}
+            </p>
+          </div>
+          <div className="public-status-snapshot">
+            <span>
+              {text("真实请求数据", "Recorded requests", "الطلبات المسجلة")}
+            </span>
+            {updated && (
               <time
                 dateTime={new Date(view!.generated_at * 1000).toISOString()}
                 dir="ltr"
               >
                 {updated}
               </time>
-            </p>
-          )}
+            )}
+          </div>
+        </header>
+        <div className="public-status-scope">
+          <div>
+            <span>{text("统计范围", "Scope", "النطاق")}</span>
+            <strong>
+              {text("公开资源", "Public resources", "الموارد العامة")}
+            </strong>
+          </div>
+          <p>
+            {text(
+              "所有访客查看相同公开范围，不按个人密钥分组筛选。",
+              "All visitors see the same public scope, independent of key groups.",
+              "يرى جميع الزوار النطاق العام نفسه بصرف النظر عن مجموعات المفاتيح.",
+            )}
+          </p>
+        </div>
+        <section
+          className="public-status-banner"
+          data-status-state={state}
+          aria-busy={query.isFetching}
+        >
+          <div className="public-status-summary-copy">
+            {state === "operational" ? (
+              <CheckCircle2 size={22} />
+            ) : (
+              <AlertCircle size={22} />
+            )}
+            <div>
+              <h2>
+                {query.isPending
+                  ? text(
+                      "正在读取服务状态…",
+                      "Loading service status…",
+                      "جارٍ تحميل حالة الخدمة…",
+                    )
+                  : unconfirmed && state === "unknown"
+                    ? text(
+                        "服务状态待确认",
+                        "Service status unconfirmed",
+                        "حالة الخدمة غير مؤكدة",
+                      )
+                    : view?.models.length === 0 && !incidentImpact
+                      ? text(
+                          "暂无公开模型",
+                          "No public models",
+                          "لا توجد نماذج عامة",
+                        )
+                      : labels[state]}
+              </h2>
+              <p>
+                {text(
+                  "近 24 小时请求与当前资源 · 每分钟更新",
+                  "24h requests and current resources · Updated every minute",
+                  "طلبات 24 ساعة والموارد الحالية · تحديث كل دقيقة",
+                )}
+              </p>
+            </div>
+          </div>
+          <dl className="public-status-counts">
+            {(
+              [
+                ["operational", text("正常", "Normal", "طبيعي")],
+                ["degraded", text("异常", "Affected", "متأثر")],
+                ["unknown", text("暂无样本", "No samples", "لا عينات")],
+                ["unavailable", text("资源不可用", "Unavailable", "غير متاح")],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd data-status-count={key}>{view ? counts[key] : "—"}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
+        <div className="public-status-rules">
+          <p>
+            <AlertCircle size={14} />
+            {text(
+              "统计范围：公开模型在已开放资源上的已记录请求。",
+              "Scope: recorded requests on resources available to public models.",
+              "النطاق: الطلبات المسجلة على موارد النماذج العامة.",
+            )}
+          </p>
+          <details>
+            <summary>
+              {text("统计规则", "Measurement rules", "قواعد القياس")}
+            </summary>
+            <p>
+              {text(
+                "根据实际请求与当前公开资源统计，每分钟更新。请求成功率不代表连续在线率。",
+                "Based on recorded requests and current public resources, refreshed every minute. Request success rate is not continuous uptime.",
+                "استنادًا إلى الطلبات المسجلة والموارد العامة الحالية، مع تحديث كل دقيقة. معدل نجاح الطلبات لا يمثل التوفر المستمر.",
+              )}
+            </p>
+            <p>
+              {text(
+                "状态使用近 24 小时的成功/失败请求和当前资源可用性；无请求样本不判为正常。每日色条按 UTC 划分，期间成功率按请求总量加权，今天的数据可能尚未完整。不提供 15 分钟监控、首词 P95 或小时趋势。",
+                "Status uses 24h request outcomes and current resources. No samples never means healthy. Daily bars use UTC; period rates are weighted by requests and today may be incomplete. No 15-minute monitoring, first-token P95, or hourly series is provided.",
+                "تعتمد الحالة على نتائج طلبات 24 ساعة والموارد الحالية؛ غياب العينات لا يعني السلامة. الأيام بتوقيت UTC والنجاح موزون بعدد الطلبات، وقد لا يكتمل اليوم. لا تتوفر مراقبة 15 دقيقة أو P95 لأول رمز أو سلسلة ساعية.",
+              )}
+            </p>
+          </details>
+        </div>
 
-        <section aria-labelledby="public-status-notices">
+        <section
+          className="public-status-notices"
+          aria-labelledby="public-status-notices"
+        >
           <h2 id="public-status-notices">
-            {text("事件公告", "Service notices", "إشعارات الخدمة")}
+            {text("最新事件", "Latest notices", "أحدث الإشعارات")}{" "}
+            {!notices.isError && notices.data && (
+              <span>{notices.data.length}</span>
+            )}
           </h2>
           <IncidentList
             incidents={notices.data}
@@ -157,6 +275,123 @@ export default function StatusPage() {
           )}
           data-status-models
         >
+          <div className="public-status-list-heading">
+            <div>
+              <h2>
+                {text(
+                  "每日请求成功率",
+                  "Daily request success rate",
+                  "معدل نجاح الطلبات اليومي",
+                )}
+              </h2>
+              <p>
+                {text(
+                  "近期排障与长期表现，一处查看。",
+                  "Recent issues and longer-term performance in one view.",
+                  "المشكلات الأخيرة والأداء طويل المدى في مكان واحد.",
+                )}
+              </p>
+            </div>
+            <div
+              className="public-status-toggle"
+              role="group"
+              aria-label={text("历史周期", "History period", "فترة السجل")}
+            >
+              {([30, 90] as const).map((days) => (
+                <button
+                  type="button"
+                  data-status-period={days}
+                  key={days}
+                  aria-pressed={period === days}
+                  onClick={() => setPeriod(days)}
+                >
+                  {text(`近 ${days} 天`, `${days} days`, `${days} يومًا`)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div
+            className="public-status-samples"
+            role="group"
+            aria-label={text("样本范围", "Sample scope", "نطاق العينات")}
+          >
+            <span>{text("模型范围", "Model scope", "نطاق النماذج")}</span>
+            {[
+              ["all", text("全部", "All", "الكل"), allModels.length],
+              [
+                "sampled",
+                text("有样本", "With samples", "بعينات"),
+                allModels.filter((model) => model.recent.total_requests > 0)
+                  .length,
+              ],
+              [
+                "empty",
+                noSamples,
+                allModels.filter((model) => model.recent.total_requests === 0)
+                  .length,
+              ],
+            ].map(([key, label, count]) => (
+              <button
+                type="button"
+                data-status-sample={key}
+                key={key}
+                aria-pressed={sampleFilter === key}
+                onClick={() => setSampleFilter(String(key))}
+              >
+                {label} <span>{view ? count : "—"}</span>
+              </button>
+            ))}
+          </div>
+          <div className="public-status-filter-row">
+            <label className="public-status-search">
+              <Search size={15} />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label={text(
+                  "搜索状态模型",
+                  "Search status models",
+                  "البحث عن النماذج",
+                )}
+                placeholder={text(
+                  "搜索模型名称或标识",
+                  "Search model name or ID",
+                  "ابحث عن اسم النموذج أو معرفه",
+                )}
+              />
+            </label>
+            <div
+              className="public-status-toggle"
+              role="group"
+              aria-label={text("状态筛选", "Status filter", "تصفية الحالة")}
+            >
+              {[
+                ["all", text("全部模型", "All models", "كل النماذج")],
+                ["affected", text("只看异常", "Affected only", "المتأثرة فقط")],
+                ["unknown", text("待确认", "Unconfirmed", "غير مؤكدة")],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-status-filter={key}
+                  aria-pressed={statusFilter === key}
+                  onClick={() => setStatusFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="public-status-result-count" role="status">
+              {view
+                ? text(
+                    `${matchingModels.length} 个模型`,
+                    `${matchingModels.length} models`,
+                    `${matchingModels.length} نموذجًا`,
+                  )
+                : "—"}
+            </span>
+          </div>
           {query.isPending ? (
             <p role="status">
               {text(
@@ -181,19 +416,40 @@ export default function StatusPage() {
                 {text("重试", "Retry", "إعادة المحاولة")}
               </Button>
             </div>
-          ) : !view?.models.length ? (
-            <p role="status">
-              {text(
-                "暂无已配置的公开模型。",
-                "No public models are configured.",
-                "لم يتم إعداد نماذج عامة.",
+          ) : !matchingModels.length ? (
+            <div className="public-status-feedback">
+              <p role="status">
+                {filtered
+                  ? text(
+                      "没有符合筛选条件的模型。",
+                      "No models match these filters.",
+                      "لا نماذج تطابق التصفية.",
+                    )
+                  : text(
+                      "暂无已配置的公开模型。",
+                      "No public models are configured.",
+                      "لم يتم إعداد نماذج عامة.",
+                    )}
+              </p>
+              {filtered && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setSearch("");
+                    setSampleFilter("all");
+                    setStatusFilter("all");
+                  }}
+                >
+                  {text("清除筛选", "Clear filters", "مسح التصفية")}
+                </Button>
               )}
-            </p>
+            </div>
           ) : (
             [...groups].map(([vendor, models]) => (
-              <section key={vendor}>
+              <section className="public-status-vendor" key={vendor}>
                 <h2>
-                  {vendor} ({models.length})
+                  <VendorMark vendor={vendor} />
+                  {vendor} <span>({models.length})</span>
                 </h2>
                 {models.map((model) => (
                   <article
@@ -211,49 +467,43 @@ export default function StatusPage() {
                           ? noSamples
                           : labels[model.state]}
                       </span>
+                      <dl className="public-status-stats">
+                        <div>
+                          <dt>
+                            {text(
+                              "近 24 小时请求成功率",
+                              "24h request success rate",
+                              "معدل نجاح الطلبات خلال 24 ساعة",
+                            )}
+                          </dt>
+                          <dd data-metric="recent-rate">
+                            {rate(model.recent.success_rate)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {text(
+                              "近 24 小时平均响应耗时",
+                              "24h average response time",
+                              "متوسط وقت الاستجابة خلال 24 ساعة",
+                            )}
+                          </dt>
+                          <dd data-metric="duration">
+                            {model.recent.avg_duration_ms === null
+                              ? "—"
+                              : model.recent.avg_duration_ms + " ms"}
+                          </dd>
+                        </div>
+                      </dl>
                     </div>
-                    <dl className="public-status-stats">
-                      <div>
-                        <dt>
-                          {text(
-                            "近 24 小时请求成功率",
-                            "24h request success rate",
-                            "معدل نجاح الطلبات خلال 24 ساعة",
-                          )}
-                        </dt>
-                        <dd data-metric="recent-rate">
-                          {rate(model.recent.success_rate)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>
-                          {text(
-                            "近 24 小时平均响应耗时",
-                            "24h average response time",
-                            "متوسط وقت الاستجابة خلال 24 ساعة",
-                          )}
-                        </dt>
-                        <dd data-metric="duration">
-                          {model.recent.avg_duration_ms === null
-                            ? "—"
-                            : model.recent.avg_duration_ms + " ms"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>
-                          {text(
-                            "近 90 天请求成功率",
-                            "90-day request success rate",
-                            "معدل نجاح الطلبات خلال 90 يومًا",
-                          )}
-                        </dt>
-                        <dd data-metric="history-rate">
-                          {rate(model.history.success_rate)}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="public-status-bars" aria-hidden="true">
-                      {model.days.map((day) => (
+                    <div
+                      className="public-status-bars"
+                      style={{
+                        gridTemplateColumns: `repeat(${Math.max(1, Math.min(period, model.days.length))}, minmax(0, 1fr))`,
+                      }}
+                      aria-hidden="true"
+                    >
+                      {model.days.slice(-period).map((day) => (
                         <span
                           key={day.date}
                           data-day-state={sampleState(day)}
@@ -268,10 +518,26 @@ export default function StatusPage() {
                       ))}
                     </div>
                     <div className="public-status-dates">
-                      <time dateTime={view.history_start}>
-                        {view.history_start}
+                      <time
+                        dateTime={
+                          model.days.at(-period)?.date ?? model.days[0]?.date
+                        }
+                      >
+                        {model.days.at(-period)?.date ?? model.days[0]?.date}
                       </time>
-                      <span>UTC</span>
+                      <span>
+                        {text(
+                          "期间请求成功率",
+                          "Period success rate",
+                          "نجاح الفترة",
+                        )}{" "}
+                        <b data-metric="history-rate">
+                          {rate(
+                            publicStatusPeriodRate(model.days.slice(-period)),
+                          )}
+                        </b>{" "}
+                        · UTC
+                      </span>
                       <time dateTime={model.days.at(-1)?.date}>
                         {model.days.at(-1)?.date}
                       </time>
@@ -307,7 +573,7 @@ export default function StatusPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {model.days.map((day) => (
+                            {model.days.slice(-period).map((day) => (
                               <tr key={day.date}>
                                 <td>
                                   <time dateTime={day.date} dir="ltr">
