@@ -62,11 +62,6 @@ export function WorkspaceLayout({
       if (body.current) body.current.inert = false;
     };
   }, [open]);
-  useEffect(() => {
-    sidebar.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest" });
-  }, [location.pathname, location.search]);
   return (
     <div
       className="console-preview xy-console myapis-workspace"
