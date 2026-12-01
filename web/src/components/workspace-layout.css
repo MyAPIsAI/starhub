@@ -55,3 +55,10 @@
     gap: 4px;
   }
 }
+
+.management-section-navigation { padding: 16px 24px 0; }
+.management-section-navigation .workspace-tabs { margin-block-end: 0; }
+.workspace-status-dot { margin-inline-start: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.workspace-status-dot[data-state="operational"] { background: var(--success); }
+.workspace-status-dot[data-state="degraded"], .workspace-status-dot[data-state="unavailable"] { background: #d97706; }
+.workspace-admin-badge { margin-inline-start: auto; border: 1px solid var(--brand-soft); border-radius: 5px; padding: 1px 5px; font-size: 10px; }

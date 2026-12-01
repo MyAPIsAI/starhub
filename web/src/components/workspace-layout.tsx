@@ -1,3 +1,4 @@
+import { ManagementSectionNavigation } from "./management-section-navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, Menu, X, Wallet } from "lucide-react";
@@ -196,6 +197,7 @@ export function WorkspaceLayout({
             <Preferences />
           </div>
         </header>
+        <ManagementSectionNavigation />
         {children}
       </div>
     </div>
