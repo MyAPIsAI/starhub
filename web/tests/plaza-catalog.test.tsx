@@ -167,7 +167,8 @@ function renderPage({
               filters.vendors,
             ) || undefined,
           tags: url.searchParams.get("tag") || undefined,
-          available_only: url.searchParams.get("available") === "1" ? 1 : undefined,
+          available_only:
+            url.searchParams.get("available") === "1" ? 1 : undefined,
           sort: url.searchParams.get("sort") || "recommended",
           page: Number(url.searchParams.get("page")) || 1,
           page_size: 24,
@@ -341,6 +342,38 @@ describe("backend-only plaza catalog", () => {
     expect(html).not.toContain(
       'data-price-kind="official"><bdi dir="ltr">$2</bdi>',
     );
+  });
+
+  it("shows configured cache prices in cards and preserves zero versus missing rates", () => {
+    const html = renderPage({
+      items: [
+        {
+          ...row,
+          pricing: {
+            ...row.pricing,
+            cache_read_per_m: 0,
+            cache_write_per_m: 1.5,
+          },
+        },
+      ],
+    });
+    expect((html.match(/class="catalog-cache-row"/g) ?? []).length).toBe(2);
+    expect(html).toContain('data-price-kind="public"><bdi dir="ltr">$0</bdi>');
+    expect(html).toContain(
+      'data-price-kind="public"><bdi dir="ltr">$1.5</bdi>',
+    );
+    expect(html).toContain('data-price-kind="official"><bdi dir="ltr">—</bdi>');
+    expect(renderPage()).not.toContain('class="catalog-cache-row"');
+  });
+
+  it("shows the routing banner only for a model returned by the backend", () => {
+    expect(renderPage()).not.toContain('class="catalog-auto"');
+    const html = renderPage({
+      items: [{ ...row, id: "myapis-auto", name: "MyAPIs Auto" }],
+    });
+    expect(html).toContain('class="catalog-auto"');
+    expect(html).toContain('data-model-id="myapis-auto"');
+    expect(html).not.toContain('data-model-id="gpt-4o"');
   });
 
   it("shows per-request and conditional pricing without a fake token rate", () => {

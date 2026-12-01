@@ -46,6 +46,7 @@
     "test:browser:account-scope": "node tests/account-scope-browser.mjs",
     "test:browser:account-center": "node tests/account-center-browser.mjs",
     "test:browser:account-layout": "node tests/account-layout-browser.mjs",
+    "test:browser:models-layout": "node tests/models-layout-browser.mjs",
     "test:browser:sms-config": "node tests/sms-configuration-browser.mjs",
     "test:browser:phone-auth": "node tests/phone-authentication-browser.mjs",
     "test:browser:marketplace": "node tests/catalog-vendor-browser.mjs",

@@ -20,11 +20,13 @@ export function CatalogPriceSummary({
   config,
   publicPrice,
   plazaQuote,
+  expanded = false,
 }: {
   model: DirectoryModel;
   config: PricingCatalogConfig;
   publicPrice?: PublicCatalogPrice;
   plazaQuote?: PlazaQuote;
+  expanded?: boolean;
 }) {
   const lang = usePreferences((state) => state.language);
   const text = (zh: string, en: string, ar: string) =>
@@ -136,7 +138,11 @@ export function CatalogPriceSummary({
         </div>
       ) : tokenComparison ? (
         <>
-          <span className="catalog-price-summary-unit">{tokenUnit}</span>
+          <span className="catalog-price-summary-unit">
+            {expanded
+              ? text("价格对照", "Price comparison", "مقارنة الأسعار")
+              : tokenUnit}
+          </span>
           <table className="catalog-price-summary-table">
             <caption className="sr-only">
               {text(
@@ -148,7 +154,7 @@ export function CatalogPriceSummary({
             <thead>
               <tr>
                 <th scope="col">
-                  <span className="sr-only">
+                  <span className={expanded ? undefined : "sr-only"}>
                     {text("用量", "Usage", "الاستخدام")}
                   </span>
                 </th>
@@ -168,6 +174,41 @@ export function CatalogPriceSummary({
                   <bdi dir="ltr">{amount(amounts?.input)}</bdi>
                 </td>
               </tr>
+              {expanded &&
+                (amounts?.cacheRead !== undefined ||
+                  officialTokens?.cache_read_per_million_usd !== undefined) && (
+                  <tr className="catalog-cache-row">
+                    <th scope="row">
+                      {text("缓存命中", "Cache read", "قراءة الذاكرة")}
+                    </th>
+                    <td data-price-kind="official">
+                      <bdi dir="ltr">
+                        {amount(officialTokens?.cache_read_per_million_usd)}
+                      </bdi>
+                    </td>
+                    <td data-price-kind="public">
+                      <bdi dir="ltr">{amount(amounts?.cacheRead)}</bdi>
+                    </td>
+                  </tr>
+                )}
+              {expanded &&
+                (amounts?.cacheWrite !== undefined ||
+                  officialTokens?.cache_write_per_million_usd !==
+                    undefined) && (
+                  <tr className="catalog-cache-row">
+                    <th scope="row">
+                      {text("缓存写入", "Cache write", "كتابة الذاكرة")}
+                    </th>
+                    <td data-price-kind="official">
+                      <bdi dir="ltr">
+                        {amount(officialTokens?.cache_write_per_million_usd)}
+                      </bdi>
+                    </td>
+                    <td data-price-kind="public">
+                      <bdi dir="ltr">{amount(amounts?.cacheWrite)}</bdi>
+                    </td>
+                  </tr>
+                )}
               <tr>
                 <th scope="row">{text("输出", "Output", "إخراج")}</th>
                 <td data-price-kind="official">
@@ -181,6 +222,9 @@ export function CatalogPriceSummary({
               </tr>
             </tbody>
           </table>
+          {expanded && (
+            <span className="catalog-price-table-unit">{tokenUnit}</span>
+          )}
           {!reference && (
             <span className="catalog-price-summary-note">
               {text(
@@ -242,6 +286,18 @@ export function CatalogPriceSummary({
           value={plazaQuote.model.pricing.time_pricing}
           compact
         />
+      )}
+      {expanded && plazaQuote && (
+        <details className="catalog-quote-basis">
+          <summary>{text("参考依据", "Price basis", "أساس التسعير")}</summary>
+          <p>
+            {text(
+              `当前分组 ${plazaQuote.group || "—"}；平台价已包含分组倍率。官方参考由平台维护，不同计费方式不作折扣比较。`,
+              `Current group: ${plazaQuote.group || "—"}. Platform rates include its multiplier. Official references are maintained by the platform; different billing modes are not compared for discounts.`,
+              `المجموعة الحالية: ${plazaQuote.group || "—"}. أسعار المنصة شاملة معاملها. تدير المنصة المراجع الرسمية، ولا تقارن الخصومات بين طرق فوترة مختلفة.`,
+            )}
+          </p>
+        </details>
       )}
     </div>
   );

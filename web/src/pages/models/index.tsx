@@ -15,6 +15,7 @@ import {
   List,
   Info,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { PublicHeader } from "../../components/product-shell";
 import { Button } from "../../components/ui/button";
@@ -37,6 +38,7 @@ import {
 import "../../components/model-pricing.css";
 import "../../components/access-center.css";
 import "../../components/catalog-browser.css";
+import "../../components/catalog-aligned.css";
 
 type CatalogView = "cards" | "list";
 const viewPreference = "veyra-catalog-view-v1";
@@ -176,6 +178,8 @@ export default function ModelSquare() {
   const tag = params.get("tag") ?? "";
   const availableOnly = params.get("available") === "1";
   const sort = params.get("sort") ?? "recommended";
+  const mode = params.get("mode") ?? "";
+  const [moreFilters, setMoreFilters] = useState(availableOnly);
   const rawPage = Number(params.get("page") ?? "1");
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const plazaQuery = usePlazaModels(
@@ -183,6 +187,7 @@ export default function ModelSquare() {
       q: search || undefined,
       vendors: vendor || undefined,
       tags: tag || undefined,
+      modes: mode || undefined,
       available_only: availableOnly ? 1 : undefined,
       sort,
       page,
@@ -199,7 +204,11 @@ export default function ModelSquare() {
   const rankQuery = usePlazaRank(rankType);
   const updateFilters = (values: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(params);
-    if (!Object.hasOwn(values, "page") && Object.keys(values).some(key=>key!=="view")) next.delete("page");
+    if (
+      !Object.hasOwn(values, "page") &&
+      Object.keys(values).some((key) => key !== "view")
+    )
+      next.delete("page");
     // Record view explicitly when navigating so refresh and return are exact.
     next.set("view", view);
     for (const [key, value] of Object.entries(values)) {
@@ -260,7 +269,12 @@ export default function ModelSquare() {
     quote: { model, group: quoteGroup } satisfies PlazaQuote,
   }));
   const renderPrice = ({ model, quote }: (typeof entries)[number]) => (
-    <CatalogPriceSummary model={model} config={pricing} plazaQuote={quote} />
+    <CatalogPriceSummary
+      model={model}
+      config={pricing}
+      plazaQuote={quote}
+      expanded={view === "cards"}
+    />
   );
   const renderAction = ({ model }: (typeof entries)[number]) => {
     const canConnect = model.online && model.protocols.length > 0;
@@ -281,112 +295,238 @@ export default function ModelSquare() {
     );
   };
   return (
-    <div className="brand-home public-refined catalog-refined catalog-browser">
+    <div className="brand-home public-refined catalog-refined catalog-browser catalog-aligned">
       <PublicHeader />
       <main className="models-page">
         <section className="catalog-heading">
           <div>
-            <h1>
-              {text(
-                "找到适合你的模型",
-                "Find your next model",
-                "ابحث عن نموذجك التالي",
-              )}
-            </h1>
+            <h1>{text("模型广场", "Model catalog", "كتالوج النماذج")}</h1>
             <p>
               {text(
-                "一把密钥，在熟悉的工具中切换多个模型。",
-                "One key. Switch models in the tools you already use.",
-                "مفتاح واحد للتبديل بين النماذج في أدواتك المعتادة.",
+                "按用途选模型，对照价格，再开始调用。",
+                "Choose a model, compare prices, and start building.",
+                "اختر نموذجًا حسب الغرض وقارن الأسعار وابدأ الاستخدام.",
               )}
             </p>
           </div>
-          <Link className="catalog-guide" to="/console/connect">
-            <span className="catalog-guide-icon">
-              <Cpu size={24} />
-            </span>
+          <div className="catalog-heading-actions">
             <span>
-              <strong>
-                {text("开始接入", "Connect a tool", "توصيل أداة")}
-              </strong>
-              <small>
-                {text(
-                  "复用密钥，获取工具配置",
-                  "Reuse a key and get tool configuration",
-                  "استخدم مفتاحًا قائمًا واحصل على الإعداد",
-                )}
-              </small>
+              {text(
+                `${catalogTotal} 个模型 · 一个接入入口`,
+                `${catalogTotal} models · One connection`,
+                `${catalogTotal} نموذجًا · اتصال واحد`,
+              )}
             </span>
-            <ArrowUpRight size={18} />
-          </Link>
+            <Button asChild variant="primary" size="small">
+              <Link to="/console/keys?new=1">
+                {text("创建访问密钥", "Create API key", "إنشاء مفتاح وصول")}
+                <ArrowUpRight size={15} />
+              </Link>
+            </Button>
+          </div>
         </section>
-        <div
-          className="catalog-tabs catalog-vendor-tabs"
-          role="group"
-          aria-label={text(
-            "按厂商筛选",
-            "Filter by vendor",
-            "التصفية حسب المورد",
-          )}
+        <section
+          className="catalog-filter-panel"
+          aria-label={text("筛选模型", "Model filters", "تصفية النماذج")}
         >
-          {[{ value: "", label: "", count: catalogTotal }, ...vendors].map(
-            (item) => (
-              <button
-                type="button"
-                key={item.value}
-                data-catalog-vendor={
-                  item.value === "all" ? "vendor:all" : item.value || "all"
-                }
-                className={vendor === item.value ? "is-active" : ""}
-                aria-pressed={vendor === item.value}
-                onClick={() => updateFilters({ vendor: item.value })}
-              >
-                {item.value && (
-                  <VendorMark
-                    key={item.value}
-                    vendor={item.value + " " + item.label}
-                  />
+          <div className="catalog-filter-main">
+            <label className="catalog-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={text("搜索模型", "Search models", "البحث عن نماذج")}
+                placeholder={text(
+                  "搜索模型名、标识或厂商",
+                  "Search model name, ID, or vendor",
+                  "ابحث بالاسم أو المعرف أو المورد",
                 )}
-                {!item.value
-                  ? text("全部厂商", "All vendors", "كل الموردين")
-                  : vendorLabel(item.label || item.value)}
-                <span>{item.count}</span>
-              </button>
-            ),
+                value={search}
+                onChange={(event) =>
+                  updateFilters({ q: event.target.value }, true)
+                }
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label={text("清空搜索", "Clear search", "مسح البحث")}
+                  onClick={() => updateFilters({ q: "" }, true)}
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </label>
+            <label className="catalog-filter-select">
+              <span className="sr-only">
+                {text("计费方式", "Billing mode", "طريقة الفوترة")}
+              </span>
+              <select
+                value={mode}
+                onChange={(event) =>
+                  updateFilters({ mode: event.target.value })
+                }
+              >
+                <option value="">
+                  {text("全部计费方式", "All billing modes", "كل طرق الفوترة")}
+                </option>
+                <option value="per_token">
+                  {text("按词元", "Per token", "لكل رمز")}
+                </option>
+                <option value="per_request">
+                  {text("按次", "Per request", "لكل طلب")}
+                </option>
+                <option value="tiered">
+                  {text("条件计价", "Conditional", "حسب الشروط")}
+                </option>
+                {mode &&
+                  !["per_token", "per_request", "tiered"].includes(mode) && (
+                    <option value={mode}>{mode}</option>
+                  )}
+              </select>
+            </label>
+            <label className="catalog-filter-select">
+              <span className="sr-only">
+                {text("模型用途", "Model capability", "قدرة النموذج")}
+              </span>
+              <select
+                value={tag}
+                onChange={(event) => updateFilters({ tag: event.target.value })}
+              >
+                <option value="">
+                  {text("全部用途", "All capabilities", "كل القدرات")}
+                </option>
+                {(plazaFilters.data?.tags ?? []).map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {capabilities[item.value] ?? item.label} ({item.count})
+                  </option>
+                ))}
+                {tag &&
+                  !plazaFilters.data?.tags.some(
+                    (item) => item.value === tag,
+                  ) && <option value={tag}>{tag}</option>}
+              </select>
+            </label>
+            <button
+              className="catalog-more"
+              type="button"
+              aria-expanded={moreFilters}
+              aria-controls="catalog-advanced"
+              onClick={() => setMoreFilters((value) => !value)}
+            >
+              {text("更多筛选", "More filters", "مزيد من التصفية")}
+              <ChevronDown size={14} />
+            </button>
+          </div>
+          {moreFilters && (
+            <div className="catalog-advanced" id="catalog-advanced">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={availableOnly}
+                  onChange={(event) =>
+                    updateFilters({
+                      available: event.target.checked ? "1" : "",
+                    })
+                  }
+                />
+                {text(
+                  "仅显示当前可用",
+                  "Available to this group",
+                  "المتاح لهذه المجموعة",
+                )}
+              </label>
+            </div>
           )}
+          <div
+            className="catalog-tabs catalog-vendor-tabs"
+            role="group"
+            aria-label={text(
+              "按厂商筛选",
+              "Filter by vendor",
+              "التصفية حسب المورد",
+            )}
+          >
+            {[{ value: "", label: "", count: catalogTotal }, ...vendors].map(
+              (item) => (
+                <button
+                  type="button"
+                  key={item.value}
+                  data-catalog-vendor={
+                    item.value === "all" ? "vendor:all" : item.value || "all"
+                  }
+                  className={vendor === item.value ? "is-active" : ""}
+                  aria-pressed={vendor === item.value}
+                  onClick={() => updateFilters({ vendor: item.value })}
+                >
+                  {item.value && (
+                    <VendorMark
+                      key={item.value}
+                      vendor={item.value + " " + item.label}
+                    />
+                  )}
+                  {!item.value
+                    ? text("全部厂商", "All vendors", "كل الموردين")
+                    : vendorLabel(item.label || item.value)}
+                  <span>{item.count}</span>
+                </button>
+              ),
+            )}
+          </div>
+        </section>
+        <div className="catalog-group-context">
+          <div>
+            <span>
+              {text(
+                "当前报价分组",
+                "Current quote group",
+                "مجموعة التسعير الحالية",
+              )}
+            </span>
+            <bdi>{quoteGroup || "—"}</bdi>
+          </div>
+          <p>
+            {text(
+              "报价已包含分组倍率，实际按密钥分组结算。",
+              "Quotes include the group multiplier. Billing follows the key group.",
+              "الأسعار شاملة معامل المجموعة، والفوترة حسب مجموعة المفتاح.",
+            )}
+          </p>
         </div>
         <div className="catalog-toolbar">
-          <label className="catalog-search">
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label={text("搜索模型", "Search models", "البحث عن نماذج")}
-              placeholder={text(
-                "搜索名称、模型标识或厂商",
-                "Search name, model ID, or vendor",
-                "ابحث بالاسم أو المعرف أو المورد",
-              )}
-              value={search}
-              onChange={(e) => updateFilters({ q: e.target.value }, true)}
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label={text("清空搜索", "Clear search", "مسح البحث")}
-                onClick={() => updateFilters({ q: "" }, true)}
-              >
-                <X size={15} />
-              </button>
-            )}
-          </label>
+          <span className="catalog-result-count" role="status">
+            {plazaQuery.isPending
+              ? text("加载中…", "Loading…", "جار التحميل…")
+              : plazaQuery.isError
+                ? text("加载失败", "Load failed", "تعذر التحميل")
+                : `${plazaQuery.data?.total ?? 0} ${text("个模型", "models", "نماذج")}`}
+          </span>
           <div className="catalog-toolbar-end">
-            <span className="catalog-result-count" role="status">
-              {plazaQuery.isPending
-                ? text("加载中…", "Loading…", "جار التحميل…")
-                : plazaQuery.isError
-                  ? text("加载失败", "Load failed", "تعذر التحميل")
-                  : `${plazaQuery.data?.total ?? 0} ${text("个模型", "models", "نماذج")}`}
-            </span>
+            <label className="catalog-filter-select">
+              <span className="sr-only">{text("排序", "Sort", "الترتيب")}</span>
+              <select
+                value={sort}
+                onChange={(event) =>
+                  updateFilters({ sort: event.target.value })
+                }
+              >
+                {[
+                  ["recommended", text("默认顺序", "Recommended", "موصى به")],
+                  [
+                    "price_asc",
+                    text("价格从低到高", "Lowest price", "الأقل سعراً"),
+                  ],
+                  [
+                    "context_desc",
+                    text("上下文从大到小", "Largest context", "أكبر سياق"),
+                  ],
+                  ["newest", text("最新上架", "Newest", "الأحدث")],
+                  ["name_asc", text("名称", "Name", "الاسم")],
+                ].map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div
               className="catalog-view-switch"
               role="group"
@@ -395,44 +535,59 @@ export default function ModelSquare() {
               <button
                 type="button"
                 data-catalog-view="cards"
+                aria-label={text("卡片", "Cards", "بطاقات")}
                 aria-pressed={view === "cards"}
                 onClick={() => setView("cards")}
               >
                 <LayoutGrid size={16} />
-                <span>{text("卡片", "Cards", "بطاقات")}</span>
               </button>
               <button
                 type="button"
                 data-catalog-view="list"
+                aria-label={text("列表", "List", "قائمة")}
                 aria-pressed={view === "list"}
                 onClick={() => setView("list")}
               >
                 <List size={17} />
-                <span>{text("列表", "List", "قائمة")}</span>
               </button>
             </div>
           </div>
-        </div>
-        <div className="catalog-filters">
-          <label>{text("用途", "Capability", "القدرة")} <select value={tag} onChange={event=>updateFilters({tag:event.target.value})}>
-            <option value="">{text("全部用途", "All capabilities", "كل القدرات")}</option>
-            {(plazaFilters.data?.tags ?? []).map(item=><option key={item.value} value={item.value}>{capabilities[item.value] ?? item.label} ({item.count})</option>)}
-            {tag && !plazaFilters.data?.tags.some(item=>item.value===tag) && <option value={tag}>{tag}</option>}
-          </select></label>
-          <label>{text("排序", "Sort", "الترتيب")} <select value={sort} onChange={event=>updateFilters({sort:event.target.value})}>
-            {[["recommended",text("推荐顺序", "Recommended", "موصى به")],["price_asc",text("价格从低到高", "Lowest price", "الأقل سعراً")],["context_desc",text("上下文从大到小", "Largest context", "أكبر سياق")],["newest",text("最新上架", "Newest", "الأحدث")],["name_asc",text("名称", "Name", "الاسم")]].map(([id,label])=><option key={id} value={id}>{label}</option>)}
-          </select></label>
-          <label><input type="checkbox" checked={availableOnly} onChange={event=>updateFilters({available:event.target.checked?"1":""})} />{text("仅显示当前可用", "Available to this group", "المتاح لهذه المجموعة")}</label>
         </div>
         <div className="catalog-price-context">
           <Info size={14} aria-hidden="true" />
           <p>
             {text(
-              `平台报价来自后端当前分组 ${quoteGroup || "—"}，已包含分组倍率；实际按密钥分组计费。官方参考价的适用条件见详情。`,
-              `Platform quotes are for backend group ${quoteGroup || "—"}, with its multiplier included; billing follows your key group. See details for official reference conditions.`,
-              `أسعار الخادم للمجموعة ${quoteGroup || "—"} شاملة المعامل؛ الفوترة حسب مجموعة المفتاح. راجع شروط المرجع الرسمي في التفاصيل.`,
+              "美元计价 · 平台价格为后端当前分组报价；官方参考由平台维护，适用条件见详情。",
+              "USD pricing · Platform prices use the current backend group. Official references are maintained by the platform; see details for conditions.",
+              "الأسعار بالدولار لمجموعة الخادم الحالية؛ تدير المنصة المراجع الرسمية، وراجع التفاصيل للشروط.",
             )}
           </p>
+        </div>
+        <div className="catalog-price-key">
+          <span>
+            <i aria-hidden="true" />
+            {text(
+              "浅青色行表示缓存价格",
+              "Teal rows show cache pricing",
+              "الصفوف الفيروزية لأسعار الذاكرة",
+            )}
+          </span>
+          <details>
+            <summary>
+              {text(
+                "缓存怎么计费？",
+                "How is caching billed?",
+                "كيف تُحسب الذاكرة؟",
+              )}
+            </summary>
+            <p>
+              {text(
+                "仅展示已配置的独立缓存费率；未收录的价格显示 —，不代表免费。具体计量和适用条件请查看模型详情。",
+                "Only configured cache rates are shown. A missing rate is —, not free. See model details for metering and conditions.",
+                "تظهر أسعار الذاكرة المضبوطة فقط؛ — لا تعني المجانية. راجع تفاصيل القياس والشروط.",
+              )}
+            </p>
+          </details>
         </div>
         {plazaQuery.isPending || plazaQuery.isError || !models.length ? (
           <div
@@ -482,7 +637,15 @@ export default function ModelSquare() {
                   if (plazaQuery.isError) {
                     void plazaQuery.refetch();
                     if (plazaFilters.isError) void plazaFilters.refetch();
-                  } else updateFilters({ q: "", vendor: "", tag:"", available:"", sort:"" });
+                  } else
+                    updateFilters({
+                      q: "",
+                      vendor: "",
+                      tag: "",
+                      mode: "",
+                      available: "",
+                      sort: "",
+                    });
                 }}
               >
                 {plazaQuery.isError
@@ -495,6 +658,35 @@ export default function ModelSquare() {
           <div className="catalog-grid">
             {entries.map((entry) => {
               const { model } = entry;
+              if (model.id === "myapis-auto")
+                return (
+                  <article
+                    className="catalog-auto"
+                    key={model.id}
+                    data-model-id={model.id}
+                  >
+                    <Sparkles size={28} />
+                    <div>
+                      <div className="catalog-auto-name">
+                        <Link to={detailUrl(model)}>{model.name}</Link>
+                        <span>
+                          {text("智能路由", "Smart routing", "توجيه ذكي")}
+                        </span>
+                      </div>
+                      <p>
+                        {text(
+                          "自动选模的范围与费用受密钥授权、分组和请求参数约束。",
+                          "Model selection and costs depend on key permissions, group, and request parameters.",
+                          "اختيار النماذج والتكاليف يخضع لصلاحيات المفتاح والمجموعة ومعلمات الطلب.",
+                        )}
+                      </p>
+                    </div>
+                    <Link className="catalog-auto-action" to={detailUrl(model)}>
+                      {text("了解策略", "Routing details", "تفاصيل التوجيه")}
+                      <ArrowUpRight size={15} />
+                    </Link>
+                  </article>
+                );
               return (
                 <article
                   className="catalog-card"
@@ -517,24 +709,70 @@ export default function ModelSquare() {
                     <ArrowUpRight size={17} />
                   </Link>
                   <ModelIdCopy id={model.id} />
-                  <span className="catalog-availability" data-available={model.online}>{model.online ? text("当前分组可用", "Available in this group", "متاح في هذه المجموعة") : text("当前分组不可用", "Unavailable in this group", "غير متاح في هذه المجموعة")}</span>
+                  {model.description[
+                    lang === "ar" ? "ar" : lang === "zh" ? "zh" : "en"
+                  ] && (
+                    <p className="catalog-description">
+                      {
+                        model.description[
+                          lang === "ar" ? "ar" : lang === "zh" ? "zh" : "en"
+                        ]
+                      }
+                    </p>
+                  )}
                   <div className="catalog-model-meta">
                     {renderCapabilities(model)}
-                    {model.protocols.length > 0 && model.kind !== "smart" && (
-                      <span
-                        className="catalog-context-info"
-                        title={text(
-                          "模型上下文",
-                          "Model context",
-                          "سياق النموذج",
-                        )}
-                      >
-                        <bdi>{model.contextDisplay}</bdi>
-                      </span>
-                    )}
+                    {model.contextDisplay &&
+                      model.protocols.length > 0 &&
+                      model.kind !== "smart" && (
+                        <span
+                          className="catalog-context-info"
+                          title={text(
+                            "模型上下文",
+                            "Model context",
+                            "سياق النموذج",
+                          )}
+                        >
+                          <bdi>{model.contextDisplay}</bdi>
+                        </span>
+                      )}
                   </div>
                   <div className="catalog-card-bottom">
                     {renderPrice(entry)}
+                  </div>
+                  <div className="catalog-card-status">
+                    <div>
+                      <small>
+                        {text(
+                          "资源可用性 · 当前分组",
+                          "Resources · Current group",
+                          "الموارد · المجموعة الحالية",
+                        )}
+                      </small>
+                      <span
+                        className="catalog-availability"
+                        data-available={model.online}
+                      >
+                        {model.online
+                          ? text(
+                              "当前分组可用",
+                              "Available in this group",
+                              "متاح في هذه المجموعة",
+                            )
+                          : text(
+                              "当前分组不可用",
+                              "Unavailable in this group",
+                              "غير متاح في هذه المجموعة",
+                            )}
+                      </span>
+                    </div>
+                    <Link to={detailUrl(model)}>
+                      {text(
+                        "质量指标见详情",
+                        "Quality details",
+                        "تفاصيل الجودة",
+                      )}
+                    </Link>
                   </div>
                   {renderAction(entry)}
                 </article>
@@ -608,11 +846,30 @@ export default function ModelSquare() {
         )}
 
         {/* Model ranking */}
-        {!plazaQuery.isError && plazaQuery.data && <nav className="catalog-pagination" aria-label={text("模型分页", "Catalog pages", "صفحات النماذج")}>
-          <Button disabled={page<=1 || plazaQuery.isFetching} onClick={()=>updateFilters({page:String(page-1)})}>{text("上一页", "Previous", "السابق")}</Button>
-          <span>{page} / {Math.max(1,Math.ceil(plazaQuery.data.total/24))}</span>
-          <Button disabled={page*24>=plazaQuery.data.total || plazaQuery.isFetching} onClick={()=>updateFilters({page:String(page+1)})}>{text("下一页", "Next", "التالي")}</Button>
-        </nav>}
+        {!plazaQuery.isError && plazaQuery.data && (
+          <nav
+            className="catalog-pagination"
+            aria-label={text("模型分页", "Catalog pages", "صفحات النماذج")}
+          >
+            <Button
+              disabled={page <= 1 || plazaQuery.isFetching}
+              onClick={() => updateFilters({ page: String(page - 1) })}
+            >
+              {text("上一页", "Previous", "السابق")}
+            </Button>
+            <span>
+              {page} / {Math.max(1, Math.ceil(plazaQuery.data.total / 24))}
+            </span>
+            <Button
+              disabled={
+                page * 24 >= plazaQuery.data.total || plazaQuery.isFetching
+              }
+              onClick={() => updateFilters({ page: String(page + 1) })}
+            >
+              {text("下一页", "Next", "التالي")}
+            </Button>
+          </nav>
+        )}
         <section
           className="catalog-ranking"
           style={{ marginTop: "var(--space-8)" }}
@@ -652,7 +909,10 @@ export default function ModelSquare() {
                     fontWeight: rankType === tab.id ? 600 : 400,
                     background:
                       rankType === tab.id ? "var(--brand)" : "var(--subtle)",
-                    color: rankType === tab.id ? "var(--on-brand)" : "var(--secondary)",
+                    color:
+                      rankType === tab.id
+                        ? "var(--on-brand)"
+                        : "var(--secondary)",
                     border: "none",
                     borderRadius: "var(--radius-sm)",
                     cursor: "pointer",
