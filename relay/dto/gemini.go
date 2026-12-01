@@ -144,11 +144,23 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 	if ir.TopP != nil {
 		cfg["topP"] = *ir.TopP
 	}
+	if ir.TopK != nil {
+		cfg["topK"] = *ir.TopK
+	}
+	if ir.Seed != nil {
+		cfg["seed"] = *ir.Seed
+	}
 	if len(ir.Stop) > 0 {
 		cfg["stopSequences"] = ir.Stop
 	}
 	if thinking, ok := GeminiThinkingConfigForModel(ir.Model, ir.ReasoningEffort); ok {
 		cfg["thinkingConfig"] = thinking
+	}
+	if mimeType, schema, structured, err := IRResponseFormatToGemini(ir.ResponseFormat); err == nil && structured {
+		cfg["responseMimeType"] = mimeType
+		if schema != nil {
+			cfg["responseSchema"] = schema
+		}
 	}
 	if len(cfg) > 0 {
 		out.GenerationConfig = cfg
@@ -218,7 +230,8 @@ func ParseGeminiChatResponse(body []byte) (*ChatResponse, error) {
 }
 
 // ParseGeminiStreamPayload extracts the IR delta of one streamGenerateContent
-// SSE chunk. Later chunks carry the final usageMetadata.
+// SSE chunk. Later chunks carry the final usageMetadata; a functionCall part
+// arrives complete (one fragment per call).
 func ParseGeminiStreamPayload(payload []byte) (*ChatStreamEvent, error) {
 	resp, err := ParseGeminiChatResponse(payload)
 	if err != nil {
@@ -228,6 +241,13 @@ func ParseGeminiStreamPayload(payload []byte) (*ChatStreamEvent, error) {
 		TextDelta:    resp.Text,
 		FinishReason: resp.FinishReason,
 		Usage:        resp.Usage,
+	}
+	for i, call := range resp.ToolCalls {
+		ev.ToolCalls = append(ev.ToolCalls, ToolCallDelta{
+			Index:    i,
+			Name:     call.Name,
+			Fragment: call.Arguments,
+		})
 	}
 	return ev, nil
 }

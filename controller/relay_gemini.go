@@ -109,6 +109,9 @@ func geminiConvertedAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.
 	ir.Model = flow.req.modelName
 	outBody, err := adaptor.ConvertChatRequest(ir)
 	if err != nil {
+		if errors.Is(err, dto.ErrUnsupportedConversion) {
+			return attemptResult{outcome: attemptUnsupported, cause: err}
+		}
 		return attemptResult{outcome: attemptUpstreamError,
 			cause: fmt.Errorf("channel %d: convert request: %v", ch.ID, err)}
 	}

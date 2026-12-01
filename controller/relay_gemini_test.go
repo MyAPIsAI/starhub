@@ -306,6 +306,87 @@ func TestImagenViaGeminiChannel(t *testing.T) {
 	}
 }
 
+// TestGeminiCrossProtocolStreamedToolCalls covers streamed tool invocations
+// across the conversion matrix: the fragments survive as complete Gemini
+// functionCall parts (the fidelity gate was lifted with the IR tool delta
+// events).
+func TestGeminiCrossProtocolStreamedToolCalls(t *testing.T) {
+	newTestDB(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("upstream path unexpected: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w,
+			"data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"q\\\":\"}}]}}]}\n\n"+
+				"data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"cat\\\"}\"}}]}}]}\n\n"+
+				"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":3}}\n\n"+
+				"data: [DONE]\n\n")
+	}))
+	defer upstream.Close()
+	responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
+	user := newUser(t, "gemini-tool-stream", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	body := `{"contents":[{"role":"user","parts":[{"text":"find a cat"}]}],"tools":[{"functionDeclarations":[{"name":"lookup"}]}],"generationConfig":{"maxOutputTokens":64}}`
+	rec := httptest.NewRecorder()
+	geminiTestHandler().ServeHTTP(rec, geminiTestRequest(token.PlaintextKey(), "/v1beta/models/gpt-4o:streamGenerateContent?alt=sse", body))
+	out := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("stream relay failed: %d %s", rec.Code, out)
+	}
+	if !strings.Contains(out, `"functionCall":{"args":{"q":"cat"},"name":"lookup"}`) {
+		t.Fatalf("streamed tool call lost: %s", out)
+	}
+	if !strings.Contains(out, `"finishReason":"STOP"`) || strings.Contains(out, "[DONE]") {
+		t.Fatalf("terminal frame wrong: %s", out)
+	}
+	logs, count, err := model.ListLogs(user.ID, 1, 10, "")
+	if err != nil || count != 1 || logs[0].PromptTokens != 9 || logs[0].CompletionTokens != 3 || logs[0].Status != 1 {
+		t.Fatalf("streamed tool call attribution lost: %d %+v %v", count, logs, err)
+	}
+}
+
+// TestOpenAIInboundStreamedToolCallsFromGemini covers the reverse
+// direction: an OpenAI stream client receives tool_call deltas when the
+// upstream is a Gemini channel streaming functionCall parts.
+func TestOpenAIInboundStreamedToolCallsFromGemini(t *testing.T) {
+	newTestDB(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1beta/models/gpt-4o:streamGenerateContent" {
+			t.Errorf("upstream path unexpected: %s %s", r.URL.Path, r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w,
+			"data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"lookup\",\"args\":{\"q\":\"cat\"}}}]},\"index\":0}]}\n\n"+
+				"data: {\"candidates\":[{\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":7,\"candidatesTokenCount\":2}}\n\n")
+	}))
+	defer upstream.Close()
+	responsesTestChannel(t, upstream.URL, channel.ChannelTypeGemini)
+	user := newUser(t, "openai-tool-stream", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	handler := middleware.TokenAuth(middleware.Distribute(dto.InboundOpenAI)(http.HandlerFunc(RelayChat)))
+	r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(
+		`{"model":"gpt-4o","messages":[{"role":"user","content":"find a cat"}],"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}],"stream":true}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", "Bearer "+token.PlaintextKey())
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, r)
+	out := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("stream relay failed: %d %s", rec.Code, out)
+	}
+	if !strings.Contains(out, `"tool_calls":[{"function":{"arguments":"{\"q\":\"cat\"}","name":"lookup"},"index":0`) {
+		t.Fatalf("tool_call deltas lost: %s", out)
+	}
+	if !strings.Contains(out, `"finish_reason":"tool_calls"`) || !strings.Contains(out, "data: [DONE]") {
+		t.Fatalf("terminal frame wrong: %s", out)
+	}
+	logs, count, err := model.ListLogs(user.ID, 1, 10, "")
+	if err != nil || count != 1 || logs[0].PromptTokens != 7 || logs[0].CompletionTokens != 2 || logs[0].Status != 1 {
+		t.Fatalf("reverse stream attribution lost: %d %+v %v", count, logs, err)
+	}
+}
+
 // TestGeminiCrossProtocolRelay covers the P3.2 matrix for native Gemini
 // inbound: non-gemini channels answer with IR-converted requests and
 // Gemini-format responses (usage and attribution preserved).

@@ -262,18 +262,14 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		if dto.ParseProviderErrorBody([]byte(payload)) != nil {
 			return nil, fmt.Errorf("upstream sent a stream error")
 		}
-		textDelta, usage, finish, perr := dto.ParseOpenAIStreamPayload([]byte(payload))
+		ev, perr := dto.ParseOpenAIStreamEvent([]byte(payload))
 		if perr != nil {
 			return nil, perr
 		}
-		if finish != "" {
+		if ev.FinishReason != "" {
 			s.terminal = true
 		}
-		return &dto.ChatStreamEvent{
-			TextDelta:    textDelta,
-			FinishReason: finish,
-			Usage:        usage,
-		}, nil
+		return ev, nil
 	}
 }
 

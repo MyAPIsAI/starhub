@@ -1459,6 +1459,9 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 		outBody, err = adaptor.ConvertChatRequest(ir)
 	}
 	if err != nil {
+		if errors.Is(err, dto.ErrUnsupportedConversion) {
+			return attemptResult{outcome: attemptUnsupported, cause: err}
+		}
 		return attemptResult{outcome: attemptUpstreamError,
 			cause: fmt.Errorf("channel %d: convert request: %v", ch.ID, err)}
 	}
@@ -1541,6 +1544,18 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, err)
 			}
 		}
+		if len(chatResp.ToolCalls) > 0 {
+			if flow.attempt != nil {
+				flow.attempt.RecordFirstToken()
+			}
+			deltas := make([]dto.ToolCallDelta, 0, len(chatResp.ToolCalls))
+			for i, call := range chatResp.ToolCalls {
+				deltas = append(deltas, dto.ToolCallDelta{Index: i, ID: call.ID, Name: call.Name, Fragment: call.Arguments})
+			}
+			if err := emitter.Emit(&dto.ChatStreamEvent{ToolCalls: deltas}); err != nil {
+				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, err)
+			}
+		}
 		finishErr := emitter.Finish(chatResp.Usage, chatResp.FinishReason)
 		if finishErr == nil {
 			flow.sw.RecordResponseComplete()
@@ -1559,6 +1574,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	var lastUsage *relay.Usage
 	var content strings.Builder
 	var finishReason string
+	sawToolCalls := false
 	clientGone := false
 	var streamError error
 	for {
@@ -1576,9 +1592,12 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if ev.FinishReason != "" {
 			finishReason = ev.FinishReason
 		}
-		if ev.TextDelta != "" {
+		if ev.TextDelta != "" || len(ev.ToolCalls) > 0 {
 			if flow.attempt != nil {
 				flow.attempt.RecordFirstToken()
+			}
+			if len(ev.ToolCalls) > 0 {
+				sawToolCalls = true
 			}
 			if eerr := emitter.Emit(ev); eerr != nil {
 				// The client is gone; keep draining the upstream so the
@@ -1586,8 +1605,16 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				clientGone = true
 				continue
 			}
-			content.WriteString(ev.TextDelta)
+			if ev.TextDelta != "" {
+				content.WriteString(ev.TextDelta)
+			}
 		}
+	}
+	// Gemini ends a tool-carrying stream with a plain STOP; every client
+	// protocol spells a tool-call finish explicitly (OpenAI tool_calls,
+	// Claude tool_use), so the terminal reason is normalized here.
+	if sawToolCalls && (finishReason == "" || finishReason == "stop") {
+		finishReason = "tool_calls"
 	}
 	if streamError == nil && finishReason == "" {
 		streamError = io.ErrUnexpectedEOF

@@ -205,6 +205,11 @@ func claudeSystemText(raw json.RawMessage) string {
 
 // BuildClaudeChatRequest serializes IR into a Claude /v1/messages body.
 func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
+	// Claude has no structured-output control: fail closed instead of
+	// silently dropping the JSON contract.
+	if len(ir.ResponseFormat) > 0 {
+		return nil, fmt.Errorf("%w: claude has no response format mapping", ErrUnsupportedConversion)
+	}
 	var out struct {
 		Model         string           `json:"model"`
 		System        json.RawMessage  `json:"system,omitempty"`
@@ -439,6 +444,13 @@ type ClaudeStreamEvent struct {
 	StopReason  string               // message_delta.delta.stop_reason
 	Usage       *Usage               // message_start.message.usage / message_delta.usage
 	UsageFields *ClaudeUsageFields
+	// Tool streaming: content_block_start opens a tool_use block (id and
+	// name), content_block_delta input_json_delta events append argument
+	// fragments. BlockIndex is Claude's block coordinate.
+	BlockIndex   int
+	ToolID       string
+	ToolName     string
+	JSONFragment string
 }
 
 type claudeStreamMessage struct {
@@ -451,22 +463,29 @@ type claudeStreamMessage struct {
 func ParseClaudeStreamEvent(payload []byte) (*ClaudeStreamEvent, error) {
 	var ev struct {
 		Type    string `json:"type"`
+		Index   int    `json:"index"`
 		Message *struct {
 			ID    string             `json:"id"`
 			Model string             `json:"model"`
 			Usage *ClaudeUsageFields `json:"usage"`
 		} `json:"message"`
+		ContentBlock *struct {
+			Type  string `json:"type"`
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+		} `json:"content_block"`
 		Delta *struct {
-			Type       string `json:"type"`
-			Text       string `json:"text"`
-			StopReason string `json:"stop_reason"`
+			Type        string `json:"type"`
+			Text        string `json:"text"`
+			StopReason  string `json:"stop_reason"`
+			PartialJSON string `json:"partial_json"`
 		} `json:"delta"`
 		Usage *ClaudeUsageFields `json:"usage"`
 	}
 	if err := json.Unmarshal(payload, &ev); err != nil {
 		return nil, err
 	}
-	out := &ClaudeStreamEvent{Type: ev.Type}
+	out := &ClaudeStreamEvent{Type: ev.Type, BlockIndex: ev.Index}
 	switch ev.Type {
 	case "message_start":
 		if ev.Message != nil {
@@ -475,9 +494,16 @@ func ParseClaudeStreamEvent(payload []byte) (*ClaudeStreamEvent, error) {
 				out.UsageFields = ev.Message.Usage
 			}
 		}
+	case "content_block_start":
+		if ev.ContentBlock != nil && ev.ContentBlock.Type == "tool_use" {
+			out.ToolID, out.ToolName = ev.ContentBlock.ID, ev.ContentBlock.Name
+		}
 	case "content_block_delta":
 		if ev.Delta != nil {
 			out.TextDelta = ev.Delta.Text
+			if ev.Delta.Type == "input_json_delta" {
+				out.JSONFragment = ev.Delta.PartialJSON
+			}
 		}
 	case "message_delta":
 		if ev.Delta != nil {

@@ -150,7 +150,7 @@ func (Adaptor) ParseChatResponse(resp *http.Response) (*dto.ChatResponse, error)
 
 // StreamChatEvents wraps a Claude SSE stream into IR events.
 func (Adaptor) StreamChatEvents(resp *http.Response) (channel.ChatStreamReader, error) {
-	return &streamReader{reader: channel.NewSSEReader(resp.Body), closer: resp.Body}, nil
+	return &streamReader{reader: channel.NewSSEReader(resp.Body), closer: resp.Body, toolOrdinals: map[int]int{}}, nil
 }
 
 type streamReader struct {
@@ -158,6 +158,11 @@ type streamReader struct {
 	closer     io.Closer
 	accounting dto.ClaudeUsageAccumulator
 	done       bool
+	// toolOrdinals maps Claude's content block index onto the sequential
+	// tool ordinal of the IR event (text blocks share the block coordinate
+	// space and are simply not mapped).
+	toolOrdinals map[int]int
+	nextOrdinal  int
 }
 
 func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
@@ -188,13 +193,27 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 			return nil, fmt.Errorf("upstream sent a stream error")
 		case "message_start":
 			continue
-		case "content_block_delta", "message_delta", "message_stop":
+		case "content_block_start", "content_block_delta", "message_delta", "message_stop":
 		default:
-			continue // ping / content_block_start / content_block_stop
+			continue // ping / unrelated content_block_start shapes
 		}
 		out := &dto.ChatStreamEvent{
 			TextDelta:    ev.TextDelta,
 			FinishReason: openAIFinishReason(ev.StopReason),
+		}
+		if ev.ToolID != "" || ev.ToolName != "" {
+			ordinal, seen := s.toolOrdinals[ev.BlockIndex]
+			if !seen {
+				ordinal = s.nextOrdinal
+				s.toolOrdinals[ev.BlockIndex] = ordinal
+				s.nextOrdinal++
+			}
+			out.ToolCalls = append(out.ToolCalls, dto.ToolCallDelta{
+				Index:    ordinal,
+				ID:       ev.ToolID,
+				Name:     ev.ToolName,
+				Fragment: ev.JSONFragment,
+			})
 		}
 		if ev.UsageFields != nil || ev.Type == "message_stop" {
 			out.Usage = snapshot

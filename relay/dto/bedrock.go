@@ -2,6 +2,7 @@ package dto
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -27,6 +28,11 @@ type bedrockToolUse struct {
 
 // BuildBedrockChatRequest serializes IR into a Bedrock converse body.
 func BuildBedrockChatRequest(ir *ChatRequest) ([]byte, error) {
+	// The converse API has no structured-output control: fail closed
+	// instead of silently dropping the JSON contract.
+	if len(ir.ResponseFormat) > 0 {
+		return nil, fmt.Errorf("%w: bedrock converse has no response format mapping", ErrUnsupportedConversion)
+	}
 	var out struct {
 		System          []map[string]any `json:"system,omitempty"`
 		Messages        []map[string]any `json:"messages"`
@@ -161,12 +167,25 @@ func ParseBedrockChatResponse(body []byte) (*ChatResponse, error) {
 
 // ParseBedrockStreamEvent converts one converse-stream JSON payload (the
 // payload of an AWS eventstream "chunk" event) into an IR stream event.
+// Tool calls stream as a contentBlockStart toolUse record followed by
+// contentBlockDelta toolUse.input fragments; the block index already
+// identifies the call, so it becomes the delta's grouping index.
 func ParseBedrockStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 	var ev struct {
-		Type  string `json:"type"` // messageStart, contentBlockDelta, messageStop, metadata...
+		Type              string `json:"type"` // messageStart, contentBlockDelta, messageStop, metadata...
+		ContentBlockIndex int    `json:"contentBlockIndex"`
+		Start             *struct {
+			ToolUse *struct {
+				ToolUseID string `json:"toolUseId"`
+				Name      string `json:"name"`
+			} `json:"toolUse"`
+		} `json:"start"`
 		Delta *struct {
 			Text       string `json:"text"`
 			StopReason string `json:"stopReason"`
+			ToolUse    *struct {
+				Input string `json:"input"`
+			} `json:"toolUse"`
 		} `json:"delta"`
 		Usage *struct {
 			InputTokens  int64 `json:"inputTokens"`
@@ -178,9 +197,23 @@ func ParseBedrockStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 	}
 	out := &ChatStreamEvent{}
 	switch ev.Type {
+	case "contentBlockStart":
+		if ev.Start != nil && ev.Start.ToolUse != nil {
+			out.ToolCalls = append(out.ToolCalls, ToolCallDelta{
+				Index: ev.ContentBlockIndex,
+				ID:    ev.Start.ToolUse.ToolUseID,
+				Name:  ev.Start.ToolUse.Name,
+			})
+		}
 	case "contentBlockDelta":
 		if ev.Delta != nil {
 			out.TextDelta = ev.Delta.Text
+			if ev.Delta.ToolUse != nil {
+				out.ToolCalls = append(out.ToolCalls, ToolCallDelta{
+					Index:    ev.ContentBlockIndex,
+					Fragment: ev.Delta.ToolUse.Input,
+				})
+			}
 		}
 	case "messageDelta", "messageStop":
 		if ev.Delta != nil && ev.Delta.StopReason != "" {
@@ -189,6 +222,8 @@ func ParseBedrockStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 				out.FinishReason = "stop"
 			case "max_tokens":
 				out.FinishReason = "length"
+			case "tool_use":
+				out.FinishReason = "tool_calls"
 			default:
 				out.FinishReason = ev.Delta.StopReason
 			}

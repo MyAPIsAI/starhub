@@ -133,7 +133,7 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		if perr != nil {
 			continue
 		}
-		if ev.TextDelta == "" && ev.Usage == nil && ev.FinishReason == "" {
+		if ev.TextDelta == "" && ev.Usage == nil && ev.FinishReason == "" && len(ev.ToolCalls) == 0 {
 			continue // messageStart and friends carry no IR payload yet
 		}
 		return ev, nil

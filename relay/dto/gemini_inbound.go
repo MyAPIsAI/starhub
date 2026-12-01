@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -33,12 +34,21 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 	if err := json.Unmarshal(canonical, &topLevel); err != nil {
 		return nil, err
 	}
+	// safetySettings have no IR representation and are silently lost by a
+	// conversion: fail closed so such requests stay on gemini-native
+	// channels (the passthrough forwards them byte-faithfully).
+	if raw := topLevel["safetySettings"]; len(raw) > 0 && string(raw) != "null" && string(raw) != "[]" {
+		return nil, fmt.Errorf("%w: gemini safetySettings", ErrUnsupportedConversion)
+	}
 	if raw := topLevel["generationConfig"]; len(raw) > 0 && string(raw) != "null" {
 		if normalized, err := canonicalGeminiFields(raw, map[string]string{
 			"max_output_tokens": "maxOutputTokens",
 			"stop_sequences":    "stopSequences",
 			"thinking_config":   "thinkingConfig",
 			"top_p":             "topP",
+			"top_k":             "topK",
+			"response_mime_type": "responseMimeType",
+			"response_schema":   "responseSchema",
 		}); err == nil {
 			topLevel["generationConfig"] = normalized
 			if remarshaled, err := json.Marshal(topLevel); err == nil {
@@ -52,11 +62,15 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		Tools             []json.RawMessage      `json:"tools"`
 		ToolConfig        json.RawMessage        `json:"toolConfig"`
 		GenerationConfig struct {
-			MaxOutputTokens *int64          `json:"maxOutputTokens"`
-			Temperature     *float64        `json:"temperature"`
-			TopP            *float64        `json:"topP"`
-			StopSequences   []string        `json:"stopSequences"`
-			ThinkingConfig  json.RawMessage `json:"thinkingConfig"`
+			MaxOutputTokens  *int64          `json:"maxOutputTokens"`
+			Temperature      *float64        `json:"temperature"`
+			TopP             *float64        `json:"topP"`
+			TopK             *int64          `json:"topK"`
+			Seed             *int64          `json:"seed"`
+			StopSequences    []string        `json:"stopSequences"`
+			ThinkingConfig   json.RawMessage `json:"thinkingConfig"`
+			ResponseMimeType string          `json:"responseMimeType"`
+			ResponseSchema   json.RawMessage `json:"responseSchema"`
 		} `json:"generationConfig"`
 	}
 	if err := json.Unmarshal(canonical, &req); err != nil {
@@ -97,11 +111,18 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		MaxTokens:       0,
 		Temperature:     req.GenerationConfig.Temperature,
 		TopP:            req.GenerationConfig.TopP,
+		TopK:            req.GenerationConfig.TopK,
+		Seed:            req.GenerationConfig.Seed,
 		Stop:            req.GenerationConfig.StopSequences,
 	}
 	if req.GenerationConfig.MaxOutputTokens != nil {
 		ir.MaxTokens = *req.GenerationConfig.MaxOutputTokens
 	}
+	responseFormat, err := GeminiResponseFormatToIR(req.GenerationConfig.ResponseMimeType, req.GenerationConfig.ResponseSchema)
+	if err != nil {
+		return nil, err
+	}
+	ir.ResponseFormat = responseFormat
 	ir.ReasoningEffort = ReasoningEffortFromGeminiThinking(req.GenerationConfig.ThinkingConfig)
 	if toolConfig != nil && toolConfig.FunctionCallingConfig != nil {
 		config := toolConfig.FunctionCallingConfig
@@ -437,6 +458,26 @@ func BuildGeminiStreamChunk(delta string, finish string, usage *Usage) ([]byte, 
 	if delta != "" {
 		candidate["content"] = map[string]any{"role": "model", "parts": []map[string]any{{"text": delta}}}
 	}
+	if finish != "" {
+		candidate["finishReason"] = GeminiFinishReason(finish)
+	}
+	body := map[string]any{"candidates": []map[string]any{candidate}}
+	if usage != nil {
+		body["usageMetadata"] = GeminiUsageMetadata(usage)
+	}
+	return json.Marshal(body)
+}
+
+// BuildGeminiToolCallStreamChunk serializes one complete streamed tool call
+// as a native streamGenerateContent SSE payload (Gemini delivers a
+// functionCall part in one piece; the gateway accumulates the fragments).
+func BuildGeminiToolCallStreamChunk(name, args string, finish string, usage *Usage) ([]byte, error) {
+	arguments := json.RawMessage(args)
+	if strings.TrimSpace(args) == "" || !json.Valid([]byte(args)) {
+		arguments = json.RawMessage(`{}`)
+	}
+	part := map[string]any{"functionCall": map[string]any{"name": name, "args": arguments}}
+	candidate := map[string]any{"content": map[string]any{"role": "model", "parts": []map[string]any{part}}, "index": 0}
 	if finish != "" {
 		candidate["finishReason"] = GeminiFinishReason(finish)
 	}

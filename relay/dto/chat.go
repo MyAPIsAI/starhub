@@ -9,6 +9,14 @@ import (
 	"unicode/utf8"
 )
 
+// ErrUnsupportedConversion marks a request whose contract a converter
+// cannot preserve (structured output, server-side tools, streamed tool
+// calls). The retry loop skips such channels instead of failing the
+// request, so the client reaches a channel able to honor the contract —
+// and a request with no such channel fails loudly instead of silently
+// losing the constraint.
+var ErrUnsupportedConversion = errors.New("request cannot be converted without losing its contract")
+
 // InboundFormat identifies the protocol the client speaks. The chat relay
 // parses any inbound format into the IR below and re-serializes responses
 // (and error envelopes) back into the same format.
@@ -73,6 +81,16 @@ type ChatRequest struct {
 	// "medium" or "high"; from OpenAI reasoning_effort or a native thinking
 	// config). Converters map it onto provider-specific controls.
 	ReasoningEffort string
+	// ResponseFormat is the structured-output contract in the OpenAI wire
+	// shape ({"type":"json_object"} or {"type":"json_schema","json_schema":
+	// {...}}). Converters map it onto provider-native controls and fail
+	// closed (ErrUnsupportedConversion) when the target protocol cannot
+	// express it, so the constraint is never silently dropped.
+	ResponseFormat json.RawMessage
+	// Seed and TopK are the sampling controls that map one-to-one onto the
+	// providers that support them (OpenAI seed, Gemini topK/seed).
+	Seed *int64
+	TopK *int64
 }
 
 // ChatResponse is the IR of a non-stream chat completion (single choice).
@@ -85,13 +103,26 @@ type ChatResponse struct {
 	Usage        *Usage
 }
 
+// ToolCallDelta is one streamed tool invocation. OpenAI slices the
+// arguments into fragments (Index + fragment); Gemini, Claude and Bedrock
+// deliver one complete call per part. The inbound emitter reshapes the
+// fragments onto the client's wire and groups them by Index.
+type ToolCallDelta struct {
+	Index    int    // OpenAI tool_calls[].index; upstream parsers normalize to a tool ordinal
+	ID       string // set on the first fragment, empty on continuations
+	Name     string // set on the first fragment, empty on continuations
+	Fragment string // partial JSON (OpenAI) or the complete arguments
+}
+
 // ChatStreamEvent is one IR streaming event pulled from an upstream SSE
-// stream. TextDelta accumulates into the assistant message; Usage snapshots
+// stream. TextDelta accumulates into the assistant message; ToolCalls
+// carries streamed tool invocations (grouped by Index); Usage snapshots
 // the latest usage report (the final snapshot settles the bill).
 type ChatStreamEvent struct {
 	TextDelta    string
 	FinishReason string
 	Usage        *Usage
+	ToolCalls    []ToolCallDelta
 }
 
 // PromptText concatenates the text of all messages (the billing estimate

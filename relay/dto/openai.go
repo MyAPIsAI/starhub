@@ -71,6 +71,8 @@ func ParseOpenAIChatRequest(body []byte) (*ChatRequest, error) {
 		Tools               []openAIWireTool    `json:"tools"`
 		ToolChoice          json.RawMessage     `json:"tool_choice"`
 		ReasoningEffort     string              `json:"reasoning_effort"`
+		ResponseFormat      json.RawMessage     `json:"response_format"`
+		Seed                *int64              `json:"seed"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return nil, err
@@ -82,6 +84,8 @@ func ParseOpenAIChatRequest(body []byte) (*ChatRequest, error) {
 		Stream:          req.Stream,
 		ToolChoice:      req.ToolChoice,
 		ReasoningEffort: normalizeReasoningEffort(req.ReasoningEffort),
+		ResponseFormat:  req.ResponseFormat,
+		Seed:            req.Seed,
 	}
 	if req.MaxTokens != nil {
 		ir.MaxTokens = *req.MaxTokens
@@ -198,6 +202,8 @@ func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
 		Tools           []openAIWireTool `json:"tools,omitempty"`
 		ToolChoice      json.RawMessage  `json:"tool_choice,omitempty"`
 		ReasoningEffort string           `json:"reasoning_effort,omitempty"`
+		ResponseFormat  json.RawMessage  `json:"response_format,omitempty"`
+		Seed            *int64           `json:"seed,omitempty"`
 	}
 	out.Model = ir.Model
 	out.MaxTokens = nonZeroPtr(ir.MaxTokens)
@@ -206,6 +212,8 @@ func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
 	out.Stream = ir.Stream
 	out.ToolChoice = ir.ToolChoice
 	out.ReasoningEffort = normalizeReasoningEffort(ir.ReasoningEffort)
+	out.ResponseFormat = ir.ResponseFormat
+	out.Seed = ir.Seed
 	for _, m := range ir.Messages {
 		out.Messages = append(out.Messages, buildOpenAIMessage(m))
 	}
@@ -363,6 +371,59 @@ func ParseOpenAIStreamPayload(payload []byte) (textDelta string, usage *Usage, f
 		}
 	}
 	return textDelta, chunk.Usage.normalized(), finishReason, nil
+}
+
+// ParseOpenAIStreamEvent parses one OpenAI SSE chunk payload into an IR
+// stream event, including tool_call deltas (the arguments arrive as
+// fragments; the first fragment carries id and name).
+func ParseOpenAIStreamEvent(payload []byte) (*ChatStreamEvent, error) {
+	var chunk struct {
+		Choices []struct {
+			Delta struct {
+				Content   json.RawMessage        `json:"content"`
+				ToolCalls []openAIWireStreamTool `json:"tool_calls"`
+			} `json:"delta"`
+			Finish *string      `json:"finish_reason"`
+			Usage  *openAIUsage `json:"usage"`
+		} `json:"choices"`
+		Usage *openAIUsage `json:"usage"`
+	}
+	if err := json.Unmarshal(payload, &chunk); err != nil {
+		return nil, err
+	}
+	out := &ChatStreamEvent{}
+	if len(chunk.Choices) > 0 {
+		choice := chunk.Choices[0]
+		out.TextDelta = ContentText(choice.Delta.Content)
+		if chunk.Usage == nil {
+			chunk.Usage = choice.Usage
+		}
+		if choice.Finish != nil {
+			out.FinishReason = *choice.Finish
+		}
+		for _, call := range choice.Delta.ToolCalls {
+			out.ToolCalls = append(out.ToolCalls, ToolCallDelta{
+				Index:    call.Index,
+				ID:       call.ID,
+				Name:     call.Function.Name,
+				Fragment: call.Function.Arguments,
+			})
+		}
+	}
+	out.Usage = chunk.Usage.normalized()
+	return out, nil
+}
+
+// openAIWireStreamTool is the delta form of a streamed tool call: the
+// index groups the fragments, id/name ride the first fragment only.
+type openAIWireStreamTool struct {
+	Index    int    `json:"index"`
+	ID       string `json:"id,omitempty"`
+	Type     string `json:"type,omitempty"`
+	Function struct {
+		Name      string `json:"name,omitempty"`
+		Arguments string `json:"arguments,omitempty"`
+	} `json:"function"`
 }
 
 // ContentText extracts the text of an OpenAI message content field (string
