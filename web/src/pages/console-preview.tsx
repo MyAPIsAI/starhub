@@ -581,7 +581,7 @@ function ConsoleWorkspace() {
         </div>
       )}
       <main className="xy-main" data-console-section={section}>
-        {["usage","requests","exports"].includes(section ?? "") && <PageTabs label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")} items={[
+        {["requests","exports"].includes(section ?? "") && <PageTabs label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")} items={[
           {id:"usage",label:c("用量分析", "Usage analytics", "تحليل الاستخدام"),pathname:"/console/usage"},
           {id:"requests",label:c("调用明细", "Request logs", "سجلات الطلبات"),pathname:"/console/usage/logs"},
           {id:"exports",label:c("数据导出", "Exports", "التصدير"),pathname:"/console/usage/exports"},
@@ -769,7 +769,7 @@ function ConsoleWorkspace() {
         )}
 
         {/* SECTION: USAGE REPORTS */}
-        {section === "usage" && <UsageReport />}
+        {section === "usage" && <UsageReport keys={keys} />}
 
         {/* SECTION: REQUESTS */}
         {section === "requests" && (

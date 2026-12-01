@@ -96,3 +96,465 @@
 .quality-report-row p {
   margin-block: 0.75rem;
 }
+
+.myapis-workspace .xy-main[data-console-section="usage"] {
+  max-width: 1524px;
+  padding: 32px 32px 80px;
+}
+.usage-dashboard .usage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.usage-dashboard .usage-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 32px;
+}
+.usage-heading p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  margin-top: 4px;
+}
+.usage-dashboard .workspace-tabs {
+  gap: 24px;
+  padding: 0;
+  margin-bottom: 20px;
+}
+.usage-dashboard .workspace-tabs a {
+  border-radius: 0;
+  padding: 0 0 12px;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+}
+.usage-dashboard .workspace-tabs a[aria-current="page"] {
+  background: transparent;
+  border-bottom-color: var(--brand);
+}
+.usage-dashboard .usage-report-actions {
+  margin: 0;
+  gap: 8px;
+}
+.usage-dashboard .usage-report-actions .button {
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.usage-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.usage-segmented {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--subtle);
+  max-width: 100%;
+}
+.usage-segmented button {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  white-space: nowrap;
+  min-height: 28px;
+}
+.usage-segmented button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px #00000005;
+}
+.usage-toolbar-divider {
+  height: 24px;
+  border-inline-start: 1px solid var(--border);
+  margin-inline: 2px;
+}
+.usage-dashboard select,
+.usage-dashboard input {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  color: var(--text);
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  font-size: 12px;
+  min-height: 34px;
+}
+.usage-filter-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.usage-filter-select select {
+  max-width: 220px;
+}
+.usage-dashboard button:focus-visible,
+.usage-dashboard a:focus-visible,
+.usage-dashboard summary:focus-visible,
+.usage-dashboard select:focus-visible,
+.usage-dashboard input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.usage-more-filters {
+  max-width: 100%;
+}
+.usage-more-filters summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.usage-more-filters[open] {
+  flex-basis: 100%;
+}
+.usage-more-filters > div {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
+}
+.usage-more-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.usage-date-filters {
+  margin: 0 0 16px;
+  grid-template-columns: repeat(2, minmax(0, 230px)) minmax(0, 1fr);
+  align-items: end;
+}
+.usage-date-filters p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.usage-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px #00000004;
+  min-width: 0;
+}
+.usage-dashboard .usage-report-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  gap: 0;
+  margin: 0 0 16px;
+}
+.usage-report-summary > div {
+  min-width: 0;
+  padding: 20px;
+}
+.usage-report-summary > div + div {
+  border-inline-start: 1px solid var(--border);
+}
+.usage-report-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.usage-report-summary strong {
+  display: block;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.usage-report-summary small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.usage-chart {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.usage-dashboard h2 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+.usage-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.usage-card p {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.usage-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.usage-chart-plot {
+  position: relative;
+  margin-top: 20px;
+  direction: ltr;
+}
+.usage-chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.usage-chart-tooltip {
+  display: grid;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+}
+.usage-chart-data {
+  font-size: 11px;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.usage-chart-data summary {
+  cursor: pointer;
+}
+.usage-rankings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.usage-ranking {
+  padding: 20px;
+}
+.usage-ranking-list {
+  margin-top: 20px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.usage-ranking-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: start;
+  border-radius: 5px;
+  padding: 8px 2px;
+  font-size: 12px;
+}
+.usage-ranking-list button:disabled {
+  cursor: default;
+}
+.usage-ranking-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage-ranking-list strong {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.usage-bar {
+  display: block;
+  background: var(--subtle);
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.usage-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+.usage-ranking-list .usage-bar {
+  grid-column: 1 / -1;
+}
+.usage-ranking:nth-child(2) .usage-bar i {
+  background: #7e6cf3;
+}
+.usage-empty {
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.usage-breakdown {
+  overflow: hidden;
+}
+.usage-breakdown > header {
+  padding: 20px 20px 16px;
+}
+.usage-dashboard table {
+  min-width: 820px;
+  font-size: 12px;
+}
+.usage-dashboard th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.usage-dashboard td,
+.usage-dashboard th {
+  text-align: end;
+  padding: 12px 16px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-dashboard td:first-child,
+.usage-dashboard th:first-child {
+  text-align: start;
+}
+.usage-dashboard td:first-child {
+  max-width: 250px;
+  overflow-wrap: anywhere;
+}
+.usage-dashboard td a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.usage-dashboard td small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.usage-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+.usage-share .usage-bar {
+  width: 80px;
+}
+.usage-breakdown-empty {
+  min-height: 220px;
+  padding: 24px;
+}
+.usage-breakdown-empty strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.usage-footnotes {
+  margin-top: 16px;
+}
+.usage-footnotes p {
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+@media (max-width: 1100px) {
+  .usage-dashboard .usage-report-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .usage-report-summary > div:nth-child(3) {
+    border-inline-start: 0;
+  }
+  .usage-report-summary > div:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+@media (max-width: 640px) {
+  .myapis-workspace .xy-main[data-console-section="usage"] {
+    padding: 24px 16px 40px;
+  }
+  .usage-dashboard .usage-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .usage-toolbar-divider {
+    display: none;
+  }
+  .usage-toolbar > .usage-segmented {
+    flex-basis: 100%;
+  }
+  .usage-filter-select {
+    flex: 1 1 130px;
+  }
+  .usage-filter-select select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .usage-date-filters {
+    grid-template-columns: 1fr;
+  }
+  .usage-rankings {
+    grid-template-columns: 1fr;
+  }
+  .usage-report-summary > div {
+    padding: 14px;
+  }
+  .usage-report-summary strong {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .usage-chart {
+    padding: 16px 10px;
+  }
+  .usage-chart > header {
+    padding-inline: 6px;
+  }
+  .usage-segmented button {
+    padding-inline: 7px;
+  }
+  .usage-dashboard .workspace-tabs {
+    gap: 20px;
+  }
+}
+
+.usage-dimension-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.usage-exact-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+@media (max-width: 640px) {
+  .usage-dimension-controls > .usage-segmented {
+    display: none;
+  }
+}
