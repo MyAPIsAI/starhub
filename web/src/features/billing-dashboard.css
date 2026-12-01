@@ -1,0 +1,506 @@
+.myapis-workspace .xy-main[data-console-section="billing"] {
+  max-width: 1524px;
+  padding: 32px 32px 80px;
+}
+.bc-page .bc-heading {
+  align-items: flex-end;
+  margin-bottom: 28px;
+}
+.bc-page .bc-heading h1 {
+  font-size: 26px;
+  line-height: 34px;
+}
+.bc-page .bc-heading p {
+  margin-top: 4px;
+  line-height: 20px;
+}
+.bc-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bc-heading-actions .button {
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.myapis-workspace .bc-page .bc-summary-grid {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.myapis-workspace .bc-page .bc-summary-grid > .bc-wallet-card {
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 100% 0, #153450 0, transparent 65%), #0c0b16;
+  color: #fff;
+  border-color: #22263d;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+.bc-page .bc-wallet-top {
+  justify-content: flex-start;
+  color: #d5d9e5;
+}
+.bc-page .bc-wallet-health {
+  border: none;
+  background: #ffffff18;
+  color: #d5e9db;
+  font-size: 11px;
+}
+.bc-page .bc-wallet-health.is-low {
+  color: #ffe1a1;
+}
+.myapis-workspace .bc-page .bc-balance strong {
+  color: white;
+  font-size: 48px;
+  letter-spacing: -0.04em;
+}
+.bc-page .bc-balance {
+  margin-top: 16px;
+}
+.myapis-workspace .bc-page .bc-balance strong.is-wide {
+  font-size: clamp(22px, 3vw, 30px);
+}
+.bc-page .bc-balance > span {
+  color: #c4cbdd;
+}
+.bc-page .bc-wallet-card > p {
+  color: #c4cbdd;
+  font-size: 12px;
+  line-height: 20px;
+}
+.bc-wallet-statistics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid #ffffff20;
+  margin-top: auto;
+}
+.bc-wallet-statistics > div {
+  min-width: 0;
+}
+.bc-wallet-statistics span,
+.bc-wallet-statistics small {
+  display: block;
+  color: #c4cbdd;
+  font-size: 11px;
+  line-height: 18px;
+}
+.bc-wallet-statistics strong {
+  display: block;
+  text-align: start;
+  color: white;
+  font-weight: 600;
+  font-size: 15px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bc-page .bc-wallet-card .bc-runway {
+  margin-bottom: 24px;
+}
+.bc-topup-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.bc-topup-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bc-topup-card h2,
+.bc-history-overview h2 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  margin: 0;
+}
+.bc-topup-card header > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.bc-topup-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.bc-topup-presets button {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: start;
+  min-width: 0;
+}
+.bc-topup-presets button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+.bc-topup-presets strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bc-topup-presets small {
+  color: var(--muted);
+  font-size: 11px;
+  display: block;
+  margin-top: 4px;
+}
+.bc-topup-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.bc-topup-inputs > label,
+.bc-payment-method {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bc-topup-inputs input {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  padding-block: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.bc-payment-method {
+  background: var(--subtle);
+  color: var(--text);
+}
+.bc-payment-method svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.bc-topup-card > [role="alert"] {
+  color: var(--danger);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.bc-topup-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bc-topup-footer p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bc-topup-footer strong {
+  display: inline-block;
+  color: var(--text);
+  margin-inline-start: 6px;
+}
+.bc-topup-footer > .button {
+  min-width: 180px;
+  padding: 11px 16px;
+  background: #5149e8;
+  border-color: #5149e8;
+  color: white;
+}
+.bc-topup-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  margin-top: 12px;
+}
+.bc-topup-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.bc-redemption {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.bc-redemption > summary {
+  color: var(--brand);
+  cursor: pointer;
+  font-size: 12px;
+}
+.bc-page .bc-topup-card .bc-redeem-card {
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0 0;
+  background: transparent;
+}
+.bc-reservation-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  margin-top: 16px;
+  background: var(--brand-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.bc-reservation-note svg {
+  flex-shrink: 0;
+}
+.bc-history-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  margin-top: 16px;
+}
+.bc-trend-card,
+.bc-month-funds {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.bc-history-overview p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  margin-top: 4px;
+}
+.bc-balance-chart {
+  position: relative;
+  direction: ltr;
+  margin-top: 16px;
+}
+.bc-chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.bc-chart-tooltip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.bc-chart-tooltip strong {
+  display: block;
+  margin-top: 5px;
+}
+.bc-chart-data {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.bc-chart-data summary {
+  cursor: pointer;
+}
+.bc-month-funds dl {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.bc-month-funds dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-size: 13px;
+}
+.bc-month-funds small {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.bc-month-funds dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bc-page .bc-demo-note {
+  margin-block: 16px;
+}
+.bc-page .bc-history-card {
+  margin-top: 28px;
+  border-radius: 12px;
+}
+.bc-page .bc-history-heading {
+  padding: 12px 20px;
+}
+.bc-page .bc-history-heading nav {
+  flex-wrap: wrap;
+}
+.bc-page .bc-history-heading nav button {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 0;
+  margin-inline-end: 20px;
+}
+.bc-page .bc-history-heading nav button[aria-pressed="true"] {
+  background: transparent;
+  border-bottom-color: var(--brand);
+}
+.bc-page .money-ledger.is-compact {
+  border: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.money-ledger.is-compact > header,
+.money-ledger.is-compact > p,
+.money-ledger.is-compact > footer {
+  padding: 16px 20px;
+}
+.money-ledger.is-compact > header h2 {
+  font-size: 14px;
+}
+.money-ledger-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.money-ledger-table table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.money-ledger-table th,
+.money-ledger-table td {
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  vertical-align: top;
+}
+.money-ledger-table th {
+  color: var(--muted);
+  background: var(--subtle);
+  font-size: 11px;
+  font-weight: 500;
+}
+.money-ledger-table th:nth-child(3),
+.money-ledger-table th:nth-child(4),
+.money-ledger-table td:nth-child(3),
+.money-ledger-table td:nth-child(4) {
+  text-align: end;
+}
+.money-ledger-table strong {
+  font-weight: 500;
+}
+.money-ledger-table td > a {
+  display: block;
+  color: var(--brand);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.money-ledger-table time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.money-ledger-table details {
+  max-width: 260px;
+}
+.money-ledger-table details[open] {
+  min-width: 220px;
+}
+.bc-page button:focus-visible,
+.bc-page summary:focus-visible,
+.bc-page input:focus-visible,
+.bc-page a:focus-visible,
+.money-ledger-table:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  .myapis-workspace .bc-page .bc-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .bc-history-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bc-wallet-statistics {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 640px) {
+  .myapis-workspace .xy-main[data-console-section="billing"] {
+    padding: 24px 16px 40px;
+  }
+  .bc-page .bc-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .myapis-workspace .bc-page .bc-summary-grid > .bc-wallet-card {
+    padding: 20px;
+  }
+  .myapis-workspace .bc-page .bc-balance strong {
+    font-size: 40px;
+  }
+  .bc-topup-card {
+    padding: 20px;
+  }
+  .bc-topup-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bc-topup-inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bc-wallet-statistics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .bc-wallet-statistics > div {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .bc-wallet-statistics > div > span {
+    flex: 1;
+  }
+  .bc-topup-footer > .button {
+    width: 100%;
+  }
+  .bc-trend-card {
+    padding: 16px 10px;
+  }
+  .bc-trend-card > h2,
+  .bc-trend-card > p {
+    padding-inline: 6px;
+  }
+}

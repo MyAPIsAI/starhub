@@ -8,7 +8,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { callReference } from "../lib/call-reference";
 
 type Text = (zh: string, en: string, ar: string) => string;
-export default function MoneyLedger({ text }: { text: Text }) {
+export default function MoneyLedger({
+  text,
+  compact = false,
+}: {
+  text: Text;
+  compact?: boolean;
+}) {
   const [params] = useSearchParams();
   const rawLog = Number(params.get("log"));
   const logID = Number.isSafeInteger(rawLog) && rawLog > 0 ? rawLog : undefined;
@@ -35,7 +41,7 @@ export default function MoneyLedger({ text }: { text: Text }) {
   };
   return (
     <section
-      className="money-ledger"
+      className={`money-ledger${compact ? " is-compact" : ""}`}
       aria-labelledby="money-ledger-title"
       data-money-ledger
     >
@@ -123,95 +129,231 @@ export default function MoneyLedger({ text }: { text: Text }) {
       {!data && !query.isError && (
         <p aria-live="polite">{text("加载中…", "Loading…", "جارٍ التحميل…")}</p>
       )}
-      {data?.items.map((row) => (
-        <article key={row.id} data-money-entry={row.sequence}>
-          <div className="money-entry-heading">
-            <strong>{labels[row.type] ?? row.type}</strong>
-            {row.log_id && (
-              <Link
-                to={`/console/requests?range=all&query=${callReference(row.log_id)}&trace=${callReference(row.log_id)}`}
-              >
-                {text("调用编号", "Call ID", "معرّف الاستدعاء")}：
-                {callReference(row.log_id)}
-              </Link>
-            )}
-            <time
-              dir="ltr"
-              dateTime={new Date(row.created_at * 1000).toISOString()}
-            >
-              {new Date(row.created_at * 1000)
-                .toISOString()
-                .replace("T", " ")
-                .replace(".000Z", " UTC")}
-            </time>
-          </div>
-          <dl>
-            {[
-              [
-                text("可用变动", "Available change", "تغير المتاح"),
-                row.available_delta_nano,
-              ],
-              [
-                text("预扣变动", "Reservation change", "تغير الحجز"),
-                row.reserved_delta_nano,
-              ],
-              [
-                text("结算消费", "Settled spending", "الإنفاق المسوّى"),
-                row.spent_delta_nano,
-              ],
-              [
-                text("可用余额", "Available balance", "الرصيد المتاح"),
-                row.available_after_nano,
-              ],
-              [
-                text("预扣余额", "Reserved balance", "الرصيد المحجوز"),
-                row.reserved_after_nano,
-              ],
-            ].map(([label, amount]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <bdi dir="ltr">{formatMoney(amount, "detail")}</bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <details>
-            <summary>
-              {text("记账依据", "Posting details", "تفاصيل القيد")}
-            </summary>
-            <p>{row.reason}</p>
-            <dl>
-              <div>
-                <dt>
-                  {text("账本流水号", "Ledger entry ID", "معرّف قيد الدفتر")}
-                </dt>
-                <dd>
-                  <bdi>{row.operation_id}</bdi>
-                </dd>
-              </div>
+      {compact && data && (
+        <div
+          className="money-ledger-table"
+          tabIndex={0}
+          role="region"
+          aria-label={text("账本流水", "Ledger entries", "قيود الدفتر")}
+        >
+          <table>
+            <thead>
+              <tr>
+                {[
+                  text("说明", "Description", "الوصف"),
+                  text("时间（UTC）", "Time (UTC)", "الوقت (UTC)"),
+                  text("可用变动", "Available change", "تغير المتاح"),
+                  text("可用余额", "Available balance", "الرصيد المتاح"),
+                  text("记账依据", "Posting details", "تفاصيل القيد"),
+                ].map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((row) => (
+                <tr key={row.id} data-money-entry={row.sequence}>
+                  <td>
+                    <strong>{labels[row.type] ?? row.type}</strong>
+                    {row.log_id && (
+                      <Link
+                        to={`${foreign ? "/console/requests?" : "/console/usage/logs?scope=mine&"}range=all&query=${callReference(row.log_id)}&trace=${callReference(row.log_id)}`}
+                      >
+                        {callReference(row.log_id)}
+                      </Link>
+                    )}
+                  </td>
+                  <td>
+                    <time
+                      dir="ltr"
+                      dateTime={new Date(row.created_at * 1000).toISOString()}
+                    >
+                      {new Date(row.created_at * 1000)
+                        .toISOString()
+                        .replace("T", " ")
+                        .replace(".000Z", "")}
+                    </time>
+                  </td>
+                  <td>
+                    <bdi dir="ltr">
+                      {formatMoney(row.available_delta_nano, "detail")}
+                    </bdi>
+                  </td>
+                  <td>
+                    <bdi dir="ltr">
+                      {formatMoney(row.available_after_nano, "detail")}
+                    </bdi>
+                  </td>
+                  <td>
+                    <details>
+                      <summary>
+                        {text("查看详情", "Details", "التفاصيل")}
+                      </summary>
+                      <p>{row.reason}</p>
+                      <dl>
+                        {[
+                          [
+                            text(
+                              "账本流水号",
+                              "Ledger entry ID",
+                              "معرّف قيد الدفتر",
+                            ),
+                            row.operation_id,
+                          ],
+                          [
+                            text(
+                              "预扣变动",
+                              "Reservation change",
+                              "تغير الحجز",
+                            ),
+                            formatMoney(row.reserved_delta_nano, "detail"),
+                          ],
+                          [
+                            text(
+                              "结算消费",
+                              "Settled spending",
+                              "الإنفاق المسوّى",
+                            ),
+                            formatMoney(row.spent_delta_nano, "detail"),
+                          ],
+                          [
+                            text(
+                              "预扣余额",
+                              "Reserved balance",
+                              "الرصيد المحجوز",
+                            ),
+                            formatMoney(row.reserved_after_nano, "detail"),
+                          ],
+                          [
+                            text("资金来源", "Funding source", "مصدر التمويل"),
+                            row.funding_source,
+                          ],
+                          ...(row.reservation_id
+                            ? [
+                                [
+                                  text(
+                                    "预扣编号",
+                                    "Reservation ID",
+                                    "معرّف الحجز",
+                                  ),
+                                  row.reservation_id,
+                                ],
+                              ]
+                            : []),
+                        ].map(([label, value]) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>
+                              <bdi>{value}</bdi>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!data.items.length && (
+            <div className="bc-empty">
+              {text("还没有流水", "No ledger entries yet", "لا توجد قيود بعد")}
+            </div>
+          )}
+        </div>
+      )}
+      {!compact &&
+        data?.items.map((row) => (
+          <article key={row.id} data-money-entry={row.sequence}>
+            <div className="money-entry-heading">
+              <strong>{labels[row.type] ?? row.type}</strong>
               {row.log_id && (
-                <div>
-                  <dt>{text("调用编号", "Call ID", "معرّف الاستدعاء")}</dt>
-                  <dd>{callReference(row.log_id)}</dd>
-                </div>
+                <Link
+                  to={`/console/requests?range=all&query=${callReference(row.log_id)}&trace=${callReference(row.log_id)}`}
+                >
+                  {text("调用编号", "Call ID", "معرّف الاستدعاء")}：
+                  {callReference(row.log_id)}
+                </Link>
               )}
-              {row.reservation_id && (
-                <div>
-                  <dt>{text("预扣编号", "Reservation ID", "معرّف الحجز")}</dt>
+              <time
+                dir="ltr"
+                dateTime={new Date(row.created_at * 1000).toISOString()}
+              >
+                {new Date(row.created_at * 1000)
+                  .toISOString()
+                  .replace("T", " ")
+                  .replace(".000Z", " UTC")}
+              </time>
+            </div>
+            <dl>
+              {[
+                [
+                  text("可用变动", "Available change", "تغير المتاح"),
+                  row.available_delta_nano,
+                ],
+                [
+                  text("预扣变动", "Reservation change", "تغير الحجز"),
+                  row.reserved_delta_nano,
+                ],
+                [
+                  text("结算消费", "Settled spending", "الإنفاق المسوّى"),
+                  row.spent_delta_nano,
+                ],
+                [
+                  text("可用余额", "Available balance", "الرصيد المتاح"),
+                  row.available_after_nano,
+                ],
+                [
+                  text("预扣余额", "Reserved balance", "الرصيد المحجوز"),
+                  row.reserved_after_nano,
+                ],
+              ].map(([label, amount]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
                   <dd>
-                    <bdi>{row.reservation_id}</bdi>
+                    <bdi dir="ltr">{formatMoney(amount, "detail")}</bdi>
                   </dd>
                 </div>
-              )}
-              <div>
-                <dt>{text("资金来源", "Funding source", "مصدر التمويل")}</dt>
-                <dd>{row.funding_source}</dd>
-              </div>
+              ))}
             </dl>
-          </details>
-        </article>
-      ))}
+            <details>
+              <summary>
+                {text("记账依据", "Posting details", "تفاصيل القيد")}
+              </summary>
+              <p>{row.reason}</p>
+              <dl>
+                <div>
+                  <dt>
+                    {text("账本流水号", "Ledger entry ID", "معرّف قيد الدفتر")}
+                  </dt>
+                  <dd>
+                    <bdi>{row.operation_id}</bdi>
+                  </dd>
+                </div>
+                {row.log_id && (
+                  <div>
+                    <dt>{text("调用编号", "Call ID", "معرّف الاستدعاء")}</dt>
+                    <dd>{callReference(row.log_id)}</dd>
+                  </div>
+                )}
+                {row.reservation_id && (
+                  <div>
+                    <dt>{text("预扣编号", "Reservation ID", "معرّف الحجز")}</dt>
+                    <dd>
+                      <bdi>{row.reservation_id}</bdi>
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{text("资金来源", "Funding source", "مصدر التمويل")}</dt>
+                  <dd>{row.funding_source}</dd>
+                </div>
+              </dl>
+            </details>
+          </article>
+        ))}
       {data && (
         <footer>
           <Button

@@ -1,13 +1,19 @@
 import MoneyLedger from "./money-ledger";
-import { useSpendableWallet } from "../lib/api/money-wallet";
+import {
+  BillingBalanceHistory,
+  useBillingOverview,
+} from "./billing-balance-history";
+import { validateRechargeAmount } from "../lib/billing";
+import {
+  useSpendableWallet,
+  useMoneyLedgerExport,
+} from "../lib/api/money-wallet";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  ArrowDownLeft,
   ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
-  BellRing,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -22,7 +28,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  Wallet,
   X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -33,6 +38,7 @@ import { fundingSourceLabel } from "../lib/funding-source";
 import { writtenLanguage } from "../lib/localize";
 import type { LedgerEntry, RechargeOrder } from "../lib/product-preview";
 import {
+  useWallet,
   useLedger,
   useRechargeOrders,
   adaptRechargeOrder,
@@ -51,6 +57,7 @@ import {
 } from "../lib/billing-export";
 import { copyText } from "./code-example";
 import "../components/billing-center.css";
+import "./billing-dashboard.css";
 
 type CopyFn = (zh: string, en: string, ar: string) => string;
 export function billingStatus(status: string, c: CopyFn) {
@@ -101,7 +108,7 @@ function downloadCsv(csv: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export default function BillingCenter(props: {
-  onRecharge: (orderId?: string) => void;
+  onRecharge: (orderId?: string, amount?: string) => void;
 }) {
   const identity = useSessionQueryIdentity();
   return <BillingCenterView key={JSON.stringify(identity)} {...props} />;
@@ -110,19 +117,54 @@ export default function BillingCenter(props: {
 function BillingCenterView({
   onRecharge,
 }: {
-  onRecharge: (orderId?: string) => void;
+  onRecharge: (orderId?: string, amount?: string) => void;
 }) {
+  const identity = useSessionQueryIdentity();
   const language = usePreferences((s) => s.language);
   const c: CopyFn = (zh, en, ar) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
+  const foreignLedger =
+    params.has("owner") && Number(params.get("owner")) !== identity[1];
   const location = useLocation();
   const tab =
-    params.get("tab") === "ledger" || params.has("trace") ? "ledger" : "orders";
+    params.has("trace") || params.get("tab") === "ledger"
+      ? "ledger"
+      : params.get("tab") === "orders"
+        ? "orders"
+        : "api";
   // The wallet is authoritative; ledger rows may include other users for admins.
   const ledgerQuery = useLedger();
   const ordersQuery = useRechargeOrders();
   const walletQuery = useSpendableWallet();
+  const demoWallet = useWallet();
+  const history = useBillingOverview(
+    walletQuery.error ? undefined : walletQuery.data,
+  );
+  const overview = history.isError ? undefined : history.data;
+  const exportLedger = useMoneyLedgerExport();
+  const [amount, setAmount] = useState("100");
+  const validatedAmount = validateRechargeAmount(amount);
+  const demoBalance =
+    !demoWallet.error &&
+    demoWallet.data &&
+    demoWallet.data.user_id === identity[1]
+      ? demoWallet.data.balance_nano
+      : undefined;
+  const amountError = validatedAmount.ok
+    ? ""
+    : validatedAmount.error === "required"
+      ? c("请输入金额。", "Enter an amount.", "أدخل مبلغًا.")
+      : validatedAmount.error === "min"
+        ? c("最低 $10。", "Minimum $10.", "الحد الأدنى 10 دولارات.")
+        : validatedAmount.error === "max"
+          ? c("最高 $10,000。", "Maximum $10,000.", "الحد الأقصى 10,000 دولار.")
+          : c(
+              "最多两位小数。",
+              "Use up to two decimal places.",
+              "منزلتان عشريتان كحد أقصى.",
+            );
+
   const ledger = useMemo(
     () =>
       (ledgerQuery.error ? [] : (ledgerQuery.data ?? [])).map(
@@ -167,6 +209,9 @@ function BillingCenterView({
   const redeemMut = useRedeemCode();
   const [redeemCode, setRedeemCode] = useState("");
   const [redeemMsg, setRedeemMsg] = useState("");
+  const [redeemState, setRedeemState] = useState<"success" | "error" | null>(
+    null,
+  );
   useEffect(() => {
     void expireOrders();
     const timer = setInterval(() => void expireOrders(), 15000);
@@ -313,23 +358,28 @@ function BillingCenterView({
     <div className="bc-page">
       <header className="bc-heading">
         <div>
-          <div className="bc-eyebrow">
-            <Wallet size={13} />
-            {c("账户与资金", "ACCOUNT & BILLING", "الحساب والفوترة")}
-          </div>
           <h1>{c("余额与充值", "Balance & top-ups", "الرصيد والشحن")}</h1>
           <p>
             {c(
-              "为下一次创造，准备充足的算力。",
-              "Keep your next idea powered and ready.",
-              "جهّز رصيدك لفكرتك القادمة.",
+              "预付费，按实际用量结算。真实 API 余额与模拟支付分别记录。",
+              "Prepaid, billed on actual usage. API funds and simulated payments are recorded separately.",
+              "دفع مسبق حسب الاستخدام الفعلي. رصيد الواجهة والدفع المحاكى منفصلان.",
             )}
           </p>
         </div>
-        <Button className="bc-help-button" onClick={() => setGuide("help")}>
-          <CircleHelp size={15} />
-          {c("充值说明", "How top-ups work", "دليل الشحن")}
-        </Button>
+        <div className="bc-heading-actions">
+          <Button
+            disabled={exportLedger.isPending || foreignLedger}
+            onClick={() => exportLedger.mutate()}
+          >
+            <ArrowDownToLine size={14} />
+            {c("导出流水", "Export ledger", "تصدير الدفتر")}
+          </Button>
+          <Button className="bc-help-button" onClick={() => setGuide("help")}>
+            <CircleHelp size={15} />
+            {c("充值说明", "How top-ups work", "دليل الشحن")}
+          </Button>
+        </div>
       </header>
       {(walletQuery.error || ledgerQuery.error || ordersQuery.error) && (
         <p
@@ -386,176 +436,287 @@ function BillingCenterView({
               "يدفع هذا الرصيد لتكاليف الواجهة؛ تُحجز المبالغ المعلقة بشكل منفصل. الشحن التجريبي لا يضيف رصيد الواجهة.",
             )}
           </p>
-          <div className="bc-wallet-actions">
-            <Button variant="primary" onClick={() => onRecharge()}>
-              <CreditCard size={16} />
-              {c("模拟充值", "Simulate top-up", "تجربة الشحن")}
-              <ArrowRight size={14} />
-            </Button>
-            <Link to="/console/usage">
-              {c("查看用量", "View usage", "عرض الاستخدام")}
-              <ArrowUpRight size={14} />
-            </Link>
-          </div>
-          <div className="bc-wallet-footer">
-            <ShieldCheck size={14} />
-            {c(
-              "模拟支付不产生真实扣款；真实费用与到账须由支付供应商确认。",
-              "Simulated payments do not charge real funds; actual fees and payment confirmation depend on the provider.",
-              "لا تخصم المحاكاة أموالًا فعلية؛ تعتمد الرسوم وتأكيد الدفع الفعليان على المزود.",
-            )}
+          <p className="bc-runway">
+            {overview
+              ? overview.days === null
+                ? c(
+                    "此前 7 个完整自然日没有结算消费，暂不估算可用天数。",
+                    "No settled spending in the previous 7 full days; no runway estimate.",
+                    "لا إنفاق مسوّى في الأيام السبعة الكاملة السابقة؛ لا تقدير للمدة.",
+                  )
+                : c(
+                    `按此前 7 个完整自然日估算，约可用 ${overview.days} 天。`,
+                    `About ${overview.days} days based on the previous 7 full days.`,
+                    `نحو ${overview.days} يومًا حسب الأيام السبعة الكاملة السابقة.`,
+                  )
+              : c(
+                  "用量历史尚未确认，暂不估算可用天数。",
+                  "Usage history is unconfirmed; no runway estimate.",
+                  "سجل الاستخدام غير مؤكد؛ لا تقدير للمدة.",
+                )}
+          </p>
+          <div className="bc-wallet-statistics">
+            {[
+              [
+                c("本月结算消费", "Settled this month", "التسوية هذا الشهر"),
+                overview ? formatMoney(overview.spent, "total") : "—",
+                "",
+              ],
+              [
+                c("本月实际入账", "Credits this month", "إيداعات هذا الشهر"),
+                overview ? formatMoney(overview.credits, "total") : "—",
+                "",
+              ],
+              [
+                c("最近已知入账", "Latest known credit", "آخر إيداع معلوم"),
+                overview?.latest
+                  ? formatMoney(overview.latest.amount, "total")
+                  : "—",
+                overview?.latest?.date ?? "",
+              ],
+            ].map(([title, value, note]) => (
+              <div key={title}>
+                <span>{title}</span>
+                <strong dir="ltr">{value}</strong>
+                <small>{note}</small>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Redemption code input */}
-        <section className="bc-redeem-card">
+        <section className="bc-topup-card">
+          <header>
+            <h2>{c("充值", "Top-up", "شحن الرصيد")}</h2>
+            <span>
+              {c(
+                "模拟充值 $10–$10,000 · 美元",
+                "Simulated top-up $10–$10,000 · USD",
+                "شحن محاكى 10–10,000 دولار",
+              )}
+            </span>
+          </header>
           <div
-            style={{
-              display: "flex",
-              gap: "var(--space-2)",
-              alignItems: "flex-end",
-              flexWrap: "wrap",
-            }}
+            className="bc-topup-presets"
+            role="group"
+            aria-label={c(
+              "选择模拟充值金额",
+              "Select a simulated top-up amount",
+              "اختر مبلغ الشحن المحاكى",
+            )}
           >
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <label
-                htmlFor="redeem-code-input"
-                style={{
-                  display: "block",
-                  fontSize: "var(--text-xs)",
-                  fontWeight: 600,
-                  marginBottom: 4,
-                }}
+            {[50, 100, 500, 1000].map((value) => (
+              <button
+                key={value}
+                aria-pressed={
+                  validatedAmount.ok &&
+                  validatedAmount.amount_usd === `${value}.00`
+                }
+                onClick={() => setAmount(String(value))}
               >
-                {c("兑换码", "Redemption code", "رمز الاسترداد")}
-              </label>
-              <input
-                id="redeem-code-input"
-                className="input"
-                value={redeemCode}
-                onChange={(e) => {
-                  setRedeemCode(e.target.value);
-                  setRedeemMsg("");
-                }}
-                placeholder="RD-xxxxxxxxxxxx"
-                style={{ width: "100%" }}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              disabled={!redeemCode.trim() || redeemMut.isPending}
-              onClick={() => {
-                setRedeemMsg("");
-                redeemMut.mutate(redeemCode.trim(), {
-                  onSuccess: (res) => {
-                    setRedeemMsg(
-                      c(
-                        "兑换成功",
-                        `Redeemed ${formatMoney(quotaMoneyNano(res.quota_nano, res.quota), "detail")}`,
-                        "تم الاسترداد",
-                      ),
-                    );
-                    setRedeemCode("");
-                  },
-                  onError: (err) => {
-                    setRedeemMsg(
-                      err instanceof ApiError
-                        ? err.message
-                        : c("兑换失败", "Redemption failed", "فشل الاسترداد"),
-                    );
-                  },
-                });
-              }}
-            >
-              {c("兑换", "Redeem", "استرد")}
-            </Button>
+                <strong dir="ltr">${value.toLocaleString()}</strong>
+                <small>{c("模拟金额", "Demo amount", "مبلغ تجريبي")}</small>
+              </button>
+            ))}
           </div>
-          {redeemMsg && (
-            <p
-              style={{
-                margin: "8px 0 0 0",
-                fontSize: "var(--text-sm)",
-                color:
-                  redeemMsg.includes("失败") ||
-                  redeemMsg.includes("failed") ||
-                  redeemMsg.includes("فشل")
-                    ? "var(--danger)"
-                    : "var(--success)",
-              }}
-            >
-              {redeemMsg}
+          <div className="bc-topup-inputs">
+            <label htmlFor="billing-topup-amount">
+              <span className="sr-only">
+                {c(
+                  "自定义模拟充值金额",
+                  "Custom simulated top-up amount",
+                  "مبلغ شحن محاكى مخصص",
+                )}
+              </span>
+              <span aria-hidden="true">$</span>
+              <input
+                id="billing-topup-amount"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                aria-invalid={Boolean(amountError)}
+                aria-describedby={
+                  amountError ? "billing-topup-error" : undefined
+                }
+              />
+            </label>
+            <div className="bc-payment-method">
+              <CreditCard size={16} />
+              <span>
+                {c(
+                  "银行卡 · 模拟收银台",
+                  "Bank card · Demo checkout",
+                  "بطاقة مصرفية · دفع تجريبي",
+                )}
+              </span>
+            </div>
+          </div>
+          {amountError && (
+            <p id="billing-topup-error" role="alert">
+              {amountError}
             </p>
           )}
-        </section>
-
-        <section className="bc-month-card">
-          <div className="bc-small-heading">
-            <span>{c("API 资金状态", "API funds", "أموال الواجهة")}</span>
-            <bdi>USD</bdi>
-          </div>
-          <div className="bc-month-metric">
-            <span className="bc-metric-icon">
-              <ArrowUpRight size={17} />
-            </span>
-            <div>
-              <span>
-                {c("累计结算消费", "Lifetime spending", "الإنفاق التراكمي")}
-              </span>
-              <strong
-                dir="ltr"
-                title={
-                  balanceKnown
-                    ? formatMoney(walletQuery.data!.spent_nano, "detail")
-                    : ""
-                }
-              >
-                {balanceKnown
-                  ? formatMoney(walletQuery.data!.spent_nano, "total")
+          <div className="bc-topup-footer">
+            <p>
+              {c(
+                "模拟后演示钱包余额",
+                "Demo wallet after simulation",
+                "رصيد المحفظة التجريبية بعد المحاكاة",
+              )}{" "}
+              <strong dir="ltr">
+                {validatedAmount.ok && demoBalance !== undefined
+                  ? formatMoney(
+                      (
+                        BigInt(demoBalance) +
+                        BigInt(validatedAmount.amount_nano)
+                      ).toString(),
+                    )
                   : "—"}
               </strong>
-            </div>
+            </p>
+            <Button
+              variant="primary"
+              disabled={!validatedAmount.ok}
+              onClick={() => {
+                if (validatedAmount.ok)
+                  onRecharge(undefined, validatedAmount.amount_usd);
+              }}
+            >
+              {c(
+                "继续模拟支付",
+                "Continue simulated payment",
+                "متابعة الدفع المحاكى",
+              )}{" "}
+              {validatedAmount.ok
+                ? formatMoney(validatedAmount.amount_nano)
+                : ""}
+              <ArrowRight size={14} />
+            </Button>
           </div>
-          <div className="bc-month-metric">
-            <span className="bc-metric-icon is-green">
-              <ArrowDownLeft size={17} />
-            </span>
-            <div>
-              <span>
-                {c("在途预扣", "Pending reservations", "الحجوزات المعلقة")}
-              </span>
-              <strong
-                dir="ltr"
-                title={
-                  balanceKnown
-                    ? formatMoney(walletQuery.data!.reserved_nano, "detail")
-                    : ""
-                }
-              >
-                {balanceKnown
-                  ? formatMoney(walletQuery.data!.reserved_nano, "total")
-                  : "—"}
-              </strong>
-            </div>
-          </div>
-          <p>
+          <p className="bc-topup-note">
+            <ShieldCheck size={14} />
             {c(
-              "预扣释放或结算后，余额会相应更新。",
-              "Balances update when reservations settle or are released.",
-              "يتحدث الرصيد عند تسوية الحجوزات أو تحريرها.",
+              "不提交真实银行卡信息；模拟充值不会增加 API 可用余额。",
+              "No real card details. Simulated top-ups do not increase API funds.",
+              "دون بيانات بطاقات فعلية. الشحن المحاكى لا يزيد رصيد الواجهة.",
             )}
           </p>
+          <details className="bc-redemption">
+            <summary>
+              {c(
+                "使用兑换码",
+                "Use a redemption code",
+                "استخدام رمز الاسترداد",
+              )}
+            </summary>
+
+            <section className="bc-redeem-card">
+              <div
+                style={{
+                  display: "flex",
+                  gap: "var(--space-2)",
+                  alignItems: "flex-end",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <label
+                    htmlFor="redeem-code-input"
+                    style={{
+                      display: "block",
+                      fontSize: "var(--text-xs)",
+                      fontWeight: 600,
+                      marginBottom: 4,
+                    }}
+                  >
+                    {c("兑换码", "Redemption code", "رمز الاسترداد")}
+                  </label>
+                  <input
+                    id="redeem-code-input"
+                    className="input"
+                    value={redeemCode}
+                    onChange={(e) => {
+                      setRedeemCode(e.target.value);
+                      setRedeemMsg("");
+                      setRedeemState(null);
+                    }}
+                    placeholder="RD-xxxxxxxxxxxx"
+                    style={{ width: "100%" }}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  disabled={!redeemCode.trim() || redeemMut.isPending}
+                  onClick={() => {
+                    setRedeemMsg("");
+                    setRedeemState(null);
+                    redeemMut.mutate(redeemCode.trim(), {
+                      onSuccess: (res) => {
+                        setRedeemState("success");
+                        setRedeemMsg(
+                          c(
+                            "兑换成功",
+                            `Redeemed ${formatMoney(quotaMoneyNano(res.quota_nano, res.quota), "detail")}`,
+                            "تم الاسترداد",
+                          ),
+                        );
+                        setRedeemCode("");
+                      },
+                      onError: (err) => {
+                        setRedeemState("error");
+                        setRedeemMsg(
+                          err instanceof ApiError
+                            ? err.message
+                            : c(
+                                "兑换失败",
+                                "Redemption failed",
+                                "فشل الاسترداد",
+                              ),
+                        );
+                      },
+                    });
+                  }}
+                >
+                  {c("兑换", "Redeem", "استرد")}
+                </Button>
+              </div>
+              {redeemMsg && (
+                <p
+                  role={redeemState === "error" ? "alert" : "status"}
+                  style={{
+                    margin: "8px 0 0 0",
+                    fontSize: "var(--text-sm)",
+                    color:
+                      redeemState === "error"
+                        ? "var(--danger)"
+                        : "var(--success)",
+                  }}
+                >
+                  {redeemMsg}
+                </p>
+              )}
+            </section>
+          </details>
         </section>
-        <div className="bc-balance-alert">
-          <BellRing size={16} />
-          <span>
-            {c(
-              "低余额提醒：余额低于 $5 时显示充值提醒。",
-              "Low-balance alert: a reminder appears below $5.",
-              "تنبيه الرصيد: يظهر تذكير عندما يقل الرصيد عن 5 دولارات.",
-            )}
-          </span>
-        </div>
       </div>
+      {balanceKnown && BigInt(walletQuery.data!.reserved_nano) > 0n && (
+        <div className="bc-reservation-note">
+          <Info size={16} />
+          <p>
+            {c(
+              "有调用正在结算",
+              "Requests awaiting settlement",
+              "طلبات تنتظر التسوية",
+            )}{" "}
+            · {c("账面余额", "Total funds", "إجمالي الرصيد")}:{" "}
+            {formatMoney(walletQuery.data!.total_nano, "detail")} ·{" "}
+            {c("在途预扣", "Reserved", "محجوز")}:{" "}
+            {formatMoney(walletQuery.data!.reserved_nano, "detail")} ·{" "}
+            {c("可用余额", "Available", "متاح")}:{" "}
+            {formatMoney(balance, "detail")}
+          </p>
+        </div>
+      )}
+      <BillingBalanceHistory query={history} text={c} />
       <div className="bc-demo-note">
         <Info size={14} />
         <span>
@@ -591,16 +752,31 @@ function BillingCenterView({
           </Button>
         </div>
       )}
-      <MoneyLedger text={c} />
+      {exportLedger.isError && (
+        <p role="alert">
+          {c(
+            "导出未确认，请重试。",
+            "Export was not confirmed. Retry.",
+            "لم يتم تأكيد التصدير. أعد المحاولة.",
+          )}
+        </p>
+      )}
       <section className="bc-history-card">
         <div className="bc-history-heading">
           <nav aria-label={c("账务记录", "Billing records", "السجلات المالية")}>
+            <button
+              aria-pressed={tab === "api"}
+              onClick={() => changeTab("api")}
+            >
+              <FileText size={16} />
+              {c("账本流水", "API ledger", "دفتر الواجهة")}
+            </button>
             <button
               aria-pressed={tab === "orders"}
               onClick={() => changeTab("orders")}
             >
               <ReceiptText size={16} />
-              {c("充值记录", "Top-up history", "سجل الشحن")}
+              {c("模拟充值订单", "Simulated top-ups", "طلبات الشحن المحاكاة")}
               <span>{orders.length}</span>
             </button>
             <button
@@ -608,7 +784,7 @@ function BillingCenterView({
               onClick={() => changeTab("ledger")}
             >
               <FileText size={16} />
-              {c("资金流水", "Transactions", "حركات الرصيد")}
+              {c("模拟资金记录", "Demo transactions", "الحركات التجريبية")}
             </button>
           </nav>
           <div className="bc-history-actions">
@@ -643,364 +819,399 @@ function BillingCenterView({
             >
               <RefreshCw size={15} />
             </button>
-            <Button
-              size="small"
-              disabled={!validRange || !count}
-              onClick={exportRecords}
-            >
-              <ArrowDownToLine size={14} />
-              {c("导出记录", "Export", "تصدير")}
-            </Button>
-          </div>
-        </div>
-        <div className="bc-filters">
-          <label className="bc-search">
-            <span>{c("搜索", "Search", "بحث")}</span>
-            <div>
-              <Search size={14} />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  tab === "orders"
-                    ? c("搜索订单编号", "Search order ID", "ابحث برقم الطلب")
-                    : c(
-                        "搜索流水或关联订单",
-                        "Search transaction or order",
-                        "ابحث عن حركة أو طلب",
-                      )
-                }
-                aria-label={c(
-                  "搜索账务记录",
-                  "Search billing records",
-                  "بحث في السجلات",
-                )}
-              />
-              {query && (
-                <button
-                  onClick={() => setQuery("")}
-                  aria-label={c("清空搜索", "Clear search", "مسح البحث")}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </label>
-          <label>
-            <span>
-              {tab === "orders"
-                ? c("订单状态", "Order status", "حالة الطلب")
-                : c("流水类型", "Transaction type", "نوع الحركة")}
-            </span>
-            <select
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-              aria-label={c(
-                "记录类型或状态",
-                "Record type or status",
-                "نوع السجل أو حالته",
-              )}
-            >
-              <option value="all">{c("全部", "All", "الكل")}</option>
-              {(tab === "orders"
-                ? [
-                    "pending",
-                    "processing",
-                    "paid",
-                    "failed",
-                    "cancelled",
-                    "expired",
-                    "disputed",
-                  ]
-                : [
-                    // M4 §5.1/§5.3：线上渠道退款首发不实现，线下退款走「手动调整·扣回」。
-                    // `refund` 保留为前向兼容的流水类型（见 product-preview.ts、billing.ts 校验白名单），
-                    // 但当前没有任何生产者，故不作为筛选项，避免出现必然为空的假选项。
-                    "recharge",
-                    "call_summary",
-                    "adjustment",
-                  ]
-              ).map((value) => (
-                <option key={value} value={value}>
-                  {tab === "orders"
-                    ? billingStatus(value, c)
-                    : entryType(value, c)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{c("开始日期", "From", "من")}</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              aria-label={c("开始日期", "From date", "تاريخ البدء")}
-            />
-          </label>
-          <label>
-            <span>{c("结束日期", "To", "إلى")}</span>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              aria-label={c("结束日期", "To date", "تاريخ الانتهاء")}
-            />
-          </label>
-          <button className="bc-reset" onClick={resetFilters}>
-            {c("重置", "Reset", "إعادة ضبط")}
-          </button>
-        </div>
-        <div className="bc-filter-note">
-          <span>
-            {c(
-              "迪拜时间 · UTC+4（协调世界时加四小时） · 单次查询最多 31 天",
-              "Dubai time · UTC+4 · Up to 31 days per query",
-              "توقيت دبي · UTC+4 · حتى 31 يومًا لكل استعلام",
+            {tab !== "api" && (
+              <Button
+                size="small"
+                disabled={!validRange || !count}
+                onClick={exportRecords}
+              >
+                <ArrowDownToLine size={14} />
+                {c("导出记录", "Export", "تصدير")}
+              </Button>
             )}
-          </span>
-          <b>
-            {recordsKnown
-              ? c(`${count} 条记录`, `${count} records`, `${count} سجلًا`)
-              : c("记录尚未确认", "Records unconfirmed", "السجلات غير مؤكدة")}
-          </b>
+          </div>
         </div>
-        {message && (
-          <p className="bc-feedback" role="status">
-            <Check size={14} />
-            {message}
-          </p>
-        )}
-        {!validRange ? (
-          <div className="bc-empty" role="alert">
-            <Clock3 size={30} />
-            <h3>
-              {c(
-                "请调整日期范围",
-                "Adjust the date range",
-                "عدّل النطاق الزمني",
-              )}
-            </h3>
-            <p>
-              {c(
-                "结束日期不能早于开始日期，且含首尾最多 31 天。",
-                "The end date must follow the start date, with no more than 31 days inclusive.",
-                "يجب أن يلي تاريخ الانتهاء البداية وألا تتجاوز المدة 31 يومًا شاملة.",
-              )}
-            </p>
-            <Button onClick={resetFilters}>
-              {c("回到本月", "Return to this month", "العودة إلى هذا الشهر")}
-            </Button>
-          </div>
-        ) : !count ? (
-          <div className="bc-empty">
-            <ReceiptText size={34} />
-            <h3>
-              {recordsKnown
-                ? c(
-                    "当前条件下暂无记录",
-                    "No matching records",
-                    "لا توجد سجلات مطابقة",
-                  )
-                : c(
-                    "账务记录尚未确认",
-                    "Billing records are unconfirmed",
-                    "سجلات الفوترة غير مؤكدة",
-                  )}
-            </h3>
-            <p>
-              {recordsKnown
-                ? c(
-                    "你可以调整筛选条件，或完成第一笔充值。",
-                    "Try another filter or complete your first top-up.",
-                    "جرّب تصفية أخرى أو أكمل أول عملية شحن.",
-                  )
-                : c(
-                    "数据正在读取或暂不可用，请刷新核对。",
-                    "Data is loading or unavailable. Refresh to check.",
-                    "البيانات قيد التحميل أو غير متاحة. حدّث للتحقق.",
-                  )}
-            </p>
-            <div>
-              <Button onClick={resetFilters}>
-                {c("重置筛选", "Reset filters", "إعادة ضبط التصفية")}
-              </Button>
-              <Button variant="primary" onClick={() => onRecharge()}>
-                {c("去充值", "Add funds", "شحن الرصيد")}
-              </Button>
-            </div>
-          </div>
+        {tab === "api" ? (
+          <MoneyLedger text={c} compact />
         ) : (
           <>
-            <div className="bc-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {(tab === "orders"
-                      ? [
-                          c(
-                            "订单 / 创建时间",
-                            "Order / Created",
-                            "الطلب / الإنشاء",
-                          ),
-                          c("支付方式", "Payment method", "طريقة الدفع"),
-                          c("充值金额", "Amount", "المبلغ"),
-                          c("到账状态", "Status", "الحالة"),
-                          c("到账时间", "Credited at", "وقت الإضافة"),
-                          c("操作", "Action", "الإجراء"),
-                        ]
-                      : [
-                          c(
-                            "时间 / 流水编号",
-                            "Time / Transaction",
-                            "الوقت / الحركة",
-                          ),
-                          c("类型", "Type", "النوع"),
-                          c(
-                            "说明 / 关联订单",
-                            "Description / Order",
-                            "الوصف / الطلب",
-                          ),
-                          c("变动金额", "Amount", "المبلغ"),
-                          c("变动后余额", "Balance after", "الرصيد بعد"),
-                          c("操作", "Action", "الإجراء"),
-                        ]
-                    ).map((label) => (
-                      <th key={label}>{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="bc-filters">
+              <label className="bc-search">
+                <span>{c("搜索", "Search", "بحث")}</span>
+                <div>
+                  <Search size={14} />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={
+                      tab === "orders"
+                        ? c(
+                            "搜索订单编号",
+                            "Search order ID",
+                            "ابحث برقم الطلب",
+                          )
+                        : c(
+                            "搜索流水或关联订单",
+                            "Search transaction or order",
+                            "ابحث عن حركة أو طلب",
+                          )
+                    }
+                    aria-label={c(
+                      "搜索账务记录",
+                      "Search billing records",
+                      "بحث في السجلات",
+                    )}
+                  />
+                  {query && (
+                    <button
+                      onClick={() => setQuery("")}
+                      aria-label={c("清空搜索", "Clear search", "مسح البحث")}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              </label>
+              <label>
+                <span>
                   {tab === "orders"
-                    ? filteredOrders.slice(start, start + 6).map((order) => (
-                        <tr key={order.id}>
-                          <td>
-                            <button
-                              className="bc-record-id"
-                              onClick={() => onRecharge(order.id)}
-                            >
-                              {order.id}
-                              <ArrowUpRight size={11} />
-                            </button>
-                            <small>{date(order.created_at)}</small>
-                          </td>
-                          <td>
-                            <span className="bc-method">
-                              <CreditCard size={15} />
-                              {c("银行卡", "Card", "بطاقة")}
-                            </span>
-                            <small className="bc-funding-source">
-                              {fundingSourceLabel(order.funding_source, c)}
-                            </small>
-                          </td>
-                          <td className="bc-amount">
-                            <bdi>{formatMoney(order.amount_nano)}</bdi>
-                          </td>
-                          <td>
-                            <Status order={order} c={c} />
-                          </td>
-                          <td>
-                            <span className="bc-date">
-                              {order.paid_at ? date(order.paid_at) : "—"}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              className="bc-text-button"
-                              onClick={() => onRecharge(order.id)}
-                            >
-                              {["pending", "processing"].includes(order.status)
-                                ? c("继续支付", "Continue", "متابعة")
-                                : c("订单详情", "Details", "التفاصيل")}
-                              <ChevronRight size={13} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    : filteredLedger.slice(start, start + 6).map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <span className="bc-date">{date(item.time)}</span>
-                            <small className="bc-code">{item.id}</small>
-                          </td>
-                          <td>
-                            <span className={`bc-entry-type is-${item.type}`}>
-                              {entryType(item.type, c)}
-                            </span>
-                            <small className="bc-funding-source">
-                              {fundingSourceLabel(item.funding_source, c)}
-                            </small>
-                          </td>
-                          <td>
-                            <span>{description(item)}</span>
-                            {item.order_id && (
-                              <button
-                                className="bc-associated"
-                                onClick={() => onRecharge(item.order_id)}
-                              >
-                                {item.order_id}
-                                <ArrowUpRight size={11} />
-                              </button>
-                            )}
-                          </td>
-                          <td
-                            className={`bc-amount ${BigInt(item.amount_nano) > 0n ? "is-positive" : ""}`}
-                          >
-                            <bdi>
-                              {BigInt(item.amount_nano) > 0n ? "+" : ""}
-                              {formatMoney(
-                                item.amount_nano,
-                                item.type === "call_summary"
-                                  ? "call"
-                                  : "balance",
-                              )}
-                            </bdi>
-                          </td>
-                          <td>
-                            <bdi>{formatMoney(item.balance_after_nano)}</bdi>
-                          </td>
-                          <td>
-                            <button
-                              className="bc-text-button"
-                              onClick={() => setEntry(item)}
-                            >
-                              {c("查看明细", "Details", "التفاصيل")}
-                              <ChevronRight size={13} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                </tbody>
-              </table>
+                    ? c("订单状态", "Order status", "حالة الطلب")
+                    : c("流水类型", "Transaction type", "نوع الحركة")}
+                </span>
+                <select
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                  aria-label={c(
+                    "记录类型或状态",
+                    "Record type or status",
+                    "نوع السجل أو حالته",
+                  )}
+                >
+                  <option value="all">{c("全部", "All", "الكل")}</option>
+                  {(tab === "orders"
+                    ? [
+                        "pending",
+                        "processing",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "expired",
+                        "disputed",
+                      ]
+                    : [
+                        // Refunds currently use manual adjustments; retain the legacy type for compatibility only.
+                        "recharge",
+                        "call_summary",
+                        "adjustment",
+                      ]
+                  ).map((value) => (
+                    <option key={value} value={value}>
+                      {tab === "orders"
+                        ? billingStatus(value, c)
+                        : entryType(value, c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{c("开始日期", "From", "من")}</span>
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  aria-label={c("开始日期", "From date", "تاريخ البدء")}
+                />
+              </label>
+              <label>
+                <span>{c("结束日期", "To", "إلى")}</span>
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  aria-label={c("结束日期", "To date", "تاريخ الانتهاء")}
+                />
+              </label>
+              <button className="bc-reset" onClick={resetFilters}>
+                {c("重置", "Reset", "إعادة ضبط")}
+              </button>
             </div>
-            <div className="bc-pagination">
+            <div className="bc-filter-note">
               <span>
                 {c(
-                  `显示 ${start + 1}–${Math.min(start + 6, count)} 条，共 ${count} 条`,
-                  `${start + 1}–${Math.min(start + 6, count)} of ${count}`,
-                  `${start + 1}–${Math.min(start + 6, count)} من ${count}`,
+                  "迪拜时间 · UTC+4（协调世界时加四小时） · 单次查询最多 31 天",
+                  "Dubai time · UTC+4 · Up to 31 days per query",
+                  "توقيت دبي · UTC+4 · حتى 31 يومًا لكل استعلام",
                 )}
               </span>
-              <div>
-                <button
-                  aria-label={c("上一页", "Previous page", "الصفحة السابقة")}
-                  disabled={currentPage === 1}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <span>
-                  {currentPage} / {pages}
-                </span>
-                <button
-                  aria-label={c("下一页", "Next page", "الصفحة التالية")}
-                  disabled={currentPage === pages}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
+              <b>
+                {recordsKnown
+                  ? c(`${count} 条记录`, `${count} records`, `${count} سجلًا`)
+                  : c(
+                      "记录尚未确认",
+                      "Records unconfirmed",
+                      "السجلات غير مؤكدة",
+                    )}
+              </b>
             </div>
+            {message && (
+              <p className="bc-feedback" role="status">
+                <Check size={14} />
+                {message}
+              </p>
+            )}
+            {!validRange ? (
+              <div className="bc-empty" role="alert">
+                <Clock3 size={30} />
+                <h3>
+                  {c(
+                    "请调整日期范围",
+                    "Adjust the date range",
+                    "عدّل النطاق الزمني",
+                  )}
+                </h3>
+                <p>
+                  {c(
+                    "结束日期不能早于开始日期，且含首尾最多 31 天。",
+                    "The end date must follow the start date, with no more than 31 days inclusive.",
+                    "يجب أن يلي تاريخ الانتهاء البداية وألا تتجاوز المدة 31 يومًا شاملة.",
+                  )}
+                </p>
+                <Button onClick={resetFilters}>
+                  {c(
+                    "回到本月",
+                    "Return to this month",
+                    "العودة إلى هذا الشهر",
+                  )}
+                </Button>
+              </div>
+            ) : !count ? (
+              <div className="bc-empty">
+                <ReceiptText size={34} />
+                <h3>
+                  {recordsKnown
+                    ? c(
+                        "当前条件下暂无记录",
+                        "No matching records",
+                        "لا توجد سجلات مطابقة",
+                      )
+                    : c(
+                        "账务记录尚未确认",
+                        "Billing records are unconfirmed",
+                        "سجلات الفوترة غير مؤكدة",
+                      )}
+                </h3>
+                <p>
+                  {recordsKnown
+                    ? c(
+                        "你可以调整筛选条件，或完成第一笔充值。",
+                        "Try another filter or complete your first top-up.",
+                        "جرّب تصفية أخرى أو أكمل أول عملية شحن.",
+                      )
+                    : c(
+                        "数据正在读取或暂不可用，请刷新核对。",
+                        "Data is loading or unavailable. Refresh to check.",
+                        "البيانات قيد التحميل أو غير متاحة. حدّث للتحقق.",
+                      )}
+                </p>
+                <div>
+                  <Button onClick={resetFilters}>
+                    {c("重置筛选", "Reset filters", "إعادة ضبط التصفية")}
+                  </Button>
+                  <Button variant="primary" onClick={() => onRecharge()}>
+                    {c("去充值", "Add funds", "شحن الرصيد")}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="bc-table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {(tab === "orders"
+                          ? [
+                              c(
+                                "订单 / 创建时间",
+                                "Order / Created",
+                                "الطلب / الإنشاء",
+                              ),
+                              c("支付方式", "Payment method", "طريقة الدفع"),
+                              c("充值金额", "Amount", "المبلغ"),
+                              c("到账状态", "Status", "الحالة"),
+                              c("到账时间", "Credited at", "وقت الإضافة"),
+                              c("操作", "Action", "الإجراء"),
+                            ]
+                          : [
+                              c(
+                                "时间 / 流水编号",
+                                "Time / Transaction",
+                                "الوقت / الحركة",
+                              ),
+                              c("类型", "Type", "النوع"),
+                              c(
+                                "说明 / 关联订单",
+                                "Description / Order",
+                                "الوصف / الطلب",
+                              ),
+                              c("变动金额", "Amount", "المبلغ"),
+                              c("变动后余额", "Balance after", "الرصيد بعد"),
+                              c("操作", "Action", "الإجراء"),
+                            ]
+                        ).map((label) => (
+                          <th key={label}>{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tab === "orders"
+                        ? filteredOrders
+                            .slice(start, start + 6)
+                            .map((order) => (
+                              <tr key={order.id}>
+                                <td>
+                                  <button
+                                    className="bc-record-id"
+                                    onClick={() => onRecharge(order.id)}
+                                  >
+                                    {order.id}
+                                    <ArrowUpRight size={11} />
+                                  </button>
+                                  <small>{date(order.created_at)}</small>
+                                </td>
+                                <td>
+                                  <span className="bc-method">
+                                    <CreditCard size={15} />
+                                    {c("银行卡", "Card", "بطاقة")}
+                                  </span>
+                                  <small className="bc-funding-source">
+                                    {fundingSourceLabel(
+                                      order.funding_source,
+                                      c,
+                                    )}
+                                  </small>
+                                </td>
+                                <td className="bc-amount">
+                                  <bdi>{formatMoney(order.amount_nano)}</bdi>
+                                </td>
+                                <td>
+                                  <Status order={order} c={c} />
+                                </td>
+                                <td>
+                                  <span className="bc-date">
+                                    {order.paid_at ? date(order.paid_at) : "—"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <button
+                                    className="bc-text-button"
+                                    onClick={() => onRecharge(order.id)}
+                                  >
+                                    {["pending", "processing"].includes(
+                                      order.status,
+                                    )
+                                      ? c("继续支付", "Continue", "متابعة")
+                                      : c("订单详情", "Details", "التفاصيل")}
+                                    <ChevronRight size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                        : filteredLedger.slice(start, start + 6).map((item) => (
+                            <tr key={item.id}>
+                              <td>
+                                <span className="bc-date">
+                                  {date(item.time)}
+                                </span>
+                                <small className="bc-code">{item.id}</small>
+                              </td>
+                              <td>
+                                <span
+                                  className={`bc-entry-type is-${item.type}`}
+                                >
+                                  {entryType(item.type, c)}
+                                </span>
+                                <small className="bc-funding-source">
+                                  {fundingSourceLabel(item.funding_source, c)}
+                                </small>
+                              </td>
+                              <td>
+                                <span>{description(item)}</span>
+                                {item.order_id && (
+                                  <button
+                                    className="bc-associated"
+                                    onClick={() => onRecharge(item.order_id)}
+                                  >
+                                    {item.order_id}
+                                    <ArrowUpRight size={11} />
+                                  </button>
+                                )}
+                              </td>
+                              <td
+                                className={`bc-amount ${BigInt(item.amount_nano) > 0n ? "is-positive" : ""}`}
+                              >
+                                <bdi>
+                                  {BigInt(item.amount_nano) > 0n ? "+" : ""}
+                                  {formatMoney(
+                                    item.amount_nano,
+                                    item.type === "call_summary"
+                                      ? "call"
+                                      : "balance",
+                                  )}
+                                </bdi>
+                              </td>
+                              <td>
+                                <bdi>
+                                  {formatMoney(item.balance_after_nano)}
+                                </bdi>
+                              </td>
+                              <td>
+                                <button
+                                  className="bc-text-button"
+                                  onClick={() => setEntry(item)}
+                                >
+                                  {c("查看明细", "Details", "التفاصيل")}
+                                  <ChevronRight size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="bc-pagination">
+                  <span>
+                    {c(
+                      `显示 ${start + 1}–${Math.min(start + 6, count)} 条，共 ${count} 条`,
+                      `${start + 1}–${Math.min(start + 6, count)} of ${count}`,
+                      `${start + 1}–${Math.min(start + 6, count)} من ${count}`,
+                    )}
+                  </span>
+                  <div>
+                    <button
+                      aria-label={c(
+                        "上一页",
+                        "Previous page",
+                        "الصفحة السابقة",
+                      )}
+                      disabled={currentPage === 1}
+                      onClick={() => setPage(currentPage - 1)}
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                    <span>
+                      {currentPage} / {pages}
+                    </span>
+                    <button
+                      aria-label={c("下一页", "Next page", "الصفحة التالية")}
+                      disabled={currentPage === pages}
+                      onClick={() => setPage(currentPage + 1)}
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
       </section>

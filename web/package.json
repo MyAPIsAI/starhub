@@ -31,6 +31,7 @@
     "test:browser:playground": "node tests/playground-browser.mjs",
     "test:browser:playground-layout": "node tests/playground-layout-browser.mjs",
     "test:browser:usage": "node tests/usage-report-browser.mjs",
+    "test:browser:billing-layout": "node tests/billing-layout-browser.mjs",
     "test:browser:plugins": "node tests/task-plugins-browser.mjs",
     "test:browser:requests": "node tests/request-history-browser.mjs",
     "test:browser:quality": "node tests/service-quality-browser.mjs",

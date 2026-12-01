@@ -369,6 +369,7 @@ type RechargeFlowProps = {
   onExit: () => void;
   onOrderChange?: (id?: string) => void;
   orderId?: string;
+  initialAmount?: string;
   onViewRecords?: (orderId?: string) => void;
 };
 
@@ -381,6 +382,7 @@ function RechargeFlowView({
   onExit,
   onOrderChange,
   orderId,
+  initialAmount,
   onViewRecords,
 }: RechargeFlowProps) {
   const language = usePreferences((state) => state.language);
@@ -408,7 +410,10 @@ function RechargeFlowView({
   const polledOrder = singleOrderQuery.data
     ? adaptRechargeOrder(singleOrderQuery.data)
     : undefined;
-  const [amount, setAmount] = useState("100");
+  const [amount, setAmount] = useState(() => {
+    const initial = validateRechargeAmount(initialAmount ?? "");
+    return initial.ok ? initial.amount_usd : "100";
+  });
   const [attempted, setAttempted] = useState(false);
   const [cashier, setCashier] = useState(false);
   const [actionError, setActionError] = useState<keyof typeof messages | null>(

@@ -331,7 +331,7 @@ function ConsoleWorkspace() {
     !location.state.returnTo.split(/[?#]/)[0].endsWith("/billing/recharge")
       ? location.state.returnTo
       : "/console/billing";
-  const openRecharge = (orderId?: string) => {
+  const openRecharge = (orderId?: string, initialAmount?: string) => {
     navigate(
       {
         pathname: "/console/billing/recharge",
@@ -339,6 +339,7 @@ function ConsoleWorkspace() {
       },
       {
         state: {
+          initialAmount,
           returnTo: isRechargePage
             ? rechargeReturnTo
             : location.pathname + location.search,
@@ -790,6 +791,7 @@ function ConsoleWorkspace() {
         )}
         {isRechargePage && (
           <RechargeFlow
+            initialAmount={typeof location.state?.initialAmount === "string" ? location.state.initialAmount : undefined}
             orderId={rechargeOrderId}
             onOrderChange={(orderId) => {
               const params = new URLSearchParams(location.search);
