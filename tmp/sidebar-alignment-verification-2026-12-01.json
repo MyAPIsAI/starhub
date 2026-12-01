@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-01",
+  "scope": "sidebar alignment",
+  "analysis_preserved": true,
+  "analysis_sha256": "7947559b937eb17391f4cdc854388079ceed9bb056c3a77f316cda21e6933032",
+  "frontend_unit": {
+    "passed": 1041,
+    "skipped": 4,
+    "files_passed": 92
+  },
+  "production_build": "passed with existing chunk-size warning",
+  "go_build": "passed",
+  "go_vet": "passed",
+  "sidebar_matrix": {
+    "passed": 32,
+    "roles": [
+      1,
+      5,
+      10,
+      100
+    ],
+    "languages": [
+      "zh",
+      "en",
+      "ar",
+      "ko"
+    ],
+    "widths": [
+      1920,
+      390
+    ]
+  },
+  "additional_checks": {
+    "workspace_role_cases": 8,
+    "legacy_route_languages": 4,
+    "gateway_draft_cases": 3,
+    "collapsed_finance_accessibility": "passed",
+    "collapsed_sidebar_accessibility": "passed",
+    "arabic_dark_drawer_accessibility": "passed",
+    "desktop_to_tablet_resize": "passed"
+  },
+  "screenshots": [
+    "web/test-results/sidebar-alignment/100-zh-1920-top.png",
+    "web/test-results/sidebar-alignment/100-zh-1920-bottom.png",
+    "web/test-results/sidebar-alignment/100-ar-390-bottom.png",
+    "web/test-results/sidebar-alignment/collapsed.png"
+  ]
+}

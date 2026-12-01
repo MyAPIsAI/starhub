@@ -807,7 +807,7 @@ Demo 已有这些交互，当前尚未完整实现：
 | S03 | 分组折叠、当前项展开及导航滚动 | 已完成 |
 | S04 | 对齐尺寸、图标、选中态与滚动区域 | 已完成 |
 | S05 | 桌面图标栏、偏好保存及手机抽屉兼容 | 已完成 |
-| S06 | 四角色、四语言、双主题、旧路由与草稿回归 | 待实施 |
+| S06 | 四角色、四语言、双主题、旧路由与草稿回归 | 已完成 |
 
 ### S01：共用工作空间与资源导航（已完成）
 
@@ -840,3 +840,23 @@ Demo 已有这些交互，当前尚未完整实现：
 ### S06-03：旧路由脚本独立端口（已完成）
 
 旧路由脚本的 port=0 实际回退到 Vite 固定端口，遇占用后改为先申请空闲端口再启动自有服务；未终止任何外部进程。四语文档、账号、用量及旧入口路由回归通过，分组折叠回归再次通过。本项提交主题：Isolate route regression checks on an available port。
+
+### S06：侧栏完整验收与交接（已完成）
+
+S01～S05 及 S06-01～03 已逐项完成并提交。修复后完整重跑四角色（1/5/10/100）×四语（中/英/阿/韩）×双尺寸（1920 浅色、390 深色），32 组全部通过；覆盖菜单层级、Root/财务边界、刷新持久化、60/224px 切换、800px 抽屉与桌面恢复、内部滚动、选中竖线、状态未知、焦点回归及循环。折叠图标栏、财务专用入口及阿语深色抽屉无障碍扫描通过。旧工作台八组、旧路由四语、网关三语草稿/保存/历史/离开确认通过。全量前端 92 文件、1041 项通过、4 项既有跳过；类型检查、生产构建、Go build/vet 和新增模块格式检查通过，构建保留既有大包提示。已查看中文上下段、韩语窄屏、阿语深色及图标栏截图。程序核对第七节与首个文档提交内容完全一致，原分析未被改写。证据索引：tmp/sidebar-alignment-verification-2026-12-01.json；交接已同步。本项提交主题：Complete sidebar alignment verification and handoff。
+
+### 本轮侧栏本地提交索引
+
+| 提交 | 内容 |
+|---|---|
+| `c83143b` | Record sidebar alignment analysis and implementation tasks |
+| `3b5905f` | Unify workspace resources and administration navigation |
+| `3cf20b9` | Expose related management pages through section navigation |
+| `6a7a878` | Add independent navigation group folds and scoped scrolling |
+| `95440bc` | Align sidebar dimensions density and active indicators |
+| `dd56229` | Add persistent desktop sidebar collapse with responsive focus handling |
+| `3a16185` | Format shared sidebar modules and strengthen keyboard checks |
+| `c7834ff` | Preserve accessible sidebar names and dark theme contrast |
+| `b3c9121` | Isolate route regression checks on an available port |
+
+最终验收与交接随本索引所在提交保存；本轮仅本地提交，未推送。

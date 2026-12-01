@@ -167,10 +167,21 @@ try {
               .locator("[data-nav-item=keys]")
               .getAttribute("aria-label"),
           );
-          if(role===5&&language==='en'){
-            await expect(page.locator('.xy-sidebar-nav a[href="/finance"]')).toHaveAccessibleName('Finance overview');
-            const scan=await new AxeBuilder({page}).include('.xy-sidebar').withTags(['wcag2a','wcag2aa']).analyze();
-            assert.deepEqual(scan.violations.map(item=>({id:item.id,nodes:item.nodes.map(node=>node.failureSummary)})),[]);
+          if (role === 5 && language === "en") {
+            await expect(
+              page.locator('.xy-sidebar-nav a[href="/finance"]'),
+            ).toHaveAccessibleName("Finance overview");
+            const scan = await new AxeBuilder({ page })
+              .include(".xy-sidebar")
+              .withTags(["wcag2a", "wcag2aa"])
+              .analyze();
+            assert.deepEqual(
+              scan.violations.map((item) => ({
+                id: item.id,
+                nodes: item.nodes.map((node) => node.failureSummary),
+              })),
+              [],
+            );
           }
           await page.reload();
           await expect(page.locator(".myapis-workspace")).toHaveAttribute(
