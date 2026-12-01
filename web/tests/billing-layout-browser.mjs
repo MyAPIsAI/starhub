@@ -174,6 +174,24 @@ try {
               pageNum = Number(url.searchParams.get("page"));
             let items =
               mode === "partial" && size === 1000 ? rows.slice(0, 4) : rows;
+            let total = mode === "partial" && size === 1000 ? 1001 : 5;
+            if (mode === "pagination" && size === 10) {
+              const entries = Array.from({ length: 12 }, (_, index) =>
+                row(
+                  12 - index,
+                  "consumption",
+                  now - index * 60,
+                  "-1000000",
+                  "170000000000",
+                ),
+              );
+              total = entries.length;
+              items = entries.slice((pageNum - 1) * size, pageNum * size);
+            }
+            if (mode === "empty-ledger" && size === 10) {
+              items = [];
+              total = 0;
+            }
             if (mode === "bad-history" && size === 1000)
               items = rows.map((row) => ({
                 ...row,
@@ -185,7 +203,7 @@ try {
               amount_unit: "usd_nano",
               page: pageNum,
               page_size: size,
-              total: mode === "partial" && size === 1000 ? 1001 : 5,
+              total,
               items,
             };
           } else if (path === "/api/ledger")
@@ -263,6 +281,17 @@ try {
         "$25.0000",
       );
       await expect(page.locator(".money-ledger-table tbody tr")).toHaveCount(5);
+      const pagination = page.locator(".money-ledger-pagination");
+      await expect(pagination.locator(".money-ledger-range")).toContainText(
+        "1–5",
+      );
+      await expect(pagination.locator("button").first()).toBeDisabled();
+      await expect(pagination.locator("button").last()).toBeDisabled();
+      await expect(page.locator(".bc-bottom-grid")).toHaveCount(0);
+      await expect(page.locator(".bc-history-note a")).toHaveAttribute(
+        "href",
+        "/console/usage/logs",
+      );
       if (width === 1920) {
         const wallet = await page.locator(".bc-wallet-card").boundingBox(),
           pay = await page.locator(".bc-topup-card").boundingBox();
@@ -301,6 +330,55 @@ try {
         ),
         [],
       );
+      mode = "pagination";
+      await page.goto(base + "/console/billing");
+      await expect(pagination.locator(".money-ledger-range")).toContainText(
+        "1–10",
+      );
+      await expect(page.locator(".money-ledger-table tbody tr")).toHaveCount(
+        10,
+      );
+      await pagination.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `test-results/billing-layout/footer-${language}-${width}.png`,
+      });
+      const rangeBox = await pagination
+          .locator(".money-ledger-range")
+          .boundingBox(),
+        previousBox = await pagination.locator("button").first().boundingBox();
+      assert.ok(
+        Math.abs(
+          rangeBox.y +
+            rangeBox.height / 2 -
+            previousBox.y -
+            previousBox.height / 2,
+        ) < 2,
+      );
+      if (language === "ar") assert.ok(rangeBox.x > previousBox.x);
+      else assert.ok(rangeBox.x < previousBox.x);
+      await pagination.locator("button").last().focus();
+      await page.keyboard.press("Enter");
+      await expect(pagination.locator(".money-ledger-range")).toContainText(
+        "11–12",
+      );
+      await expect(page.locator(".money-ledger-table tbody tr")).toHaveCount(2);
+      await expect(pagination.locator("button").last()).toBeDisabled();
+      await expect(pagination.locator('span[dir="ltr"]')).toHaveText("2 / 2");
+      await pagination.locator("button").first().click();
+      await expect(pagination.locator(".money-ledger-range")).toContainText(
+        "1–10",
+      );
+      mode = "empty-ledger";
+      await page.goto(base + "/console/billing");
+      await expect(pagination.locator(".money-ledger-range")).toContainText(
+        "0–0",
+      );
+      await expect(pagination.locator("button").first()).toBeDisabled();
+      await expect(pagination.locator("button").last()).toBeDisabled();
+      mode = "normal";
+      await page.goto(base + "/console/billing");
+      await expect(page.locator(".money-ledger-table tbody tr")).toHaveCount(5);
+      await page.locator("#billing-topup-amount").fill("250.25");
       await page
         .locator(".money-ledger-table tbody tr")
         .first()
@@ -334,6 +412,14 @@ try {
       );
       await page.locator(".bc-heading-actions .button").last().click();
       await expect(page.getByRole("dialog")).toBeVisible();
+      await page.locator(".bc-guide > button").click();
+      await expect(page.getByRole("dialog")).toContainText(
+        language === "zh"
+          ? "线下付款"
+          : language === "ar"
+            ? "الدفع خارج المنصة"
+            : "Offline payments",
+      );
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.locator(".bc-topup-footer button").click();
@@ -354,6 +440,10 @@ try {
         "250.25",
       );
       await page.goto(base + "/console/billing?owner=8");
+      await expect(page.locator(".bc-history-note a")).toHaveAttribute(
+        "href",
+        "/console/requests",
+      );
       await expect(
         page.locator(".bc-heading-actions .button").first(),
       ).toBeDisabled();

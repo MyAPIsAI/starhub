@@ -6,6 +6,7 @@ import { Button } from "../components/ui/button";
 import "../components/money-ledger.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { callReference } from "../lib/call-reference";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 type Text = (zh: string, en: string, ar: string) => string;
 export default function MoneyLedger({
@@ -28,6 +29,12 @@ export default function MoneyLedger({
     setPage(1);
   }, [owner, logID]);
   const data = query.error ? undefined : query.data;
+  const rangeStart = data?.items.length
+    ? (data.page - 1) * data.page_size + 1
+    : 0;
+  const rangeEnd = data?.items.length
+    ? (data.page - 1) * data.page_size + data.items.length
+    : 0;
   const labels: Record<string, string> = {
     opening: text("期初余额", "Opening balance", "الرصيد الافتتاحي"),
     reservation: text("调用预扣", "Request reservation", "حجز الطلب"),
@@ -355,23 +362,54 @@ export default function MoneyLedger({
           </article>
         ))}
       {data && (
-        <footer>
+        <footer className={compact ? "money-ledger-pagination" : undefined}>
+          {compact && (
+            <span className="money-ledger-range">
+              {text("第 ", "", "")}
+              <bdi dir="ltr">
+                {rangeStart}–{rangeEnd}
+              </bdi>
+              {text(" 条，共 ", " of ", " من ")}
+              <bdi>{data.total}</bdi>
+              {text(" 条", "", "")}
+            </span>
+          )}
           <Button
-            size="small"
+            size={compact ? "icon" : "small"}
+            variant={compact ? "ghost" : undefined}
+            aria-label={
+              compact
+                ? text("上一页", "Previous page", "الصفحة السابقة")
+                : undefined
+            }
             disabled={page === 1 || query.isFetching}
             onClick={() => setPage((p) => p - 1)}
           >
-            {text("上一页", "Previous", "السابق")}
+            {compact ? (
+              <ChevronLeft size={16} aria-hidden="true" />
+            ) : (
+              text("上一页", "Previous", "السابق")
+            )}
           </Button>
-          <span>
+          <span dir="ltr">
             {page} / {Math.max(1, Math.ceil(data.total / data.page_size))}
           </span>
           <Button
-            size="small"
+            size={compact ? "icon" : "small"}
+            variant={compact ? "ghost" : undefined}
+            aria-label={
+              compact
+                ? text("下一页", "Next page", "الصفحة التالية")
+                : undefined
+            }
             disabled={page * data.page_size >= data.total || query.isFetching}
             onClick={() => setPage((p) => p + 1)}
           >
-            {text("下一页", "Next", "التالي")}
+            {compact ? (
+              <ChevronRight size={16} aria-hidden="true" />
+            ) : (
+              text("下一页", "Next", "التالي")
+            )}
           </Button>
         </footer>
       )}

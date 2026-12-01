@@ -388,6 +388,63 @@
 .money-ledger.is-compact > header h2 {
   font-size: 14px;
 }
+.bc-page .money-ledger.is-compact > .money-ledger-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: 4px;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.money-ledger-pagination .money-ledger-range {
+  padding-inline-end: 12px;
+  line-height: 20px;
+}
+.money-ledger-pagination > span[dir="ltr"] {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.money-ledger-pagination .button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.bc-page .bc-pagination {
+  padding: 10px 16px;
+  font-size: 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bc-page .bc-pagination > div {
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.bc-page .bc-pagination > div > span {
+  padding-inline: 8px;
+}
+.bc-page .bc-pagination button {
+  background: transparent;
+  border-color: transparent;
+}
+.bc-page .bc-pagination button:not(:disabled):hover {
+  background: var(--subtle);
+}
+.bc-history-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.bc-history-note a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+[dir="rtl"] .money-ledger-pagination svg,
+[dir="rtl"] .bc-pagination svg {
+  transform: rotate(180deg);
+}
 .money-ledger-table {
   overflow-x: auto;
   max-width: 100%;

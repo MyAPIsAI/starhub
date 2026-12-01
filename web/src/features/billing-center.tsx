@@ -23,7 +23,6 @@ import {
   CreditCard,
   FileText,
   Info,
-  Landmark,
   ReceiptText,
   RefreshCw,
   Search,
@@ -1215,43 +1214,17 @@ function BillingCenterView({
           </>
         )}
       </section>
-      <div className="bc-bottom-grid">
-        <button
-          className="bc-support-card"
-          onClick={() => setGuide("transfer")}
-        >
-          <span>
-            <Landmark size={20} />
-          </span>
-          <div>
-            <h3>
-              {c(
-                "大额充值与线下付款",
-                "Large top-ups & offline payments",
-                "الشحن بمبالغ كبيرة والدفع خارج المنصة",
-              )}
-            </h3>
-            <p>
-              {c(
-                "查看汇款核验、入账及退款处理说明",
-                "Learn about verification, crediting and refunds",
-                "التعرف على التحقق والإضافة والاسترداد",
-              )}
-            </p>
-          </div>
-          <ArrowUpRight size={16} />
-        </button>
-        <div className="bc-receipt-note">
-          <ReceiptText size={19} />
-          <p>
-            {c(
-              "支付收据由支付渠道提供。资金流水导出用于对账，不作为税务发票。",
-              "Payment receipts come from the payment provider. Transaction exports are reconciliation records, not tax invoices.",
-              "إيصالات الدفع من مزود الدفع. تصدير الحركات للمطابقة وليس فاتورة ضريبية.",
-            )}
-          </p>
-        </div>
-      </div>
+      <p className="bc-history-note">
+        {c(
+          "API 资金流水记录预扣、退回与结算，逐笔调用详情见",
+          "API transactions record reservations, releases and settlements. For individual calls, see ",
+          "تسجّل حركات الواجهة الحجوزات والتحرير والتسويات. لتفاصيل المكالمات، راجع ",
+        )}
+        <Link to={foreignLedger ? "/console/requests" : "/console/usage/logs"}>
+          {c("调用明细", "call logs", "سجل المكالمات")}
+        </Link>
+        {c("。", ".", ".")}
+      </p>
       <Modal
         size="default"
         open={guide !== null}
@@ -1358,6 +1331,16 @@ function BillingCenterView({
               </div>
             </section>
           ))}
+          {guide === "help" && (
+            <Button variant="ghost" onClick={() => setGuide("transfer")}>
+              {c(
+                "线下付款与退款说明",
+                "Offline payments & refunds",
+                "الدفع خارج المنصة والاسترداد",
+              )}
+              <ArrowRight size={14} />
+            </Button>
+          )}
         </div>
       </Modal>
       <Drawer
