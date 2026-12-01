@@ -174,7 +174,10 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	if protocol == "Anthropic" {
 		adaptorType = channel.ChannelTypeClaude
 	}
-	if protocol == "Gemini" {
+	if protocol == "Gemini" && ch.Type != channel.ChannelTypeVertex {
+		// A Vertex channel speaks the Gemini protocol natively but with its
+		// own transport (regional URL + service-account auth); the native
+		// adaptor must not be swapped for the AI Studio one.
 		adaptorType = channel.ChannelTypeGemini
 	}
 	if adaptorType != ch.Type && ch.BaseURL == "" {

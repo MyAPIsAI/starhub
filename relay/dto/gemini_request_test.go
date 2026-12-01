@@ -58,14 +58,14 @@ func TestGeminiRequestRejectsUnsupportedAndMalformed(t *testing.T) {
 		`null`, `{}`, `{"contents":null}`, `{"contents":[{"role":"assistant","parts":[{"text":"x"}]}]}`,
 		`{"contents":[{"parts":[]}]}`, `{"contents":[{"parts":[{}]}]}`, `{"contents":[{"parts":[{"text":12}]}]}`,
 		`{"contents":[{"parts":[{"fileData":{"fileUri":"files/other-user"}}]}]}`,
+		`{"contents":[{"parts":[{"fileData":{"mimeType":"image/png","fileUri":"gs://bucket/x.png"}}]}]}`,
+		`{"contents":[{"parts":[{"fileData":{"mimeType":"audio/wav","fileUri":"https://x.test/a.wav"}}]}]}`,
 		`{"contents":[{"parts":[{"inlineData":{"mimeType":"audio/wav","data":"AAAA"}}]}]}`,
-		`{"contents":[{"parts":[{"text":"x"}]}],"cachedContent":"cachedContents/other-user"}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"continuationToken":"state"}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"tools":[{"googleSearch":{}}]}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"tools":[null]}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"maxOutputTokens":-1}}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"maxOutputTokens":1.5}}`,
-		`{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"candidateCount":2}}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"generation_config":{"response_modalities":["AUDIO"]}}`,
 		`{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{},"generation_config":{}}`,
 		`{"contents":[{"parts":[{"inlineData":{},"inline_data":{}}]}]}`,
@@ -73,6 +73,33 @@ func TestGeminiRequestRejectsUnsupportedAndMalformed(t *testing.T) {
 		if req, err := ParseGeminiRequest([]byte(body)); err == nil {
 			t.Fatalf("malformed or unsupported request accepted: %s => %+v", body, req)
 		}
+	}
+}
+
+// TestGeminiRequestAcceptsRelaxedNativeFields covers the relaxed admission
+// rules: cached content references (settlement reads the upstream usage),
+// multi-candidate requests (usageMetadata totals every candidate) and
+// referenced http(s) images.
+func TestGeminiRequestAcceptsRelaxedNativeFields(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		check      func(*GeminiRequest) bool
+	}{
+		{"cached content", `{"contents":[{"parts":[{"text":"x"}]}],"cachedContent":"cachedContents/mine"}`,
+			func(r *GeminiRequest) bool { return r.CachedContent == "cachedContents/mine" }},
+		{"candidate count", `{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"candidateCount":2}}`,
+			func(r *GeminiRequest) bool { return r.GenerationConfig.CandidateCount != nil && *r.GenerationConfig.CandidateCount == 2 }},
+		{"file data image", `{"contents":[{"parts":[{"fileData":{"mimeType":"image/png","fileUri":"https://x.test/a.png"}}]}]}`,
+			func(r *GeminiRequest) bool { return r.HasImages }},
+		{"file data image snake", `{"contents":[{"parts":[{"file_data":{"mime_type":"image/jpeg","file_uri":"http://x.test/a.jpg"}}]}]}`,
+			func(r *GeminiRequest) bool { return r.HasImages }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := ParseGeminiRequest([]byte(tc.body))
+			if err != nil || !tc.check(req) {
+				t.Fatalf("relaxed field rejected: %v %+v", err, req)
+			}
+		})
 	}
 }
 

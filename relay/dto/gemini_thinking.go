@@ -29,17 +29,19 @@ type geminiThinkingCapabilities struct {
 func geminiThinkingCapabilitiesFor(model string) geminiThinkingCapabilities {
 	model = strings.ToLower(model)
 	switch {
+	// Image and audio variants are not configurable: these exclusions must
+	// precede the broad 2.5 family branch.
+	case strings.HasPrefix(model, "gemini-2.5-flash-image"),
+		strings.Contains(model, "-tts"),
+		strings.Contains(model, "-native-audio"),
+		strings.Contains(model, "-live"):
+		return geminiThinkingCapabilities{kind: geminiThinkingNotConfigurable}
 	case strings.HasPrefix(model, "gemini-2.5-pro"):
 		return geminiThinkingCapabilities{kind: geminiThinkingBudget, minBudget: 128, maxBudget: 32768}
 	case strings.HasPrefix(model, "gemini-2.5-flash-lite"):
 		return geminiThinkingCapabilities{kind: geminiThinkingBudget, minBudget: 512, maxBudget: 24576}
 	case strings.HasPrefix(model, "gemini-2.5-"):
 		return geminiThinkingCapabilities{kind: geminiThinkingBudget, minBudget: 0, maxBudget: 24576}
-	case strings.HasPrefix(model, "gemini-2.5-flash-image"),
-		strings.Contains(model, "-tts"),
-		strings.Contains(model, "-native-audio"),
-		strings.Contains(model, "-live"):
-		return geminiThinkingCapabilities{kind: geminiThinkingNotConfigurable}
 	case strings.HasPrefix(model, "gemini-3"),
 		strings.HasPrefix(model, "gemini-4-"),
 		model == "gemini-flash-latest",
@@ -49,6 +51,28 @@ func geminiThinkingCapabilitiesFor(model string) geminiThinkingCapabilities {
 	default:
 		return geminiThinkingCapabilities{kind: geminiThinkingUnknown}
 	}
+}
+
+// geminiLevelForEffort clamps an effort onto the levels the model accepts:
+// the 3-pro family takes low/high only, the 3.1-pro aliases lack minimal,
+// everything else passes minimal (as low) / low / medium / high through.
+func geminiLevelForEffort(model, effort string) string {
+	switch {
+	case strings.HasPrefix(model, "gemini-3-pro") && !strings.HasPrefix(model, "gemini-3.1-pro"):
+		if effort == "minimal" || effort == "low" {
+			return "low"
+		}
+		return "high"
+	case strings.HasPrefix(model, "gemini-3.1-pro"), model == "gemini-pro-latest":
+		if effort == "minimal" {
+			return "low"
+		}
+		return effort
+	}
+	if effort == "minimal" {
+		return "low"
+	}
+	return effort
 }
 
 // normalizeReasoningEffort lowercases and keeps only the portable effort
@@ -101,12 +125,7 @@ func GeminiThinkingConfigForModel(model, effort string) (map[string]any, bool) {
 		budget := geminiBudgetForEffort(effort, capabilities)
 		return map[string]any{"thinkingBudget": budget}, true
 	case geminiThinkingLevel:
-		level := effort
-		if level == "minimal" {
-			// Gemini 3/4 levels are low/medium/high; minimal clamps to low.
-			level = "low"
-		}
-		return map[string]any{"thinkingLevel": level}, true
+		return map[string]any{"thinkingLevel": geminiLevelForEffort(model, effort)}, true
 	default:
 		return nil, false
 	}

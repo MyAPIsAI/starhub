@@ -38,6 +38,7 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 			"max_output_tokens": "maxOutputTokens",
 			"stop_sequences":    "stopSequences",
 			"thinking_config":   "thinkingConfig",
+			"top_p":             "topP",
 		}); err == nil {
 			topLevel["generationConfig"] = normalized
 			if remarshaled, err := json.Marshal(topLevel); err == nil {
@@ -106,14 +107,15 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		config := toolConfig.FunctionCallingConfig
 		switch config.Mode {
 		case "NONE":
-			ir.ToolChoice = json.RawMessage(`{"type":"none"}`)
+			// The OpenAI wire format spells the plain modes as strings.
+			ir.ToolChoice = json.RawMessage(`"none"`)
 		case "ANY":
 			if len(config.AllowedFunctionNames) == 1 {
 				ir.ToolChoice = mustJSON(map[string]any{
 					"type": "function", "function": map[string]any{"name": config.AllowedFunctionNames[0]},
 				})
 			} else {
-				ir.ToolChoice = json.RawMessage(`{"type":"required"}`)
+				ir.ToolChoice = json.RawMessage(`"required"`)
 			}
 		}
 	}
@@ -125,28 +127,51 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 			ir.Messages = append(ir.Messages, ChatMessage{Role: "system", Text: text})
 		}
 	}
-	// callIDs synthesizes deterministic OpenAI-style call IDs so replayed
-	// function calls and their responses keep referencing each other after
-	// the conversion (Gemini identifies calls by function name only).
+	// callIDs pairs replayed function calls with their responses. Gemini
+	// natively identifies calls by name (and optionally by an explicit id);
+	// OpenAI requires call-scoped ids, so explicit ids are preserved and
+	// missing ones are synthesized uniquely (never colliding with each
+	// other, a pattern the "call_name_N" shape could otherwise produce).
 	issued := map[string]int{}
+	seen := map[string]bool{}
 	pending := map[string][]string{}
-	nextGeminiCallID := func(name string) string {
-		issued[name]++
-		id := "call_" + name
-		if issued[name] > 1 {
-			id += "_" + strconv.Itoa(issued[name])
+	nextGeminiCallID := func(name, explicit string) string {
+		if explicit != "" {
+			seen[explicit] = true
+			pending[name] = append(pending[name], explicit)
+			return explicit
 		}
-		pending[name] = append(pending[name], id)
-		return id
+		for n := issued[name] + 1; ; n++ {
+			id := "call_" + name + "_" + strconv.Itoa(n)
+			if !seen[id] {
+				issued[name] = n
+				seen[id] = true
+				pending[name] = append(pending[name], id)
+				return id
+			}
+		}
 	}
-	pairGeminiCallID := func(name string) string {
+	pairGeminiCallID := func(name, explicit string) string {
+		if explicit != "" {
+			seen[explicit] = true
+			// Drop the pairing entry so a second response cannot reuse it.
+			if queue := pending[name]; len(queue) > 0 {
+				for i, id := range queue {
+					if id == explicit {
+						pending[name] = append(queue[:i:i], queue[i+1:]...)
+						break
+					}
+				}
+			}
+			return explicit
+		}
 		if queue := pending[name]; len(queue) > 0 {
 			id := queue[0]
 			pending[name] = queue[1:]
 			return id
 		}
-		// A response whose call was not replayed: fall back to the base ID.
-		return "call_" + name
+		// A response whose call was not replayed: still needs a unique id.
+		return nextGeminiCallID(name, "")
 	}
 	for _, content := range req.Contents {
 		role := "user"
@@ -176,52 +201,67 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 					text.WriteString(textPart)
 					text.WriteByte(' ')
 				}
-			case len(fields["inlineData"]) > 0:
-				var media struct {
-					MimeType string `json:"mimeType"`
-					Data     string `json:"data"`
+		case len(fields["inlineData"]) > 0:
+			var media struct {
+				MimeType      string `json:"mimeType"`
+				SnakeMimeType string `json:"mime_type"`
+				Data          string `json:"data"`
+			}
+			if json.Unmarshal(fields["inlineData"], &media) == nil && media.Data != "" {
+				if media.MimeType == "" {
+					media.MimeType = media.SnakeMimeType
 				}
-				if json.Unmarshal(fields["inlineData"], &media) == nil && media.Data != "" {
-					images = append(images, ImageInput{Base64: media.Data, MediaType: media.MimeType})
+				images = append(images, ImageInput{Base64: media.Data, MediaType: media.MimeType})
+			}
+		case len(fields["fileData"]) > 0:
+			var media struct {
+				MimeType      string `json:"mimeType"`
+				SnakeMimeType string `json:"mime_type"`
+				FileURI       string `json:"fileUri"`
+				SnakeFileURI  string `json:"file_uri"`
+			}
+			if json.Unmarshal(fields["fileData"], &media) == nil {
+				if media.MimeType == "" {
+					media.MimeType = media.SnakeMimeType
 				}
-			case len(fields["fileData"]) > 0:
-				var media struct {
-					MimeType string `json:"mimeType"`
-					FileURI  string `json:"fileUri"`
+				if media.FileURI == "" {
+					media.FileURI = media.SnakeFileURI
 				}
-				if json.Unmarshal(fields["fileData"], &media) == nil &&
-					(strings.HasPrefix(media.FileURI, "http://") || strings.HasPrefix(media.FileURI, "https://")) {
+				if strings.HasPrefix(media.FileURI, "http://") || strings.HasPrefix(media.FileURI, "https://") {
 					images = append(images, ImageInput{URL: media.FileURI, MediaType: media.MimeType})
 				}
-			case len(fields["functionCall"]) > 0:
-				var call struct {
-					Name string          `json:"name"`
-					Args json.RawMessage `json:"args"`
-				}
-				if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
-					calls = append(calls, ToolCall{
-						ID:        nextGeminiCallID(call.Name),
-						Name:      call.Name,
-						Arguments: geminiArguments(call.Args),
-					})
-				}
-			case len(fields["functionResponse"]) > 0:
-				var resp struct {
-					Name     string          `json:"name"`
-					Response json.RawMessage `json:"response"`
-				}
-				if json.Unmarshal(fields["functionResponse"], &resp) == nil && resp.Name != "" {
-					payload := string(resp.Response)
-					if payload == "" || payload == "null" {
-						payload = "{}"
-					}
-					responses = append(responses, ChatMessage{
-						Role: "tool", ToolName: resp.Name,
-						ToolCallID: pairGeminiCallID(resp.Name),
-						Text:       payload,
-					})
-				}
 			}
+		case len(fields["functionCall"]) > 0:
+			var call struct {
+				ID   string          `json:"id"`
+				Name string          `json:"name"`
+				Args json.RawMessage `json:"args"`
+			}
+			if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
+				calls = append(calls, ToolCall{
+					ID:        nextGeminiCallID(call.Name, call.ID),
+					Name:      call.Name,
+					Arguments: geminiArguments(call.Args),
+				})
+			}
+		case len(fields["functionResponse"]) > 0:
+			var resp struct {
+				ID       string          `json:"id"`
+				Name     string          `json:"name"`
+				Response json.RawMessage `json:"response"`
+			}
+			if json.Unmarshal(fields["functionResponse"], &resp) == nil && resp.Name != "" {
+				payload := string(resp.Response)
+				if payload == "" || payload == "null" {
+					payload = "{}"
+				}
+				responses = append(responses, ChatMessage{
+					Role: "tool", ToolName: resp.Name,
+					ToolCallID: pairGeminiCallID(resp.Name, resp.ID),
+					Text:       payload,
+				})
+			}
+		}
 		}
 		body := strings.TrimSpace(text.String())
 		if len(responses) > 0 {
@@ -341,30 +381,47 @@ func BuildGeminiChatResponse(resp *ChatResponse) ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// GeminiFinishReason maps an IR finish reason onto the native enum.
+// GeminiFinishReason maps an IR finish reason onto the native enum. Other
+// protocols' reasons never leak through raw: unknown values map to OTHER,
+// a defined enum value.
 func GeminiFinishReason(finish string) string {
 	switch finish {
 	case "", "stop", "tool_calls":
 		return "STOP"
 	case "length":
 		return "MAX_TOKENS"
+	case "content_filter":
+		return "SAFETY"
 	}
-	return finish
+	if finish == "" {
+		return "STOP"
+	}
+	return "OTHER"
 }
 
 // GeminiUsageMetadata renders IR usage as native usageMetadata (the mirror
-// of ParseGeminiUsage).
+// of ParseGeminiUsage). The IR completion total includes reasoning tokens;
+// Gemini reports them as a separate category, so the candidate count is the
+// visible output only (never counted twice).
 func GeminiUsageMetadata(usage *Usage) map[string]any {
 	if usage == nil {
 		return nil
 	}
+	candidates := usage.CompletionTokens
+	var reasoning int64
+	if usage.CompletionTokensDetails != nil {
+		reasoning = usage.CompletionTokensDetails.ReasoningTokens
+		if reasoning > 0 && candidates > reasoning {
+			candidates -= reasoning
+		}
+	}
 	metadata := map[string]any{
 		"promptTokenCount":     usage.PromptTokens,
-		"candidatesTokenCount": usage.CompletionTokens,
+		"candidatesTokenCount": candidates,
 		"totalTokenCount":      usage.TotalTokens(),
 	}
-	if usage.CompletionTokensDetails != nil && usage.CompletionTokensDetails.ReasoningTokens > 0 {
-		metadata["thoughtsTokenCount"] = usage.CompletionTokensDetails.ReasoningTokens
+	if reasoning > 0 {
+		metadata["thoughtsTokenCount"] = reasoning
 	}
 	if usage.CachedTokens() > 0 {
 		metadata["cachedContentTokenCount"] = usage.CachedTokens()

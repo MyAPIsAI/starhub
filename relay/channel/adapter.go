@@ -22,6 +22,7 @@ const (
 	ChannelTypeGemini     = 25
 	ChannelTypeZhipu      = 26
 	ChannelTypeArk        = 32
+	ChannelTypeVertex     = 42
 	ChannelTypeDeepSeek   = 45
 	ChannelTypeTaskPlugin = 61
 )
@@ -91,6 +92,25 @@ type ChatAdaptor interface {
 	ParseChatResponse(resp *http.Response) (*dto.ChatResponse, error)
 	// StreamChatEvents wraps an SSE response into IR events.
 	StreamChatEvents(resp *http.Response) (ChatStreamReader, error)
+}
+
+// ModeConverter is an optional ChatAdaptor capability for providers whose
+// non-chat endpoints speak a different wire format or embed the model in
+// the path (Gemini embeddings and Imagen predict). The passthrough modes
+// ask the converter for the model-aware endpoint and the converted request
+// body, and convert responses back into the OpenAI wire format (the usage
+// return feeds settlement). Adaptors without it keep the byte-faithful
+// OpenAI passthrough.
+type ModeConverter interface {
+	// ModeURLForModel builds the endpoint of a relay mode whose path embeds
+	// the model. ErrUnsupportedMode opts the channel out of the mode.
+	ModeURLForModel(baseURL, model string, mode RelayMode) (string, error)
+	// ConvertModeRequest converts an OpenAI-format mode body into the
+	// provider wire format.
+	ConvertModeRequest(mode RelayMode, model string, body []byte) ([]byte, error)
+	// ConvertModeResponse converts a provider mode response into the OpenAI
+	// wire format; the returned usage feeds settlement.
+	ConvertModeResponse(mode RelayMode, body []byte) (out []byte, usage *dto.Usage, err error)
 }
 
 // TaskPricing is the provider-agnostic bill of one task (P3.3). The relay

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -107,6 +108,13 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 	mode channel.RelayMode, imgReq *dto.ImageRequest, outBody []byte, contentType string) {
 
 	stream := imgReq.Stream != nil && *imgReq.Stream
+	// Imagen generates its documented default of 4 images when a request
+	// names none; the admission must reserve the count the settlement will
+	// bill (the generic default is 1).
+	if mode == channel.RelayModeImageGeneration && strings.HasPrefix(strings.ToLower(imgReq.Model), "imagen") && imgReq.N == nil {
+		n := dto.ImagenSampleCount(imgReq)
+		imgReq.N = &n
+	}
 	bill := &relay.ImageBill{
 		Model:     imgReq.Model,
 		Group:     req.billingGroup(),
@@ -149,15 +157,31 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 				cause: fmt.Errorf("channel %d: %v", ch.ID, err)}
 		}
 		url, err := adaptor.ModeURL(ch.BaseURL, mode)
+		attemptBody, attemptContentType := outBody, contentType
+		var conv channel.ModeConverter
 		if err != nil {
-			return attemptResult{outcome: attemptUnsupported, cause: err}
+			// Providers whose image endpoints speak another wire format
+			// (Gemini Imagen) own the mode: model-aware URL, converted
+			// request, response converted back into the OpenAI shape so
+			// the generic walker and billing keep working.
+			var ok bool
+			if conv, ok = adaptor.(channel.ModeConverter); !ok {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			if url, err = conv.ModeURLForModel(ch.BaseURL, req.modelName, mode); err != nil {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			if attemptBody, err = conv.ConvertModeRequest(mode, req.modelName, outBody); err != nil {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			attemptContentType = "application/json"
 		}
 		key, keyIdx := flow.selectKey(ch)
 		call := upstreamCall{
 			method:      http.MethodPost,
 			url:         url,
-			contentType: contentType,
-			body:        outBody,
+			contentType: attemptContentType,
+			body:        attemptBody,
 			key:         key,
 			keyIdx:      keyIdx,
 			// Image generation and edit are side-effecting: a transport
@@ -174,19 +198,25 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 			return *fail
 		}
 		if stream {
-			return imageStreamAttempt(flow, ch, resp, bill)
+			return imageStreamAttempt(flow, ch, resp, bill, mode, conv)
 		}
-		return imageJSONAttempt(flow, ch, resp, bill)
+		return imageJSONAttempt(flow, ch, resp, bill, mode, conv)
 	})
 }
 
 // imageJSONAttempt relays a non-stream image response verbatim and settles
 // on the delivered count. The body buffer is the only full copy retained;
 // billing counts entries without materializing payload strings (P7.1).
-func imageJSONAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill) attemptResult {
+func imageJSONAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill, mode channel.RelayMode, conv channel.ModeConverter) attemptResult {
 	body := readImageBody(resp)
 	defer releaseImageBody(body)
 	resp.Body.Close()
+	if converted, cerr := convertImageResponse(conv, mode, body); cerr != nil {
+		return attemptResult{outcome: attemptUpstreamError, cause: cerr}
+	} else if converted != nil {
+		defer releaseImageBody(converted)
+		body = converted
+	}
 	writePassthroughBody(flow.w, resp, body)
 
 	count := 0
@@ -216,10 +246,10 @@ func imageJSONAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, b
 //
 // Upstreams that answer a stream request with plain JSON are wrapped into
 // the SSE format (the gateway's protocol promise outranks the upstream's).
-func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill) attemptResult {
+func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill, mode channel.RelayMode, conv channel.ModeConverter) attemptResult {
 	isSSE := strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream")
 	if !isSSE {
-		return imageJSONasSSEAttempt(flow, ch, resp, bill)
+		return imageJSONasSSEAttempt(flow, ch, resp, bill, mode, conv)
 	}
 
 	flow.w.Header().Set("Content-Type", "text/event-stream")
@@ -316,10 +346,16 @@ var (
 // upstream does not stream. Frames are written straight from the raw JSON
 // values, so beyond the body itself at most one entry's payload is alive
 // at a time (P7.1).
-func imageJSONasSSEAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill) attemptResult {
+func imageJSONasSSEAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill, mode channel.RelayMode, conv channel.ModeConverter) attemptResult {
 	body := readImageBody(resp)
 	defer releaseImageBody(body)
 	resp.Body.Close()
+	if converted, cerr := convertImageResponse(conv, mode, body); cerr != nil {
+		return attemptResult{outcome: attemptUpstreamError, cause: cerr}
+	} else if converted != nil {
+		defer releaseImageBody(converted)
+		body = converted
+	}
 
 	// Count first: an unparseable or payload-less response passes
 	// through unchanged.
@@ -394,6 +430,28 @@ func releaseImageBody(body []byte) {
 	case imageBodyPool <- body:
 	default:
 	}
+}
+
+// convertImageResponse converts a provider image response (Imagen predict)
+// into the OpenAI wire format. A nil converter or unsupported mode returns
+// a nil body: the caller keeps the original verbatim.
+func convertImageResponse(conv channel.ModeConverter, mode channel.RelayMode, body []byte) ([]byte, error) {
+	if conv == nil {
+		return nil, nil
+	}
+	converted, _, err := conv.ConvertModeResponse(mode, body)
+	if err != nil {
+		if errors.Is(err, channel.ErrUnsupportedMode) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("convert image response: %w", err)
+	}
+	if converted == nil {
+		return nil, nil
+	}
+	// The converted body is a fresh allocation; hand it back to the pool
+	// like a read buffer once the caller is done.
+	return converted, nil
 }
 
 // Frame segments of the synthesized image_generation.completed events.

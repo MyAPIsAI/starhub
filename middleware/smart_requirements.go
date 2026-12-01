@@ -214,14 +214,14 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 		// applies to auto selection.
 	case "/v1/responses", "/v1/responses/compact":
 		if err == nil {
-			_, err = adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses)
+			_, err = relay.ModeEndpoint(adaptor, ch.BaseURL, name, channel.RelayModeResponses)
 		}
 	case "/v1/video/generations":
 		_, err = relay.GetTaskAdaptor(ch.Type)
 	case "/v1/embeddings", "/v1/rerank", "/v1/audio/speech", "/v1/audio/transcriptions", "/v1/audio/translations", "/v1/images/generations", "/v1/images/edits":
 		if err == nil {
 			modes := map[string]channel.RelayMode{"/v1/embeddings": channel.RelayModeEmbeddings, "/v1/rerank": channel.RelayModeRerank, "/v1/audio/speech": channel.RelayModeTTS, "/v1/audio/transcriptions": channel.RelayModeSTT, "/v1/audio/translations": channel.RelayModeSTTTranslation, "/v1/images/generations": channel.RelayModeImageGeneration, "/v1/images/edits": channel.RelayModeImageEdit}
-			_, err = adaptor.ModeURL(ch.BaseURL, modes[req.path])
+			_, err = relay.ModeEndpoint(adaptor, ch.BaseURL, name, modes[req.path])
 		}
 	default:
 		if found {

@@ -1,0 +1,172 @@
+package dto
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// ---------------------------------------------------------------------------
+// OpenAI embeddings <-> Gemini batchEmbedContents
+// ---------------------------------------------------------------------------
+
+// BuildGeminiEmbedRequest converts an OpenAI /v1/embeddings body into a
+// Gemini batchEmbedContents body (a single-item input also rides the batch
+// form so the endpoint is deterministic without inspecting the body).
+func BuildGeminiEmbedRequest(model string, req *EmbeddingRequest) ([]byte, error) {
+	if req == nil {
+		return nil, errors.New("embedding request is required")
+	}
+	requests := make([]map[string]any, 0, len(req.Items))
+	for _, item := range req.Items {
+		entry := map[string]any{
+			// The batch form names the model per request.
+			"model":   "models/" + model,
+			"content": map[string]any{"parts": []map[string]any{{"text": item}}},
+		}
+		if req.Dimensions != nil && *req.Dimensions > 0 {
+			entry["outputDimensionality"] = *req.Dimensions
+		}
+		requests = append(requests, entry)
+	}
+	return json.Marshal(map[string]any{"requests": requests})
+}
+
+// ParseGeminiEmbedResponse converts a Gemini batchEmbedContents (or single
+// embedContent) response into the OpenAI /v1/embeddings wire format. The
+// upstream usageMetadata becomes the OpenAI usage block so the existing
+// settlement parsing works unchanged.
+func ParseGeminiEmbedResponse(body []byte) ([]byte, *Usage, error) {
+	var resp struct {
+		Embeddings []struct {
+			Values []float64 `json:"values"`
+		} `json:"embeddings"`
+		Embedding *struct {
+			Values []float64 `json:"values"`
+		} `json:"embedding"`
+		Usage *struct {
+			Prompt int64 `json:"promptTokenCount"`
+			Total  int64 `json:"totalTokenCount"`
+		} `json:"usageMetadata"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, nil, err
+	}
+	vectors := resp.Embeddings
+	if vectors == nil && resp.Embedding != nil {
+		vectors = []struct {
+			Values []float64 `json:"values"`
+		}{*resp.Embedding}
+	}
+	if len(vectors) == 0 {
+		return nil, nil, errors.New("Gemini embedding response carries no vectors")
+	}
+	data := make([]map[string]any, 0, len(vectors))
+	for i, vector := range vectors {
+		data = append(data, map[string]any{
+			"object":    "embedding",
+			"embedding": vector.Values,
+			"index":     i,
+		})
+	}
+	out := map[string]any{"object": "list", "data": data}
+	usage := &Usage{UsageSource: "upstream_adapted"}
+	if resp.Usage != nil {
+		usage.PromptTokens = resp.Usage.Prompt
+		out["usage"] = map[string]any{
+			"prompt_tokens": resp.Usage.Prompt,
+			"total_tokens":  resp.Usage.Total,
+		}
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		return nil, nil, err
+	}
+	return encoded, usage, nil
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI images <-> Gemini Imagen predict
+// ---------------------------------------------------------------------------
+
+// imagenDefaultSampleCount is the number of images Imagen generates when a
+// request names none, as Google's GenAI SDK documents it ("currently 4").
+const imagenDefaultSampleCount = 4
+
+// ImagenSampleCount returns the image count an Imagen request will deliver:
+// the requested n or Google's documented default. The admission path uses
+// it so the pre-charge matches the settlement.
+func ImagenSampleCount(req *ImageRequest) uint {
+	if req == nil || req.N == nil || *req.N == 0 {
+		return imagenDefaultSampleCount
+	}
+	return *req.N
+}
+
+// BuildGeminiImagePredictRequest converts an OpenAI /v1/images/generations
+// body into an Imagen instances/parameters predict body.
+func BuildGeminiImagePredictRequest(req *ImageRequest) ([]byte, error) {
+	if req == nil || req.Prompt == "" {
+		return nil, fmt.Errorf("the \"prompt\" field is required")
+	}
+	parameters := map[string]any{"sampleCount": int(ImagenSampleCount(req))}
+	if aspect := imagenAspectRatio(req.Size); aspect != "" {
+		parameters["aspectRatio"] = aspect
+	}
+	if size := imagenImageSize(req.Quality); size != "" {
+		parameters["imageSize"] = size
+	}
+	return json.Marshal(map[string]any{
+		"instances":  []map[string]any{{"prompt": req.Prompt}},
+		"parameters": parameters,
+	})
+}
+
+// imagenAspectRatio maps the OpenAI size grid onto Imagen aspect ratios; an
+// absent or "auto" size is made explicit as Imagen's 1:1 default.
+func imagenAspectRatio(size string) string {
+	switch strings.TrimSpace(strings.ToLower(size)) {
+	case "1024x1792", "768x1344":
+		return "9:16"
+	case "1792x1024", "1344x768":
+		return "16:9"
+	}
+	return "1:1"
+}
+
+// imagenImageSize maps the OpenAI quality knob onto Imagen imageSize
+// (Google documents 1K/2K for the Standard and Ultra models).
+func imagenImageSize(quality string) string {
+	switch strings.TrimSpace(strings.ToLower(quality)) {
+	case "hd", "high", "2k":
+		return "2K"
+	}
+	return ""
+}
+
+// ParseGeminiImagePredictResponse converts an Imagen predict response into
+// the OpenAI /v1/images/generations wire format (b64_json entries, so the
+// generic image walker and the per-image billing keep working).
+func ParseGeminiImagePredictResponse(body []byte) ([]byte, error) {
+	var resp struct {
+		Predictions []struct {
+			BytesBase64Encoded string `json:"bytesBase64Encoded"`
+		} `json:"predictions"`
+		Error json.RawMessage `json:"error"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, err
+	}
+	if len(resp.Error) > 0 && string(resp.Error) != "null" {
+		return nil, fmt.Errorf("Imagen upstream error: %s", strings.TrimSpace(string(resp.Error)))
+	}
+	if len(resp.Predictions) == 0 {
+		return nil, errors.New("Imagen response carries no predictions")
+	}
+	data := make([]map[string]any, 0, len(resp.Predictions))
+	for i, prediction := range resp.Predictions {
+		data = append(data, map[string]any{"b64_json": prediction.BytesBase64Encoded, "index": i})
+	}
+	return json.Marshal(map[string]any{"created": 0, "data": data})
+}

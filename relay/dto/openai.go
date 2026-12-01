@@ -189,14 +189,15 @@ func ParseDataURLImage(url string) ImageInput {
 // BuildOpenAIChatRequest serializes IR into an OpenAI chat completion body.
 func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
 	var out struct {
-		Model       string           `json:"model"`
-		Messages    []map[string]any `json:"messages"`
-		MaxTokens   *int64           `json:"max_tokens,omitempty"`
-		Temperature *float64         `json:"temperature,omitempty"`
-		TopP        *float64         `json:"top_p,omitempty"`
-		Stream      bool             `json:"stream,omitempty"`
-		Tools       []openAIWireTool `json:"tools,omitempty"`
-		ToolChoice  json.RawMessage  `json:"tool_choice,omitempty"`
+		Model           string           `json:"model"`
+		Messages        []map[string]any `json:"messages"`
+		MaxTokens       *int64           `json:"max_tokens,omitempty"`
+		Temperature     *float64         `json:"temperature,omitempty"`
+		TopP            *float64         `json:"top_p,omitempty"`
+		Stream          bool             `json:"stream,omitempty"`
+		Tools           []openAIWireTool `json:"tools,omitempty"`
+		ToolChoice      json.RawMessage  `json:"tool_choice,omitempty"`
+		ReasoningEffort string           `json:"reasoning_effort,omitempty"`
 	}
 	out.Model = ir.Model
 	out.MaxTokens = nonZeroPtr(ir.MaxTokens)
@@ -204,6 +205,7 @@ func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
 	out.TopP = ir.TopP
 	out.Stream = ir.Stream
 	out.ToolChoice = ir.ToolChoice
+	out.ReasoningEffort = normalizeReasoningEffort(ir.ReasoningEffort)
 	for _, m := range ir.Messages {
 		out.Messages = append(out.Messages, buildOpenAIMessage(m))
 	}

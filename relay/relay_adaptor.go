@@ -10,6 +10,7 @@ import (
 	"starhub/relay/channel/compatible"
 	"starhub/relay/channel/gemini"
 	"starhub/relay/channel/openai"
+	"starhub/relay/channel/vertex"
 )
 
 // GetChatAdaptor resolves the chat adaptor of a channel type. Adding a
@@ -28,11 +29,29 @@ func GetChatAdaptor(channelType int) (channel.ChatAdaptor, error) {
 		return claude.New(), nil
 	case channel.ChannelTypeGemini:
 		return gemini.New(), nil
+	case channel.ChannelTypeVertex:
+		return vertex.New(), nil
 	case channel.ChannelTypeAWS:
 		return aws.New(), nil
 	default:
 		return nil, fmt.Errorf("unsupported channel type: %d", channelType)
 	}
+}
+
+// ModeEndpoint resolves the endpoint of a non-chat relay mode. The native
+// ModeURL wins when the provider speaks the OpenAI wire format; otherwise a
+// ModeConverter (Gemini embeddings / Imagen) builds the model-aware URL.
+func ModeEndpoint(adaptor channel.ChatAdaptor, baseURL, model string, mode channel.RelayMode) (string, error) {
+	if adaptor == nil {
+		return "", fmt.Errorf("channel has no chat adaptor")
+	}
+	if url, err := adaptor.ModeURL(baseURL, mode); err == nil {
+		return url, nil
+	}
+	if conv, ok := adaptor.(channel.ModeConverter); ok {
+		return conv.ModeURLForModel(baseURL, model, mode)
+	}
+	return "", channel.ErrUnsupportedMode
 }
 
 // GetTaskAdaptor resolves the async-task adaptor of a channel type (P3.3).
@@ -61,6 +80,8 @@ func ChannelTypeName(channelType int) string {
 		return "claude"
 	case channel.ChannelTypeGemini:
 		return "gemini"
+	case channel.ChannelTypeVertex:
+		return "vertex"
 	case channel.ChannelTypeAWS:
 		return "aws"
 	case channel.ChannelTypeTaskPlugin:
@@ -79,6 +100,7 @@ func SupportedChannelTypes() map[int]string {
 		channel.ChannelTypeOpenAI:     ChannelTypeName(channel.ChannelTypeOpenAI),
 		channel.ChannelTypeClaude:     ChannelTypeName(channel.ChannelTypeClaude),
 		channel.ChannelTypeGemini:     ChannelTypeName(channel.ChannelTypeGemini),
+		channel.ChannelTypeVertex:     ChannelTypeName(channel.ChannelTypeVertex),
 		channel.ChannelTypeAWS:        ChannelTypeName(channel.ChannelTypeAWS),
 		channel.ChannelTypeZhipu:      ChannelTypeName(channel.ChannelTypeZhipu),
 		channel.ChannelTypeMoonshot:   ChannelTypeName(channel.ChannelTypeMoonshot),

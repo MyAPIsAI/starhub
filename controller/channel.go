@@ -435,6 +435,8 @@ func resolvedChannelProbeProtocol(ch *model.Channel, requested, mode, scope stri
 		return "Anthropic"
 	case channel.ChannelTypeGemini:
 		return "Gemini"
+	case channel.ChannelTypeVertex:
+		return "Gemini"
 	case channel.ChannelTypeAWS:
 		return "Bedrock"
 	default:

@@ -109,6 +109,32 @@ func (r *ChatRequest) PromptText() string {
 	return strings.Join(parts, " ")
 }
 
+// FullInputText is the complete text a provider model reads: message text
+// plus tool definitions and replayed function calls (name, arguments and
+// results). The settlement fallback estimates on this so a usage-less
+// upstream does not bill a tool-heavy request as one token.
+func (r *ChatRequest) FullInputText() string {
+	if r == nil {
+		return ""
+	}
+	parts := make([]string, 0, len(r.Messages)+len(r.Tools))
+	for _, t := range r.Tools {
+		parts = append(parts, t.Name, t.Description, string(t.Parameters))
+	}
+	for _, m := range r.Messages {
+		if m.Text != "" {
+			parts = append(parts, m.Text)
+		}
+		if m.ToolName != "" {
+			parts = append(parts, m.ToolName)
+		}
+		for _, call := range m.ToolCalls {
+			parts = append(parts, call.Name, call.Arguments)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
 // resolveToolNames fills ToolName of tool-result messages by looking up the
 // matching assistant tool call (the OpenAI tool_call_id and Claude
 // tool_use_id reference the call, while Gemini function responses carry the

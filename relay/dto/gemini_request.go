@@ -84,15 +84,20 @@ func ParseGeminiRequest(body []byte) (*GeminiRequest, error) {
 	if len(req.Contents) == 0 {
 		return nil, errors.New("Gemini contents are required")
 	}
-	if req.CachedContent != "" || req.ContinuationToken != "" {
+	// cachedContent is a provider-side reference: the pre-charge estimates
+	// from the remaining contents and the settlement reads the upstream
+	// usageMetadata (cached tokens already price as cache reads). The
+	// stateful continuationToken stays rejected: it couples a request to
+	// one channel's prior response.
+	if req.ContinuationToken != "" {
 		return nil, errors.New("provider-owned Gemini references are not available yet; send complete contents")
 	}
 	if limit := req.GenerationConfig.MaxOutputTokens; limit != nil && *limit <= 0 {
 		return nil, errors.New("maxOutputTokens must be positive")
 	}
-	if count := req.GenerationConfig.CandidateCount; count != nil && *count != 1 {
-		return nil, errors.New("native Gemini currently supports candidateCount = 1")
-	}
+	// candidateCount > 1 passes through natively: usageMetadata totals
+	// every candidate and the body is forwarded verbatim (the IR
+	// conversion path stays single-choice by design).
 	for _, modality := range req.GenerationConfig.ResponseModalities {
 		if modality != "TEXT" {
 			return nil, errors.New("native Gemini currently supports TEXT output only")
@@ -203,8 +208,33 @@ func (req *GeminiRequest) readPartsDepth(parts []json.RawMessage, depth int) err
 					return errors.New("native Gemini inline media currently requires an image MIME type and data")
 				}
 				req.HasImages, known = true, true
-			case "fileData", "file_data", "executableCode", "executable_code", "codeExecutionResult", "code_execution_result":
-				return errors.New("Gemini file references and hosted execution are not available yet")
+			case "fileData", "file_data":
+				// Referenced media: an http(s) image URI is counted as an
+				// image input (the bytes stay unbilled, exactly like URL
+				// images of the chat conversion). Files-API and other
+				// provider-owned URIs keep being rejected.
+				var media struct {
+					MimeType      string `json:"mimeType"`
+					SnakeMimeType string `json:"mime_type"`
+					FileURI       string `json:"fileUri"`
+					SnakeFileURI  string `json:"file_uri"`
+				}
+				if err := json.Unmarshal(value, &media); err != nil {
+					return err
+				}
+				if media.MimeType == "" {
+					media.MimeType = media.SnakeMimeType
+				}
+				if media.FileURI == "" {
+					media.FileURI = media.SnakeFileURI
+				}
+				if !strings.HasPrefix(media.MimeType, "image/") ||
+					!strings.HasPrefix(media.FileURI, "http://") && !strings.HasPrefix(media.FileURI, "https://") {
+					return errors.New("Gemini file references require an image MIME type and an http(s) file_uri")
+				}
+				req.HasImages, known = true, true
+			case "executableCode", "executable_code", "codeExecutionResult", "code_execution_result":
+				return errors.New("Gemini hosted execution is not available yet")
 			case "thought":
 				var thought bool
 				if err := json.Unmarshal(value, &thought); err != nil {

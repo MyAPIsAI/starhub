@@ -66,12 +66,20 @@ func TestNativeGeminiCatalogHonorsAuthorizationPaginationAndReadOnlyQuota(t *tes
 	}
 	w = call("/v1beta/models?pageSize=1&pageToken="+url.QueryEscape(first.Next), f.token.PlaintextKey())
 	var second response
-	if json.Unmarshal(w.Body.Bytes(), &second) != nil || w.Code != 200 || len(second.Models) != 1 || second.Models[0].Name != "models/gemini-b" || second.Next != "" {
+	if json.Unmarshal(w.Body.Bytes(), &second) != nil || w.Code != 200 || len(second.Models) != 1 || second.Models[0].Name != "models/gemini-b" || second.Next == "" {
 		t.Fatalf("second page: %d %s", w.Code, w.Body)
+	}
+	// The OpenAI channel's model is reachable through the native Gemini
+	// endpoint via the IR conversion, so the catalog lists it too (the
+	// token and region profile both allow it).
+	w = call("/v1beta/models?pageSize=1&pageToken="+url.QueryEscape(second.Next), f.token.PlaintextKey())
+	var third response
+	if json.Unmarshal(w.Body.Bytes(), &third) != nil || w.Code != 200 || len(third.Models) != 1 || third.Models[0].Name != "models/openai-only" || third.Next != "" {
+		t.Fatalf("third page: %d %s", w.Code, w.Body)
 	}
 	w = call("/v1beta/models?pageSize=2000", f.token.PlaintextKey())
 	var full response
-	if json.Unmarshal(w.Body.Bytes(), &full) != nil || len(full.Models) != 2 {
+	if json.Unmarshal(w.Body.Bytes(), &full) != nil || len(full.Models) != 3 {
 		t.Fatalf("catalog exposed unauthorized models: %s", w.Body)
 	}
 	for _, path := range []string{"/v1beta/models?pageSize=-1", "/v1beta/models?pageSize=1&pageSize=2", "/v1beta/models?pageToken=invalid", "/v1beta/models?pageSize=2&pageToken=" + url.QueryEscape(first.Next)} {
@@ -79,13 +87,16 @@ func TestNativeGeminiCatalogHonorsAuthorizationPaginationAndReadOnlyQuota(t *tes
 			t.Fatalf("invalid page accepted: %s %d", path, w.Code)
 		}
 	}
-	for _, name := range []string{"region-hidden", "key-hidden", "openai-only", "private-model", "disabled-model", "missing"} {
+	for _, name := range []string{"region-hidden", "key-hidden", "private-model", "disabled-model", "missing"} {
 		if w := call("/v1beta/models/"+name, f.token.PlaintextKey()); w.Code != 404 {
 			t.Fatalf("private model detail leaked: %s %s", name, w.Body)
 		}
 	}
 	if w := call("/v1beta/models/gemini-a", f.token.PlaintextKey()); w.Code != 200 {
 		t.Fatalf("native get unavailable: %s", w.Body)
+	}
+	if w := call("/v1beta/models/openai-only", f.token.PlaintextKey()); w.Code != 200 {
+		t.Fatalf("convertible model detail unavailable: %s", w.Body)
 	}
 	if f.hits.Load() != 0 {
 		t.Fatal("listing called a billable upstream")

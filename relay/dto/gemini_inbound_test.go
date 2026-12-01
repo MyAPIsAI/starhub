@@ -107,6 +107,10 @@ func TestOpenAIToGeminiThinking(t *testing.T) {
 		{"gemini-2.5-flash-lite", "low", `"thinkingBudget":1024`},
 		{"gemini-3-pro", "high", `"thinkingLevel":"high"`},
 		{"gemini-3-flash", "minimal", `"thinkingLevel":"low"`},
+		{"gemini-3-pro-preview", "medium", `"thinkingLevel":"high"`},
+		{"gemini-3.1-pro", "minimal", `"thinkingLevel":"low"`},
+		{"gemini-2.5-flash-image", "high", ""},
+		{"gemini-2.5-flash-native-audio", "high", ""},
 		{"unknown-model", "high", ""},
 		{"gemini-2.5-flash", "", ""},
 		{"gemini-2.5-flash", "bogus", ""},
@@ -232,7 +236,7 @@ func TestGeminiChatRequestToIRSnakeCaseAndToolChoice(t *testing.T) {
 		"contents": [{"role": "user", "parts": [{"text": "hi"}]}],
 		"tools": [{"function_declarations": [{"name": "lookup"}]}],
 		"tool_config": {"function_calling_config": {"mode": "ANY", "allowed_function_names": ["lookup"]}},
-		"generation_config": {"max_output_tokens": 32, "thinking_config": {"thinking_level": "high"}}
+		"generation_config": {"max_output_tokens": 32, "top_p": 0.5, "thinking_config": {"thinking_level": "high"}}
 	}`
 	ir, err := ParseGeminiChatRequest([]byte(src))
 	if err != nil {
@@ -250,8 +254,102 @@ func TestGeminiChatRequestToIRSnakeCaseAndToolChoice(t *testing.T) {
 	if err := json.Unmarshal(ir.ToolChoice, &choice); err != nil || choice.Type != "function" || choice.Function.Name != "lookup" {
 		t.Fatalf("tool choice wrong: %s", ir.ToolChoice)
 	}
-	if ir.MaxTokens != 32 || ir.ReasoningEffort != "high" {
-		t.Fatalf("snake_case generation config wrong: max=%d effort=%q", ir.MaxTokens, ir.ReasoningEffort)
+	if ir.MaxTokens != 32 || ir.TopP == nil || *ir.TopP != 0.5 || ir.ReasoningEffort != "high" {
+		t.Fatalf("snake_case generation config wrong: max=%d topP=%+v effort=%q", ir.MaxTokens, ir.TopP, ir.ReasoningEffort)
+	}
+}
+
+// The plain tool-choice modes must serialize as OpenAI strings, not objects.
+func TestGeminiToolChoicePlainModesAreStrings(t *testing.T) {
+	for _, tc := range []struct {
+		mode, want string
+	}{
+		{"NONE", `"none"`},
+		{"ANY", `"required"`},
+	} {
+		src := `{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"toolConfig":{"functionCallingConfig":{"mode":"` + tc.mode + `"}}}`
+		ir, err := ParseGeminiChatRequest([]byte(src))
+		if err != nil {
+			t.Fatalf("parse gemini: %v", err)
+		}
+		if string(ir.ToolChoice) != tc.want {
+			t.Fatalf("mode %s: tool choice = %s, want %s", tc.mode, ir.ToolChoice, tc.want)
+		}
+	}
+}
+
+// Native call ids are preserved and paired; synthesized ids never collide
+// (two same-name calls pair FIFO with their responses in order).
+func TestGeminiNativeCallIDPairing(t *testing.T) {
+	src := `{
+		"contents": [
+			{"role": "user", "parts": [{"text": "go"}]},
+			{"role": "model", "parts": [
+				{"functionCall": {"id": "native-1", "name": "weather", "args": {"city": "Paris"}}},
+				{"functionCall": {"name": "weather", "args": {"city": "London"}}}
+			]},
+			{"role": "user", "parts": [
+				{"functionResponse": {"id": "native-1", "name": "weather", "response": {"temp": 21}}},
+				{"functionResponse": {"name": "weather", "response": {"temp": 15}}}
+			]}
+		]
+	}`
+	ir, err := ParseGeminiChatRequest([]byte(src))
+	if err != nil {
+		t.Fatalf("parse gemini: %v", err)
+	}
+	calls := ir.Messages[1].ToolCalls
+	if len(calls) != 2 {
+		t.Fatalf("calls lost: %+v", ir.Messages)
+	}
+	if calls[0].ID != "native-1" || calls[1].ID == "native-1" || calls[1].ID == "" {
+		t.Fatalf("call ids wrong: %+v", calls)
+	}
+	// The first response carries the native id; the second pairs FIFO with
+	// the second (synthesized) call.
+	if ir.Messages[2].ToolCallID != "native-1" {
+		t.Fatalf("explicit response id lost: %+v", ir.Messages[2])
+	}
+	if ir.Messages[3].ToolCallID != calls[1].ID {
+		t.Fatalf("FIFO pairing wrong: %+v vs %+v", ir.Messages[3], calls[1])
+	}
+	// Synthesized ids must be unique even across names whose shapes could
+	// collide (a second call of "foo" vs a first call of "foo_2").
+	ir2, err := ParseGeminiChatRequest([]byte(`{
+		"contents": [
+			{"role": "model", "parts": [
+				{"functionCall": {"name": "foo_2", "args": {}}},
+				{"functionCall": {"name": "foo", "args": {}}},
+				{"functionCall": {"name": "foo", "args": {}}}
+			]}
+		]
+	}`))
+	if err != nil {
+		t.Fatalf("parse gemini: %v", err)
+	}
+	ids := map[string]bool{}
+	for _, call := range ir2.Messages[0].ToolCalls {
+		if ids[call.ID] {
+			t.Fatalf("call id collision: %s", call.ID)
+		}
+		ids[call.ID] = true
+	}
+}
+
+// snake_case nested media fields keep their MIME type through the IR.
+func TestGeminiInlineImageSnakeCaseMime(t *testing.T) {
+	ir, err := ParseGeminiChatRequest([]byte(`{
+		"contents": [{"role": "user", "parts": [
+			{"inline_data": {"mime_type": "image/jpeg", "data": "QUJD"}},
+			{"file_data": {"mime_type": "image/webp", "file_uri": "https://x.test/a.webp"}}
+		]}]
+	}`))
+	if err != nil {
+		t.Fatalf("parse gemini: %v", err)
+	}
+	images := ir.Messages[0].Images
+	if len(images) != 2 || images[0].MediaType != "image/jpeg" || images[1].MediaType != "image/webp" {
+		t.Fatalf("media mime types lost: %+v", images)
 	}
 }
 
@@ -298,10 +396,26 @@ func TestBuildGeminiChatResponse(t *testing.T) {
 	if call == nil || call["name"] != "lookup" {
 		t.Fatalf("functionCall part wrong: %s", body)
 	}
-	if resp.UsageMetadata["promptTokenCount"].(float64) != 11 || resp.UsageMetadata["candidatesTokenCount"].(float64) != 7 ||
+	// Reasoning tokens are a separate Gemini category: the candidate count
+	// is the visible output only (7 total - 5 reasoning).
+	if resp.UsageMetadata["promptTokenCount"].(float64) != 11 || resp.UsageMetadata["candidatesTokenCount"].(float64) != 2 ||
 		resp.UsageMetadata["thoughtsTokenCount"].(float64) != 5 || resp.UsageMetadata["cachedContentTokenCount"].(float64) != 3 ||
 		resp.UsageMetadata["totalTokenCount"].(float64) != 18 {
 		t.Fatalf("usage metadata wrong: %s", body)
+	}
+}
+
+func TestGeminiFinishReasonMapping(t *testing.T) {
+	for _, tc := range []struct {
+		finish, want string
+	}{
+		{"", "STOP"}, {"stop", "STOP"}, {"tool_calls", "STOP"},
+		{"length", "MAX_TOKENS"}, {"content_filter", "SAFETY"},
+		{"refusal", "OTHER"}, {"weird-enum", "OTHER"},
+	} {
+		if got := GeminiFinishReason(tc.finish); got != tc.want {
+			t.Fatalf("GeminiFinishReason(%q) = %q, want %q", tc.finish, got, tc.want)
+		}
 	}
 }
 
@@ -358,11 +472,54 @@ func TestGeminiInboundRoundTrip(t *testing.T) {
 		t.Fatalf("assistant tool call lost: %s", openAIBody)
 	}
 	call, _ := calls[0].(map[string]any)
-	if call["id"] != "call_lookup" {
+	if call["id"] != "call_lookup_1" {
 		t.Fatalf("synthesized call id wrong: %s", openAIBody)
 	}
 	toolMsg := req.Messages[3]
-	if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != "call_lookup" {
+	if toolMsg["role"] != "tool" || toolMsg["tool_call_id"] != call["id"] {
 		t.Fatalf("tool message not paired: %s", openAIBody)
+	}
+}
+
+// The Gemini thinkingConfig survives the conversion into both the OpenAI
+// and the Claude outbound wire formats.
+func TestGeminiThinkingRoundTrip(t *testing.T) {
+	src := `{"contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingLevel":"high"}}}`
+	ir, err := ParseGeminiChatRequest([]byte(src))
+	if err != nil {
+		t.Fatalf("parse gemini: %v", err)
+	}
+	if ir.ReasoningEffort != "high" {
+		t.Fatalf("effort lost: %q", ir.ReasoningEffort)
+	}
+	openAIBody, err := BuildOpenAIChatRequest(ir)
+	if err != nil {
+		t.Fatalf("build openai: %v", err)
+	}
+	var openAIReq struct {
+		ReasoningEffort string `json:"reasoning_effort"`
+	}
+	if err := json.Unmarshal(openAIBody, &openAIReq); err != nil || openAIReq.ReasoningEffort != "high" {
+		t.Fatalf("reasoning_effort lost: %s", openAIBody)
+	}
+	claudeBody, err := BuildClaudeChatRequest(ir)
+	if err != nil {
+		t.Fatalf("build claude: %v", err)
+	}
+	var claudeReq struct {
+		MaxTokens int64 `json:"max_tokens"`
+		Thinking  *struct {
+			Type         string `json:"type"`
+			BudgetTokens int64  `json:"budget_tokens"`
+		} `json:"thinking"`
+	}
+	if err := json.Unmarshal(claudeBody, &claudeReq); err != nil {
+		t.Fatalf("unmarshal claude: %v (%s)", err, claudeBody)
+	}
+	if claudeReq.Thinking == nil || claudeReq.Thinking.Type != "enabled" || claudeReq.Thinking.BudgetTokens != 2048 ||
+		claudeReq.MaxTokens <= claudeReq.Thinking.BudgetTokens {
+		// high maps to 24576, scaled to max_tokens/2 (2048 of the 4096
+		// default) because Claude requires the budget below max_tokens.
+		t.Fatalf("claude thinking lost: %s", claudeBody)
 	}
 }

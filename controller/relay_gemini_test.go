@@ -15,6 +15,7 @@ import (
 	"starhub/model"
 	"starhub/relay/channel"
 	"starhub/relay/dto"
+	"starhub/setting"
 )
 
 func geminiTestHandler() http.Handler {
@@ -153,6 +154,153 @@ func TestGeminiNativeRejectsBeforeCharge(t *testing.T) {
 			count, _ := model.CountLogs(user.ID)
 			if rec.Code != tc.status || err != nil || body.Error.Code != tc.status || after.Quota != user.Quota || count != int64(tc.logs) {
 				t.Fatalf("rejection failed: %d %s user=%+v logs=%d err=%v", rec.Code, rec.Body, after, count, err)
+			}
+		})
+	}
+}
+
+// TestGeminiEmbeddingsViaGeminiChannel covers the converted embeddings
+// mode: the OpenAI /v1/embeddings body becomes a batchEmbedContents call and
+// the Gemini response comes back in the OpenAI wire format (usage included).
+func TestGeminiEmbeddingsViaGeminiChannel(t *testing.T) {
+	newTestDB(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1beta/models/text-embedding-004:batchEmbedContents" || r.Header.Get("x-goog-api-key") != "supplier-key" {
+			t.Errorf("embedding request unexpected: %s %v", r.URL.Path, r.Header)
+		}
+		sent, _ := io.ReadAll(r.Body)
+		var req struct {
+			Requests []struct {
+				Model   string `json:"model"`
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"requests"`
+		}
+		if err := json.Unmarshal(sent, &req); err != nil || len(req.Requests) != 2 ||
+			req.Requests[0].Model != "models/text-embedding-004" || req.Requests[0].Content.Parts[0].Text != "Hello" ||
+			req.Requests[1].Content.Parts[0].Text != "World" {
+			t.Errorf("converted embedding body wrong: %s", sent)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"embeddings":[{"values":[0.1,0.2]},{"values":[0.3]}],"usageMetadata":{"promptTokenCount":12,"totalTokenCount":12}}`)
+	}))
+	defer upstream.Close()
+	if err := model.InsertChannel(&model.Channel{Name: "gemini-embed", Type: channel.ChannelTypeGemini, Key: "supplier-key",
+		BaseURL: upstream.URL, Models: "text-embedding-004", Group: "default", Status: common.ChannelStatusEnabled, Weight: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "text-embedding-004", Tags: "embedding"}); err != nil {
+		t.Fatal(err)
+	}
+	user := newUser(t, "gemini-embed", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	handler := middleware.TokenAuth(middleware.Distribute(dto.InboundOpenAI)(http.HandlerFunc(RelayEmbeddings)))
+	r := httptest.NewRequest(http.MethodPost, "/v1/embeddings", strings.NewReader(`{"model":"text-embedding-004","input":["Hello","World"]}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", "Bearer "+token.PlaintextKey())
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, r)
+	var resp struct {
+		Object string `json:"object"`
+		Data   []struct {
+			Object    string    `json:"object"`
+			Embedding []float64 `json:"embedding"`
+			Index     int       `json:"index"`
+		} `json:"data"`
+		Usage *struct {
+			PromptTokens int64 `json:"prompt_tokens"`
+		} `json:"usage"`
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || len(resp.Data) != 2 ||
+		resp.Data[1].Index != 1 || len(resp.Data[1].Embedding) != 1 || resp.Usage == nil || resp.Usage.PromptTokens != 12 {
+		t.Fatalf("openai embedding envelope lost: %d %s", rec.Code, rec.Body)
+	}
+	logs, count, err := model.ListLogs(user.ID, 1, 10, "text-embedding-004")
+	if err != nil || count != 1 || logs[0].PromptTokens != 12 || logs[0].CompletionTokens != 0 || logs[0].Status != 1 {
+		t.Fatalf("embedding attribution lost: %d %+v %v", count, logs, err)
+	}
+	after, _ := model.GetUserByID(user.ID)
+	if after.Quota >= user.Quota {
+		t.Fatalf("embedding request was not charged: %d", after.Quota)
+	}
+}
+
+// TestImagenViaGeminiChannel covers the converted image mode: the OpenAI
+// /v1/images/generations body becomes an Imagen :predict call and the
+// predictions come back as b64_json entries (per-image billing intact).
+func TestImagenViaGeminiChannel(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		request        string
+		sampleCount    int
+		predictions    string
+		charge         int64
+	}{
+		{"explicit n", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2,
+			`{"predictions":[{"bytesBase64Encoded":"QUJD"},{"bytesBase64Encoded":"REVG"}]}`, 40000},
+		{"default count", `{"model":"imagen-4.0-generate-001","prompt":"a cat"}`, 4,
+			`{"predictions":[{"bytesBase64Encoded":"QQ"},{"bytesBase64Encoded":"Qg"},{"bytesBase64Encoded":"Qw"},{"bytesBase64Encoded":"RA"}]}`, 80000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newTestDB(t)
+			if err := setting.UpdatePricing(setting.OptionKeyModelPrice, `{"imagen-4.0-generate-001":0.04}`); err != nil {
+				t.Fatal(err)
+			}
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1beta/models/imagen-4.0-generate-001:predict" {
+					t.Errorf("imagen path unexpected: %s", r.URL.Path)
+				}
+				sent, _ := io.ReadAll(r.Body)
+				var req struct {
+					Instances []struct {
+						Prompt string `json:"prompt"`
+					} `json:"instances"`
+					Parameters struct {
+						SampleCount int    `json:"sampleCount"`
+						AspectRatio string `json:"aspectRatio"`
+					} `json:"parameters"`
+				}
+				if err := json.Unmarshal(sent, &req); err != nil || len(req.Instances) != 1 ||
+					req.Instances[0].Prompt != "a cat" || req.Parameters.SampleCount != tc.sampleCount || req.Parameters.AspectRatio != "1:1" {
+					t.Errorf("converted imagen body wrong: %s", sent)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, tc.predictions)
+			}))
+			defer upstream.Close()
+			if err := model.InsertChannel(&model.Channel{Name: "imagen-cross", Type: channel.ChannelTypeGemini, Key: "supplier-key",
+				BaseURL: upstream.URL, Models: "imagen-4.0-generate-001", Group: "default", Status: common.ChannelStatusEnabled, Weight: 1}); err != nil {
+				t.Fatal(err)
+			}
+			if err := model.UpsertModelMeta(&model.ModelMeta{Model: "imagen-4.0-generate-001", Tags: "image"}); err != nil {
+				t.Fatal(err)
+			}
+			user := newUser(t, "imagen-cross", common.RoleUser, 1000000)
+			token := mustToken(t, user.ID, 1000000)
+			handler := middleware.TokenAuth(middleware.Distribute(dto.InboundOpenAI)(http.HandlerFunc(RelayImageGenerations)))
+			r := httptest.NewRequest(http.MethodPost, "/v1/images/generations", strings.NewReader(tc.request))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Authorization", "Bearer "+token.PlaintextKey())
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, r)
+			var resp struct {
+				Data []struct {
+					B64 string `json:"b64_json"`
+				} `json:"data"`
+			}
+			if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || len(resp.Data) != tc.sampleCount || resp.Data[0].B64 == "" {
+				t.Fatalf("imagen images lost: %d %s", rec.Code, rec.Body)
+			}
+			logs, count, err := model.ListLogs(user.ID, 1, 10, "imagen-4.0-generate-001")
+			if err != nil || count != 1 || logs[0].Quota != tc.charge || logs[0].Status != 1 {
+				t.Fatalf("imagen billing lost: %d %+v %v", count, logs, err)
+			}
+			after, _ := model.GetUserByID(user.ID)
+			if after.Quota != user.Quota-tc.charge {
+				t.Fatalf("imagen charge wrong: after=%d want %d", after.Quota, user.Quota-tc.charge)
 			}
 		})
 	}

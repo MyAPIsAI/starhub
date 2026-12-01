@@ -10,7 +10,7 @@ StarHub 是一个使用 Go 编写的 LLM API 网关服务,可将多个上游渠�
 
 - **多协议中继(P3)**
   - **任意入站协议 × 任意出站渠道**:`/v1/chat/completions`(OpenAI 格式)、`/v1/messages`(Claude 格式)与 `/v1beta/models/{model}:generateContent`(Gemini 原生格式)请求可路由到任意类型的渠道,`relay/dto` 层的统一中间表示(IR)负责双向协议转换;渠道与客户端协议相同时走字节级透传
-  - **多渠道类型**:OpenAI 兼容(1)、Claude(14)、Gemini(25)、AWS Bedrock(15,请求由 SigV4 签名,流式响应解析 AWS 二进制事件流)——覆盖「鉴权头不同 / 路径风格不同 / 签名 V4」三类典型差异,新渠道只需实现 `relay/channel.ChatAdaptor` 并在 `relay/relay_adaptor.go` 注册
+  - **多渠道类型**:OpenAI 兼容(1)、Claude(14)、Gemini(25)、AWS Bedrock(15,请求由 SigV4 签名,流式响应解析 AWS 二进制事件流)与 Google Vertex AI(42 —— Gemini 线格式跑在区域 `aiplatform` 端点上,凭据为服务账号密钥:RS256 JWT 换取 OAuth2 access token 并缓存至过期)——覆盖「鉴权头不同 / 路径风格不同 / 签名 V4」三类典型差异,新渠道只需实现 `relay/channel.ChatAdaptor` 并在 `relay/relay_adaptor.go` 注册
   - **全端点家族**:`/v1/embeddings`、`/v1/rerank`、`/v1/audio/speech`(TTS)、`/v1/audio/transcriptions|translations`(STT,multipart 可重放)、`/v1/images/generations|edits`(按张计价、流式图片 SSE)、`/v1/video/generations`(Sora 风格任务 API)、`/v1/realtime`(WebSocket,零第三方依赖的 RFC 6455 实现)
   - **任务型 API(提交-轮询)**:`TaskAdaptor` 接口内建计费钩子(`ValidateRequestAndSetAction → EstimateBilling(预扣) → 提交 → 轮询 ParseTaskResult → AdjustBillingOnComplete(终态差额结算)`),后台 reaper 兜底完成无人轮询的任务,失败任务全额退款
 - **多渠道路由**:按「分组 + 模型」选择可用渠道,跨协议故障切换(首个渠道 5xx 时自动切换到其它协议的渠道),上游返回 `401/403` 时自动禁用渠道
@@ -248,8 +248,11 @@ curl -X POST http://localhost:3000/api/channel \
 | `14` | Anthropic Claude | `x-api-key` + `anthropic-version`,`/v1/messages` | API key |
 | `15` | AWS Bedrock | SigV4 签名,`/model/{modelId}/invoke[-with-response-stream]` | `accessKeyId\|secretAccessKey\|region` |
 | `25` | Google Gemini | `x-goog-api-key`,`/v1beta/models/{model}:generateContent`(渠道 base URL 以 `/v1` 或 `/v1beta` 结尾即可钉定 API 版本,其余默认 `v1beta`) | API key |
+| `42` | Google Vertex AI | `Authorization: Bearer <access token>`,`{region}-aiplatform.googleapis.com/v1/projects/{project}/locations/{region}/publishers/google/models/{model}:generateContent` | 服务账号 JSON(可选 `region` 字段,默认 `us-central1`) |
 
-任何入站协议可以路由到任何渠道类型:例如客户端用 Claude 格式(`/v1/messages`)请求 `gpt-4o-mini`,网关会做 DTO 互转后发给 OpenAI 渠道,再把响应转回 Claude 格式(含流式事件与错误封套的互转)。Gemini 原生请求(`/v1beta/models/{model}:generateContent`)同样互转到非 Gemini 渠道并以 Gemini 封套返回。协议相同时(如 Claude 入站 → Claude 渠道、Gemini 入站 → Gemini 渠道)走字节级透传。跨协议工具循环保持配对(functionResponse 携带函数名),URL 引用图片转换为 Gemini `fileData` part,OpenAI `reasoning_effort` / Claude thinking budget 会映射为 Gemini `thinkingConfig`(2.5 系列用 budget,Gemini 3/4 用 level)。
+任何入站协议可以路由到任何渠道类型:例如客户端用 Claude 格式(`/v1/messages`)请求 `gpt-4o-mini`,网关会做 DTO 互转后发给 OpenAI 渠道,再把响应转回 Claude 格式(含流式事件与错误封套的互转)。Gemini 原生请求(`/v1beta/models/{model}:generateContent`)同样互转到非 Gemini 渠道并以 Gemini 封套返回。协议相同时(如 Claude 入站 → Claude 渠道、Gemini 入站 → Gemini 渠道)走字节级透传。跨协议工具循环保持配对(functionResponse 携带函数名,Gemini 原生 call id 保留),URL 引用图片转换为 Gemini `fileData` part,OpenAI `reasoning_effort` / Claude thinking budget 会映射为 Gemini `thinkingConfig`(2.5 系列用 budget,Gemini 3/4 用 level)并可回转。
+
+非聊天模式同样按供应商转换(`channel.ModeConverter`):`/v1/embeddings` 由 Gemini 渠道以 `batchEmbedContents` 承接,`/v1/images/generations` 由 `imagen*` 模型以 Imagen `:predict` 承接(响应均回转为 OpenAI 线格式,计费不变)。原生 Gemini 准入还放行 `cachedContent` 引用(按上游 usageMetadata 以缓存读折扣结算)、`candidateCount`>1 与 http(s) 图片 `fileData` part。原生 Gemini 模型目录列出令牌可经原生端点到达的全部模型,含由转换渠道服务的模型。
 
 ### 3. 创建 API 令牌
 

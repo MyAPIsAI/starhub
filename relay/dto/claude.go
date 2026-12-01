@@ -216,12 +216,22 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 		Stream        bool             `json:"stream,omitempty"`
 		Tools         []claudeWireTool `json:"tools,omitempty"`
 		ToolChoice    json.RawMessage  `json:"tool_choice,omitempty"`
+		Thinking      *struct {
+			Type         string `json:"type"`
+			BudgetTokens int64  `json:"budget_tokens"`
+		} `json:"thinking,omitempty"`
 	}
 	out.Model = ir.Model
 	out.MaxTokens = ir.MaxTokens
 	if out.MaxTokens <= 0 {
 		// Claude requires max_tokens; mirror the conservative budget.
 		out.MaxTokens = 4096
+	}
+	if budget := ClaudeThinkingBudget(ir.ReasoningEffort, out.MaxTokens); budget > 0 {
+		out.Thinking = &struct {
+			Type         string `json:"type"`
+			BudgetTokens int64  `json:"budget_tokens"`
+		}{Type: "enabled", BudgetTokens: budget}
 	}
 	out.Temperature = ir.Temperature
 	out.TopP = ir.TopP
@@ -247,6 +257,31 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 		out.ToolChoice = convertToolChoiceToClaude(ir.ToolChoice)
 	}
 	return json.Marshal(out)
+}
+
+// ClaudeThinkingBudget maps the portable reasoning effort onto a Claude
+// thinking budget. Claude requires the budget to stay below max_tokens, so
+// it is scaled down (never disabling thinking entirely: the minimum is
+// Claude's documented floor of 1024).
+func ClaudeThinkingBudget(effort string, maxTokens int64) int64 {
+	var budget int64
+	switch normalizeReasoningEffort(effort) {
+	case "minimal", "low":
+		budget = 1024
+	case "medium":
+		budget = 8192
+	case "high":
+		budget = 24576
+	default:
+		return 0
+	}
+	if maxTokens > 0 && budget >= maxTokens {
+		if maxTokens/2 > 1024 {
+			return maxTokens / 2
+		}
+		return 0 // the completion budget is too small to split
+	}
+	return budget
 }
 
 func buildClaudeMessage(m ChatMessage) claudeWireMsg {

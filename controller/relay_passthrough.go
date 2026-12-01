@@ -34,9 +34,20 @@ func RelayEmbeddings(w http.ResponseWriter, r *http.Request) {
 	preQuota := relay.EstimatePreConsumeTokensWithPriceData(req.priceFor(req.billingGroup()), promptEstimate)
 
 	runPassthroughMode(w, r, req, channel.RelayModeEmbeddings, preQuota,
-		func(flow *relayFlow, ch *model.Channel, resp *http.Response) attemptResult {
+		func(flow *relayFlow, ch *model.Channel, conv channel.ModeConverter, resp *http.Response) attemptResult {
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, maxModeResponseBytes))
 			resp.Body.Close()
+			// Providers whose embeddings speak another wire format (Gemini)
+			// answer in the OpenAI format after the conversion; the usage
+			// block travels inside the converted body.
+			if conv != nil {
+				converted, _, cerr := conv.ConvertModeResponse(channel.RelayModeEmbeddings, body)
+				if cerr != nil {
+					return attemptResult{outcome: attemptUpstreamError,
+						cause: fmt.Errorf("channel %d: convert embedding response: %v", ch.ID, cerr)}
+				}
+				body = converted
+			}
 			writePassthroughBody(flow.w, resp, body)
 			usage := &relay.Usage{}
 			if parsed, err := dto.ParseEmbeddingUsage(body); err == nil && parsed != nil {
@@ -63,7 +74,7 @@ func RelayRerank(w http.ResponseWriter, r *http.Request) {
 	preQuota := relay.EstimatePreConsumeTokensWithPriceData(req.priceFor(req.billingGroup()), promptEstimate)
 
 	runPassthroughMode(w, r, req, channel.RelayModeRerank, preQuota,
-		func(flow *relayFlow, ch *model.Channel, resp *http.Response) attemptResult {
+		func(flow *relayFlow, ch *model.Channel, conv channel.ModeConverter, resp *http.Response) attemptResult {
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, maxModeResponseBytes))
 			resp.Body.Close()
 			writePassthroughBody(flow.w, resp, body)
@@ -104,7 +115,8 @@ func RelayTTS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	runPassthroughMode(w, r, req, channel.RelayModeTTS, preQuota,
-		func(flow *relayFlow, ch *model.Channel, resp *http.Response) attemptResult {
+		func(flow *relayFlow, ch *model.Channel, conv channel.ModeConverter, resp *http.Response) attemptResult {
+			_ = conv // no converter serves TTS today; OpenAI passthrough only
 			// Stream the audio through; the upstream may take a while.
 			contentType := resp.Header.Get("Content-Type")
 			if contentType == "" {
@@ -162,7 +174,8 @@ func relayAudioTranscription(w http.ResponseWriter, r *http.Request, mode channe
 	}
 
 	runPassthroughMode(w, r, req, mode, preQuota,
-		func(flow *relayFlow, ch *model.Channel, resp *http.Response) attemptResult {
+		func(flow *relayFlow, ch *model.Channel, conv channel.ModeConverter, resp *http.Response) attemptResult {
+			_ = conv // no converter serves STT today; OpenAI passthrough only
 			contentType := resp.Header.Get("Content-Type")
 			if common.AssertJSONContentType(contentType) {
 				body, _ := io.ReadAll(io.LimitReader(resp.Body, maxModeResponseBytes))
@@ -282,8 +295,11 @@ func modeLabel(mode channel.RelayMode) string {
 // runPassthroughMode wraps the shared flow for the passthrough modes:
 // validation happened above, the pre-charge is explicit, and every attempt
 // replays the original body (multipart bodies keep their content-type).
+// Providers implementing channel.ModeConverter own a mode end to end: the
+// URL becomes model-aware, the request body is converted and the response
+// is converted back into the OpenAI wire format.
 func runPassthroughMode(w http.ResponseWriter, r *http.Request, req relayRequest,
-	mode channel.RelayMode, preQuota int64, handle func(flow *relayFlow, ch *model.Channel, resp *http.Response) attemptResult) {
+	mode channel.RelayMode, preQuota int64, handle func(flow *relayFlow, ch *model.Channel, conv channel.ModeConverter, resp *http.Response) attemptResult) {
 
 	if req.modelName == "" {
 		writeModeError(w, http.StatusInternalServerError, "server_error", "internal_error", "request model is missing")
@@ -308,22 +324,34 @@ func runPassthroughMode(w http.ResponseWriter, r *http.Request, req relayRequest
 				cause: fmt.Errorf("channel %d: %v", ch.ID, err)}
 		}
 		url, err := adaptor.ModeURL(ch.BaseURL, mode)
+		outBody, outContentType := req.body, req.contentType
+		var conv channel.ModeConverter
 		if err != nil {
-			return attemptResult{outcome: attemptUnsupported, cause: err}
+			var ok bool
+			if conv, ok = adaptor.(channel.ModeConverter); !ok {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			if url, err = conv.ModeURLForModel(ch.BaseURL, req.modelName, mode); err != nil {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			if outBody, err = conv.ConvertModeRequest(mode, req.modelName, req.body); err != nil {
+				return attemptResult{outcome: attemptUnsupported, cause: err}
+			}
+			outContentType = "application/json"
 		}
 		key, keyIdx := flow.selectKey(ch)
 		resp, fail := flow.callUpstream(ch, adaptor, upstreamCall{
 			method:      http.MethodPost,
 			url:         url,
-			contentType: req.contentType,
-			body:        req.body,
+			contentType: outContentType,
+			body:        outBody,
 			key:         key,
 			keyIdx:      keyIdx,
 		})
 		if fail != nil {
 			return *fail
 		}
-		return handle(flow, ch, resp)
+		return handle(flow, ch, conv, resp)
 	})
 }
 

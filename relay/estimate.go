@@ -24,10 +24,12 @@ func EstimateUsage(requestBody []byte, streamedContent string) *Usage {
 
 // EstimateIRUsage builds the fallback usage of a converted chat request
 // when the upstream report is missing (IR-based, protocol independent).
+// The prompt estimate covers the full request surface: message text, tool
+// definitions and replayed function calls.
 func EstimateIRUsage(ir *dto.ChatRequest, streamedContent string) *Usage {
 	return &Usage{
 		UsageSource:      "estimated",
-		PromptTokens:     EstimateTokens(ir.PromptText()),
+		PromptTokens:     EstimateTokens(ir.FullInputText()),
 		CompletionTokens: EstimateTokens(streamedContent),
 	}
 }
