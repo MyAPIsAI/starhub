@@ -1,5 +1,14 @@
-import {readGatewayStream, type StreamSnapshot} from "../lib/playground-stream";
-import {boundedConversation, conversationMessages, conversationStorageKey, readConversation, type ConversationTurn} from "../lib/playground-conversation";
+import {
+  readGatewayStream,
+  type StreamSnapshot,
+} from "../lib/playground-stream";
+import {
+  boundedConversation,
+  conversationMessages,
+  conversationStorageKey,
+  readConversation,
+  type ConversationTurn,
+} from "../lib/playground-conversation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -8,13 +17,18 @@ import {
   CheckCircle2,
   CircleAlert,
   Copy,
-  Play,
   Terminal,
   SlidersHorizontal,
+  ArrowUp,
+  Eraser,
+  Settings2,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Field, Input } from "../components/ui/primitives";
 import { TierBadge } from "../components/tier-badge";
+import { VendorMark } from "../components/vendor-mark";
+import { formatMoney } from "../lib/money";
+import { keyQuotaSummary } from "../lib/key-quota-summary";
 import type { PreviewRequest } from "../lib/product-preview";
 import { useBackendKeys } from "../lib/api/key-adapter";
 import { useTokenChoices } from "../lib/api/token-choices";
@@ -55,6 +69,7 @@ export default function Playground({
   initialProtocol,
   embedded = false,
   onRelayComplete,
+  balanceNano,
 }: {
   onCreate: () => void;
   initialModel?: string;
@@ -62,6 +77,7 @@ export default function Playground({
   initialProtocol?: DemoProtocol;
   embedded?: boolean;
   onRelayComplete?: () => void;
+  balanceNano?: string;
 }) {
   const { t, i18n } = useTranslation();
   const c = (zh: string, en: string, ar: string) =>
@@ -90,9 +106,7 @@ export default function Playground({
       draft.protocol ||
       "OpenAI") as DemoProtocol,
   );
-  const [prompt, setPrompt] = useState<string>(
-    draft.prompt || "请把以下任务拆成三个步骤：为团队建立多模型接入流程。",
-  );
+  const [prompt, setPrompt] = useState<string>(draft.prompt ?? "");
   const [system, setSystem] = useState<string>(draft.system || "");
   const [temperature, setTemperature] = useState<number>(
     draft.temperature ?? 0.7,
@@ -109,18 +123,37 @@ export default function Playground({
   );
   const conversationKey = conversationStorageKey(owner, keyId, model, protocol);
   const storedConversation = useMemo(() => {
-    try { return readConversation(conversationKey ? sessionStorage.getItem(conversationKey) : null); }
-    catch { return []; }
+    try {
+      return readConversation(
+        conversationKey ? sessionStorage.getItem(conversationKey) : null,
+      );
+    } catch {
+      return [];
+    }
   }, [conversationKey]);
-  const [conversation, setConversation] = useState<{key: string | null; turns: ConversationTurn[]}>({key: conversationKey, turns: storedConversation});
-  const turns = conversation.key === conversationKey ? conversation.turns : storedConversation;
+  const [conversation, setConversation] = useState<{
+    key: string | null;
+    turns: ConversationTurn[];
+  }>({ key: conversationKey, turns: storedConversation });
+  const turns =
+    conversation.key === conversationKey
+      ? conversation.turns
+      : storedConversation;
   const [includeHistory, setIncludeHistory] = useState(false);
   const updateConversation = (next: ConversationTurn[]) => {
     const limited = boundedConversation(next);
-    setConversation({key: conversationKey, turns: limited});
-    try { if (conversationKey) sessionStorage.setItem(conversationKey, JSON.stringify(limited)); } catch { /* Keep this session usable when browser storage is full. */ }
+    setConversation({ key: conversationKey, turns: limited });
+    try {
+      if (conversationKey)
+        sessionStorage.setItem(conversationKey, JSON.stringify(limited));
+    } catch {
+      /* Keep this session usable when browser storage is full. */
+    }
   };
-  useEffect(() => { setIncludeHistory(false); setRelayResult(null); }, [conversationKey]);
+  useEffect(() => {
+    setIncludeHistory(false);
+    setRelayResult(null);
+  }, [conversationKey]);
   const [stream, setStream] = useState(false);
   const [streamState, setStreamState] = useState<StreamSnapshot | null>(null);
   useEffect(() => setStreamState(null), [conversationKey]);
@@ -175,7 +208,9 @@ export default function Playground({
     setUnlocking(false);
   }, [keyId]);
   const request: DemoRequest = {
-    stream: stream && ["OpenAI", "Anthropic", "Responses", "Gemini"].includes(protocol),
+    stream:
+      stream &&
+      ["OpenAI", "Anthropic", "Responses", "Gemini"].includes(protocol),
     model,
     messages: [
       ...(system ? [{ role: "system" as const, content: system }] : []),
@@ -194,6 +229,21 @@ export default function Playground({
     typeof window !== "undefined" ? `${window.location.origin}/v1` : undefined,
   );
   const [copied, setCopied] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<"result" | "code">("result");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [submittedPrompt, setSubmittedPrompt] = useState("");
+  const promptInput = useRef<HTMLTextAreaElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  useEffect(() => {
+    if (!promptInput.current) return;
+    promptInput.current.style.height = "auto";
+    promptInput.current.style.height = `${Math.min(promptInput.current.scrollHeight, 160)}px`;
+  }, [prompt]);
+  useEffect(() => {
+    if (messages.current && followLatest.current)
+      messages.current.scrollTop = messages.current.scrollHeight;
+  }, [turns, streamState, last, busy]);
   useEffect(() => {
     setCopied(false);
   }, [code]);
@@ -293,6 +343,8 @@ export default function Playground({
     setStreamState(null);
     let partial: StreamSnapshot | null = null;
     const snapshot = structuredClone(request);
+    setSubmittedPrompt(snapshot.messages[snapshot.messages.length - 1].content);
+    followLatest.current = true;
     const credential = currentKey.id;
     const attempt = ++operation.current;
     const started = performance.now();
@@ -307,16 +359,48 @@ export default function Playground({
         controller.current.signal,
       );
       if (res.ok && snapshot.stream) {
-        const streamed = await readGatewayStream(res, snapshot.protocol, state => {
-          partial = state;
-          if (active()) setStreamState(state);
-        });
+        const streamed = await readGatewayStream(
+          res,
+          snapshot.protocol,
+          (state) => {
+            partial = state;
+            if (active()) setStreamState(state);
+          },
+        );
         if (!active()) return;
-        if (streamed.complete && streamed.content) updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: streamed.content}]);
-        setRelayResult({source: "api", trace_id: trace, time: new Date().toISOString(), model: snapshot.model, requested_model: snapshot.model,
-          actual_model: streamed.actualModel, protocol: snapshot.protocol, vendor: resolveVendor(snapshot.model), status: streamed.complete ? "success" : "failed",
-          cost_nano: "0", key_id: credential, duration_ms: Math.round(performance.now() - started), input_tokens: streamed.inputTokens ?? 0, output_tokens: streamed.outputTokens ?? 0,
-          response_text: streamed.content, error_code: streamed.complete ? "" : "stream_incomplete", error_message: streamed.complete ? "" : c("响应未完整结束，请查看日志。", "Response was incomplete. Check request logs.", "الرد غير مكتمل. راجع السجلات.")} as PreviewRequest);
+        if (streamed.complete && streamed.content)
+          updateConversation([
+            ...turns,
+            {
+              user: snapshot.messages[snapshot.messages.length - 1].content,
+              assistant: streamed.content,
+            },
+          ]);
+        setRelayResult({
+          source: "api",
+          trace_id: trace,
+          time: new Date().toISOString(),
+          model: snapshot.model,
+          requested_model: snapshot.model,
+          actual_model: streamed.actualModel,
+          protocol: snapshot.protocol,
+          vendor: resolveVendor(snapshot.model),
+          status: streamed.complete ? "success" : "failed",
+          cost_nano: "0",
+          key_id: credential,
+          duration_ms: Math.round(performance.now() - started),
+          input_tokens: streamed.inputTokens ?? 0,
+          output_tokens: streamed.outputTokens ?? 0,
+          response_text: streamed.content,
+          error_code: streamed.complete ? "" : "stream_incomplete",
+          error_message: streamed.complete
+            ? ""
+            : c(
+                "响应未完整结束，请查看日志。",
+                "Response was incomplete. Check request logs.",
+                "الرد غير مكتمل. راجع السجلات.",
+              ),
+        } as PreviewRequest);
         return;
       }
       const data = await res.json();
@@ -379,12 +463,26 @@ export default function Playground({
         data?.usage?.completion_tokens ??
         data?.usage?.output_tokens ??
         0;
-      const complete = snapshot.protocol === "OpenAI" ? data?.choices?.[0]?.finish_reason === "stop"
-        : snapshot.protocol === "Anthropic" ? ["end_turn", "stop_sequence"].includes(data?.stop_reason)
-        : snapshot.protocol === "Gemini" ? data?.candidates?.[0]?.finishReason === "STOP" && !data?.error && (!data?.promptFeedback?.blockReason || data.promptFeedback.blockReason === "BLOCK_REASON_UNSPECIFIED")
-        : responses?.status === "success";
+      const complete =
+        snapshot.protocol === "OpenAI"
+          ? data?.choices?.[0]?.finish_reason === "stop"
+          : snapshot.protocol === "Anthropic"
+            ? ["end_turn", "stop_sequence"].includes(data?.stop_reason)
+            : snapshot.protocol === "Gemini"
+              ? data?.candidates?.[0]?.finishReason === "STOP" &&
+                !data?.error &&
+                (!data?.promptFeedback?.blockReason ||
+                  data.promptFeedback.blockReason ===
+                    "BLOCK_REASON_UNSPECIFIED")
+              : responses?.status === "success";
       if (complete && typeof content === "string" && content) {
-        updateConversation([...turns, {user: snapshot.messages[snapshot.messages.length - 1].content, assistant: content}]);
+        updateConversation([
+          ...turns,
+          {
+            user: snapshot.messages[snapshot.messages.length - 1].content,
+            assistant: content,
+          },
+        ]);
       }
       setRelayResult({
         source: "api",
@@ -430,11 +528,17 @@ export default function Playground({
         response_text: lastPartial?.content,
         actual_model: lastPartial?.actualModel,
         error_code: stopped ? "user_cancelled" : "network_error",
-        error_message: stopped ? c("已停止接收；上游可能已执行，请查看日志确认用量和结算。", "Receiving stopped; the upstream may have executed. Check logs for usage and settlement.", "توقف الاستقبال؛ ربما نُفذ الطلب. راجع السجلات للاستخدام والتسوية.") : c(
-          "调用结果未知，请先查看调用日志再决定是否重试。",
-          "Request outcome unknown. Check request logs before retrying.",
-          "نتيجة الطلب غير معروفة. راجع السجلات قبل إعادة المحاولة.",
-        ),
+        error_message: stopped
+          ? c(
+              "已停止接收；上游可能已执行，请查看日志确认用量和结算。",
+              "Receiving stopped; the upstream may have executed. Check logs for usage and settlement.",
+              "توقف الاستقبال؛ ربما نُفذ الطلب. راجع السجلات للاستخدام والتسوية.",
+            )
+          : c(
+              "调用结果未知，请先查看调用日志再决定是否重试。",
+              "Request outcome unknown. Check request logs before retrying.",
+              "نتيجة الطلب غير معروفة. راجع السجلات قبل إعادة المحاولة.",
+            ),
       } as PreviewRequest);
     } finally {
       pending.current = false;
@@ -446,159 +550,206 @@ export default function Playground({
     }
   };
   const error = last?.status === "failed";
+  const quota = currentKey ? keyQuotaSummary(currentKey) : null;
+  const clearConversation = () => {
+    updateConversation([]);
+    setRelayResult(null);
+    setStreamState(null);
+    setSubmittedPrompt("");
+    setIncludeHistory(false);
+    setSessionId(
+      `playground-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    );
+  };
+  const latestSaved = Boolean(
+    last &&
+    !error &&
+    turns.length &&
+    turns[turns.length - 1].user === submittedPrompt &&
+    turns[turns.length - 1].assistant === last.response_text,
+  );
+  const presets = [
+    c(
+      "用一句话介绍你自己",
+      "Introduce yourself in one sentence",
+      "عرّف بنفسك في جملة واحدة",
+    ),
+    c(
+      "写一个 Python 函数，检查字符串是否为回文",
+      "Write a Python function to check whether a string is a palindrome",
+      "اكتب دالة Python للتحقق من النص المتناظر",
+    ),
+    c(
+      "把“我们下周二上线新功能”翻译成英文和阿拉伯文",
+      "Translate ‘We launch the new feature next Tuesday’ into Chinese and Arabic",
+      "ترجم «سنطلق الميزة الجديدة الثلاثاء القادم» إلى الصينية والإنجليزية",
+    ),
+    c(
+      "解释一下什么是指数退避重试",
+      "Explain exponential backoff retries",
+      "اشرح إعادة المحاولة بتراجع أُسّي",
+    ),
+  ];
   return (
-    <div className="verify-workspace">
-      <div className="verify-notice">
-        <Terminal size={19} />
-        <div>
-          <strong>
-            {c("真实接口调试", "API playground", "اختبار الواجهة")}
-          </strong>
-          <p>
-            {c(
-              "使用已创建的密钥发送真实网关请求，按实际用量计费。每把密钥验证一次账号密码，在当前登录会话内持续可用，刷新或切页无需重复验证；登出、会话过期、改密或密钥变更后需重新解锁。",
-              "Send real gateway requests; usage charges apply. Unlock each key once per login session, including after refresh or navigation. Sign-out, session expiry, password changes or key changes require a new unlock.",
-              "أرسل طلبات فعلية برسوم الاستخدام. افتح كل مفتاح مرة لكل جلسة دخول، حتى بعد التحديث والتنقل. يلزم فتحه مجددًا بعد الخروج أو انتهاء الجلسة أو تغيير كلمة المرور أو المفتاح.",
-            )}
-          </p>
-        </div>
-        {!embedded && (
-          <Link
-            to={`/console/connect?key=${encodeURIComponent(keyId)}&model=${encodeURIComponent(model)}`}
+    <section
+      className={`verify-workspace playground-studio${embedded ? " is-embedded" : ""}`}
+      aria-label={c("调试台", "Playground", "بيئة التجربة")}
+    >
+      <aside className="playground-settings">
+        <header className="playground-settings-heading">
+          <h1>{c("调试台", "Playground", "بيئة التجربة")}</h1>
+          <span className="verify-demo-label">
+            {c("文本对话", "Text chat", "محادثة نصية")}
+          </span>
+          <button
+            type="button"
+            className="playground-settings-toggle"
+            aria-expanded={settingsOpen}
+            aria-controls="playground-settings-body"
+            onClick={() => setSettingsOpen(!settingsOpen)}
           >
-            {c("返回接入中心", "Back to connections", "العودة للاتصال")}
-            <ArrowRight size={14} />
-          </Link>
-        )}
-      </div>
-      <div className="verify-columns">
-        <section className="verify-card">
-          <div className="verify-card-heading">
-            <h2>{c("请求配置", "Request configuration", "إعداد الطلب")}</h2>
-            {currentKey && <TierBadge id={currentKey.tier} />}
-          </div>
-          {keysLoading || keysError ? (
-            <div className="verify-empty" role="status">
-              <p>
-                {keysError
-                  ? c(
-                      "无法读取密钥，请刷新页面重试。",
-                      "Keys could not be loaded. Refresh to retry.",
-                      "تعذر تحميل المفاتيح. حدّث الصفحة وأعد المحاولة.",
-                    )
-                  : c("正在读取密钥…", "Loading keys…", "جارٍ تحميل المفاتيح…")}
-              </p>
-            </div>
-          ) : !keys.length ? (
-            <div className="verify-empty" hidden={busy}>
-              <h3>
-                {c(
-                  "先创建一把密钥",
-                  "Create a key first",
-                  "أنشئ مفتاحًا أولاً",
-                )}
-              </h3>
-              <p>
-                {c(
-                  "可在接入中心选择工具，再用这里验证。",
-                  "Choose your tool in the connection center, then validate here.",
-                  "اختر أداتك في مركز الاتصال ثم تحقق هنا.",
-                )}
-              </p>
-              <Button variant="primary" onClick={onCreate}>
-                {c("创建密钥", "Create key", "إنشاء مفتاح")}
-              </Button>
-            </div>
-          ) : (
-            <>
-              <Field id="verify-key" label={c("Key（密钥）", "Key", "المفتاح")}>
-                <select
+            <Settings2 size={15} />
+            {c("配置", "Settings", "الإعدادات")}
+          </button>
+        </header>
+        <div
+          id="playground-settings-body"
+          className="playground-settings-body"
+          data-open={settingsOpen}
+        >
+          <fieldset disabled={busy} className="playground-fields">
+            {keysLoading || keysError ? (
+              <div className="verify-empty" role="status">
+                <p>
+                  {keysError
+                    ? c(
+                        "无法读取密钥，请刷新页面重试。",
+                        "Keys could not be loaded. Refresh to retry.",
+                        "تعذر تحميل المفاتيح. حدّث الصفحة وأعد المحاولة.",
+                      )
+                    : c(
+                        "正在读取密钥…",
+                        "Loading keys…",
+                        "جارٍ تحميل المفاتيح…",
+                      )}
+                </p>
+              </div>
+            ) : !keys.length ? (
+              <div className="verify-empty" hidden={busy}>
+                <h3>
+                  {c(
+                    "先创建一把密钥",
+                    "Create a key first",
+                    "أنشئ مفتاحًا أولاً",
+                  )}
+                </h3>
+                <p>
+                  {c(
+                    "可在接入中心选择工具，再用这里验证。",
+                    "Choose your tool in the connection center, then validate here.",
+                    "اختر أداتك في مركز الاتصال ثم تحقق هنا.",
+                  )}
+                </p>
+                <Button variant="primary" onClick={onCreate}>
+                  {c("创建密钥", "Create key", "إنشاء مفتاح")}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Field
                   id="verify-key"
-                  className="select-trigger"
-                  value={keyId}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setKeyId(e.target.value);
-                  }}
+                  label={c("API Key（访问密钥）", "API key", "مفتاح API")}
                 >
-                  {!currentKey && (
-                    <option value={keyId}>
-                      {c("请选择有效密钥", "Select a key", "اختر مفتاحًا")}
-                    </option>
-                  )}
-                  {keys.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.name}
-                      {k.active ? "" : c(" · 已停用", " · Disabled", " · معطل")}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {currentKey && grant.isPending && (
-                <p role="status" className="verify-hint">
-                  {c(
-                    "正在确认解锁状态…",
-                    "Checking key unlock…",
-                    "جارٍ التحقق من فتح المفتاح…",
-                  )}
-                </p>
-              )}
-              {currentKey && !unlocked && !grant.isPending && (
-                <form className="verify-unlock" onSubmit={unlock}>
-                  <Field
-                    id="verify-password"
-                    label={c(
-                      "当前账号密码",
-                      "Current account password",
-                      "كلمة مرور الحساب الحالية",
+                  <select
+                    id="verify-key"
+                    className="select-trigger"
+                    value={keyId}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setKeyId(e.target.value);
+                    }}
+                  >
+                    {!currentKey && (
+                      <option value={keyId}>
+                        {c("请选择有效密钥", "Select a key", "اختر مفتاحًا")}
+                      </option>
                     )}
-                  >
-                    <Input
+                    {keys.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name}
+                        {k.active
+                          ? ""
+                          : c(" · 已停用", " · Disabled", " · معطل")}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {currentKey && grant.isPending && (
+                  <p role="status" className="verify-hint">
+                    {c(
+                      "正在确认解锁状态…",
+                      "Checking key unlock…",
+                      "جارٍ التحقق من فتح المفتاح…",
+                    )}
+                  </p>
+                )}
+                {currentKey && !unlocked && !grant.isPending && (
+                  <form className="verify-unlock" onSubmit={unlock}>
+                    <Field
                       id="verify-password"
-                      type="password"
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      disabled={busy || unlocking || !currentKey.active}
-                      aria-invalid={Boolean(unlockError)}
-                      aria-describedby={
-                        unlockError ? "verify-unlock-error" : undefined
-                      }
-                      required
-                    />
-                  </Field>
-                  <Button
-                    type="submit"
-                    disabled={
-                      busy || unlocking || !password || !currentKey.active
-                    }
-                    aria-busy={unlocking}
-                  >
-                    {unlocking
-                      ? c("正在验证…", "Verifying…", "جارٍ التحقق…")
-                      : c("解锁密钥", "Unlock key", "فتح المفتاح")}
-                  </Button>
-                  {unlockError && (
-                    <p
-                      id="verify-unlock-error"
-                      className="verify-unlock-error"
-                      role="alert"
+                      label={c(
+                        "当前账号密码",
+                        "Current account password",
+                        "كلمة مرور الحساب الحالية",
+                      )}
                     >
-                      {unlockError}
-                    </p>
-                  )}
-                </form>
-              )}
-              {choicesQuery.isError && (
-                <p role="alert" className="verify-hint">
-                  {c(
-                    "无法读取可用模型，请刷新页面重试。",
-                    "Available models could not be loaded. Refresh to retry.",
-                    "تعذر تحميل النماذج المتاحة. حدّث الصفحة وأعد المحاولة.",
-                  )}
-                </p>
-              )}
-              <div className="verify-field-row">
+                      <Input
+                        id="verify-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        disabled={busy || unlocking || !currentKey.active}
+                        aria-invalid={Boolean(unlockError)}
+                        aria-describedby={
+                          unlockError ? "verify-unlock-error" : undefined
+                        }
+                        required
+                      />
+                    </Field>
+                    <Button
+                      type="submit"
+                      disabled={
+                        busy || unlocking || !password || !currentKey.active
+                      }
+                      aria-busy={unlocking}
+                    >
+                      {unlocking
+                        ? c("正在验证…", "Verifying…", "جارٍ التحقق…")
+                        : c("解锁密钥", "Unlock key", "فتح المفتاح")}
+                    </Button>
+                    {unlockError && (
+                      <p
+                        id="verify-unlock-error"
+                        className="verify-unlock-error"
+                        role="alert"
+                      >
+                        {unlockError}
+                      </p>
+                    )}
+                  </form>
+                )}
+                {choicesQuery.isError && (
+                  <p role="alert" className="verify-hint">
+                    {c(
+                      "无法读取可用模型，请刷新页面重试。",
+                      "Available models could not be loaded. Refresh to retry.",
+                      "تعذر تحميل النماذج المتاحة. حدّث الصفحة وأعد المحاولة.",
+                    )}
+                  </p>
+                )}
+
+                {currentKey && <TierBadge id={currentKey.tier} />}
                 <Field
                   id="verify-protocol"
                   label={c("请求协议", "Protocol", "البروتوكول")}
@@ -638,8 +789,43 @@ export default function Playground({
                   </select>
                 </Field>
                 <Field
+                  id="verify-capability"
+                  label={c(
+                    "能力要求",
+                    "Required capability",
+                    "القدرة المطلوبة",
+                  )}
+                >
+                  <select
+                    id="verify-capability"
+                    className="select-trigger"
+                    value={capability}
+                    onChange={(e) =>
+                      setCapability(e.target.value as typeof capability)
+                    }
+                  >
+                    <option value="text">
+                      {c("文本对话", "Text chat", "محادثة نصية")}
+                    </option>
+                    <option value="code">{c("代码", "Code", "برمجة")}</option>
+                    <option value="vision">
+                      {c("视觉", "Vision", "رؤية")}
+                    </option>
+                    <option value="reasoning">
+                      {c("推理", "Reasoning", "استدلال")}
+                    </option>
+                  </select>
+                </Field>
+                <p className="verify-hint">
+                  {c(
+                    "用于校验模型与资源匹配。这里发送真实请求，按实际用量计费。",
+                    "Checks model and resource compatibility. Requests are real and usage charges apply.",
+                    "للتحقق من توافق النموذج والموارد. الطلبات فعلية وتُحتسب رسوم الاستخدام.",
+                  )}
+                </p>
+                <Field
                   id="verify-model"
-                  label={c("本次模型", "Request model", "نموذج الطلب")}
+                  label={c("模型", "Request model", "نموذج الطلب")}
                 >
                   <select
                     id="verify-model"
@@ -662,141 +848,103 @@ export default function Playground({
                     ))}
                   </select>
                 </Field>
-              </div>
-              {selectedModel?.kind === "smart" && (
-                <p className="verify-hint">
-                  {c(
-                    "智能路由按成本从已授权且兼容的候选中选择，按实际模型计费。分组倍率只计算一次。",
-                    "Cost routing selects an authorized, compatible candidate and charges its rate once.",
-                    "يختار التوجيه الأقل تكلفة من النماذج المتوافقة المسموحة ويحسب رسومه مرة واحدة.",
-                  )}
-                </p>
-              )}
-              <Field
-                id="verify-prompt"
-                label={c("请求内容", "Message", "محتوى الطلب")}
-              >
-                <textarea
-                  id="verify-prompt"
-                  className="input verify-prompt"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  rows={7}
-                />
-              </Field>
-              <section className="verify-conversation" aria-label={c("对话历史", "Conversation history", "سجل المحادثة")}>
-                <p>{c("仅保留当前账号、密钥、模型和协议最近 10 轮完整成功对话（最多 512000 字符），刷新可恢复。勾选后，所列历史与当前系统提示一起发送并计费；失败和未完成响应不加入上下文。", "Keeps up to 10 complete successful turns (512,000 characters) for this account, key, model and protocol, including after refresh. When checked, listed history and the current system prompt are sent and billed. Failed or incomplete responses are excluded.", "يحتفظ بآخر 10 جولات ناجحة مكتملة ضمن 512000 حرف لهذا الحساب والمفتاح والنموذج والبروتوكول. عند التحديد يرسل السجل وتعليمات النظام الحالية وتُحتسب الرسوم. تُستبعد الردود الفاشلة وغير المكتملة.")}</p>
-                <label><input id="verify-include-history" type="checkbox" checked={includeHistory} disabled={busy} onChange={event => setIncludeHistory(event.target.checked)} /> {c("发送上述历史作为上下文", "Send listed history as context", "إرسال السجل كسياق")}</label>
-                <Button disabled={busy || !turns.length} onClick={() => {updateConversation([]); setRelayResult(null); setIncludeHistory(false); setSessionId(`playground-${Date.now()}-${Math.random().toString(36).slice(2,10)}`);}}>{c("清空对话", "Clear conversation", "مسح المحادثة")}</Button>
-                <details><summary>{c("查看历史", "View history", "عرض السجل")} · {turns.length}</summary>
-                  {turns.map((turn,index) => <article key={index}><strong>{c("用户", "User", "المستخدم")}</strong><pre>{turn.user}</pre><strong>{c("助手", "Assistant", "المساعد")}</strong><pre>{turn.assistant}</pre></article>)}
-                </details>
-              </section>
-              <div className="verify-presets">
-                {[
-                  [
-                    c("任务拆解", "Plan a task", "تخطيط مهمة"),
-                    "请把以下任务拆成三个步骤：为团队建立多模型接入流程。",
-                  ],
-                  [
-                    c("费用计算", "Calculate cost", "حساب التكلفة"),
-                    "请用代码表示：费用 = 输入词元 × 输入单价 + 输出词元 × 输出单价。",
-                  ],
-                  [
-                    c("翻译示例", "Translation sample", "مثال ترجمة"),
-                    "请将 Hello world 翻译为中文。",
-                  ],
-                ].map(([label, value]) => (
-                  <button key={label} onClick={() => setPrompt(value)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <details className="verify-advanced">
-                <summary>
-                  <SlidersHorizontal size={14} />
-                  {c(
-                    "请求参数与工具链",
-                    "Parameters and tool chain",
-                    "المعاملات وسلسلة الأدوات",
-                  )}
-                </summary>
-                <div className="verify-field-row">
-                  <Field
-                    id="verify-temp"
-                    label={c(
-                      "Temperature（随机性）",
-                      "Temperature",
-                      "العشوائية",
+                {selectedModel?.kind === "smart" && (
+                  <p className="verify-hint">
+                    {c(
+                      "智能路由按成本从已授权且兼容的候选中选择，按实际模型计费。分组倍率只计算一次。",
+                      "Cost routing selects an authorized, compatible candidate and charges its rate once.",
+                      "يختار التوجيه الأقل تكلفة من النماذج المتوافقة المسموحة ويحسب رسومه مرة واحدة.",
                     )}
-                  >
-                    <Input
-                      id="verify-temp"
-                      type="number"
-                      min="0"
-                      max="2"
-                      step="0.1"
-                      value={temperature}
-                      onChange={(e) => setTemperature(Number(e.target.value))}
-                    />
-                  </Field>
-                  <Field
-                    id="verify-max"
-                    label={c(
-                      "最大输出词元",
-                      "Max output tokens",
-                      "الحد الأقصى للرموز",
-                    )}
-                  >
-                    <Input
-                      id="verify-max"
-                      type="number"
-                      min="1"
-                      max="16384"
-                      value={maxTokens}
-                      onChange={(e) => setMaxTokens(Number(e.target.value))}
-                    />
-                  </Field>
-                </div>
+                  </p>
+                )}
                 <Field
                   id="verify-system"
-                  label={c("系统指令", "System instruction", "تعليمات النظام")}
+                  label={c(
+                    "系统提示（选填）",
+                    "System prompt (optional)",
+                    "تعليمات النظام (اختياري)",
+                  )}
                 >
                   <textarea
                     id="verify-system"
                     className="input"
-                    rows={2}
+                    rows={3}
+                    placeholder={c(
+                      "例如：你是一名简洁专业的客服助手",
+                      "For example: You are a concise, professional support assistant",
+                      "مثال: أنت مساعد دعم موجز ومحترف",
+                    )}
                     value={system}
                     onChange={(e) => setSystem(e.target.value)}
                   />
                 </Field>
-                <div className="verify-field-row">
-                  <Field
-                    id="verify-capability"
-                    label={c(
-                      "所需能力",
-                      "Required capability",
-                      "القدرة المطلوبة",
+                <div className="playground-temperature">
+                  <label htmlFor="verify-temp">
+                    {c("温度", "Temperature", "الحرارة")}
+                  </label>
+                  <output htmlFor="verify-temp">
+                    {temperature.toFixed(1)}
+                  </output>
+                  <input
+                    id="verify-temp"
+                    type="range"
+                    min="0"
+                    max="2"
+                    step="0.1"
+                    value={temperature}
+                    onChange={(event) =>
+                      setTemperature(Number(event.target.value))
+                    }
+                  />
+                </div>
+                <Field
+                  id="verify-max"
+                  label={c(
+                    "最大输出词元",
+                    "Max output tokens",
+                    "الحد الأقصى للرموز",
+                  )}
+                >
+                  <Input
+                    id="verify-max"
+                    type="number"
+                    min="1"
+                    max="16384"
+                    value={maxTokens}
+                    onChange={(e) => setMaxTokens(Number(e.target.value))}
+                  />
+                </Field>
+                <p className="verify-hint">
+                  {c(
+                    "最多 16384 个词元，计费按实际输出计算。",
+                    "Up to 16,384 tokens; charges use actual output.",
+                    "حتى 16384 رمزًا؛ تُحسب الرسوم حسب الإخراج الفعلي.",
+                  )}
+                </p>
+                {["OpenAI", "Anthropic", "Responses", "Gemini"].includes(
+                  protocol,
+                ) && (
+                  <label className="verify-stream-toggle">
+                    <input
+                      id="verify-stream"
+                      type="checkbox"
+                      checked={stream}
+                      disabled={busy}
+                      onChange={(event) => setStream(event.target.checked)}
+                    />{" "}
+                    {c("流式接收", "Stream response", "استقبال متدفق")}
+                  </label>
+                )}
+
+                <details className="verify-advanced">
+                  <summary>
+                    <SlidersHorizontal size={14} />
+                    {c(
+                      "请求参数与工具链",
+                      "Parameters and tool chain",
+                      "المعاملات وسلسلة الأدوات",
                     )}
-                  >
-                    <select
-                      id="verify-capability"
-                      className="select-trigger"
-                      value={capability}
-                      onChange={(e) =>
-                        setCapability(e.target.value as typeof capability)
-                      }
-                    >
-                      <option value="text">{c("文本", "Text", "نص")}</option>
-                      <option value="code">{c("代码", "Code", "برمجة")}</option>
-                      <option value="vision">
-                        {c("视觉", "Vision", "رؤية")}
-                      </option>
-                      <option value="reasoning">
-                        {c("推理", "Reasoning", "استدلال")}
-                      </option>
-                    </select>
-                  </Field>
+                  </summary>
                   <Field
                     id="verify-chain"
                     label={c(
@@ -815,67 +963,415 @@ export default function Playground({
                         "يثبت النموذج حسب المعرّف",
                       )}
                     />
+                  </Field>{" "}
+                  <Field
+                    id="verify-custom-model"
+                    label={c(
+                      "自定义模型标识（验证错误用）",
+                      "Custom model ID (error checks)",
+                      "معرّف نموذج مخصص",
+                    )}
+                  >
+                    <Input
+                      id="verify-custom-model"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                    />
                   </Field>
-                </div>
-                <Field
-                  id="verify-custom-model"
-                  label={c(
-                    "自定义模型标识（验证错误用）",
-                    "Custom model ID (error checks)",
-                    "معرّف نموذج مخصص",
+                </details>
+                <section
+                  className="verify-conversation"
+                  aria-label={c(
+                    "对话历史",
+                    "Conversation history",
+                    "سجل المحادثة",
                   )}
                 >
-                  <Input
-                    id="verify-custom-model"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                  />
-                </Field>
-              </details>
-              {["OpenAI", "Anthropic", "Responses", "Gemini"].includes(protocol) && <label className="verify-stream-toggle"><input id="verify-stream" type="checkbox" checked={stream} disabled={busy} onChange={event => setStream(event.target.checked)} /> {c("流式接收", "Stream response", "استقبال متدفق")}</label>}
-              <div className="verify-send">
-                <span>
-                  {!unlocked
-                    ? c(
-                        "请先解锁密钥，再发送请求",
-                        "Unlock the key before sending",
-                        "افتح المفتاح قبل الإرسال",
-                      )
-                    : c(
-                        "当前登录会话已解锁 · 实际调用会计费",
-                        "Unlocked for this session · usage charges apply",
-                        "مفتوح لهذه الجلسة · تُطبق رسوم الاستخدام",
-                      )}
-                </span>
-                <Button
-                  variant="primary"
-                  disabled={
-                    busy ||
-                    !currentKey?.active ||
-                    !prompt.trim() ||
-                    !model ||
-                    !unlocked
-                  }
-                  onClick={send}
-                >
-                  <Play size={14} />
-                  {busy
-                    ? c("正在发送…", "Sending…", "جارٍ الإرسال…")
-                    : c("发送请求", "Send request", "إرسال الطلب")}
-                </Button>
-                {busy && <Button data-stop-stream onClick={() => controller.current?.abort()}>{c("停止接收", "Stop receiving", "إيقاف الاستقبال")}</Button>}
+                  <p>
+                    {c(
+                      "仅保留当前账号、密钥、模型和协议最近 10 轮完整成功对话（最多 512000 字符），刷新可恢复。勾选后，所列历史与当前系统提示一起发送并计费；失败和未完成响应不加入上下文。",
+                      "Keeps up to 10 complete successful turns (512,000 characters) for this account, key, model and protocol, including after refresh. When checked, listed history and the current system prompt are sent and billed. Failed or incomplete responses are excluded.",
+                      "يحتفظ بآخر 10 جولات ناجحة مكتملة ضمن 512000 حرف لهذا الحساب والمفتاح والنموذج والبروتوكول. عند التحديد يرسل السجل وتعليمات النظام الحالية وتُحتسب الرسوم. تُستبعد الردود الفاشلة وغير المكتملة.",
+                    )}
+                  </p>
+                  <label>
+                    <input
+                      id="verify-include-history"
+                      type="checkbox"
+                      checked={includeHistory}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setIncludeHistory(event.target.checked)
+                      }
+                    />{" "}
+                    {c(
+                      "发送上述历史作为上下文",
+                      "Send listed history as context",
+                      "إرسال السجل كسياق",
+                    )}
+                  </label>
+                  <Button
+                    disabled={busy || !turns.length}
+                    onClick={() => {
+                      updateConversation([]);
+                      setRelayResult(null);
+                      setIncludeHistory(false);
+                      setSessionId(
+                        `playground-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                      );
+                    }}
+                  >
+                    {c("清空对话", "Clear conversation", "مسح المحادثة")}
+                  </Button>
+                  <details>
+                    <summary>
+                      {c("查看历史", "View history", "عرض السجل")} ·{" "}
+                      {turns.length}
+                    </summary>
+                    {turns.map((turn, index) => (
+                      <article key={index}>
+                        <strong>{c("用户", "User", "المستخدم")}</strong>
+                        <pre>{turn.user}</pre>
+                        <strong>{c("助手", "Assistant", "المساعد")}</strong>
+                        <pre>{turn.assistant}</pre>
+                      </article>
+                    ))}
+                  </details>
+                </section>
+              </>
+            )}
+          </fieldset>
+          <details className="playground-notice">
+            <summary>
+              {c(
+                "真实接口调用说明",
+                "About real API calls",
+                "حول استدعاءات الواجهة الفعلية",
+              )}
+            </summary>
+            <div className="verify-notice">
+              <Terminal size={19} />
+              <div>
+                <strong>
+                  {c("真实接口调试", "API playground", "اختبار الواجهة")}
+                </strong>
+                <p>
+                  {c(
+                    "使用已创建的密钥发送真实网关请求，按实际用量计费。每把密钥验证一次账号密码，在当前登录会话内持续可用，刷新或切页无需重复验证；登出、会话过期、改密或密钥变更后需重新解锁。",
+                    "Send real gateway requests; usage charges apply. Unlock each key once per login session, including after refresh or navigation. Sign-out, session expiry, password changes or key changes require a new unlock.",
+                    "أرسل طلبات فعلية برسوم الاستخدام. افتح كل مفتاح مرة لكل جلسة دخول، حتى بعد التحديث والتنقل. يلزم فتحه مجددًا بعد الخروج أو انتهاء الجلسة أو تغيير كلمة المرور أو المفتاح.",
+                  )}
+                </p>
               </div>
-            </>
-          )}
-        </section>
-        <section className="verify-card verify-result">
-          <div className="verify-card-heading">
-            <h2>{c("验证结果", "Verification result", "نتيجة التحقق")}</h2>
-            <span className="verify-demo-label">
-              {c("接口调用", "API CALL", "استدعاء")}
-            </span>
+              {!embedded && (
+                <Link
+                  to={`/console/connect?key=${encodeURIComponent(keyId)}&model=${encodeURIComponent(model)}`}
+                >
+                  {c("返回接入中心", "Back to connections", "العودة للاتصال")}
+                  <ArrowRight size={14} />
+                </Link>
+              )}
+            </div>
+          </details>
+        </div>
+      </aside>
+      <section
+        className="playground-chat"
+        aria-label={c("对话", "Conversation", "المحادثة")}
+      >
+        <header className="playground-chat-heading">
+          <div>
+            {model && <VendorMark vendor={resolveVendor(model)} />}
+            <strong>
+              {selectedModel?.name ||
+                model ||
+                c("选择模型", "Select a model", "اختر نموذجًا")}
+            </strong>
+            <code dir="ltr">{model}</code>
           </div>
-          {busy && streamState && <section><p role="status">{c("正在接收响应…", "Receiving response…", "جارٍ استقبال الرد…")}</p><pre className="verify-output">{streamState.content}</pre></section>}
+          <button
+            className="playground-clear"
+            type="button"
+            onClick={clearConversation}
+            disabled={busy || (!turns.length && !last)}
+          >
+            <Eraser size={14} />
+            {c("清空", "Clear", "مسح")}
+          </button>
+        </header>
+        <div
+          className="playground-messages"
+          role="region"
+          aria-label={c("对话记录", "Conversation messages", "رسائل المحادثة")}
+          tabIndex={0}
+          ref={messages}
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            followLatest.current =
+              node.scrollHeight - node.scrollTop - node.clientHeight < 100;
+          }}
+        >
+          {!turns.length && !last && !busy ? (
+            <div className="playground-welcome">
+              <span className="playground-welcome-icon">
+                <Terminal size={21} />
+              </span>
+              <h2>
+                {c(
+                  "发送一条消息，验证接入链路",
+                  "Send a message to test the flow",
+                  "أرسل رسالة لاختبار المسار",
+                )}
+              </h2>
+              <p>
+                {c(
+                  "选择示例填入输入框，解锁密钥后发送真实请求。实际用量与费用以调用日志为准。",
+                  "Choose a sample, unlock your key and send a real request. Request logs record actual usage and charges.",
+                  "اختر مثالًا وافتح المفتاح وأرسل طلبًا فعليًا. راجع السجلات للاستخدام والرسوم.",
+                )}
+              </p>
+              <div className="verify-presets">
+                {presets.map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    onClick={() => {
+                      setPrompt(value);
+                      promptInput.current?.focus();
+                    }}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="playground-turns">
+              {turns.map((turn, index) => (
+                <article className="playground-turn" key={index}>
+                  <div className="playground-user-message">
+                    <span className="sr-only">
+                      {c("用户", "User", "المستخدم")}
+                    </span>
+                    {turn.user}
+                  </div>
+                  <div className="playground-assistant-message">
+                    <VendorMark vendor={resolveVendor(model)} />
+                    <pre
+                      className={
+                        !busy &&
+                        (!last || latestSaved) &&
+                        index === turns.length - 1
+                          ? "verify-output"
+                          : undefined
+                      }
+                    >
+                      {turn.assistant}
+                    </pre>
+                  </div>
+                </article>
+              ))}
+              {(busy || (last && !latestSaved)) && (
+                <article className="playground-turn">
+                  <div className="playground-user-message">
+                    {submittedPrompt}
+                  </div>
+                  {busy ? (
+                    <div className="playground-assistant-message">
+                      <VendorMark vendor={resolveVendor(model)} />
+                      <pre className="verify-output">
+                        {streamState?.content ||
+                          c(
+                            "正在等待响应…",
+                            "Waiting for a response…",
+                            "بانتظار الرد…",
+                          )}
+                      </pre>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="playground-assistant-message">
+                        {last?.response_text && (
+                          <pre className="verify-output">
+                            {last.response_text}
+                          </pre>
+                        )}
+                      </div>
+                      {error && (
+                        <p className="playground-chat-error">
+                          {last?.error_message}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </article>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="playground-composer">
+          <div className="playground-composer-inner">
+            <div className="playground-budget">
+              <span>
+                {c(
+                  "按实际用量计费",
+                  "Usage charges apply",
+                  "تُطبق رسوم الاستخدام",
+                )}
+              </span>
+              <span>
+                {c("可用余额", "Available balance", "الرصيد المتاح")}{" "}
+                <bdi dir="ltr">
+                  {balanceNano === undefined
+                    ? "—"
+                    : formatMoney(balanceNano, "call")}
+                </bdi>
+              </span>
+              <span>
+                {c("密钥剩余", "Key remaining", "المتبقي للمفتاح")}{" "}
+                <bdi>
+                  {!quota
+                    ? "—"
+                    : quota.remainingNano === null
+                      ? c("不限额", "Unlimited", "بلا حد")
+                      : formatMoney(quota.remainingNano, "call")}
+                </bdi>
+              </span>
+            </div>
+            <div className="verify-send">
+              <label htmlFor="verify-prompt" className="sr-only">
+                {c("请求内容", "Message", "محتوى الطلب")}
+              </label>
+              <textarea
+                id="verify-prompt"
+                ref={promptInput}
+                rows={1}
+                className="verify-prompt"
+                value={prompt}
+                disabled={busy}
+                placeholder={c(
+                  "输入消息，Enter（回车）发送，Shift + Enter（组合键）换行",
+                  "Message · Enter to send, Shift + Enter for a new line",
+                  "اكتب رسالة · Enter للإرسال وShift + Enter لسطر جديد",
+                )}
+                onChange={(event) => setPrompt(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing &&
+                    event.keyCode !== 229
+                  ) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <Button
+                variant="primary"
+                disabled={
+                  busy ||
+                  !currentKey?.active ||
+                  !prompt.trim() ||
+                  !model ||
+                  !unlocked
+                }
+                onClick={send}
+                aria-label={c("发送请求", "Send request", "إرسال الطلب")}
+                title={c("发送请求", "Send request", "إرسال الطلب")}
+              >
+                <ArrowUp size={17} />
+                <span className="sr-only">
+                  {c("发送请求", "Send request", "إرسال الطلب")}
+                </span>
+              </Button>
+              {busy && (
+                <Button
+                  data-stop-stream
+                  onClick={() => controller.current?.abort()}
+                >
+                  {c("停止接收", "Stop receiving", "إيقاف الاستقبال")}
+                </Button>
+              )}
+            </div>
+            <div className="playground-composer-note">
+              <span>
+                {!unlocked
+                  ? c(
+                      "请先解锁密钥，再发送请求",
+                      "Unlock the key before sending",
+                      "افتح المفتاح قبل الإرسال",
+                    )
+                  : c(
+                      "当前登录会话已解锁 · 实际调用会计费",
+                      "Unlocked for this session · usage charges apply",
+                      "مفتوح لهذه الجلسة · تُطبق رسوم الاستخدام",
+                    )}
+              </span>
+              <span>
+                <kbd>Enter</kbd> {c("发送", "Send", "إرسال")}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside
+        className="verify-result playground-inspector"
+        aria-label={c(
+          "响应与请求代码",
+          "Response and request code",
+          "الرد وشيفرة الطلب",
+        )}
+      >
+        <div
+          className="playground-inspector-tabs"
+          role="tablist"
+          aria-label={c("调用详情", "Call details", "تفاصيل الاستدعاء")}
+          onKeyDown={(event) => {
+            if (
+              ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+            ) {
+              event.preventDefault();
+              const next =
+                event.key === "Home"
+                  ? "result"
+                  : event.key === "End"
+                    ? "code"
+                    : detailsTab === "result"
+                      ? "code"
+                      : "result";
+              setDetailsTab(next);
+              event.currentTarget
+                .querySelector<HTMLButtonElement>(`#playground-${next}-tab`)
+                ?.focus();
+            }
+          }}
+        >
+          {(["result", "code"] as const).map((tab) => (
+            <button
+              type="button"
+              role="tab"
+              id={`playground-${tab}-tab`}
+              key={tab}
+              aria-selected={detailsTab === tab}
+              aria-controls={`playground-${tab}-panel`}
+              tabIndex={detailsTab === tab ? 0 : -1}
+              onClick={() => setDetailsTab(tab)}
+            >
+              {tab === "result"
+                ? c("响应详情", "Response details", "تفاصيل الاستجابة")
+                : c("请求代码", "Request code", "شيفرة الطلب")}
+            </button>
+          ))}
+        </div>
+        <section
+          className="playground-response-details"
+          id="playground-result-panel"
+          role="tabpanel"
+          aria-labelledby="playground-result-tab"
+          hidden={detailsTab !== "result"}
+          tabIndex={0}
+        >
           {last ? (
             <>
               <div
@@ -927,7 +1423,13 @@ export default function Playground({
                     )}
                   </dt>
                   <dd>
-                    {streamState ? streamState.inputTokens ?? "—" : last.input_tokens} / {streamState ? streamState.outputTokens ?? "—" : last.output_tokens}
+                    {streamState
+                      ? (streamState.inputTokens ?? "—")
+                      : last.input_tokens}{" "}
+                    /{" "}
+                    {streamState
+                      ? (streamState.outputTokens ?? "—")
+                      : last.output_tokens}
                   </dd>
                 </div>
                 <div>
@@ -943,9 +1445,7 @@ export default function Playground({
                   </dd>
                 </div>
               </dl>
-              {last.response_text && (
-                <pre className="verify-output">{last.response_text}</pre>
-              )}
+
               {!error && !last.response_text && (
                 <p className="verify-hint">
                   {c(
@@ -986,63 +1486,67 @@ export default function Playground({
               </small>
             </>
           ) : (
-            <div className="verify-empty">
-              <Terminal size={32} />
-              <h3>
-                {c("等待第一次验证", "Ready for verification", "جاهز للتحقق")}
-              </h3>
-              <p>
-                {c(
-                  "选择模型并发送请求。你也可以先去客户端使用，再回来查看明细。",
-                  "Select a model and send a request, or use your client first and return for records.",
-                  "اختر نموذجًا وأرسل طلبًا أو استخدم العميل أولاً ثم راجع السجلات.",
-                )}
-              </p>
-            </div>
-          )}
-          <details className="verify-code" open>
-            <summary>
+            <p className="playground-details-empty">
               {c(
-                "导出当前请求",
-                "Export current request",
-                "تصدير الطلب الحالي",
-              )}
-            </summary>
-            <p className="verify-hint">
-              {c(
-                "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
-                "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
-                "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
+                "发送消息后，这里会显示本次调用的模型、耗时与响应信息。实际费用请查看调用日志。",
+                "Send a message to see model, timing and response details. Check request logs for actual charges.",
+                "أرسل رسالة لعرض النموذج والمدة وتفاصيل الرد. راجع السجلات للرسوم الفعلية.",
               )}
             </p>
-            <Button
-              size="small"
-              onClick={async () => {
-                if (
-                  await copyText(
-                    code,
-                    c(
-                      "配置已复制，尚未验证接通",
-                      "Configuration copied, connection unverified",
-                      "تم النسخ دون تأكيد الاتصال",
-                    ),
-                    t("copyFailed"),
-                  )
-                )
-                  setCopied(true);
-              }}
-            >
-              <Copy size={13} />
-              {copied
-                ? c("已复制配置", "Configuration copied", "تم نسخ الإعداد")
-                : c("复制命令", "Copy command", "نسخ الأمر")}
-            </Button>
-            <pre dir="ltr" tabIndex={0}>
-              <code>{code}</code>
-            </pre>
-          </details>
+          )}
+
+          {last && (
+            <p className="verify-hint">
+              {c("耗时", "Duration", "المدة")}{" "}
+              <bdi dir="ltr">{last.duration_ms} ms</bdi>
+            </p>
+          )}
         </section>
-      </div>
-    </div>
+        <section
+          className="verify-code"
+          id="playground-code-panel"
+          role="tabpanel"
+          aria-labelledby="playground-code-tab"
+          hidden={detailsTab !== "code"}
+          tabIndex={0}
+        >
+          <h2>
+            {c("导出当前请求", "Export current request", "تصدير الطلب الحالي")}
+          </h2>
+          <p className="verify-hint">
+            {c(
+              "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
+              "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
+              "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
+            )}
+          </p>
+          <Button
+            size="small"
+            onClick={async () => {
+              if (
+                await copyText(
+                  code,
+                  c(
+                    "配置已复制，尚未验证接通",
+                    "Configuration copied, connection unverified",
+                    "تم النسخ دون تأكيد الاتصال",
+                  ),
+                  t("copyFailed"),
+                )
+              )
+                setCopied(true);
+            }}
+          >
+            <Copy size={13} />
+            {copied
+              ? c("已复制配置", "Configuration copied", "تم نسخ الإعداد")
+              : c("复制命令", "Copy command", "نسخ الأمر")}
+          </Button>
+          <pre dir="ltr" tabIndex={0}>
+            <code>{code}</code>
+          </pre>
+        </section>
+      </aside>
+    </section>
   );
 }

@@ -1,0 +1,396 @@
+﻿import assert from "node:assert/strict";
+import net from "node:net";
+import { mkdir } from "node:fs/promises";
+import { createServer } from "vite";
+import { chromium, expect } from "playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+const probe = net.createServer();
+await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+const port = probe.address().port;
+await new Promise((resolve) => probe.close(resolve));
+const server = await createServer({
+  server: { host: "127.0.0.1", port, strictPort: true },
+  logLevel: "error",
+});
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  await mkdir("test-results/playground-layout", { recursive: true });
+  for (const language of ["zh", "en", "ar", "ko"])
+    for (const width of [1920, 390]) {
+      const context = await browser.newContext({
+        viewport: { width, height: 911 },
+        reducedMotion: "reduce",
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(12000);
+      await page.addInitScript(
+        ({ language, width }) => {
+          localStorage.setItem("xy-language", language);
+          localStorage.setItem("xy-theme", width === 390 ? "dark" : "light");
+        },
+        { language, width },
+      );
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      let unlocked = false,
+        failKeys = false,
+        foreignKeys = false,
+        empty = false,
+        failRequest = false;
+      const calls = [];
+      await page.route(
+        (url) => url.pathname.startsWith("/api/"),
+        async (route) => {
+          const path = new URL(route.request().url()).pathname;
+          let data;
+          if (path === "/api/user/self")
+            data = {
+              id: 1,
+              username: "fixture",
+              role: 1,
+              group: "default",
+              status: 1,
+              language,
+            };
+          else if (path === "/api/wallet/v2")
+            data = {
+              schema: "wallet_v2",
+              user_id: 1,
+              amount_unit: "usd_nano",
+              balance_nano: "128400000000",
+              reserved_nano: "0",
+              total_nano: "128400000000",
+              spent_nano: "0",
+              revision: 1,
+              api_quota_linked: true,
+              simulation_conversion_available: false,
+            };
+          else if (path === "/api/token/owned-choices")
+            data = {
+              schema: "owned_token_choices_v1",
+              guarded_actions: true,
+              user_id: 1,
+              revision: "b".repeat(64),
+              choices: [
+                {
+                  group: "default",
+                  model: "gpt-4.1",
+                  protocols: ["OpenAI", "Anthropic", "Responses", "Gemini"],
+                },
+              ],
+              groups: [{ group: "default", ratio: 1, state: "available" }],
+            };
+          else if (path === "/api/token/owned") {
+            if (failKeys)
+              return route.fulfill({
+                status: 503,
+                json: { success: false, message: "Fixture failure" },
+              });
+            data = empty
+              ? []
+              : [1, 2].map((id) => ({
+                  id,
+                  user_id: foreignKeys ? 2 : 1,
+                  name: `Fixture ${id}`,
+                  key: "sk-fixture****mask",
+                  status: 1,
+                  group: "default",
+                  expired_time: -1,
+                  remain_quota: 4500000,
+                  used_quota: 500000,
+                  remain_quota_nano: "9000000000",
+                  used_quota_nano: "1000000000",
+                  pending_quota_nano: "200000000",
+                  unlimited_quota: false,
+                  model_limits: "gpt-4.1",
+                  created_at: 1,
+                  management_schema: "owned_token_v1",
+                  management_revision: "a".repeat(64),
+                }));
+          } else if (/^\/api\/playground\/\d+\/status$/.test(path))
+            data = {
+              user_id: 1,
+              token_id: Number(path.split("/")[3]),
+              unlocked,
+            };
+          else if (path === "/api/playground/1/unlock") {
+            const body = route.request().postDataJSON();
+            assert.equal(body.expected_user_id, 1);
+            if (body.password !== "FixturePassword94725")
+              return route.fulfill({
+                status: 403,
+                json: { success: false, message: "Invalid password" },
+              });
+            unlocked = true;
+            data = { verified: true, user_id: 1, token_id: 1 };
+          } else if (
+            path.startsWith("/api/playground/") &&
+            route.request().method() === "POST"
+          ) {
+            assert.equal(
+              route.request().headers()["x-starhub-expected-user-id"],
+              "1",
+            );
+            const input = route.request().postDataJSON();
+            calls.push({ path, input });
+            if (failRequest)
+              return route.fulfill({
+                status: 502,
+                json: {
+                  error: {
+                    code: "fixture_failure",
+                    message: "Fixture request failed",
+                  },
+                },
+              });
+            const text = "Fixture reply " + calls.length;
+            if (path.endsWith("/messages"))
+              return route.fulfill({
+                json: {
+                  model: "gpt-4.1",
+                  content: [{ type: "text", text }],
+                  stop_reason: "end_turn",
+                  usage: { input_tokens: 3, output_tokens: 2 },
+                },
+              });
+            if (path.endsWith("/responses"))
+              return route.fulfill({
+                json: {
+                  model: "gpt-4.1",
+                  status: "completed",
+                  output: [
+                    {
+                      type: "message",
+                      status: "completed",
+                      content: [{ type: "output_text", text }],
+                    },
+                  ],
+                  usage: { input_tokens: 3, output_tokens: 2 },
+                },
+              });
+            if (path.includes(":generateContent"))
+              return route.fulfill({
+                json: {
+                  modelVersion: "gpt-4.1",
+                  candidates: [
+                    { content: { parts: [{ text }] }, finishReason: "STOP" },
+                  ],
+                  usageMetadata: {
+                    promptTokenCount: 3,
+                    candidatesTokenCount: 2,
+                  },
+                },
+              });
+            return route.fulfill({
+              json: {
+                model: "gpt-4.1",
+                choices: [
+                  { message: { content: text }, finish_reason: "stop" },
+                ],
+                usage: { prompt_tokens: 3, completion_tokens: 2 },
+              },
+            });
+          } else
+            return route.fulfill({
+              status: 503,
+              json: { success: false, message: "Fixture unavailable" },
+            });
+          return route.fulfill({ json: { success: true, data } });
+        },
+      );
+      const settings = page.locator(".playground-settings-toggle");
+      const openSettings = async () => {
+        await page.locator(".playground-studio").waitFor();
+        if (
+          (await settings.isVisible()) &&
+          (await settings.getAttribute("aria-expanded")) === "false"
+        )
+          await settings.click();
+      };
+      const sendButton = page.locator(".verify-send button").first();
+      const send = async (text) => {
+        const before = calls.length;
+        await page.locator("#verify-prompt").fill(text);
+        await page.locator("#verify-prompt").press("Enter");
+        await expect.poll(() => calls.length).toBe(before + 1);
+        await expect(sendButton).toBeEnabled();
+      };
+      await page.goto(
+        `http://127.0.0.1:${port}/console/playground?key=1&model=gpt-4.1&protocol=OpenAI`,
+      );
+      await page.locator("#verify-prompt").waitFor();
+      await openSettings();
+      await page.locator("#verify-password").fill("wrong-fixture-password");
+      await page.locator(".verify-unlock button").click();
+      await page.locator("#verify-unlock-error").waitFor();
+      assert.ok(await sendButton.isDisabled());
+      await page.locator("#verify-password").fill("FixturePassword94725");
+      await page.locator(".verify-unlock button").click();
+      await page.locator(".verify-unlock").waitFor({ state: "hidden" });
+      await expect(page.locator("#verify-model")).toHaveValue("gpt-4.1");
+      if (width === 390) await settings.click();
+      await page.evaluate(() => {
+        document.querySelector(".playground-settings").scrollTop = 0;
+        window.scrollTo(0, 0);
+      });
+      if (width === 1920) {
+        const studio = await page.locator(".playground-studio").boundingBox(),
+          left = await page.locator(".playground-settings").boundingBox(),
+          chat = await page.locator(".playground-chat").boundingBox(),
+          right = await page.locator(".playground-inspector").boundingBox();
+        assert.equal(Math.round(studio.y), 64);
+        assert.equal(Math.round(studio.height), 847);
+        assert.equal(Math.round(left.width), 272);
+        assert.equal(Math.round(right.width), 300);
+        assert.ok(
+          language === "ar"
+            ? left.x > chat.x && chat.x > right.x
+            : left.x < chat.x && chat.x < right.x,
+        );
+        const composer = await page
+          .locator(".playground-composer")
+          .boundingBox();
+        assert.ok(Math.abs(composer.y + composer.height - 911) < 2);
+        assert.ok(
+          await page
+            .locator(".playground-settings")
+            .evaluate((el) => el.scrollHeight > el.clientHeight),
+        );
+      }
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await page.screenshot({
+        path: `test-results/playground-layout/${language}-${width}.png`,
+      });
+      const a11y = await new AxeBuilder({ page })
+        .include(".playground-studio")
+        .analyze();
+      assert.deepEqual(
+        a11y.violations
+          .filter((v) => ["serious", "critical"].includes(v.impact))
+          .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
+        [],
+      );
+      await page.locator(".verify-presets button").first().click();
+      await expect(page.locator("#verify-prompt")).toBeFocused();
+      assert.ok((await page.locator("#verify-prompt").inputValue()).length > 0);
+      await page.locator("#verify-prompt").fill("Two lines");
+      await page.locator("#verify-prompt").press("Shift+Enter");
+      assert.equal(calls.length, 0);
+      assert.match(await page.locator("#verify-prompt").inputValue(), /\n/);
+      await page.locator("#playground-result-tab").focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(page.locator("#playground-code-tab")).toBeFocused();
+      await expect(page.locator("#playground-code-panel")).toBeVisible();
+      assert.match(
+        await page.locator(".verify-code pre").innerText(),
+        /MYAPIS_API_KEY/,
+      );
+      assert.ok(
+        !(await page.locator(".verify-code pre").innerText()).includes(
+          "FixturePassword",
+        ),
+      );
+      await page.locator(".verify-code button").click();
+      assert.match(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        /MYAPIS_API_KEY/,
+      );
+      await page.locator("#playground-result-tab").click();
+      await send("First turn");
+      assert.equal(calls[0].input.messages.length, 1);
+      await expect(page.locator(".verify-output")).toContainText(
+        "Fixture reply 1",
+      );
+      await openSettings();
+      await page.locator("#verify-include-history").check();
+      await send("Second turn");
+      assert.deepEqual(
+        calls[1].input.messages.map((m) => m.content),
+        ["First turn", "Fixture reply 1", "Second turn"],
+      );
+      for (const protocol of ["Anthropic", "Responses", "Gemini"]) {
+        await openSettings();
+        await page.locator("#verify-protocol").selectOption(protocol);
+        await send(protocol + " turn");
+        await expect(
+          page.locator(".verify-outcome:not(.is-error)"),
+        ).toBeVisible();
+        assert.equal(
+          calls.at(-1).input.messages?.at(-1).content ??
+            calls.at(-1).input.input?.at(-1).content ??
+            calls.at(-1).input.contents?.at(-1).parts[0].text,
+          protocol + " turn",
+        );
+      }
+      await page.reload();
+      await openSettings();
+      await expect(page.locator("#verify-include-history")).not.toBeChecked();
+      assert.match(
+        await page.locator(".verify-conversation summary").innerText(),
+        /2/,
+      );
+      await page.locator("#verify-key").selectOption("2");
+      await expect(page.locator(".verify-conversation summary")).toContainText(
+        "0",
+      );
+      await page.locator("#verify-key").selectOption("1");
+      await expect(page.locator(".verify-conversation summary")).toContainText(
+        "2",
+      );
+      failRequest = true;
+      await send("Failure turn");
+      await page.locator(".verify-outcome.is-error").waitFor();
+      assert.match(
+        await page.locator(".verify-conversation summary").innerText(),
+        /2/,
+      );
+      assert.equal(calls.length, 6);
+      await page.locator(".playground-clear").click();
+      await page.locator(".playground-welcome").waitFor();
+      assert.match(
+        await page.locator(".verify-conversation summary").innerText(),
+        /0/,
+      );
+      failKeys = true;
+      await page.reload();
+      await openSettings();
+      await expect(page.locator(".playground-fields")).toContainText(
+        language === "zh"
+          ? "无法读取密钥"
+          : language === "ar"
+            ? "تعذر تحميل المفاتيح"
+            : "Keys could not be loaded",
+      );
+      assert.ok(await sendButton.isDisabled());
+      failKeys = false;
+      foreignKeys = true;
+      await page.reload();
+      await openSettings();
+      assert.equal(await page.locator("#verify-key").count(), 0);
+      foreignKeys = false;
+      empty = true;
+      await page.reload();
+      await openSettings();
+      await expect(page.locator(".playground-fields button")).toBeVisible();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      assert.deepEqual(errors, []);
+      console.log(
+        `PASS playground layout ${language} ${width}: panes, keyboard, unlock, protocols, history, tabs, failures and ownership`,
+      );
+      await context.close();
+    }
+} finally {
+  await browser?.close();
+  await server.close();
+}

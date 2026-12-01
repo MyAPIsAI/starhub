@@ -756,38 +756,16 @@ function ConsoleWorkspace() {
 
         {/* SECTION: PLAYGROUND */}
         {section === "playground" && (
-          <div>
-            <div style={{ marginBottom: "var(--space-6)" }}>
-              <h1
-                style={{
-                  fontSize: "var(--text-xl)",
-                  fontWeight: "var(--weight-bold)",
-                  margin: 0,
-                }}
-              >
-                {t("pPlayground")}
-              </h1>
-              <p
-                style={{
-                  color: "var(--muted)",
-                  fontSize: "var(--text-sm)",
-                  margin: "4px 0 0 0",
-                }}
-              >
-                {t("pPlaygroundHint")}
-              </p>
-            </div>
-
-            <Playground
-              onRelayComplete={() => {
-                void refreshRequests();
-                void walletQuery.refetch();
-              }}
-              key={location.key}
-              initialModel={initialCreateModel}
-              onCreate={() => setCreateOpen(true)}
-            />
-          </div>
+          <Playground
+            balanceNano={balanceKnown ? balance : undefined}
+            onRelayComplete={() => {
+              void refreshRequests();
+              void walletQuery.refetch();
+            }}
+            key={location.key}
+            initialModel={initialCreateModel}
+            onCreate={() => setCreateOpen(true)}
+          />
         )}
 
         {/* SECTION: USAGE REPORTS */}
