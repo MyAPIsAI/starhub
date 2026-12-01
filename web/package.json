@@ -19,6 +19,7 @@
     "test:browser:portal": "npm run build && node tests/home-portal-browser.mjs",
     "check:i18n": "node tests/i18n.mjs",
     "test:browser:keys": "node tests/key-refinement-browser.mjs",
+    "test:browser:key-cards": "node tests/key-cards-browser.mjs",
     "test:browser:directory": "node tests/directory-refinement-browser.mjs",
     "test:browser:settings": "node tests/settings-refinement-browser.mjs",
     "test:browser:settings-reset": "node tests/settings-reset-browser.mjs",
