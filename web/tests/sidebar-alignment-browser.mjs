@@ -30,7 +30,9 @@ try {
   ];
   for (const role of roles)
     for (const language of languages)
-      for (const width of [1920, 390]) {
+      for (const width of process.env.TEST_WIDTHS?.split(",").map(Number) ?? [
+        1920, 390,
+      ]) {
         const context = await browser.newContext({
           viewport: { width, height: 911 },
           reducedMotion: "reduce",
@@ -165,6 +167,11 @@ try {
               .locator("[data-nav-item=keys]")
               .getAttribute("aria-label"),
           );
+          if(role===5&&language==='en'){
+            await expect(page.locator('.xy-sidebar-nav a[href="/finance"]')).toHaveAccessibleName('Finance overview');
+            const scan=await new AxeBuilder({page}).include('.xy-sidebar').withTags(['wcag2a','wcag2aa']).analyze();
+            assert.deepEqual(scan.violations.map(item=>({id:item.id,nodes:item.nodes.map(node=>node.failureSummary)})),[]);
+          }
           await page.reload();
           await expect(page.locator(".myapis-workspace")).toHaveAttribute(
             "data-sidebar-collapsed",
@@ -245,7 +252,13 @@ try {
               .withTags(["wcag2a", "wcag2aa"])
               .analyze();
             assert.deepEqual(
-              scan.violations.map((item) => item.id),
+              scan.violations.map((item) => ({
+                id: item.id,
+                nodes: item.nodes.map((node) => ({
+                  target: node.target,
+                  summary: node.failureSummary,
+                })),
+              })),
               [],
             );
           }
@@ -259,7 +272,13 @@ try {
               .withTags(["wcag2a", "wcag2aa"])
               .analyze();
             assert.deepEqual(
-              scan.violations.map((item) => item.id),
+              scan.violations.map((item) => ({
+                id: item.id,
+                nodes: item.nodes.map((node) => ({
+                  target: node.target,
+                  summary: node.failureSummary,
+                })),
+              })),
               [],
             );
             await page.setViewportSize({ width: 800, height: 911 });

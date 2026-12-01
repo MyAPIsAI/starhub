@@ -172,7 +172,7 @@
   height: 32px;
   box-shadow: none;
   background: var(--brand);
-  color: white;
+  color: var(--on-brand);
 }
 .myapis-workspace .xy-profile small {
   font-size: 11px;

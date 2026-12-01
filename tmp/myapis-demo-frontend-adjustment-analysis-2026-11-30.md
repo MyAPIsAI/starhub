@@ -832,3 +832,7 @@ Demo 已有这些交互，当前尚未完整实现：
 ### S06-01：侧栏模块可读性与键盘检查（已完成）
 
 按仓库 Prettier 配置整理新增导航、偏好、布局和验收脚本；补充展开/收起按钮焦点及抽屉 Tab/Shift+Tab 循环检查。类型检查通过，最终角色和语言矩阵继续在 S06 汇总。本项提交主题：Format shared sidebar modules and strengthen keyboard checks。
+
+### S06-02：暗色头像对比度及财务图标名称（已完成）
+
+补验发现深色主题头像采用浅紫背景时白字对比度不足，已改用主题的 on-brand 前景值；财务角色专用入口补充图标模式下的名称和提示。阿语深色抽屉无障碍、Root 阿语/韩语双尺寸复验通过；财务图标专用名称及收起侧栏无障碍专项也通过。本项提交主题：Preserve accessible sidebar names and dark theme contrast。

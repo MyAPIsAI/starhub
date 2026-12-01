@@ -143,7 +143,30 @@ export function WorkspaceNavigation({
         </span>
         {resourceItems.map((item) => renderItem(item))}
         {account !== null && canReadFinance(role) && !isAdmin(role) && (
-          <Link className="xy-nav-link" to="/finance">
+          <Link
+            className="xy-nav-link"
+            to="/finance"
+            title={
+              collapsed
+                ? text(
+                    "财务概览",
+                    "Finance overview",
+                    "نظرة مالية",
+                    "재무 개요",
+                  )
+                : undefined
+            }
+            aria-label={
+              collapsed
+                ? text(
+                    "财务概览",
+                    "Finance overview",
+                    "نظرة مالية",
+                    "재무 개요",
+                  )
+                : undefined
+            }
+          >
             <Scale size={16} />
             <span className="workspace-nav-text">
               {text("财务概览", "Finance overview", "نظرة مالية", "재무 개요")}
