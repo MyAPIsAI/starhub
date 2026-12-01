@@ -828,3 +828,7 @@ Demo 已有这些交互，当前尚未完整实现：
 ### S05：桌面图标栏与抽屉兼容（已完成）
 
 增加 60px 桌面图标栏和 224px 展开栏，偏好仅保存布尔展示值，图标具备标题与可访问名称。切换后焦点转到对应展开/收起按钮，不卸载业务页面；手机和平板使用 280px 完整抽屉，保持焦点限制、Escape、正文 inert 和滚动锁，放大回桌面自动清理遮罩。英文大屏/窄屏回归、图标栏无障碍扫描、刷新持久化和窗口缩放检查通过；三语网关回归验证折叠前后 DOM 与未保存输入保持，保存、历史及离开确认正常。已查看图标栏截图。本项提交主题：Add persistent desktop sidebar collapse with responsive focus handling。
+
+### S06-01：侧栏模块可读性与键盘检查（已完成）
+
+按仓库 Prettier 配置整理新增导航、偏好、布局和验收脚本；补充展开/收起按钮焦点及抽屉 Tab/Shift+Tab 循环检查。类型检查通过，最终角色和语言矩阵继续在 S06 汇总。本项提交主题：Format shared sidebar modules and strengthen keyboard checks。

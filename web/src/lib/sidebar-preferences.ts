@@ -1,8 +1,11 @@
 import { create } from "zustand";
 
 function readCollapsed() {
-  try { return localStorage.getItem("xy-sidebar-collapsed") === "true"; }
-  catch { return false; }
+  try {
+    return localStorage.getItem("xy-sidebar-collapsed") === "true";
+  } catch {
+    return false;
+  }
 }
 
 export const useSidebarPreferences = create<{
@@ -15,12 +18,20 @@ export const useSidebarPreferences = create<{
 }>((set) => ({
   collapsed: readCollapsed(),
   setCollapsed: (collapsed) => {
-    try { localStorage.setItem("xy-sidebar-collapsed", String(collapsed)); }
-    catch { /* Sidebar preferences are optional. */ }
-    set({collapsed});
+    try {
+      localStorage.setItem("xy-sidebar-collapsed", String(collapsed));
+    } catch {
+      /* Sidebar preferences are optional. */
+    }
+    set({ collapsed });
   },
   workspaceOpen: null,
   expandedGroups: ["business"],
-  setWorkspaceOpen: (workspaceOpen) => set({workspaceOpen}),
-  setGroupOpen: (id,open) => set(state => ({expandedGroups:open?[...new Set([...state.expandedGroups,id])]:state.expandedGroups.filter(group=>group!==id)})),
+  setWorkspaceOpen: (workspaceOpen) => set({ workspaceOpen }),
+  setGroupOpen: (id, open) =>
+    set((state) => ({
+      expandedGroups: open
+        ? [...new Set([...state.expandedGroups, id])]
+        : state.expandedGroups.filter((group) => group !== id),
+    })),
 }));
