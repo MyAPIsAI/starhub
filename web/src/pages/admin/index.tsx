@@ -971,6 +971,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
 
         {/* Tab 4: Resources & Sync */}
         {tab === "pricing" && <ServerTokenPricing />}
+        {tab === "region" && <ResourceRegions />}
         {tab === "configuration" && (
           <div className="catalog-management">
             <ConfigurationSync />

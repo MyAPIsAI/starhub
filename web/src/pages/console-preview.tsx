@@ -1,5 +1,5 @@
 import UsageReport from "../features/usage-report";
-import { ManagementNavigation } from "../components/management-navigation";
+import { WorkspaceNavigation } from "../components/workspace-navigation";
 import { PageTabs } from "../components/page-tabs";
 import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
 import { ConfigurationSync } from "../features/configuration-sync";
@@ -90,7 +90,6 @@ import {
   useSystemAccess,
   ROLE_ROOT,
   isAdmin,
-  canReadFinance,
   sessionQueryIdentity,
   useSessionQueryIdentity,
 } from "../lib/system-access";
@@ -680,73 +679,7 @@ function ConsoleWorkspace() {
             ? settingsLabel
             : systemSection?.label || t(activeSection.key)
       }
-      navigation={isSystemAdmin && location.pathname.startsWith("/console/system") ? <ManagementNavigation /> : (
-        <>
-          <span className="xy-nav-label">
-            {c("工作台", "CONSOLE", "لوحة العمل")}
-          </span>
-          {navigation.map(({ path, key, Icon }) => (
-            <div key={path}>
-              {path === "service-quality" && (
-                <span className="xy-nav-label xy-nav-divider">
-                  {t("navObservability")}
-                </span>
-              )}
-              {path === "billing" && (
-                <span className="xy-nav-label xy-nav-divider">
-                  {c("账号", "ACCOUNT", "الحساب")}
-                </span>
-              )}
-              <Link
-                to={
-                  path === "service-quality" ? "/console/quality" : path === "settings" ? "/console/account" : path === "models"
-                    ? "/models"
-                    : `/console${path ? `/${path}` : ""}`
-                }
-
-                className={`xy-nav-link ${section === path || (path === "usage" && ["requests", "exports"].includes(section ?? "")) || (path === "" && section === "console") ? "is-active" : ""}`}
-                aria-current={
-                  section === path || (path === "usage" && ["requests", "exports"].includes(section ?? "")) || (path === "" && section === "console")
-                    ? "page"
-                    : undefined
-                }
-              >
-                <Icon size={18} />
-                <span>{path === "settings" ? settingsLabel : t(key)}</span>
-                {path === "keys" && keysNearQuota.length > 0 && (
-                  <span className="xy-nav-badge">{keysNearQuota.length}</span>
-                )}
-              </Link>
-            </div>
-          ))}
-          {canReadFinance(role) && (
-            <Link to="/finance" className="xy-nav-link">
-              <CircleDollarSign size={18} />
-              <span>{c("财务概览", "Finance overview", "نظرة مالية")}</span>
-            </Link>
-          )}
-          {isSystemAdmin && (
-            <>
-              <Link className="xy-nav-link" to="/console/system"><LayoutDashboard size={18}/>{c("平台管理", "Administration", "إدارة المنصة")}</Link>
-              <span className="xy-nav-label xy-nav-divider">
-                {c("平台管理", "ADMINISTRATION", "إدارة المنصة")}
-              </span>
-              {systemNavigation.map(({ path, label, Icon }) => (
-                <Link
-                  key={path}
-                  to={path === "gateway-settings" ? "/console/system/gateway" : path === "upstream-health" ? "/console/system/upstream" : path === "configuration-sync" ? "/console/system/sync" : workspaceManagementPaths[path] ?? `/console/${path}`}
-
-                  className={`xy-nav-link ${section === path ? "is-active" : ""}`}
-                  aria-current={section === path ? "page" : undefined}
-                >
-                  <Icon size={18} />
-                  <span>{path === "gateway-settings" ? c("运维 · 网关配置", "Operations · Gateway", "العمليات · البوابة") : label}</span>
-                </Link>
-              ))}
-            </>
-          )}
-        </>
-      )}
+      navigation={<WorkspaceNavigation keyWarningCount={keysNearQuota.length} />}
     >
       {(isLowBalance || isZeroBalance) && (
         <div className={`xy-balance-alert ${isZeroBalance ? "is-empty" : ""}`}>

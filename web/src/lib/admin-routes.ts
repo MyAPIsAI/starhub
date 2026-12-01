@@ -1,4 +1,4 @@
-export const adminTabs = ["customers", "models", "analytics", "pricing", "channels", "configuration", "groups", "publication", "incidents", "audit", "redemption", "finance", "plugins"] as const;
+export const adminTabs = ["customers", "models", "analytics", "pricing", "channels", "configuration", "region", "groups", "publication", "incidents", "audit", "redemption", "finance", "plugins"] as const;
 export type AdminTab = typeof adminTabs[number];
 
 // Each entry is enabled only when its existing page has been migrated.
@@ -9,6 +9,7 @@ export const adminPaths: Partial<Record<AdminTab, string>> = {
   audit: "/console/system/audit",
   incidents: "/console/system/incidents",
   configuration: "/console/system/configuration",
+  region: "/console/system/region",
   plugins: "/console/system/plugins",
   publication: "/console/system/publication",
   groups: "/console/system/admin-groups",
