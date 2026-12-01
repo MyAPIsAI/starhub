@@ -164,6 +164,13 @@ try {
     await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
     await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
     await page.locator('#gateway-ip_rate_limit').fill('222');
+    if(width===1440){
+      await page.locator('#gateway-ip_rate_limit').evaluate(element=>window.gatewayDraftElement=element);
+      await page.locator('.xy-sidebar-collapse').click();
+      await page.locator('.xy-sidebar-expand').click();
+      assert.equal(await page.locator('#gateway-ip_rate_limit').evaluate(element=>element===window.gatewayDraftElement),true);
+      assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'222');
+    }
     await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
     await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
     assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'222');
@@ -173,6 +180,8 @@ try {
     await page.getByRole('alertdialog').locator('button').last().click();
     await page.waitForURL(/system\/sync$/);
     if(width===390) await page.locator('.xy-menu-toggle').click();
+    const extensions=page.locator('[data-nav-group="extensions"] > button');
+    if(await extensions.getAttribute('aria-expanded')==='false')await extensions.click();
     await page.locator('.xy-nav-link[href="/console/system/gateway"]').click();
     await page.locator('#gateway-ip_rate_limit').fill('333');
     await page.evaluate(()=>history.back());

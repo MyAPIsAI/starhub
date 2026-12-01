@@ -1,7 +1,9 @@
+import { SidebarCollapsedContext, useDesktopSidebar } from "./sidebar-context";
+import { useSidebarPreferences } from "../lib/sidebar-preferences";
 import { ManagementSectionNavigation } from "./management-section-navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight, Menu, X, Wallet } from "lucide-react";
+import { ChevronRight, Menu, X, Wallet, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ProductBrand, ProductSearch, Preferences } from "./product-shell";
 import { usePreferences } from "../lib/preferences";
 import { useSystemAccess, sessionUsername } from "../lib/system-access";
@@ -35,9 +37,18 @@ export function WorkspaceLayout({
     sessionUsername(session) ?? text("账号中心", "Account", "الحساب", "계정");
   const wallet = useSpendableWallet();
   const [open, setOpen] = useState(false);
+  const desktop=useDesktopSidebar();
+  const preference=useSidebarPreferences(s=>s.collapsed);
+  const setCollapsed=useSidebarPreferences(s=>s.setCollapsed);
+  const collapsed=desktop&&preference;
+  useEffect(()=>{if(desktop)setOpen(false)},[desktop]);
   const toggle = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const changeCollapsed=(value:boolean)=>{
+    setCollapsed(value);
+    requestAnimationFrame(()=>sidebar.current?.querySelector<HTMLButtonElement>(value?".xy-sidebar-expand":".xy-sidebar-collapse")?.focus());
+  };
   const location = useLocation();
   const close = () => {
     setOpen(false);
@@ -48,6 +59,8 @@ export function WorkspaceLayout({
   }, [location.pathname, location.search]);
   useEffect(() => {
     if (body.current) body.current.inert = open;
+    const previousOverflow=document.body.style.overflow;
+    if(open)document.body.style.overflow="hidden";
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -60,12 +73,14 @@ export function WorkspaceLayout({
     return () => {
       document.removeEventListener("keydown", escape);
       if (body.current) body.current.inert = false;
+      document.body.style.overflow=previousOverflow;
     };
   }, [open]);
   return (
-    <div
+    <SidebarCollapsedContext.Provider value={collapsed}><div
       className="console-preview xy-console myapis-workspace"
       data-management={management}
+      data-sidebar-collapsed={collapsed}
     >
       {open && (
         <button
@@ -81,6 +96,9 @@ export function WorkspaceLayout({
       )}
       <aside
         ref={sidebar}
+        role={open?"dialog":undefined}
+        aria-modal={open?true:undefined}
+        aria-label={text("工作台导航","Workspace navigation","تنقل مساحة العمل","작업 공간 탐색")}
         className={`xy-sidebar ${open ? "is-open" : ""}`}
         onKeyDown={(event) => {
           if (!open) return;
@@ -108,6 +126,7 @@ export function WorkspaceLayout({
       >
         <div className="xy-sidebar-brand">
           <ProductBrand compact />
+          <button className="xy-sidebar-collapse" aria-label={text("收起侧栏","Collapse sidebar","طي الشريط الجانبي","사이드바 접기")} onClick={()=>changeCollapsed(true)}><PanelLeftClose size={16}/></button>
           <button
             className="xy-mobile-close"
             aria-label={text(
@@ -132,15 +151,16 @@ export function WorkspaceLayout({
         >
           {navigation}
         </nav>
+        <button className="xy-sidebar-expand" aria-label={text("展开侧栏","Expand sidebar","توسيع الشريط الجانبي","사이드바 펼치기")} onClick={()=>changeCollapsed(false)}><PanelLeftOpen size={16}/></button>
         <div className="xy-sidebar-bottom">
-          <Link className="xy-profile" to="/console/account">
+          <Link className="xy-profile" to="/console/account" aria-label={collapsed?username:undefined} title={collapsed?username:undefined}>
             <span className="xy-profile-avatar" aria-hidden="true">
               {Array.from(username).slice(0, 2).join("").toUpperCase()}
             </span>
             <div>
               <strong>{username}</strong>
               <small>
-                {text("账号中心", "Account center", "مركز الحساب", "계정 센터")}
+                {text(management?"平台管理员":"账号中心",management?"Platform administrator":"Account center",management?"مسؤول المنصة":"مركز الحساب",management?"플랫폼 관리자":"계정 센터")}
               </small>
             </div>
           </Link>
@@ -195,6 +215,6 @@ export function WorkspaceLayout({
         <ManagementSectionNavigation />
         {children}
       </div>
-    </div>
+    </div></SidebarCollapsedContext.Provider>
   );
 }

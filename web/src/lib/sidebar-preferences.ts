@@ -1,11 +1,24 @@
 import { create } from "zustand";
 
+function readCollapsed() {
+  try { return localStorage.getItem("xy-sidebar-collapsed") === "true"; }
+  catch { return false; }
+}
+
 export const useSidebarPreferences = create<{
+  collapsed: boolean;
+  setCollapsed: (collapsed: boolean) => void;
   workspaceOpen: boolean | null;
   expandedGroups: string[];
   setWorkspaceOpen: (open: boolean) => void;
   setGroupOpen: (id: string, open: boolean) => void;
 }>((set) => ({
+  collapsed: readCollapsed(),
+  setCollapsed: (collapsed) => {
+    try { localStorage.setItem("xy-sidebar-collapsed", String(collapsed)); }
+    catch { /* Sidebar preferences are optional. */ }
+    set({collapsed});
+  },
   workspaceOpen: null,
   expandedGroups: ["business"],
   setWorkspaceOpen: (workspaceOpen) => set({workspaceOpen}),
