@@ -48,6 +48,33 @@ func TestListLogsScopedByRole(t *testing.T) {
 	}
 }
 
+func TestListLogsMineScopeForAdministrators(t *testing.T) {
+	newTestDB(t)
+	root := newUser(t, "root-overview", common.RoleRoot, 0)
+	other := newUser(t, "other-overview", common.RoleUser, 0)
+	for _, owner := range []int64{root.ID, other.ID} {
+		if err := model.InsertLog(&model.Log{UserID: owner, Model: "gpt-4o", Quota: 10}); err != nil {
+			t.Fatalf("InsertLog failed: %v", err)
+		}
+	}
+	type logPage struct {
+		Items []model.Log `json:"items"`
+		Total int64       `json:"total"`
+	}
+	var mine logPage
+	rr := call(ListLogs, testRequest{target: "/api/log?scope=mine&page_size=7", userID: root.ID, role: common.RoleRoot})
+	decodeData(t, rr, &mine)
+	if mine.Total != 1 || len(mine.Items) != 1 || mine.Items[0].UserID != root.ID {
+		t.Fatalf("Root mine scope returned another account or an unexpected count: %+v", mine)
+	}
+	var all logPage
+	rr = call(ListLogs, testRequest{target: "/api/log?page_size=7", userID: root.ID, role: common.RoleRoot})
+	decodeData(t, rr, &all)
+	if all.Total != 2 || len(all.Items) != 2 {
+		t.Fatalf("unscoped administrator log listing changed: %+v", all)
+	}
+}
+
 // The handler echoes back the p/page_size it received rather than the values
 // the model layer clamps them to; that quirk is worth pinning so a future
 // refactor does not silently change the response contract.

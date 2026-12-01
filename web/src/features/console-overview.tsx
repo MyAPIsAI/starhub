@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowUpRight,
   Boxes,
+  BookOpen,
   CalendarDays,
   Check,
   Copy,
@@ -32,8 +33,10 @@ import {
   useSystemAccess,
 } from "../lib/system-access";
 import { apiGet } from "../lib/api/http";
-import { useLogs } from "../lib/api/usage";
-import { formatMoney, quotaMoneyNano } from "../lib/money";
+import { useLogs, resolveVendor } from "../lib/api/usage";
+import { VendorMark } from "../components/vendor-mark";
+import { OverviewRecentCalls } from "./overview-recent-calls";
+import { formatMoney } from "../lib/money";
 import { keyQuotaSummary } from "../lib/key-quota-summary";
 import type { PreviewKey } from "../lib/product-preview";
 import {
@@ -46,7 +49,6 @@ import {
   type OverviewReport,
 } from "../lib/console-overview";
 import { copyText } from "./code-example";
-import { callReference } from "../lib/call-reference";
 import "./console-overview.css";
 
 export default function ConsoleOverview({
@@ -148,7 +150,7 @@ export default function ConsoleOverview({
     (sum, row) => sum + BigInt(row.amount_nano),
     0n,
   );
-  const logs = useLogs(1, 5);
+  const logs = useLogs(1, 7, "mine");
   const totals =
     usage.data && !usage.isError
       ? overviewTotals(usage.data.rows, now, days)
@@ -176,6 +178,12 @@ export default function ConsoleOverview({
   const [copied, setCopied] = useState(false);
   const expired = (key: PreviewKey) =>
     Boolean(key.validUntil && Date.parse(key.validUntil) <= now);
+  const availableKeyCount = keys.filter(
+    (key) =>
+      key.active &&
+      !expired(key) &&
+      !keyQuotaSummary(key, new Date(now).toISOString()).exhausted,
+  ).length;
   const attention = keys.filter(
     (key) =>
       expired(key) ||
@@ -787,55 +795,10 @@ export default function ConsoleOverview({
               "최근 호출 표",
             )}
           >
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    text("时间", "Time", "الوقت", "시간"),
-                    text("模型", "Model", "النموذج", "모델"),
-                    text("密钥", "Key", "المفتاح", "키"),
-                    text("结果", "Result", "النتيجة", "결과"),
-                    text("费用", "Cost", "التكلفة", "비용"),
-                  ].map((label) => (
-                    <th key={label}>{label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {!logs.isError &&
-                  logs.data?.items.map((log) => (
-                    <tr key={log.id}>
-                      <td>
-                        {new Date(log.created_at * 1000)
-                          .toISOString()
-                          .slice(5, 19)
-                          .replace("T", " ")}
-                      </td>
-                      <td>
-                        <Link
-                          to={`/console/usage/logs?trace=${callReference(log.id)}`}
-                        >
-                          {log.actual_model || log.model}
-                        </Link>
-                      </td>
-                      <td>{log.token_name}</td>
-                      <td>
-                        {log.status === 1
-                          ? text("成功", "Success", "نجاح", "성공")
-                          : log.status === 3
-                            ? text("已取消", "Cancelled", "ملغى", "취소됨")
-                            : text("失败", "Failed", "فشل", "실패")}
-                      </td>
-                      <td>
-                        {formatMoney(
-                          quotaMoneyNano(log.quota_nano, log.quota),
-                          "call",
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+            <OverviewRecentCalls
+              rows={logs.isError ? [] : (logs.data?.items ?? [])}
+              text={text}
+            />
           </div>
           {(logs.isPending || logs.isError || !logs.data?.items.length) && (
             <p className="overview-empty">
@@ -880,17 +843,18 @@ export default function ConsoleOverview({
                 : modelCosts.isError
                   ? unavailable
                   : text(
-                      "暂无费用记录",
-                      "No cost records",
-                      "لا توجد سجلات تكلفة",
-                      "비용 내역 없음",
+                      "暂无数据",
+                      "No data",
+                      "لا توجد بيانات",
+                      "데이터 없음",
                     )}
             </p>
           ) : (
             models.slice(0, 6).map((row) => (
               <div className="overview-model-cost-row" key={row.value}>
                 <div>
-                  <span>
+                  <span className="overview-model-cost-name">
+                    <VendorMark vendor={resolveVendor(row.value)} />
                     {row.value ||
                       text(
                         "未知模型",
@@ -923,25 +887,126 @@ export default function ConsoleOverview({
               </div>
             ))
           )}
-          <Link
-            className="overview-model-details"
-            to={{
-              pathname: "/console/usage",
-              search: new URLSearchParams({
-                from: String(modelFrom),
-                until: String(period.until),
-                dimension: "model",
-              }).toString(),
-            }}
-          >
-            {text(
-              "查看全部模型 →",
-              "View all models →",
-              "عرض كل النماذج ←",
-              "전체 모델 보기 →",
-            )}
-          </Link>
         </section>
+        <div className="overview-shortcut-grid">
+          <Link
+            className="overview-shortcut-card overview-card"
+            to="/console/keys"
+          >
+            <span className="overview-shortcut-icon">
+              <KeyRound size={17} />
+            </span>
+            <span>
+              <strong>
+                {text(
+                  "可用密钥",
+                  "Available keys",
+                  "المفاتيح المتاحة",
+                  "사용 가능한 키",
+                )}
+              </strong>
+              <small>
+                {keysError
+                  ? unavailable
+                  : keysLoading
+                    ? loading
+                    : text(
+                        `${availableKeyCount} / ${keys.length} 把可用`,
+                        `${availableKeyCount} / ${keys.length} available`,
+                        `${availableKeyCount} / ${keys.length} متاحة`,
+                        `${availableKeyCount} / ${keys.length}개 사용 가능`,
+                      )}
+              </small>
+            </span>
+            <ArrowUpRight size={15} className="directional" />
+          </Link>
+          <Link
+            className="overview-shortcut-card overview-card"
+            to="/console/usage"
+          >
+            <span className="overview-shortcut-icon">
+              <Activity size={17} />
+            </span>
+            <span>
+              <strong>
+                {text(
+                  "用量报表",
+                  "Usage report",
+                  "تقرير الاستخدام",
+                  "사용량 보고서",
+                )}
+              </strong>
+              <small>
+                {text(
+                  "按密钥、模型、分组分析",
+                  "Analyze by key, model and group",
+                  "تحليل حسب المفتاح والنموذج والمجموعة",
+                  "키, 모델, 그룹별 분석",
+                )}
+              </small>
+            </span>
+            <ArrowUpRight size={15} className="directional" />
+          </Link>
+          <Link className="overview-shortcut-card overview-card" to="/docs">
+            <span className="overview-shortcut-icon">
+              <BookOpen size={17} />
+            </span>
+            <span>
+              <strong>
+                {text(
+                  "开发文档",
+                  "Developer docs",
+                  "وثائق المطور",
+                  "개발자 문서",
+                )}
+              </strong>
+              <small>
+                {text(
+                  "协议接入与编程工具配置",
+                  "Protocols and tool configuration",
+                  "البروتوكولات وإعداد أدوات البرمجة",
+                  "프로토콜 연결 및 개발 도구 설정",
+                )}
+              </small>
+            </span>
+            <ArrowUpRight size={15} className="directional" />
+          </Link>
+          <button
+            className="overview-shortcut-card overview-card overview-shortcut-copy"
+            onClick={async () =>
+              setCopied(
+                await copyText(
+                  endpoint,
+                  text(
+                    "基础地址已复制",
+                    "Base URL copied",
+                    "تم نسخ العنوان",
+                    "기본 주소 복사됨",
+                  ),
+                  text("复制失败", "Copy failed", "فشل النسخ", "복사 실패"),
+                ),
+              )
+            }
+          >
+            <span className="overview-shortcut-icon">
+              <Boxes size={17} />
+            </span>
+            <span>
+              <strong>
+                {text(
+                  "Base URL（基础地址）",
+                  "Base URL",
+                  "العنوان الأساسي",
+                  "기본 주소",
+                )}
+              </strong>
+              <code dir="ltr" title={endpoint}>
+                {endpoint}
+              </code>
+            </span>
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -73,6 +73,8 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  request_group?: string;
+  actual_vendor?: string;
   actual_model?: string;
   routing_trace?: RoutingTrace;
   billing_details?: BillingDetails;
@@ -151,13 +153,34 @@ export function useTokenUsage(tokenId: number, days: number = 7) {
   });
 }
 
-export function useLogs(page: number = 1, pageSize: number = 20) {
+export function useLogs(
+  page: number = 1,
+  pageSize: number = 20,
+  scope?: "mine",
+) {
   const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: ["logs", identity, page, pageSize] as const,
+    queryKey: [
+      "logs",
+      identity,
+      page,
+      pageSize,
+      ...(scope ? [scope] : []),
+    ] as const,
     enabled: identity[1] !== null,
-    queryFn: ({ signal }) =>
-      apiGet<LogsResponse>(`/api/log?p=${page}&page_size=${pageSize}`, signal),
+    queryFn: async ({ signal }) => {
+      const result = await apiGet<LogsResponse>(
+        `/api/log?p=${page}&page_size=${pageSize}${scope ? "&scope=mine" : ""}`,
+        signal,
+      );
+      if (
+        scope &&
+        (!Array.isArray(result.items) ||
+          result.items.some((row) => row.user_id !== identity[1]))
+      )
+        throw Error("Current-account log ownership was not confirmed");
+      return result;
+    },
   });
 }
 

@@ -265,9 +265,15 @@
   align-items: center;
   gap: 32px;
   min-width: 0;
+  flex: 1;
 }
 .workspace-topbar-leading .xy-breadcrumb {
   min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.myapis-workspace .xy-topbar-actions {
+  flex-shrink: 0;
 }
 .myapis-workspace .workspace-topbar-leading .product-search {
   width: 220px;

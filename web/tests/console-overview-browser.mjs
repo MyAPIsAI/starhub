@@ -37,6 +37,8 @@ try {
         { language, width },
       );
       let failUsage = false;
+      let foreignLogs = false;
+      const logScopes = [];
       let failQuality = false;
       let empty = false;
       await page.route(
@@ -173,34 +175,69 @@ try {
                     },
                   ],
             };
-          } else if (path === "/api/log")
+          } else if (path === "/api/log") {
+            if (url.searchParams.get("page_size") === "7")
+              logScopes.push(url.searchParams.get("scope"));
+            const variants = [
+              {
+                model: "claude-sonnet-4-20250514",
+                actual_model: "claude-sonnet-4-20250514",
+                actual_vendor: "Anthropic",
+                request_group: "ultra",
+                status: 1,
+              },
+              {
+                model: "kimi-k2",
+                actual_model: "",
+                request_group: "partner-custom",
+                status: 2,
+                error_code: "key_expired",
+              },
+              {
+                model: "deepseek-chat",
+                actual_model: "deepseek-chat",
+                requested_model: "myapis-auto",
+                request_group: "pro",
+                status: 1,
+              },
+              {
+                model: "text-embedding-3-small",
+                request_group: "standard",
+                status: 1,
+              },
+              { model: "claude-3-5-haiku-20241022", status: 3 },
+              { model: "qwen-plus", request_group: "default", status: 1 },
+              {
+                model: "glm-5.2",
+                request_group: "lite",
+                status: 2,
+                error_code: "key_quota_exceeded",
+              },
+            ];
             data = {
               items: empty
                 ? []
-                : [
-                    {
-                      id: 7,
-                      user_id: 1,
-                      token_id: 1,
-                      token_name: "Content generation",
-                      channel_id: 1,
-                      model: "fixture-model",
-                      status: 1,
-                      created_at: 1796112000,
-                      quota: 500,
-                      quota_nano: "1000000",
-                      unfunded_quota: 0,
-                      prompt_tokens: 10,
-                      completion_tokens: 20,
-                      duration_ms: 500,
-                      used_channels: "1",
-                    },
-                  ],
-              total: empty ? 0 : 1,
+                : variants.map((variant, index) => ({
+                    id: 7 + index,
+                    user_id: foreignLogs ? 999 : 1,
+                    token_id: 1,
+                    token_name: "Content generation",
+                    channel_id: 1,
+                    created_at: 1796112000 - index * 60,
+                    quota: 500,
+                    quota_nano: index === 3 ? "1" : "1000000",
+                    unfunded_quota: 0,
+                    prompt_tokens: 10,
+                    completion_tokens: 20,
+                    duration_ms: 500,
+                    used_channels: "1",
+                    ...variant,
+                  })),
+              total: empty ? 0 : 7,
               page: 1,
-              page_size: 5,
+              page_size: Number(url.searchParams.get("page_size")),
             };
-          else if (path === "/api/status/overview")
+          } else if (path === "/api/status/overview")
             data = { state: "operational", models: [] };
           else
             return route.fulfill({
@@ -253,15 +290,63 @@ try {
         assert.ok(rects.every((r) => Math.abs(r.w - side.width) < 1));
       }
       await page.screenshot({ path: `${out}/${language}-${width}.png` });
-      await expect(page.locator(".overview-recent tbody a")).toHaveAttribute(
-        "href",
-        "/console/usage/logs?trace=log_7",
+      await expect(
+        page.locator(".overview-recent tbody a").first(),
+      ).toHaveAttribute("href", "/console/usage/logs?trace=log_7");
+      await expect(page.locator(".overview-recent tbody tr")).toHaveCount(7);
+      await expect(page.locator(".overview-recent th")).toHaveCount(6);
+      await expect(page.locator(".overview-auto-badge")).toHaveCount(1);
+      await expect(page.locator(".overview-group-unknown")).toHaveCount(1);
+      await expect(
+        page.locator(".overview-result.is-error").first(),
+      ).toHaveText("key_expired");
+      assert.ok(
+        logScopes.length && logScopes.every((scope) => scope === "mine"),
       );
+      await expect(page.locator(".overview-shortcut-card")).toHaveCount(4);
+      assert.deepEqual(
+        await page
+          .locator(".overview-shortcut-grid a")
+          .evaluateAll((items) =>
+            items.map((item) => item.getAttribute("href")),
+          ),
+        ["/console/keys", "/console/usage", "/docs"],
+      );
+      if (width === 1920) {
+        const recent = await page.locator(".overview-recent").boundingBox();
+        const costs = await page.locator(".overview-model-cost").boundingBox();
+        assert.ok(Math.abs(recent.height - costs.height) < 1);
+        const shortcuts = await page
+          .locator(".overview-shortcut-card")
+          .evaluateAll((items) =>
+            items.map((item) => item.getBoundingClientRect().y),
+          );
+        assert.equal(new Set(shortcuts).size, 1);
+      }
       if (language === "zh" && width === 1920) {
-        await page.locator(".overview-recent").scrollIntoViewIfNeeded();
+        await page.locator(".overview-shortcut-grid").scrollIntoViewIfNeeded();
         assert.equal((await page.locator(".xy-topbar").boundingBox()).y, 0);
         await page.screenshot({ path: `${out}/zh-1920-lower.png` });
         await page.locator(".overview-heading").scrollIntoViewIfNeeded();
+      }
+      if (width === 390) {
+        const table = page.locator(".overview-table-scroll");
+        await table.scrollIntoViewIfNeeded();
+        await table.focus();
+        const before = await table.evaluate((element) => element.scrollLeft);
+        await page.keyboard.press(
+          language === "ar" ? "ArrowLeft" : "ArrowRight",
+        );
+        await expect
+          .poll(() => table.evaluate((element) => element.scrollLeft))
+          .not.toBe(before);
+        if (["zh", "ar"].includes(language)) {
+          await page.screenshot({ path: `${out}/${language}-390-recent.png` });
+          await page
+            .locator(".overview-shortcut-grid")
+            .scrollIntoViewIfNeeded();
+          await page.screenshot({ path: `${out}/${language}-390-lower.png` });
+        }
       }
       const a11y = await new AxeBuilder({ page })
         .include(".console-overview")
@@ -296,6 +381,14 @@ try {
         ),
         true,
       );
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.locator(".overview-shortcut-copy").focus();
+      await page.keyboard.press("Enter");
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        `http://127.0.0.1:${port}/v1`,
+      );
+
       await expect(page.locator(".overview-actions a")).toHaveAttribute(
         "href",
         "/console/playground",
@@ -308,6 +401,15 @@ try {
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page
+        .locator(".overview-recent tbody tr")
+        .last()
+        .locator("td")
+        .first()
+        .click();
+      await page.waitForURL("**/console/usage/logs?trace=log_13");
+      await page.goBack();
+      await expect(page.locator(".overview-recent tbody tr")).toHaveCount(7);
       if (language === "zh") {
         failUsage = true;
         failQuality = true;
@@ -338,6 +440,13 @@ try {
           page.locator('[data-overview-metric="success"] > strong'),
         ).toHaveText("暂无有效样本");
         await expect(page.locator(".overview-count")).toHaveText("0");
+        foreignLogs = true;
+        empty = false;
+        await page.reload();
+        await expect(
+          page.locator(".overview-recent .overview-empty"),
+        ).toHaveText("读取失败");
+        await expect(page.locator(".overview-recent tbody tr")).toHaveCount(0);
       }
       assert.deepEqual(errors, []);
       console.log(

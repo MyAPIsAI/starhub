@@ -1,6 +1,6 @@
 .myapis-workspace .xy-main[data-console-section=""] {
   max-width: 1524px;
-  padding: 32px 32px 28px;
+  padding: 32px 32px 80px;
 }
 .console-overview {
   min-width: 0;
@@ -462,39 +462,256 @@
   padding: 6px 10px;
   font-size: 12px;
 }
+.overview-recent {
+  padding: 0;
+  overflow: hidden;
+}
+.overview-recent > .overview-card-heading {
+  padding: 18px 20px 12px;
+}
 .overview-table-scroll {
   overflow-x: auto;
-  margin-top: 16px;
 }
 .overview-recent table {
   width: 100%;
-  min-width: 620px;
+  min-width: 800px;
   border-collapse: collapse;
-  font-size: 12px;
+  table-layout: fixed;
+  font-size: 13px;
 }
 .overview-recent th {
   text-align: start;
   font-weight: 500;
   color: var(--muted);
-  padding: 10px;
+  padding: 12px 16px;
   background: var(--subtle);
+  font-size: 12px;
+}
+.overview-recent th:nth-child(1) {
+  width: 136px;
+}
+.overview-recent th:nth-child(2) {
+  width: 23.2%;
+}
+.overview-recent th:nth-child(3) {
+  width: 17.6%;
+}
+.overview-recent th:nth-child(4) {
+  width: 14.3%;
+}
+.overview-recent th:nth-child(5) {
+  width: 19.9%;
+}
+.overview-recent th:nth-child(6) {
+  width: 12.5%;
 }
 .overview-recent td {
-  padding: 14px 10px;
+  height: 56px;
+  padding: 14px 16px;
   border-top: 1px solid var(--border);
-  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.overview-recent th:last-child,
 .overview-recent td:last-child {
   text-align: end;
 }
-.overview-recent td a {
+.overview-recent time {
+  display: inline-block;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.overview-recent tbody tr {
+  cursor: pointer;
+}
+.overview-recent tbody tr:hover,
+.overview-recent tbody tr:focus-within {
+  background: var(--subtle);
+}
+.overview-recent-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 500;
+}
+.overview-recent-model > span:not(.vendor-mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overview-recent .vendor-mark,
+.overview-model-cost .vendor-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.overview-recent .vendor-mark img,
+.overview-model-cost .vendor-mark img {
+  width: 16px;
+  height: 16px;
+}
+.overview-auto-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 400;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--brand-soft);
+  background: var(--brand-soft);
   color: var(--brand);
+}
+.overview-group-badge {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.overview-group-badge[data-group="ultra"] {
+  background: #18181b;
+  color: white;
+  font-weight: 600;
+}
+.overview-group-badge[data-group="pro"] {
+  background: #5149e8;
+  color: white;
+  font-weight: 600;
+}
+.overview-group-badge[data-group="standard"] {
+  background: #e6ebf3;
+  color: #253045;
+}
+.overview-group-badge[data-group="lite"] {
+  border-color: var(--border-strong);
+  background: var(--subtle);
+  color: var(--muted);
+}
+.overview-group-badge[data-group="custom"] {
+  background: #fff8ed;
+  border-color: #ffdbac;
+  color: #974900;
+}
+.overview-group-unknown {
+  color: var(--muted);
+}
+.overview-result {
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: middle;
+}
+.overview-result.is-success {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  color: #127342;
+  background: #effcf4;
+  border: 1px solid #bcebd0;
+}
+.overview-result.is-error {
+  color: #c32626;
+  font-family: var(--font-mono, monospace);
+}
+.overview-result.is-cancelled {
+  color: #925000;
+}
+.overview-result.is-unknown {
+  color: var(--muted);
 }
 .overview-model-cost {
   padding: 20px;
+  align-self: stretch;
+}
+.overview-model-cost-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.overview-shortcut-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.overview-shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: start;
+  color: var(--text);
+  min-height: 72px;
+}
+.overview-shortcut-card:hover {
+  border-color: var(--brand);
+}
+.overview-shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: var(--subtle);
+  color: var(--muted);
+  border-radius: 12px;
+}
+.overview-shortcut-card > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.overview-shortcut-card strong {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.overview-shortcut-card small,
+.overview-shortcut-card code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.overview-shortcut-card > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+[data-theme="dark"] .overview-result.is-success {
+  color: #8ee4b6;
+  background: #17372a;
+  border-color: #2d6247;
+}
+[data-theme="dark"] .overview-result.is-error {
+  color: #ff9696;
+}
+[data-theme="dark"] .overview-result.is-cancelled {
+  color: #ffce84;
+}
+[data-theme="dark"] .overview-group-badge[data-group="custom"] {
+  background: #3b2c1b;
+  color: #ffd095;
+  border-color: #75522b;
+}
+@media (max-width: 1279px) {
+  .overview-shortcut-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479px) {
+  .overview-shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .overview-model-cost-row {
   margin-top: 20px;
@@ -531,12 +748,6 @@
 }
 .overview-model-cost-row progress::-moz-progress-bar {
   background: var(--brand);
-}
-.overview-model-details {
-  display: block;
-  color: var(--brand);
-  margin-top: 20px;
-  font-size: 12px;
 }
 .overview-onboarding {
   display: flex;
@@ -585,7 +796,7 @@
 }
 @media (max-width: 767px) {
   .myapis-workspace .xy-main[data-console-section=""] {
-    padding: 24px 18px;
+    padding: 24px 18px 80px;
   }
   .overview-heading {
     flex-wrap: wrap;
