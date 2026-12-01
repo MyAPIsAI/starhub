@@ -21,6 +21,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
 import { AccountSecurity } from "./account-security";
 import { AccountSecurityHistory } from "./account-security-history";
+import { AccountClosurePreview } from "./account-closure-preview";
 import { useProductPreview } from "../lib/product-preview";
 import {
   useSystemAccess,
@@ -77,11 +78,14 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
   const [params] = useSearchParams();
   const selected = params.get("tab");
   const tab =
-    selected === "security" || selected === "devices" ? selected : "profile";
+    selected === "security" || selected === "devices" || selected === "close"
+      ? selected
+      : "profile";
   const tabs = [
     ["profile", c("个人资料", "Profile", "الملف الشخصي")],
     ["security", c("账号安全", "Security", "الأمان")],
     ["devices", c("登录设备", "Devices", "الأجهزة")],
+    ["close", c("注销账号", "Close account", "إغلاق الحساب")],
   ];
   const [notice, setNotice] = useState("");
   const [logoutError, setLogoutError] = useState("");
@@ -267,7 +271,7 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
       )}
       <div className="ac-workspace-grid">
         <div className="ac-main-panels">
-          <div hidden={tab !== "profile"}>
+          <div data-account-panel="profile" hidden={tab !== "profile"}>
             <section
               className="ac-card ac-profile"
               aria-labelledby="ac-profile-title"
@@ -444,10 +448,10 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
               )}
             </section>
           </div>
-          <div hidden={tab !== "security"}>
+          <div data-account-panel="security" hidden={tab !== "security"}>
             <AccountSecurity profile={profile} />
           </div>
-          <div hidden={tab !== "devices"}>
+          <div data-account-panel="devices" hidden={tab !== "devices"}>
             <section className="ac-card" aria-labelledby="ac-devices-title">
               <div className="ac-section-heading">
                 <div>
@@ -613,24 +617,9 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
               </div>
             </section>
           </div>
-          <section
-            className="ac-close"
-            style={tab !== "security" ? { display: "none" } : undefined}
-          >
-            <div>
-              <h2>{c("注销账号", "Close account", "إغلاق الحساب")}</h2>
-              <p>
-                {c(
-                  "注销前需处理余额和未完成订单，确认后将无法继续调用。",
-                  "Resolve your balance and pending orders before closing. Model access stops after confirmation.",
-                  "سوِّ الرصيد والطلبات المعلقة قبل الإغلاق. سيتوقف استخدام النماذج بعد التأكيد.",
-                )}
-              </p>
-            </div>
-            <Button size="small" variant="ghost" onClick={onDeactivate}>
-              {c("申请注销", "Close account", "طلب الإغلاق")}
-            </Button>
-          </section>
+          {tab === "close" && (
+            <AccountClosurePreview onDeactivate={onDeactivate} />
+          )}
         </div>
         <aside
           className="ac-sidebar"

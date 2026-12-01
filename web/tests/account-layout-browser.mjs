@@ -47,6 +47,8 @@ try {
         if (
           (mode === "profile-error" && path === "/api/user/profile-state") ||
           (mode === "history-error" && path === "/api/user/security-state") ||
+          (mode === "closure-error" &&
+            path === "/api/user/deactivation-state") ||
           (mode === "sessions-error" && path === "/api/user/session-state")
         ) {
           return route.fulfill({
@@ -108,6 +110,34 @@ try {
                     { id: 2, action: "email_changed", created_at: now - 120 },
                     { id: 1, action: "phone_bound", created_at: now - 180 },
                   ],
+          };
+        else if (path === "/api/user/deactivation-state")
+          data = {
+            schema: "deactivation_state_v1",
+            policy: "dust_below_cent_v1",
+            guarded_deactivation: mode !== "closure-unsupported",
+            user_id: mode === "foreign-closure" ? 8 : 7,
+            account_revision: "a".repeat(64),
+            wallet_balance_nano:
+              mode === "closure-dust"
+                ? "1"
+                : ["closure-ready", "closure-api"].includes(mode)
+                  ? "0"
+                  : "128400000000",
+            pending_recharges: 0,
+            last_active_root: false,
+            requires_dust_acknowledgement: mode === "closure-dust",
+            dust_limit_nano: "10000000",
+            ...(mode === "closure-api"
+              ? { api_available_nano: "1", api_reserved_nano: "0" }
+              : {}),
+            blocked_reasons: ["closure-dust", "closure-ready"].includes(mode)
+              ? []
+              : [
+                  mode === "closure-api"
+                    ? "api_funds_require_resolution"
+                    : "balance_requires_resolution",
+                ],
           };
         else if (path === "/api/user/phone")
           data = {
@@ -171,6 +201,10 @@ try {
         assert.ok(profile.height >= 580, `Profile height: ${profile.height}`);
         assert.ok(sidebar.height >= 700, `Sidebar height: ${sidebar.height}`);
         assert.equal(Math.round(profile.y), Math.round(sidebar.y));
+        assert.ok(
+          Math.abs(profile.y + profile.height - sidebar.y - sidebar.height) <=
+            1,
+        );
         if (language === "ar") assert.ok(sidebar.x < profile.x);
         else assert.ok(sidebar.x > profile.x);
       } else assert.ok(sidebar.y >= profile.y + profile.height);
@@ -198,6 +232,21 @@ try {
       await expect(page.locator(".ac-notice")).toBeVisible();
       await page.locator(".ac-account-identity > .button").click();
       await expect(page).toHaveURL(/tab=security/);
+      await expect(page.locator(".ac-close")).toHaveCount(0);
+      await page.screenshot({
+        path: `test-results/account-layout/security-${language}-${width}.png`,
+        fullPage: true,
+      });
+      if (width === 1920) {
+        const security = await page
+          .locator('[data-account-panel="security"] > .ac-card')
+          .boundingBox();
+        const sidebar = await page.locator(".ac-sidebar").boundingBox();
+        assert.ok(
+          Math.abs(security.y + security.height - sidebar.y - sidebar.height) <=
+            1,
+        );
+      }
       assert.ok(new URL(page.url()).searchParams.get("keep") === "fixture");
       await page.locator('[data-account-action="password"]').focus();
       await page.keyboard.press("Enter");
@@ -207,6 +256,99 @@ try {
       await page.locator(".ac-device-shortcut").click();
       await expect(page).toHaveURL(/tab=devices/);
       await expect(page.locator(".ac-devices .ac-device")).toHaveCount(2);
+      await page.screenshot({
+        path: `test-results/account-layout/devices-${language}-${width}.png`,
+        fullPage: true,
+      });
+      if (width === 1920) {
+        const devices = await page
+          .locator('[data-account-panel="devices"] > .ac-card')
+          .boundingBox();
+        const sidebar = await page.locator(".ac-sidebar").boundingBox();
+        assert.ok(
+          Math.abs(devices.y + devices.height - sidebar.y - sidebar.height) <=
+            1,
+        );
+      }
+      await page.locator('.ac-account-header a[href*="tab=close"]').focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/tab=close/);
+      assert.equal(new URL(page.url()).searchParams.get("keep"), "fixture");
+      await expect(page.locator(".ac-closure-balances dd")).toHaveText(
+        "$128.400000000",
+      );
+      await expect(page.locator(".ac-closure-warning")).toBeVisible();
+      await expect(page.locator(".ac-closure .button-danger")).toHaveCount(0);
+      const closure = await page.locator(".ac-closure").boundingBox();
+      const closureSidebar = await page.locator(".ac-sidebar").boundingBox();
+      if (width === 1920) {
+        assert.equal(Math.round(closure.y), Math.round(closureSidebar.y));
+        assert.ok(closure.height < closureSidebar.height);
+      }
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await page.screenshot({
+        path: `test-results/account-layout/closure-${language}-${width}.png`,
+        fullPage: true,
+      });
+      const closureAxe = await new AxeBuilder({ page })
+        .include(".account-center")
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      assert.deepEqual(
+        closureAxe.violations.filter((violation) =>
+          ["serious", "critical"].includes(violation.impact),
+        ),
+        [],
+      );
+      for (const closureMode of [
+        "closure-error",
+        "foreign-closure",
+        "closure-unsupported",
+      ]) {
+        mode = closureMode;
+        await page.goto(url.replace("tab=profile", "tab=close"));
+        await expect(page.locator(".ac-closure [role=alert]")).toBeVisible();
+        await expect(page.locator(".ac-closure .button-danger")).toHaveCount(0);
+        if (mode !== "closure-unsupported")
+          await expect(page.locator(".ac-closure-balances dd")).toHaveText("—");
+      }
+      mode = "closure-dust";
+      await page.goto(url.replace("tab=profile", "tab=close"));
+      await expect(page.locator(".ac-closure-balances dd")).toHaveText(
+        "$0.000000001",
+      );
+      await page.locator(".ac-closure .button-danger").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(
+        page.getByRole("dialog").locator('input[type="checkbox"]'),
+      ).not.toBeChecked();
+      await expect(
+        page.getByRole("dialog").locator(".button-danger"),
+      ).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      mode = "closure-api";
+      await page.goto(url.replace("tab=profile", "tab=close"));
+      await expect(page.locator(".ac-closure-balances dd")).toHaveText([
+        "$0.000000000",
+        "$0.000000001",
+        "$0.000000000",
+      ]);
+      await expect(page.locator(".ac-closure-warning")).toBeVisible();
+      await expect(page.locator(".ac-closure .button-danger")).toHaveCount(0);
+      mode = "closure-ready";
+      await page.goto(url.replace("tab=profile", "tab=close"));
+      await expect(page.locator(".ac-closure .button-danger")).toBeEnabled();
+      mode = "closure-error";
+      await page.locator(".ac-closure-actions .button-ghost").click();
+      await expect(page.locator(".ac-closure [role=alert]")).toBeVisible();
+      await expect(page.locator(".ac-closure-balances dd")).toHaveText("—");
+      await expect(page.locator(".ac-closure .button-danger")).toHaveCount(0);
+      mode = "normal";
       await page
         .locator(".ac-account-header .workspace-tabs a")
         .first()

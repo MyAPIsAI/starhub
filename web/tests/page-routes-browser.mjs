@@ -40,7 +40,9 @@ try {
   await page.waitForURL(base+'/console/account?tab=devices&source=legacy#devices');
   await page.locator('#ac-devices-title').waitFor();
   await page.locator('.workspace-tabs a[href*="tab=security"]').click();
-  await page.locator('.ac-close').waitFor();
+  await page.locator('#ac-security-title').waitFor();
+  await page.locator('.workspace-tabs a[href*="tab=close"]').click();
+  await page.locator('#ac-closure-title').waitFor();
   await page.locator('.workspace-tabs a[href*="tab=profile"]').click();
   await page.locator('#account-username').waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
