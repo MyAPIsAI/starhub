@@ -1,11 +1,20 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, PlusCircle, Ban, RefreshCw } from "lucide-react";
+import { ArrowLeft, PlusCircle, Ban, RefreshCw, LogOut } from "lucide-react";
+import { Modal } from "../components/ui/overlay";
+import {
+  AccountActivityFilters,
+  activityFilterKeys,
+  validActivityDates,
+} from "./account-activity-filters";
 import { Button } from "../components/ui/button";
+import { VendorMark } from "../components/vendor-mark";
+import { resolveVendor } from "../lib/api/usage";
 import { FinanceRoleControl } from "./finance-role-control";
 import type { AdminUser } from "../lib/api/admin";
-import { apiGet, apiPut } from "../lib/api/http";
+import { apiGet, apiPut, apiPost } from "../lib/api/http";
 import { formatMoney, quotaMoneyNano } from "../lib/money";
 import {
   useSessionQueryIdentity,
@@ -61,18 +70,36 @@ export function AccountDetail({
   const n = Number(params.get("activity_page") || 1);
   const page = Number.isSafeInteger(n) && n >= 1 && n <= 1000000 ? n : 1;
   const allowed = root || (tab !== "ledger" && tab !== "sessions");
+  const [selectedLog, setSelectedLog] = useState<AccountActivityItem | null>(
+    null,
+  );
+  const [selectedSession, setSelectedSession] =
+    useState<AccountActivityItem | null>(null);
+  const [selectedEntry, setSelectedEntry] =
+    useState<AccountActivityItem | null>(null);
+  const filters = new URLSearchParams();
+  if (tab !== "keys" && tab !== "sessions")
+    activityFilterKeys.forEach((key) => {
+      const value = params.get(`activity_${key}`);
+      if (value) filters.set(key, value);
+    });
+  const validFilters =
+    validActivityDates(filters.get("from") || "", filters.get("to") || "") &&
+    (!filters.has("status") || /^[123]$/.test(filters.get("status")!));
+  const filterKey = filters.toString();
   const query = useQuery({
-    queryKey: ["admin-account-activity", scope, user?.id, tab, page],
+    queryKey: ["admin-account-activity", scope, user?.id, tab, page, filterKey],
     enabled:
       !!user &&
       allowed &&
+      validFilters &&
       scope[1] !== null &&
       (scope[3] === 10 || scope[3] === 100),
     retry: false,
     queryFn: async ({ signal }) =>
       readAccountActivity(
         await apiGet<AccountActivity>(
-          `/api/user/${user!.id}/activity?tab=${tab}&page=${page}`,
+          `/api/user/${user!.id}/activity?tab=${tab}&page=${page}&${filterKey}`,
           signal,
         ),
         user!.id,
@@ -80,7 +107,31 @@ export function AccountDetail({
         page,
       ),
   });
-  const activity = !user || !allowed || query.isError ? undefined : query.data;
+  const activity =
+    !user || !allowed || !validFilters || query.isError
+      ? undefined
+      : query.data;
+  const sessions = useMutation({
+    mutationFn: async (row: AccountActivityItem) => {
+      if (
+        !root ||
+        !user ||
+        row.user_id !== user.id ||
+        !/^[a-f0-9]{64}$/.test(row.session_id || "") ||
+        JSON.stringify(sessionQueryIdentity(useSystemAccess.getState())) !==
+          JSON.stringify(scope)
+      )
+        throw Error("Account identity changed");
+      await apiPost(
+        `/api/user/${user.id}/sessions/${row.session_id}/terminate`,
+        {},
+      );
+    },
+    onSuccess: () => {
+      setSelectedSession(null);
+      void client.invalidateQueries({ queryKey: ["admin-account-activity"] });
+    },
+  });
   const tokens = useMutation({
     mutationFn: async (row: AccountActivityItem) => {
       if (
@@ -104,8 +155,14 @@ export function AccountDetail({
     next.set("detail_tab", nextTab);
     next.delete("activity_page");
     if (nextPage > 1) next.set("activity_page", String(nextPage));
+    if (nextTab !== tab)
+      activityFilterKeys.forEach((key) => next.delete(`activity_${key}`));
     setParams(next, { replace: true });
     tokens.reset();
+    sessions.reset();
+    setSelectedLog(null);
+    setSelectedEntry(null);
+    setSelectedSession(null);
   };
   const date = (value?: number, full = false) =>
     Number.isSafeInteger(value) && value! > 0 && value! <= 253402300799
@@ -169,70 +226,105 @@ export function AccountDetail({
         ]
       : tab === "logs"
         ? [
-            "UTC",
-            text("请求标识", "Request ID", "معرف الطلب", "요청 ID"),
+            text("时间", "Time", "الوقت", "시간"),
+            text("追踪标识", "Trace ID", "معرف التتبع", "추적 ID"),
+            text("密钥", "Key", "المفتاح", "키"),
             text("模型", "Model", "النموذج", "모델"),
-            text("结果", "Outcome", "النتيجة", "결과"),
-            "USD",
+            text("状态", "Status", "الحالة", "상태"),
+            text("费用", "Charge", "الرسوم", "비용"),
+            text("操作", "Actions", "الإجراءات", "작업"),
           ]
         : tab === "ledger"
           ? [
-              "UTC",
-              text(
-                "序号 / 类型",
-                "Sequence / type",
-                "التسلسل / النوع",
-                "순번 / 유형",
-              ),
-              text("余额变化", "Balance change", "تغير الرصيد", "잔액 변동"),
-              text("消费变化", "Spent change", "تغير الإنفاق", "사용액 변동"),
-              text(
-                "变更后余额",
-                "Balance after",
-                "الرصيد اللاحق",
-                "변경 후 잔액",
-              ),
-              text("原因", "Reason", "السبب", "사유"),
+              text("时间", "Time", "الوقت", "시간"),
+              text("类型", "Type", "النوع", "유형"),
+              text("说明", "Description", "الوصف", "설명"),
+              text("金额", "Amount", "المبلغ", "금액"),
+              text("余额", "Balance", "الرصيد", "잔액"),
             ]
           : tab === "orders"
             ? [
-                "UTC",
                 text("订单号", "Order", "الطلب", "주문"),
-                "USD",
+                text("时间", "Time", "الوقت", "시간"),
+                text("金额", "Amount", "المبلغ", "금액"),
                 text("状态", "Status", "الحالة", "상태"),
-                text("资金来源", "Funding source", "مصدر التمويل", "자금 출처"),
               ]
             : [
                 text("设备", "Device", "الجهاز", "기기"),
                 "IP",
-                text(
-                  "创建时间（UTC）",
-                  "Created (UTC)",
-                  "الإنشاء (UTC)",
-                  "생성 (UTC)",
-                ),
+                text("位置", "Location", "الموقع", "위치"),
                 text(
                   "最近活跃（UTC）",
                   "Last active (UTC)",
                   "آخر نشاط (UTC)",
                   "최근 활동 (UTC)",
                 ),
-                text(
-                  "到期（UTC）",
-                  "Expires (UTC)",
-                  "الانتهاء (UTC)",
-                  "만료 (UTC)",
-                ),
+                text("操作", "Actions", "الإجراءات", "작업"),
               ];
+  const outcome = (row: AccountActivityItem) =>
+    row.status === 1 ? (
+      <span className="accounts-status" data-status="1">
+        {text("成功", "Success", "ناجح", "성공")}
+      </span>
+    ) : row.status === 2 && row.error_code ? (
+      <code className="detail-error-code">{row.error_code}</code>
+    ) : (
+      <span className="accounts-status" data-status={row.status}>
+        {row.status === 2
+          ? text("失败", "Failed", "فشل", "실패")
+          : row.status === 3
+            ? text(
+                "取消 / 中断",
+                "Cancelled / interrupted",
+                "ملغى / متقطع",
+                "취소 / 중단",
+              )
+            : "—"}
+      </span>
+    );
+  const entryType = (kind?: string) =>
+    ({
+      opening: text("期初", "Opening", "افتتاحي", "기초"),
+      reservation: text("预留", "Reserve", "حجز", "예약"),
+      release: text("释放", "Release", "تحرير", "해제"),
+      consumption: text("扣费", "Charge", "رسوم", "과금"),
+      grant: text("加款", "Grant", "إضافة", "충전"),
+      clawback: text("扣回", "Clawback", "استرجاع", "회수"),
+      adjustment: text("调整", "Adjustment", "تعديل", "조정"),
+    })[kind || ""] ||
+    kind ||
+    "—";
+  const orderState = (status?: number | string) =>
+    ({
+      pending: text("待支付", "Pending", "قيد الدفع", "결제 대기"),
+      paid: text("已支付", "Paid", "مدفوع", "결제 완료"),
+      processing: text(
+        "支付处理中",
+        "Processing",
+        "قيد المعالجة",
+        "결제 처리 중",
+      ),
+      expired: text("已过期", "Expired", "منتهي", "만료됨"),
+      failed: text("支付失败", "Failed", "فشل الدفع", "결제 실패"),
+      cancelled: text("已取消", "Cancelled", "ملغى", "취소됨"),
+    })[String(status)] ||
+    status ||
+    "—";
   const cells = (row: AccountActivityItem) =>
     tab === "keys" ? (
       <>
         <td>{row.name || "—"}</td>
         <td className="accounts-id">#{row.id}</td>
         <td>
-          <span className="detail-group">{row.group || "—"}</span>
+          <span className="detail-group" data-group={row.group?.toLowerCase()}>
+            {row.group || "—"}
+          </span>
         </td>
-        <td dir="ltr" title={money(row.amount_nano, true)}>
+        <td
+          className="detail-amount"
+          dir="ltr"
+          title={money(row.amount_nano, true)}
+        >
           {formatMoney(row.amount_nano!, "total")}
         </td>
         <td>{badge(row.status, row.expired_time)}</td>
@@ -252,58 +344,148 @@ export function AccountDetail({
       </>
     ) : tab === "logs" ? (
       <>
-        <td>{date(row.created_at, true)}</td>
-        <td>{row.request_id || `#${row.id}`}</td>
-        <td>{row.model || row.requested_model || "—"}</td>
-        <td>
-          {row.status === 1
-            ? text("成功", "Success", "ناجح", "성공")
-            : row.status === 2
-              ? text("失败", "Failed", "فشل", "실패")
-              : row.status === 3
-                ? text("取消", "Cancelled", "ملغى", "취소")
-                : "—"}
+        <td
+          className="detail-date"
+          dir="ltr"
+          title={`${date(row.created_at, true)} UTC`}
+        >
+          {date(row.created_at, true).slice(0, 16)}
         </td>
-        <td dir="ltr">{money(row.amount_nano, true)}</td>
+        <td>
+          <button className="detail-trace" onClick={() => setSelectedLog(row)}>
+            {row.request_id || `#${row.id}`}
+          </button>
+        </td>
+        <td>{row.token_name || "—"}</td>
+        <td>
+          <span className="detail-model">
+            <VendorMark
+              vendor={resolveVendor(row.model || row.requested_model || "")}
+            />
+            {row.model || row.requested_model || "—"}
+          </span>
+        </td>
+        <td>{outcome(row)}</td>
+        <td
+          className="detail-amount"
+          dir="ltr"
+          title={money(row.amount_nano, true)}
+        >
+          {formatMoney(row.amount_nano!, "call")}
+        </td>
+        <td>
+          <Button
+            size="small"
+            variant="ghost"
+            onClick={() => setSelectedLog(row)}
+          >
+            {text("查看详情", "View details", "عرض التفاصيل", "상세 보기")}
+          </Button>
+        </td>
       </>
     ) : tab === "ledger" ? (
       <>
-        <td>{date(row.created_at, true)}</td>
-        <td>
-          #{row.sequence} · {row.type}
+        <td
+          className="detail-date"
+          dir="ltr"
+          title={`${date(row.created_at, true)} UTC`}
+        >
+          {date(row.created_at, true).slice(0, 16)}
         </td>
-        <td dir="ltr">{money(row.amount_nano, true)}</td>
-        <td dir="ltr">{money(row.spent_nano, true)}</td>
-        <td dir="ltr">{money(row.balance_nano, true)}</td>
-        <td>{row.reason || "—"}</td>
+        <td>
+          <button
+            className="accounts-status detail-entry-button"
+            title={`#${row.sequence} · ${row.type}`}
+            onClick={() => setSelectedEntry(row)}
+          >
+            {entryType(row.type)}
+          </button>
+        </td>
+        <td
+          className="detail-description"
+          title={row.operation_id || `#${row.sequence}`}
+        >
+          {row.reason || "—"}
+        </td>
+        <td
+          className="detail-amount"
+          dir="ltr"
+          title={`${money(row.amount_nano, true)} · ${text("消费变化", "Spent change", "تغير الإنفاق", "사용액 변동")}: ${money(row.spent_nano, true)}`}
+        >
+          {BigInt(row.amount_nano!) !== 0n &&
+          (BigInt(row.amount_nano!) < 0n
+            ? -BigInt(row.amount_nano!)
+            : BigInt(row.amount_nano!)) < 50000n
+            ? money(row.amount_nano, true)
+            : formatMoney(row.amount_nano!, "total")}
+        </td>
+        <td
+          className="detail-amount"
+          dir="ltr"
+          title={money(row.balance_nano, true)}
+        >
+          {formatMoney(row.balance_nano!, "total")}
+        </td>
       </>
     ) : tab === "orders" ? (
       <>
-        <td>{date(row.created_at, true)}</td>
-        <td>{row.order_number}</td>
-        <td dir="ltr">{money(row.amount_nano, true)}</td>
-        <td>{row.status}</td>
+        <td className="accounts-id">{row.order_number}</td>
+        <td
+          className="detail-date"
+          dir="ltr"
+          title={`${date(row.created_at, true)} UTC`}
+        >
+          {date(row.created_at, true).slice(0, 16)}
+        </td>
+        <td
+          className="detail-amount"
+          dir="ltr"
+          title={money(row.amount_nano, true)}
+        >
+          {money(row.amount_nano)}
+        </td>
         <td>
-          {row.funding_source === "simulation"
-            ? text("模拟支付", "Simulated", "دفع تجريبي", "모의 결제")
-            : text(
-                "来源未核验",
-                "Unverified source",
-                "مصدر غير متحقق",
-                "미확인 출처",
-              )}
+          <span className="accounts-status">{orderState(row.status)}</span>
+          <small className="detail-funding">
+            {row.funding_source === "simulation"
+              ? text("模拟支付", "Simulated", "دفع تجريبي", "모의 결제")
+              : text(
+                  "来源未核验",
+                  "Unverified source",
+                  "مصدر غير متحقق",
+                  "미확인 출처",
+                )}
+          </small>
         </td>
       </>
     ) : (
       <>
-        <td>
+        <td
+          title={`${text("创建 / 到期（UTC）", "Created / expires (UTC)", "الإنشاء / الانتهاء (UTC)", "생성 / 만료 (UTC)")}: ${date(row.created_at, true)} / ${date(row.expires_at, true)}`}
+        >
           {row.device || "—"}
           {row.is_current && ` · ${text("当前", "Current", "الحالية", "현재")}`}
         </td>
         <td dir="ltr">{row.ip || "—"}</td>
-        <td>{date(row.created_at, true)}</td>
-        <td>{date(row.last_active, true)}</td>
-        <td>{date(row.expires_at, true)}</td>
+        <td className="detail-date">—</td>
+        <td className="detail-date" dir="ltr">
+          {date(row.last_active, true).slice(0, 16)}
+        </td>
+        <td>
+          <Button
+            size="small"
+            variant="ghost"
+            disabled={sessions.isPending || !row.session_id}
+            onClick={() => {
+              sessions.reset();
+              setSelectedSession(row);
+            }}
+            data-account-session={row.session_id}
+          >
+            <LogOut size={13} />
+            {text("强制下线", "Sign out", "إنهاء الجلسة", "강제 로그아웃")}
+          </Button>
+        </td>
       </>
     );
   return (
@@ -587,7 +769,13 @@ export function AccountDetail({
               )}
             </p>
           )}
-          <div className="accounts-card detail-activity">
+          {allowed && (
+            <AccountActivityFilters tab={tab} userID={user.id} text={text} />
+          )}
+          <div
+            className="accounts-card detail-activity"
+            data-activity-tab={tab}
+          >
             <div
               className="accounts-table-scroll"
               role="region"
@@ -596,9 +784,24 @@ export function AccountDetail({
             >
               <table>
                 <thead>
-                  <tr>
+                  <tr
+                    className={
+                      tab === "sessions" ? "detail-sessions-head" : undefined
+                    }
+                  >
                     {heads.map((head, i) => (
-                      <th key={i} scope="col">
+                      <th
+                        key={i}
+                        scope="col"
+                        className={
+                          (tab === "keys" && i === 3) ||
+                          (tab === "logs" && i === 5) ||
+                          (tab === "ledger" && i >= 3) ||
+                          (tab === "orders" && i === 2)
+                            ? "detail-amount"
+                            : undefined
+                        }
+                      >
                         {head}
                       </th>
                     ))}
@@ -620,6 +823,13 @@ export function AccountDetail({
                               "이 섹션에는 최고 관리자 권한이 필요합니다.",
                             )}
                           </span>
+                        ) : !validFilters ? (
+                          text(
+                            "请修正筛选条件。",
+                            "Correct the filters to load records.",
+                            "صحح المرشحات لتحميل السجلات.",
+                            "필터 조건을 수정하세요.",
+                          )
                         ) : query.isError ? (
                           <div role="alert">
                             {text(
@@ -663,7 +873,17 @@ export function AccountDetail({
                 </tbody>
               </table>
             </div>
-            {activity && (
+            {tab === "keys" && (
+              <p className="detail-key-note">
+                {text(
+                  "后台仅展示密钥标识，不展示或复制密钥秘密。",
+                  "Only key identifiers are shown; credentials cannot be viewed or copied here.",
+                  "تظهر معرفات المفاتيح فقط دون الأسرار.",
+                  "키 ID만 표시하며 자격 증명은 조회하거나 복사할 수 없습니다.",
+                )}
+              </p>
+            )}
+            {activity && (activity.total > 20 || page > 1) && (
               <footer className="accounts-pagination">
                 <span dir="ltr">
                   {activity.items.length ? (page - 1) * 20 + 1 : 0}–
@@ -691,7 +911,7 @@ export function AccountDetail({
               </footer>
             )}
           </div>
-          <p className="detail-footnote">
+          <p className="detail-footnote" hidden={tab === "keys"}>
             {tab === "keys"
               ? text(
                   "后台仅展示密钥标识，不展示或复制密钥秘密。",
@@ -708,18 +928,255 @@ export function AccountDetail({
                   )
                 : tab === "sessions"
                   ? text(
-                      "仅展示当前实例保留的活跃会话；其他实例或已过期记录不在此列表。",
-                      "Active sessions retained by this instance only; other instances and expired sessions are not listed.",
-                      "الجلسات النشطة المحفوظة في هذا المثيل فقط.",
-                      "현재 인스턴스에 보존된 활성 세션만 표시합니다.",
+                      "仅展示当前实例的活跃会话；未采集位置显示为 —，其他实例或已过期会话不在此列表。",
+                      "Active sessions on this instance only. Location is not collected; other instances and expired sessions are not listed.",
+                      "الجلسات النشطة في هذا المثيل فقط. لا تجمع بيانات الموقع ولا تعرض جلسات المثيلات الأخرى أو المنتهية.",
+                      "현재 인스턴스의 활성 세션만 표시합니다. 위치는 수집하지 않으며 다른 인스턴스와 만료된 세션은 표시하지 않습니다.",
                     )
-                  : text(
-                      "按所选账号的保留记录展示，金额为 USD，时间为 UTC。",
-                      "Retained records for this account; amounts in USD and times in UTC.",
-                      "سجلات محفوظة للحساب؛ المبالغ بالدولار والوقت UTC.",
-                      "선택한 계정의 보존된 기록이며 금액은 USD, 시간은 UTC입니다.",
-                    )}
+                  : tab === "ledger"
+                    ? text(
+                        "按 UTC 入账时间筛选，包含结束日期全天。金额为 USD 可用余额变化，预留与释放不等同消费或退款；悬停可查看精确金额和消费变化。",
+                        "Inclusive UTC posting dates. Amounts are changes to available USD; holds and releases are not charges or refunds. Hover for exact amounts and spent changes.",
+                        "تواريخ القيد UTC مشمولة. المبالغ تغير الرصيد المتاح بالدولار؛ الحجز والتحرير ليسا رسومًا أو استردادًا. مرر المؤشر للقيم الدقيقة.",
+                        "UTC 기록 날짜로 종료일 전체를 포함합니다. 금액은 USD 가용 잔액 변동이며 예약 및 해제는 과금이나 환불이 아닙니다. 정확한 금액과 사용액 변동은 마우스를 올려 확인하세요.",
+                      )
+                    : text(
+                        "按所选账号的保留记录展示，金额为 USD，时间为 UTC。",
+                        "Retained records for this account; amounts in USD and times in UTC.",
+                        "سجلات محفوظة للحساب؛ المبالغ بالدولار والوقت UTC.",
+                        "선택한 계정의 보존된 기록이며 금액은 USD, 시간은 UTC입니다.",
+                      )}
           </p>
+          <Modal
+            open={
+              !!selectedEntry &&
+              selectedEntry.user_id === user.id &&
+              tab === "ledger" &&
+              root
+            }
+            onOpenChange={(open) => {
+              if (!open) setSelectedEntry(null);
+            }}
+            title={text(
+              "账本条目详情",
+              "Journal entry details",
+              "تفاصيل قيد الدفتر",
+              "원장 항목 상세",
+            )}
+            description={text(
+              "USD 可用余额与消费的精确变化；预留和释放不代表消费或退款。",
+              "Exact USD available-balance and spent changes; holds and releases are not charges or refunds.",
+              "تغيرات الرصيد المتاح والإنفاق الدقيقة بالدولار؛ الحجز والتحرير ليسا رسومًا أو استردادًا.",
+              "USD 가용 잔액과 사용액의 정확한 변동입니다. 예약 및 해제는 과금이나 환불이 아닙니다.",
+            )}
+          >
+            {selectedEntry && (
+              <dl className="detail-request-metadata">
+                {[
+                  [
+                    text("序号", "Sequence", "التسلسل", "순번"),
+                    selectedEntry.sequence,
+                  ],
+                  [
+                    text("操作标识", "Operation ID", "معرف العملية", "작업 ID"),
+                    selectedEntry.operation_id || "—",
+                  ],
+                  [
+                    text("类型", "Type", "النوع", "유형"),
+                    entryType(selectedEntry.type),
+                  ],
+                  [
+                    text("说明", "Description", "الوصف", "설명"),
+                    selectedEntry.reason || "—",
+                  ],
+                  [
+                    text(
+                      "余额变化",
+                      "Balance change",
+                      "تغير الرصيد",
+                      "잔액 변동",
+                    ),
+                    money(selectedEntry.amount_nano, true),
+                  ],
+                  [
+                    text(
+                      "消费变化",
+                      "Spent change",
+                      "تغير الإنفاق",
+                      "사용액 변동",
+                    ),
+                    money(selectedEntry.spent_nano, true),
+                  ],
+                  [
+                    text(
+                      "变更后余额",
+                      "Balance after",
+                      "الرصيد اللاحق",
+                      "변경 후 잔액",
+                    ),
+                    money(selectedEntry.balance_nano, true),
+                  ],
+                  ["UTC", date(selectedEntry.created_at, true)],
+                ].map(([label, value], i) => (
+                  <div key={i}>
+                    <dt>{label}</dt>
+                    <dd dir="auto">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Modal>
+          <Modal
+            open={
+              !!selectedLog && selectedLog.user_id === user.id && tab === "logs"
+            }
+            onOpenChange={(open) => {
+              if (!open) setSelectedLog(null);
+            }}
+            title={text(
+              "调用详情",
+              "Request details",
+              "تفاصيل الطلب",
+              "호출 상세",
+            )}
+            description={text(
+              "仅展示本次调用元数据；金额为 USD，时间为 UTC。",
+              "Request metadata only; amounts in USD and times in UTC.",
+              "بيانات الطلب الوصفية فقط؛ المبالغ بالدولار والوقت UTC.",
+              "호출 메타데이터만 표시하며 금액은 USD, 시간은 UTC입니다.",
+            )}
+          >
+            {selectedLog && (
+              <dl className="detail-request-metadata">
+                {[
+                  [
+                    text("追踪标识", "Trace ID", "معرف التتبع", "추적 ID"),
+                    selectedLog.request_id || `#${selectedLog.id}`,
+                  ],
+                  [
+                    text("密钥", "Key", "المفتاح", "키"),
+                    selectedLog.token_name || "—",
+                  ],
+                  [
+                    text(
+                      "请求 / 实际模型",
+                      "Requested / actual model",
+                      "النموذج المطلوب / الفعلي",
+                      "요청 / 실제 모델",
+                    ),
+                    `${selectedLog.requested_model || "—"} / ${selectedLog.model || "—"}`,
+                  ],
+                  [
+                    text("状态", "Status", "الحالة", "상태"),
+                    outcome(selectedLog),
+                  ],
+                  [
+                    text("费用", "Charge", "الرسوم", "비용"),
+                    money(selectedLog.amount_nano, true),
+                  ],
+                  [
+                    text(
+                      "输入 / 输出词元",
+                      "Input / output tokens",
+                      "رموز الإدخال / الإخراج",
+                      "입력 / 출력 토큰",
+                    ),
+                    `${selectedLog.prompt_tokens ?? "—"} / ${selectedLog.completion_tokens ?? "—"}`,
+                  ],
+                  [
+                    text(
+                      "耗时（毫秒）",
+                      "Duration (ms)",
+                      "المدة (مللي ثانية)",
+                      "소요 시간 (ms)",
+                    ),
+                    selectedLog.duration_ms && selectedLog.duration_ms > 0
+                      ? selectedLog.duration_ms
+                      : "—",
+                  ],
+                  [
+                    text(
+                      "分组 / 协议",
+                      "Group / protocol",
+                      "المجموعة / البروتوكول",
+                      "그룹 / 프로토콜",
+                    ),
+                    `${selectedLog.request_group || "—"} / ${selectedLog.protocol || "—"}`,
+                  ],
+                  ["HTTP", selectedLog.http_status || "—"],
+                  ["UTC", date(selectedLog.created_at, true)],
+                ].map(([label, value], i) => (
+                  <div key={i}>
+                    <dt>{label}</dt>
+                    <dd dir="auto">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Modal>
+          <Modal
+            open={
+              !!selectedSession &&
+              selectedSession.user_id === user.id &&
+              tab === "sessions" &&
+              root
+            }
+            onOpenChange={(open) => {
+              if (!open && !sessions.isPending) setSelectedSession(null);
+            }}
+            title={text(
+              "强制下线此会话？",
+              "Sign out this session?",
+              "إنهاء هذه الجلسة؟",
+              "이 세션을 강제 로그아웃할까요?",
+            )}
+            description={text(
+              "确认后撤销当前实例上的此登录会话，其他会话不受影响。撤销当前会话会退出登录。",
+              "Revokes this sign-in on the current instance. Revoking your current session signs you out.",
+              "يلغي جلسة الدخول هذه في المثيل الحالي. إنهاء جلستك الحالية يسجل خروجك.",
+              "현재 인스턴스의 선택한 세션을 해제합니다. 현재 세션을 해제하면 로그아웃됩니다.",
+            )}
+            footer={
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={sessions.isPending}
+                  onClick={() => setSelectedSession(null)}
+                >
+                  {text("取消", "Cancel", "إلغاء", "취소")}
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={sessions.isPending || !selectedSession}
+                  onClick={() =>
+                    selectedSession && sessions.mutate(selectedSession)
+                  }
+                >
+                  {text(
+                    "确认下线",
+                    "Confirm sign out",
+                    "تأكيد الإنهاء",
+                    "로그아웃 확인",
+                  )}
+                </Button>
+              </>
+            }
+          >
+            <p>
+              {user.username} · {selectedSession?.device || "—"} ·{" "}
+              {selectedSession?.ip || "—"}
+            </p>
+            {sessions.isError && (
+              <p role="alert">
+                {text(
+                  "下线失败，会话可能已失效。请刷新后重试。",
+                  "Sign out failed; the session may have expired. Refresh and retry.",
+                  "تعذر إنهاء الجلسة؛ ربما انتهت. حدث وحاول مجددًا.",
+                  "로그아웃에 실패했습니다. 세션이 만료되었을 수 있습니다. 새로고침 후 다시 시도하세요.",
+                )}
+              </p>
+            )}
+          </Modal>
           <details className="detail-more">
             <summary>
               {text(

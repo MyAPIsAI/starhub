@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 	"sync"
@@ -100,12 +102,13 @@ func activeSession(sd *sessionData, now time.Time) bool {
 
 // SessionInfo is the public representation of a session (no token).
 type SessionInfo struct {
-	CreatedAt  int64  `json:"created_at"`
-	ExpiresAt  int64  `json:"expires_at"`
-	IsCurrent  bool   `json:"is_current"`
-	LastActive int64  `json:"last_active"`
-	IP         string `json:"ip"`
-	DeviceName string `json:"device_name"`
+	ManagementID string `json:"-"`
+	CreatedAt    int64  `json:"created_at"`
+	ExpiresAt    int64  `json:"expires_at"`
+	IsCurrent    bool   `json:"is_current"`
+	LastActive   int64  `json:"last_active"`
+	IP           string `json:"ip"`
+	DeviceName   string `json:"device_name"`
 }
 
 type SessionStore struct {
@@ -263,15 +266,35 @@ func (s *SessionStore) ListByUser(userID int64, currentToken string) []SessionIn
 			continue
 		}
 		infos = append(infos, SessionInfo{
-			CreatedAt:  sd.created.Unix(),
-			ExpiresAt:  sd.expires.Unix(),
-			IsCurrent:  token == currentToken,
-			LastActive: sd.lastActive.Unix(),
-			IP:         sd.ip,
-			DeviceName: sd.deviceName,
+			ManagementID: sessionManagementID(token),
+			CreatedAt:    sd.created.Unix(),
+			ExpiresAt:    sd.expires.Unix(),
+			IsCurrent:    token == currentToken,
+			LastActive:   sd.lastActive.Unix(),
+			IP:           sd.ip,
+			DeviceName:   sd.deviceName,
 		})
 	}
 	return infos
+}
+
+// Management identifiers cannot authenticate a request or reveal session tokens.
+func sessionManagementID(token string) string {
+	digest := sha256.Sum256([]byte("starhub/session-management/v1/" + token))
+	return hex.EncodeToString(digest[:])
+}
+
+// RemoveByManagementID atomically checks ownership and removes one active session.
+func (s *SessionStore) RemoveByManagementID(userID int64, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, sd := range s.data {
+		if sd.userID == userID && activeSession(sd, time.Now()) && sessionManagementID(token) == id {
+			delete(s.data, token)
+			return true
+		}
+	}
+	return false
 }
 
 // RemoveAllExcept removes all sessions for userID except the one

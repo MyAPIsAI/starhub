@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readAccountActivity, type AccountActivity } from "./account-activity";
+import { validActivityDates } from "../features/account-activity-filters";
 const data: AccountActivity = {
   user_id: 2,
   tab: "keys",
@@ -51,4 +52,36 @@ describe("account activity scope", () => {
     expect(
       readAccountActivity({ ...data, total: 0, items: [] }, 2, "keys", 1).items,
     ).toEqual([]));
+  it("validates UTC inclusive calendar dates without accepting rollover", () => {
+    expect(validActivityDates("2026-11-30", "2026-11-30")).toBe(true);
+    expect(validActivityDates("2024-02-29", "")).toBe(true);
+    for (const [from, to] of [
+      ["2026-02-30", ""],
+      ["2026-12-02", "2026-12-01"],
+      ["1969-12-31", ""],
+      ["", "bad"],
+    ])
+      expect(validActivityDates(from, to)).toBe(false);
+  });
+  it("rejects malformed optional activity metadata before rendering", () => {
+    for (const extra of [
+      { session_id: "credential" },
+      { token_name: {} },
+      { prompt_tokens: 9007199254740992 },
+      { completion_tokens: "-1" },
+      { duration_ms: -1 },
+      { operation_id: {} },
+    ])
+      expect(() =>
+        readAccountActivity(
+          {
+            ...data,
+            items: [{ ...data.items[0], ...extra }],
+          } as AccountActivity,
+          2,
+          "keys",
+          1,
+        ),
+      ).toThrow();
+  });
 });

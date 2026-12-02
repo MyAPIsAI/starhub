@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { apiGet } from "../lib/api/http";
 import { useSessionQueryIdentity } from "../lib/system-access";
@@ -74,13 +75,32 @@ export function FinanceHistory() {
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const identity = useSessionQueryIdentity();
   const owner = identity[1];
-  const [user, setUser] = useState(String(owner ?? ""));
-  useEffect(() => setUser(String(owner ?? "")), [owner]);
+  const [params] = useSearchParams();
+  const target = params.get("account");
+  const initialUser =
+    target && /^[1-9]\d*$/.test(target) && Number.isSafeInteger(Number(target))
+      ? target
+      : String(owner ?? "");
+  const [user, setUser] = useState(initialUser);
+  useEffect(() => setUser(initialUser), [initialUser]);
+  const selectedDate = params.get("date") || "";
+  const dateEnd = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+    ? Date.parse(`${selectedDate}T00:00:00Z`)
+    : NaN;
+  const validDateEnd =
+    Number.isFinite(dateEnd) &&
+    dateEnd >= 0 &&
+    dateEnd < Date.now() &&
+    new Date(dateEnd).toISOString().slice(0, 10) === selectedDate;
   const [from, setFrom] = useState(() =>
-    new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10),
+    validDateEnd
+      ? selectedDate
+      : new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10),
   );
   const [until, setUntil] = useState(() =>
-    new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    new Date((validDateEnd ? dateEnd : Date.now()) + 86400000)
+      .toISOString()
+      .slice(0, 10),
   );
   const start = Date.parse(from + "T00:00:00Z") / 1000,
     end = Date.parse(until + "T00:00:00Z") / 1000;
@@ -118,7 +138,7 @@ export function FinanceHistory() {
           ? text("证据不完整", "Incomplete evidence", "أدلة غير مكتملة")
           : text("未知", "Unknown", "غير معروف");
   return (
-    <section className="usage-report finance-history">
+    <section className="usage-report finance-history" id="finance-history">
       <h2>
         {text(
           "逐日余额与对账",

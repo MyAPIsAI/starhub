@@ -110,6 +110,7 @@ func New() http.Handler {
 	mux.Handle("GET /api/user/quality-report", middleware.UserAuth(http.HandlerFunc(controller.UserQualityReport)))
 	mux.Handle("GET /api/user", middleware.AdminAuth(http.HandlerFunc(controller.ListUsers)))
 	mux.Handle("GET /api/user/{id}/activity", middleware.AdminAuth(http.HandlerFunc(controller.AdminAccountActivity)))
+	mux.Handle("POST /api/user/{id}/sessions/{session}/terminate", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.TerminateAdminAccountSession))))
 	mux.Handle("GET /api/user/", middleware.AdminAuth(http.HandlerFunc(controller.ListUsers)))
 	mux.Handle("PUT /api/user", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateUser))))
 	mux.Handle("PUT /api/user/{id}/finance-role", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.SetUserFinanceRole))))

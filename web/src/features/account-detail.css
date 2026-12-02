@@ -253,3 +253,270 @@
     gap: 12px;
   }
 }
+
+.detail-filters {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.detail-filters-logs {
+  background: var(--surface);
+}
+.detail-filter-fields {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.detail-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+  min-width: 0;
+}
+.detail-filters input,
+.detail-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 12px;
+  font: inherit;
+}
+.detail-filters input:focus-visible,
+.detail-filters select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.detail-filters-money label {
+  width: 145px;
+}
+.detail-filters-money label:has(input[type="search"]) {
+  width: 205px;
+}
+.detail-filters-logs .detail-filter-fields > label {
+  flex: 1;
+  min-width: 160px;
+}
+.detail-filters .detail-search {
+  position: relative;
+  display: flex;
+  margin-bottom: 12px;
+}
+.detail-search svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 10px;
+  color: var(--muted);
+}
+.detail-search input {
+  padding-inline-start: 36px;
+}
+.detail-filters p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.detail-filters p[role="alert"] {
+  color: var(--danger);
+}
+.detail-filter-fields .button {
+  height: 36px;
+  min-height: 36px;
+  font-size: 12px;
+  padding: 0 12px;
+}
+.detail-reconciliation {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.admin-content .account-detail .detail-activity table {
+  min-width: 760px;
+}
+.admin-content
+  .account-detail
+  .detail-activity[data-activity-tab="logs"]
+  table {
+  min-width: 1000px;
+}
+.admin-content
+  .account-detail
+  .detail-activity[data-activity-tab="keys"]
+  table {
+  min-width: 700px;
+}
+.admin-content
+  .account-detail
+  .detail-activity[data-activity-tab="orders"]
+  table {
+  min-width: 620px;
+}
+.admin-content .account-detail .detail-activity td {
+  padding: 14px 16px !important;
+}
+.admin-content .account-detail .detail-activity td.detail-amount,
+.admin-content .account-detail .detail-activity th.detail-amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.admin-content .account-detail .detail-activity td.detail-date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.detail-activity .detail-trace {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 11px var(--font-mono);
+  color: var(--brand);
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+  max-width: 240px;
+}
+.detail-trace:hover {
+  text-decoration: underline;
+}
+.detail-trace:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.detail-error-code {
+  color: var(--danger);
+  font-size: 11px;
+}
+.admin-content .account-detail .detail-activity td.detail-description {
+  white-space: normal;
+  min-width: 200px;
+  max-width: 450px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.detail-entry-reference,
+.detail-funding,
+.detail-amount small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 4px;
+}
+.detail-entry-reference {
+  font-family: var(--font-mono);
+}
+.detail-funding {
+  display: inline;
+  margin-inline-start: 8px;
+}
+.admin-content .account-detail .detail-activity td:last-child .button-ghost {
+  color: var(--text);
+}
+.admin-content
+  .account-detail
+  .detail-activity[data-activity-tab="keys"]
+  td:last-child
+  .button-ghost,
+.admin-content
+  .account-detail
+  .detail-activity[data-activity-tab="sessions"]
+  td:last-child
+  .button-ghost {
+  color: var(--danger);
+}
+.detail-key-note {
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+  padding: 10px 16px;
+}
+.detail-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.detail-entry-button {
+  cursor: pointer;
+  font-family: inherit;
+}
+.detail-entry-button:hover {
+  color: var(--brand);
+}
+.detail-entry-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.detail-model .vendor-mark,
+.detail-model .vendor-mark img {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.detail-group[data-group="pro"] {
+  background: var(--brand);
+  color: var(--on-brand, #fff);
+}
+.detail-group[data-group="ultra"] {
+  background: #111827;
+  color: #fff;
+}
+.detail-group[data-group="standard"] {
+  background: var(--subtle);
+  color: var(--text);
+}
+.detail-group[data-group="lite"] {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+.detail-sessions-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.detail-request-metadata {
+  margin: 0;
+}
+.detail-request-metadata > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.detail-request-metadata dt {
+  color: var(--muted);
+}
+.detail-request-metadata dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .detail-filters {
+    padding: 12px;
+  }
+  .detail-filter-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-filters label,
+  .detail-filters-logs .detail-filter-fields > label,
+  .detail-filters-money label:has(input[type="search"]) {
+    min-width: 0;
+    width: auto;
+  }
+  .detail-reconciliation {
+    justify-self: start;
+  }
+}

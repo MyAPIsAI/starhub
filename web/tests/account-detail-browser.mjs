@@ -79,6 +79,11 @@ try {
             legal_version: "fixture",
             country_code: "+86",
           };
+        else if (path.startsWith("/api/finance/"))
+          return route.fulfill({
+            status: 503,
+            json: { success: false, message: "Fixture unavailable" },
+          });
         else if (path === "/api/user")
           data = [1, 2].map((id) => ({
             id,
@@ -134,6 +139,14 @@ try {
                       status: 2,
                       created_at: 1796000000,
                       amount_nano: "1",
+                      token_name: "target-key",
+                      error_code: "key_expired",
+                      prompt_tokens: "9007199254740993",
+                      completion_tokens: "2",
+                      duration_ms: 100,
+                      http_status: 403,
+                      request_group: "pro",
+                      protocol: "OpenAI",
                     },
                   ]
                 : tab === "ledger"
@@ -171,17 +184,23 @@ try {
                           last_active: 1796000000,
                           expires_at: 1797000000,
                           is_current: true,
+                          session_id: "a".repeat(64),
                         },
                       ];
           if (mode === "foreign")
             rows = rows.map((row) => ({ ...row, user_id: 999 }));
           if (mode === "empty") rows = [];
+          if (
+            url.searchParams.get("q") === "missing" ||
+            url.searchParams.get("reference") === "missing"
+          )
+            rows = [];
           data = {
             user_id: owner,
             tab,
             page: p,
             page_size: 20,
-            total: mode === "empty" ? 0 : tab === "keys" ? 21 : 1,
+            total: !rows.length ? 0 : tab === "keys" ? 21 : 1,
             items: rows,
             concurrency_limit: mode === "unlimited" ? 0 : 37,
             concurrency_scope: "platform_per_account",
@@ -240,6 +259,39 @@ try {
         ),
         [],
       );
+      for (const [index, activityTab] of [
+        [1, "logs"],
+        [2, "ledger"],
+        [3, "orders"],
+        [4, "sessions"],
+      ]) {
+        await page.locator(".account-detail-tabs button").nth(index).click();
+        await expect(page.locator(".detail-activity tbody tr")).toHaveCount(1);
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toHaveCount(0);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+        );
+        await page.screenshot({
+          path: `${out}/${language}-${width}-${activityTab}.png`,
+          fullPage: true,
+        });
+        const tabAxe = await new AxeBuilder({ page })
+          .include("main")
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        assert.deepEqual(
+          tabAxe.violations.filter((v) =>
+            ["serious", "critical"].includes(v.impact),
+          ),
+          [],
+        );
+        checks++;
+      }
+      await page.locator(".account-detail-tabs button").nth(0).click();
       if (language === "en" && width === 390) {
         const tabs = page.locator(".account-detail-tabs button"),
           refresh = page.getByRole("button", {
@@ -268,6 +320,98 @@ try {
           await expect(page.locator(".detail-activity")).toContainText(needle);
           assert.ok(!new URL(page.url()).searchParams.has("activity_page"));
         }
+        await tabs.nth(1).click();
+        await page
+          .getByRole("button", { name: "View details", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toContainText(
+          "9007199254740993",
+        );
+        await expect(page.getByRole("dialog")).toContainText("$0.000000001");
+        await page.keyboard.press("Escape");
+        await expect(
+          page.getByRole("button", { name: "View details", exact: true }),
+        ).toBeFocused();
+        await page
+          .getByRole("searchbox", { name: "Search requests" })
+          .fill("missing");
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Clear filters" }).click();
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toHaveCount(0);
+        await page
+          .getByRole("combobox", { name: "Request status" })
+          .selectOption("2");
+        await expect
+          .poll(() => reads.at(-1)?.searchParams.get("status"))
+          .toBe("2");
+        await page.getByLabel("Start date", { exact: true }).fill("2026-11-30");
+        await page.getByLabel("End date", { exact: true }).fill("2026-11-30");
+        await expect
+          .poll(() => reads.at(-1)?.searchParams.get("to"))
+          .toBe("2026-11-30");
+        await page.reload();
+        await expect(
+          page.getByLabel("Start date", { exact: true }),
+        ).toHaveValue("2026-11-30");
+        await tabs.nth(2).click();
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toHaveCount(0);
+        assert.equal(
+          new URL(page.url()).searchParams.get("activity_status"),
+          null,
+        );
+        await page
+          .getByRole("searchbox", { name: "Operation ID" })
+          .fill("missing");
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Clear filters" }).click();
+        await page
+          .getByRole("button", { name: "Adjustment", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toContainText("$0.000000001");
+        await expect(page.getByRole("dialog")).toContainText("$197.202418500");
+        await page.keyboard.press("Escape");
+        const reconciliation = page.getByRole("link", {
+          name: "Account reconciliation",
+        });
+        await expect(reconciliation).toHaveAttribute(
+          "href",
+          "/console/system/finance?account=1#finance-history",
+        );
+        await tabs.nth(3).click();
+        await page
+          .getByRole("searchbox", { name: "Order number" })
+          .fill("missing");
+        await expect(
+          page.locator(".detail-activity .accounts-empty"),
+        ).toBeVisible();
+        await tabs.nth(4).click();
+        await page
+          .getByRole("button", { name: "Sign out", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toContainText("target-device");
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        assert.equal(writes.length, 1);
+        await page
+          .getByRole("button", { name: "Sign out", exact: true })
+          .click();
+        await page
+          .getByRole("button", { name: "Confirm sign out", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect.poll(() => writes.length).toBe(2);
+        assert.equal(
+          writes[1][0],
+          `/api/user/1/sessions/${"a".repeat(64)}/terminate`,
+        );
+        checks += 7;
         await tabs.nth(0).click();
         await expect(page.locator(".detail-activity tbody tr")).toHaveCount(20);
         mode = "error";
@@ -300,7 +444,7 @@ try {
         await expect(page.locator("#admin-top-up-form")).toContainText(
           "target-account",
         );
-        assert.equal(writes.length, 1);
+        assert.equal(writes.length, 2);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await expect(page).toHaveURL(/user=1/);
         await page.locator(".account-detail-back").click();
@@ -319,6 +463,27 @@ try {
                 .length,
           )
           .toBeGreaterThan(0);
+        await page.locator(".account-detail-tabs button").nth(2).click();
+        await page.getByLabel("End date", { exact: true }).fill("2026-11-30");
+        await page
+          .getByRole("link", { name: "Account reconciliation" })
+          .click();
+        await expect(page).toHaveURL(
+          /finance\?account=2&date=2026-11-30#finance-history/,
+        );
+        await expect(page.locator("#finance-history input").nth(0)).toHaveValue(
+          "2",
+        );
+        await expect(page.locator("#finance-history input").nth(1)).toHaveValue(
+          "2026-11-30",
+        );
+        await expect(page.locator("#finance-history input").nth(2)).toHaveValue(
+          "2026-12-01",
+        );
+        checks += 2;
+        await page.goto(
+          `http://127.0.0.1:${port}/console/system/accounts?user=2`,
+        );
         role = 10;
         await page.reload();
         await expect(page.locator(".account-detail-tabs button")).toHaveCount(

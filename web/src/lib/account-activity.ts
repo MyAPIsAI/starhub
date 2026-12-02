@@ -30,6 +30,16 @@ export interface AccountActivityItem {
   device?: string;
   ip?: string;
   is_current?: boolean;
+  session_id?: string;
+  token_name?: string;
+  error_code?: string;
+  prompt_tokens?: string;
+  completion_tokens?: string;
+  duration_ms?: number;
+  http_status?: number;
+  request_group?: string;
+  protocol?: string;
+  operation_id?: string;
 }
 export interface AccountActivity {
   user_id: number;
@@ -65,6 +75,28 @@ export function readAccountActivity(
     data.items.some(
       (row) =>
         !row ||
+        (row.session_id !== undefined &&
+          (typeof row.session_id !== "string" ||
+            !/^[a-f0-9]{64}$/.test(row.session_id))) ||
+        (
+          [
+            "token_name",
+            "error_code",
+            "request_group",
+            "protocol",
+            "operation_id",
+          ] as const
+        ).some(
+          (key) => row[key] !== undefined && typeof row[key] !== "string",
+        ) ||
+        (["prompt_tokens", "completion_tokens"] as const).some(
+          (key) =>
+            row[key] !== undefined &&
+            (typeof row[key] !== "string" || !/^\d{1,64}$/.test(row[key]!)),
+        ) ||
+        (["duration_ms", "http_status"] as const).some(
+          (key) => row[key] !== undefined && !count(row[key]),
+        ) ||
         row.user_id !== owner ||
         (tab !== "sessions" && (!count(row.id) || row.id === 0)) ||
         (tab === "keys" &&

@@ -206,6 +206,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     next.set("user", String(u.id));
     next.delete("detail_tab");
     next.delete("activity_page");
+    ["q", "from", "to", "status", "reference"].forEach((key) => next.delete(`activity_${key}`));
     setSearchParams(next, { replace: true });
   };
   const closeDetailUser = () => {
@@ -214,6 +215,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     next.delete("user");
     next.delete("detail_tab");
     next.delete("activity_page");
+    ["q", "from", "to", "status", "reference"].forEach((key) => next.delete(`activity_${key}`));
     setSearchParams(next, { replace: true });
   };
   useEffect(() => {

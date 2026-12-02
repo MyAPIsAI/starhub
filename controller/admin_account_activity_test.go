@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,100 @@ func TestAdminAccountActivityIsolationAndProjection(t *testing.T) {
 	}
 	if rr := call(AdminAccountActivity, testRequest{target: "/?tab=keys&page=2", role: common.RoleRoot, path: map[string]string{"id": itoa(a.ID)}}); rr.Code != 200 || !strings.Contains(rr.Body.String(), `"items":[]`) {
 		t.Fatal("empty page is invalid")
+	}
+}
+
+func TestAdminAccountActivityFilters(t *testing.T) {
+	newTestDB(t)
+	a := newUser(t, "filter-a", common.RoleUser, 0)
+	b := newUser(t, "filter-b", common.RoleUser, 0)
+	const day int64 = 1795996800
+	logs := []model.Log{
+		{UserID: a.ID, TokenName: "literal%_!key", RequestID: "trace-first", Model: "Claude", ErrorCode: "quota_exceeded", Status: 2, CreatedAt: day, QuotaRemainderNano: 1},
+		{UserID: a.ID, TokenName: "other-key", RequestID: "trace-end", Model: "Gemini", Status: 1, CreatedAt: day + 86399},
+		{UserID: a.ID, TokenName: "other-key", Model: "Claude", Status: 1, CreatedAt: day + 86400},
+		{UserID: b.ID, TokenName: "literal%_!key", Model: "Claude", ErrorCode: "quota_exceeded", Status: 2, CreatedAt: day},
+	}
+	if err := model.DB.Create(&logs).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Create(&[]model.RechargeOrder{{UserID: a.ID, OrderNumber: "order%_!target", Amount: 1, CreatedAt: day}, {UserID: b.ID, OrderNumber: "order%_!foreign", Amount: 1, CreatedAt: day}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Create(&model.MoneyEntry{UserID: a.ID, Sequence: 1000, OperationID: "op%_!target", Kind: "adjustment", AvailableDeltaNano: "1", SpentDeltaNano: "0", AvailableAfterNano: "1", ReservedDeltaNano: "0", ReservedAfterNano: "0", SpentAfterNano: "0", CreatedAt: day}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		query string
+		total int
+	}{
+		{"tab=logs&from=2026-11-30&to=2026-11-30", 2},
+		{"tab=logs&q=" + url.QueryEscape("literal%_!"), 1},
+		{"tab=logs&q=CLAUDE&status=2", 1},
+		{"tab=logs&q=quota_exceeded", 1},
+		{"tab=logs&q=trace-end", 1},
+		{"tab=logs&from=2026-12-01", 1},
+		{"tab=logs&to=2026-11-29", 0},
+		{"tab=logs&q=" + url.QueryEscape("' OR 1=1 --"), 0},
+		{"tab=orders&reference=" + url.QueryEscape("%_!target"), 1},
+		{"tab=orders&reference=foreign", 0},
+		{"tab=ledger&reference=" + url.QueryEscape("op%_!target"), 1},
+	} {
+		rr := call(AdminAccountActivity, testRequest{target: "/?" + tc.query, role: common.RoleRoot, path: map[string]string{"id": itoa(a.ID)}})
+		var data struct {
+			Total int              `json:"total"`
+			Items []map[string]any `json:"items"`
+		}
+		decodeData(t, rr, &data)
+		if data.Total != tc.total || len(data.Items) != tc.total {
+			t.Fatalf("%s: %s", tc.query, rr.Body.String())
+		}
+		for _, row := range data.Items {
+			if row["user_id"] != float64(a.ID) {
+				t.Fatal("foreign owner")
+			}
+		}
+	}
+	for _, q := range []string{"tab=logs&from=2026-02-30", "tab=logs&from=2026-12-02&to=2026-12-01", "tab=logs&status=4", "tab=keys&from=2026-11-30", "tab=ledger&q=abc", "tab=logs&q=" + strings.Repeat("x", 257)} {
+		if rr := call(AdminAccountActivity, testRequest{target: "/?" + q, role: common.RoleRoot, path: map[string]string{"id": itoa(a.ID)}}); rr.Code != 400 {
+			t.Fatalf("invalid filter admitted: %s", q)
+		}
+	}
+}
+
+func TestTerminateAdminAccountSession(t *testing.T) {
+	newTestDB(t)
+	a := newUser(t, "session-a", common.RoleUser, 0)
+	b := newUser(t, "session-b", common.RoleUser, 0)
+	token := middleware.Sessions.Create(a.ID, time.Hour)
+	other := middleware.Sessions.Create(b.ID, time.Hour)
+	t.Cleanup(func() { middleware.Sessions.Remove(token); middleware.Sessions.Remove(other) })
+	id := middleware.Sessions.ListByUser(a.ID, token)[0].ManagementID
+	if id == token || len(id) != 64 {
+		t.Fatal("management id exposes credentials")
+	}
+	invoke := func(owner int64, role int, handle string) int {
+		return call(TerminateAdminAccountSession, testRequest{method: "POST", target: "/", role: role, path: map[string]string{"id": itoa(owner), "session": handle}}).Code
+	}
+	for _, role := range []int{common.RoleAdmin, common.RoleFinance, common.RoleUser} {
+		if invoke(a.ID, role, id) != 403 {
+			t.Fatal("non-root revoked session")
+		}
+	}
+	if invoke(b.ID, common.RoleRoot, id) != 404 || invoke(a.ID, common.RoleRoot, token) == 200 {
+		t.Fatal("unscoped session revoke admitted")
+	}
+	if _, ok := middleware.Sessions.Get(token); !ok {
+		t.Fatal("failed request revoked target")
+	}
+	if invoke(a.ID, common.RoleRoot, id) != 200 || invoke(a.ID, common.RoleRoot, id) != 404 {
+		t.Fatal("revoke/replay incorrect")
+	}
+	if _, ok := middleware.Sessions.Get(token); ok {
+		t.Fatal("target still authenticates")
+	}
+	if _, ok := middleware.Sessions.Get(other); !ok {
+		t.Fatal("foreign session revoked")
 	}
 }
 
