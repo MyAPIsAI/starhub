@@ -12,7 +12,7 @@ export default function FinancePortal() {
         <Link className="finance-portal-back" to="/console">
           ← {t("pConsole")}
         </Link>
-        <FinanceOverview />
+        <FinanceOverview showArchive />
       </main>
     </div>
   );

@@ -10,7 +10,11 @@ import { formatFinanceAmount } from "../lib/finance-format";
 import { canReadFinance, useSessionQueryIdentity } from "../lib/system-access";
 import "./finance-overview.css";
 
-export function FinanceOverview() {
+export function FinanceOverview({
+  showArchive = false,
+}: {
+  showArchive?: boolean;
+}) {
   const identity = useSessionQueryIdentity();
   const { i18n } = useTranslation();
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -19,22 +23,24 @@ export function FinanceOverview() {
   return (
     <>
       <FinanceReconciliation />
-      <details
-        className="finance-archive"
-        open={archiveOpen}
-        onToggle={(e) => setArchiveOpen(e.currentTarget.open)}
-      >
-        <summary>
-          {i18n.language === "zh"
-            ? "更多历史与平台财务汇总"
-            : i18n.language === "ar"
-              ? "مزيد من السجل والملخص المالي للمنصة"
-              : i18n.language === "ko"
-                ? "추가 이력 및 플랫폼 재무 요약"
-                : "More history and platform financial summary"}
-        </summary>
-        {archiveOpen && <FinanceOverviewArchive />}
-      </details>
+      {showArchive && (
+        <details
+          className="finance-archive"
+          open={archiveOpen}
+          onToggle={(e) => setArchiveOpen(e.currentTarget.open)}
+        >
+          <summary>
+            {i18n.language === "zh"
+              ? "更多历史与平台财务汇总"
+              : i18n.language === "ar"
+                ? "مزيد من السجل والملخص المالي للمنصة"
+                : i18n.language === "ko"
+                  ? "추가 이력 및 플랫폼 재무 요약"
+                  : "More history and platform financial summary"}
+          </summary>
+          {archiveOpen && <FinanceOverviewArchive />}
+        </details>
+      )}
     </>
   );
 }

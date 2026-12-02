@@ -484,14 +484,6 @@ export function FinanceReconciliation() {
               </table>
             </div>
           </div>
-          <p className="reconciliation-footnote">
-            {text(
-              "核对金额仅取与该 UTC 日起止完全一致的已保存业务日修订；其他时区记录可在详情查看。刷新只更新读取结果，不触发重算。",
-              "Reconciled amounts require saved business boundaries matching the UTC day exactly. Other calendars remain in details. Refresh reads records without recalculating.",
-              "تتطلب مبالغ المطابقة حدود عمل محفوظة تطابق يوم UTC تمامًا. التقاويم الأخرى في التفاصيل. التحديث يقرأ دون إعادة حساب.",
-              "대사 금액은 UTC 날짜 경계와 정확히 일치하는 저장된 영업일 수정본만 사용합니다. 다른 시간대는 상세에서 확인합니다. 새로고침은 재계산하지 않습니다.",
-            )}
-          </p>
         </>
       )}
       <Modal

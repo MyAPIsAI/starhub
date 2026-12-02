@@ -21,7 +21,7 @@ try {
   else return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
   return route.fulfill({json:{success:true,data}});
  });
- await page.goto(base+'/console/system/finance');
+ await page.goto(base+'/finance');
  await page.locator('.finance-archive > summary').click();
  await page.locator('.finance-history table tbody tr').first().waitFor();
  assert.match(await page.locator('.finance-history').innerText(),/0.000002001/);

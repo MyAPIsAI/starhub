@@ -194,6 +194,10 @@ try {
       await expect(page.locator(".reconciliation-cards article")).toHaveCount(
         3,
       );
+      await expect(
+        page.locator(".finance-reconciliation > .reconciliation-footnote"),
+      ).toHaveCount(0);
+      await expect(page.locator(".finance-archive")).toHaveCount(0);
       await expect(page.locator(".reconciliation-count")).toContainText("1");
       assert.equal(
         await page
@@ -301,6 +305,9 @@ try {
         await expect(
           page.locator(".reconciliation-scroll tbody tr"),
         ).toHaveCount(14);
+        await page.goto(
+          `http://127.0.0.1:${port}/finance?account=1&date=2026-11-29`,
+        );
         await page.locator(".finance-archive > summary").click();
         await expect(page.locator("#finance-history-archive")).toBeVisible();
         await expect(
