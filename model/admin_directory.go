@@ -3,6 +3,8 @@ package model
 import (
 	"context"
 	"starhub/common"
+	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -18,7 +20,7 @@ type AdminDirectoryFact struct {
 }
 
 // Read directory facts in batches; never return phone identities or token secrets.
-func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]AdminDirectoryFact, error) {
+func ReadAdminDirectoryFacts(ctx context.Context, now time.Time, owners ...int64) (map[int64]AdminDirectoryFact, error) {
 	now = now.UTC()
 	from := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Unix()
 	until := now.Unix() + 1
@@ -30,8 +32,14 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]Admi
 		return AdminDirectoryFact{MonthSpendNano: "0", MonthFrom: from, MonthUntil: until}
 	}
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		scope := func(query *gorm.DB) *gorm.DB {
+			if len(owners) > 0 {
+				return query.Where("user_id IN ?", owners)
+			}
+			return query
+		}
 		var phones []UserPhoneIdentity
-		if err := tx.Select("user_id, phone_e164").Find(&phones).Error; err != nil {
+		if err := scope(tx.Model(&UserPhoneIdentity{})).Select("user_id, phone_e164").Find(&phones).Error; err != nil {
 			return err
 		}
 		for _, phone := range phones {
@@ -43,7 +51,7 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]Admi
 			facts[phone.UserID] = fact
 		}
 		var keys []struct{ UserID, Count int64 }
-		if err := tx.Model(&Token{}).Select("user_id, COUNT(*) AS count").Group("user_id").Scan(&keys).Error; err != nil {
+		if err := scope(tx.Model(&Token{})).Select("user_id, COUNT(*) AS count").Group("user_id").Scan(&keys).Error; err != nil {
 			return err
 		}
 		for _, row := range keys {
@@ -52,7 +60,7 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]Admi
 			facts[row.UserID] = fact
 		}
 		var calls []struct{ UserID, LastCallAt int64 }
-		if err := tx.Model(&Log{}).Where("user_id > 0").Select("user_id, MAX(created_at) AS last_call_at").Group("user_id").Scan(&calls).Error; err != nil {
+		if err := scope(tx.Model(&Log{})).Where("user_id > 0").Select("user_id, MAX(created_at) AS last_call_at").Group("user_id").Scan(&calls).Error; err != nil {
 			return err
 		}
 		for _, row := range calls {
@@ -60,7 +68,7 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]Admi
 			fact.LastCallAt = row.LastCallAt
 			facts[row.UserID] = fact
 		}
-		rows, err := tx.Model(&Log{}).Where("user_id > 0 AND created_at >= ? AND created_at < ?", from, until).Select("user_id, quota, quota_remainder_nano").Rows()
+		rows, err := scope(tx.Model(&Log{})).Where("user_id > 0 AND created_at >= ? AND created_at < ?", from, until).Select("user_id, quota, quota_remainder_nano").Rows()
 		if err != nil {
 			return err
 		}
@@ -87,4 +95,27 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time) (map[int64]Admi
 		return nil
 	})
 	return facts, err
+}
+
+func ListDirectoryUsers(ctx context.Context, page, size int, status, search string, owner int64) ([]User, int64, error) {
+	query := DB.WithContext(ctx).Model(&User{})
+	if owner > 0 {
+		query = query.Where("id = ?", owner)
+	}
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
+	search = strings.ToLower(strings.Join(strings.Fields(search), ""))
+	if search != "" {
+		escaped := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(search)
+		id, _ := strconv.ParseInt(strings.TrimPrefix(search, "#"), 10, 64)
+		query = query.Where("LOWER(username) LIKE ? ESCAPE '!' OR id = ? OR EXISTS (SELECT 1 FROM user_phone_identities p WHERE p.user_id = users.id AND SUBSTR(p.phone_e164, LENGTH(p.phone_e164) - 3) = ?)", "%"+escaped+"%", id, search)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var users []User
+	err := query.Order("id ASC").Offset((page - 1) * size).Limit(size).Find(&users).Error
+	return users, total, err
 }

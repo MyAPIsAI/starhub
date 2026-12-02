@@ -202,16 +202,85 @@ const ADMIN_CHANNELS_KEY = ["admin-channels"] as const;
 
 // --- Hooks: Users ---
 
-export function useAdminUsers(directory = false) {
+export function useAdminUsers(directory = false, owner?: string) {
   const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: [...ADMIN_USERS_KEY, identity, directory],
-    enabled: identity[1] !== null && isAdmin(identity[3]),
-    queryFn: ({ signal }) =>
-      apiGet<AdminUser[]>(
-        directory ? "/api/user?directory=1" : "/api/user",
+    queryKey: [
+      ...ADMIN_USERS_KEY,
+      identity,
+      directory,
+      ...(owner === undefined ? [] : [owner]),
+    ],
+    enabled:
+      identity[1] !== null &&
+      isAdmin(identity[3]) &&
+      (!directory || owner === undefined || /^[1-9]\d*$/.test(owner)),
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<AdminUser[] | { items: AdminUser[] }>(
+        directory
+          ? `/api/user?directory=1${owner ? `&page=1&user_id=${owner}` : ""}`
+          : "/api/user",
         signal,
-      ),
+      );
+      const items = Array.isArray(data) ? data : data.items;
+      if (!Array.isArray(items)) throw Error("Invalid account list");
+      return owner ? items.filter((user) => String(user.id) === owner) : items;
+    },
+  });
+}
+
+export function useAdminDirectory(
+  page: number,
+  search: string,
+  status: string,
+  enabled: boolean,
+) {
+  const identity = useSessionQueryIdentity();
+  return useQuery({
+    queryKey: [...ADMIN_USERS_KEY, identity, "directory", page, search, status],
+    enabled: enabled && identity[1] !== null && isAdmin(identity[3]),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<
+        | AdminUser[]
+        | { items: AdminUser[]; total: number; page: number; page_size: number }
+      >(
+        `/api/user?${new URLSearchParams({ directory: "1", page: String(page), q: search, status })}`,
+        signal,
+      );
+      // Bound legacy deployments during a rolling update; new servers paginate before aggregation.
+      if (Array.isArray(data)) {
+        if (data.length > 100)
+          throw Error("Account directory pagination is required");
+        const normalize = (value: string) =>
+          value.replace(/\s/g, "").toLowerCase();
+        const rows = data.filter(
+          (user) =>
+            (!status || String(user.status) === status) &&
+            normalize(
+              `${user.username} #${user.id} ${user.directory?.masked_phone ?? ""}`,
+            ).includes(normalize(search)),
+        );
+        return {
+          items: rows.slice((page - 1) * 20, page * 20),
+          total: rows.length,
+        };
+      }
+      if (
+        !data ||
+        data.page !== page ||
+        data.page_size !== 20 ||
+        !Number.isSafeInteger(data.total) ||
+        data.total < 0 ||
+        !Array.isArray(data.items) ||
+        data.items.length > 20 ||
+        !data.items.every(
+          (user) => Number.isSafeInteger(user.id) && user.id > 0,
+        )
+      )
+        throw Error("Invalid account directory page");
+      return data;
+    },
   });
 }
 

@@ -61,7 +61,7 @@ type Log struct {
 	ActualVendor               string `gorm:"size:128;not null;default:''" json:"actual_vendor"`
 	UsageSource                string `gorm:"size:32;not null;default:''" json:"usage_source,omitempty"`
 	ID                         int64  `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID                     int64  `gorm:"index;not null;default:0" json:"user_id"`
+	UserID                     int64  `gorm:"index;not null;default:0;index:idx_logs_directory_window,priority:1" json:"user_id"`
 	TokenID                    int64  `gorm:"index;not null;default:0" json:"token_id"`
 	TokenName                  string `gorm:"size:64;not null;default:''" json:"token_name"`
 	ChannelID                  int64  `gorm:"index;not null;default:0" json:"channel_id"`
@@ -98,7 +98,7 @@ type Log struct {
 	// before rounding to quota. Enables audit reconstruction.
 	ExactFeeMicroUSD int64  `gorm:"not null;default:0" json:"exact_fee_micro_usd"`
 	ExactFeeNanoUSD  string `gorm:"not null;default:''" json:"exact_fee_nano_usd"`
-	CreatedAt        int64  `gorm:"index;autoCreateTime;index:idx_logs_quality_window,priority:1;index:idx_logs_quality_model,priority:2" json:"created_at"`
+	CreatedAt        int64  `gorm:"index;autoCreateTime;index:idx_logs_quality_window,priority:1;index:idx_logs_quality_model,priority:2;index:idx_logs_directory_window,priority:2" json:"created_at"`
 }
 
 func InsertLog(l *Log) error {

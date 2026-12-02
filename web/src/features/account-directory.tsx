@@ -1,26 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { formatMoney, quotaMoneyNano } from "../lib/money";
-import type { AdminUser } from "../lib/api/admin";
+import { useAdminDirectory, type AdminUser } from "../lib/api/admin";
 import "./account-directory.css";
 
 export function AccountDirectory({
-  users,
-  loading,
-  error,
-  fetching,
-  onRetry,
+  enabled,
+  focusUser,
+  onFocusRestored,
   onOpen,
   accountId,
   root,
 }: {
-  users: AdminUser[] | undefined;
-  loading: boolean;
-  error: boolean;
-  fetching: boolean;
-  onRetry: () => void;
+  enabled: boolean;
+  focusUser: string | null;
+  onFocusRestored: () => void;
   onOpen: (user: AdminUser) => void;
   accountId: number | null;
   root: boolean;
@@ -37,19 +33,40 @@ export function AccountDirectory({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const source = error || loading ? undefined : users;
-  const normalize = (v: string) => v.replace(/\s/g, "").toLowerCase();
-  const matches =
-    source?.filter(
-      (u) =>
-        (!status || String(u.status) === status) &&
-        normalize(
-          `${u.username} #${u.id} ${u.directory?.masked_phone ?? ""}`,
-        ).includes(normalize(query)),
-    ) ?? [];
-  const totalPages = Math.max(1, Math.ceil(matches.length / 20));
-  const currentPage = Math.min(page, totalPages);
-  const rows = matches.slice((currentPage - 1) * 20, currentPage * 20);
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const directory = useAdminDirectory(page, search, status, enabled);
+  const loading = directory.isPending,
+    error = directory.isError,
+    fetching = directory.isFetching;
+  const onRetry = () => void directory.refetch();
+  const source = error || loading ? undefined : directory.data;
+  const total = source?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / 20));
+  const currentPage = page;
+  const rows = source?.items ?? [];
+  useEffect(() => {
+    if (!enabled || !source || !focusUser) return;
+    const frame = requestAnimationFrame(() => {
+      const row = /^[1-9]\d*$/.test(focusUser)
+        ? document.querySelector<HTMLButtonElement>(
+            `[data-account-open-user="${focusUser}"]`,
+          )
+        : null;
+      (
+        row ??
+        document.querySelector<HTMLInputElement>(".accounts-search input")
+      )?.focus();
+      onFocusRestored();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [enabled, source, focusUser, onFocusRestored]);
+  useEffect(() => {
+    if (source && page > totalPages) setPage(totalPages);
+  }, [source, page, totalPages]);
   const date = (seconds: number | undefined) =>
     Number.isSafeInteger(seconds) && seconds! > 0 && seconds! <= 253402300799
       ? new Date(seconds! * 1000).toISOString().slice(0, 10)
@@ -121,10 +138,10 @@ export function AccountDirectory({
         </h1>
         <p>
           {text(
-            `共 ${source?.length ?? "—"} 个账号。可按用户名、手机号尾号、用户标识搜索。`,
-            `${source?.length ?? "—"} accounts. Search by username, phone suffix or user ID.`,
-            `${source?.length ?? "—"} حسابًا. ابحث بالاسم أو آخر أرقام الهاتف أو معرف المستخدم.`,
-            `계정 ${source?.length ?? "—"}개. 사용자 이름, 전화번호 끝자리 또는 사용자 ID로 검색하세요.`,
+            `共 ${source ? total : "—"} 个账号。可按用户名、手机号尾号、用户标识搜索。`,
+            `${source ? total : "—"} accounts. Search by username, phone suffix or user ID.`,
+            `${source ? total : "—"} حسابًا. ابحث بالاسم أو آخر أرقام الهاتف أو معرف المستخدم.`,
+            `계정 ${source ? total : "—"}개. 사용자 이름, 전화번호 끝자리 또는 사용자 ID로 검색하세요.`,
           )}
         </p>
       </header>
@@ -202,7 +219,7 @@ export function AccountDirectory({
                     <td>
                       <button
                         className="accounts-username"
-                    data-account-open-user={u.id}
+                        data-account-open-user={u.id}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpen(u);
@@ -322,10 +339,10 @@ export function AccountDirectory({
         {source && (
           <footer className="accounts-pagination">
             <span dir="ltr">
-              {matches.length
-                ? `${(currentPage - 1) * 20 + 1}–${Math.min(currentPage * 20, matches.length)}`
+              {total
+                ? `${(currentPage - 1) * 20 + 1}–${Math.min(currentPage * 20, total)}`
                 : "0"}{" "}
-              / {matches.length}
+              / {total}
             </span>
             <nav
               aria-label={text(

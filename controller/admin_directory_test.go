@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,59 @@ import (
 	"starhub/common"
 	"starhub/model"
 )
+
+func TestAdminDirectoryPagesAndFiltersBeforeReadingFacts(t *testing.T) {
+	newTestDB(t)
+	for i := 0; i < 24; i++ {
+		newUser(t, fmt.Sprintf("paged-account-%02d", i), common.RoleUser, 0)
+	}
+	var result struct {
+		Items []struct {
+			ID int64 `json:"id"`
+		}
+		Total    int64
+		Page     int
+		PageSize int `json:"page_size"`
+	}
+	rr := call(ListUsers, testRequest{target: "/api/user?directory=1&page=1&q=paged-account", role: common.RoleAdmin})
+	expectStatus(t, rr, 200)
+	decodeData(t, rr, &result)
+	if len(result.Items) != 20 || result.Total != 24 || result.Page != 1 || result.PageSize != 20 {
+		t.Fatalf("not paged: %+v", result)
+	}
+	last := result.Items[19].ID
+	rr = call(ListUsers, testRequest{target: "/api/user?directory=1&page=2&q=paged-account", role: common.RoleAdmin})
+	decodeData(t, rr, &result)
+	if len(result.Items) != 4 || result.Items[0].ID <= last {
+		t.Fatalf("pages overlap: %+v", result)
+	}
+	owner := result.Items[0].ID
+	if err := model.DB.Create(&model.UserPhoneIdentity{UserID: owner, PhoneE164: "+8613812345678", VerifiedAt: 1}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Model(&model.User{}).Where("id = ?", owner).Update("status", 2).Error; err != nil {
+		t.Fatal(err)
+	}
+	for query, expected := range map[string]int{"q=5678": 1, "q=5678&status=1": 0, fmt.Sprintf("user_id=%d", owner): 1} {
+		rr = call(ListUsers, testRequest{target: "/api/user?directory=1&page=1&" + query, role: common.RoleAdmin})
+		decodeData(t, rr, &result)
+		if len(result.Items) != expected {
+			t.Fatalf("wrong filter %s: %+v", query, result)
+		}
+	}
+	for _, query := range []string{"page=0", "page=1000001", "page=1&status=3", "page=1&user_id=invalid"} {
+		expectStatus(t, call(ListUsers, testRequest{target: "/api/user?directory=1&" + query, role: common.RoleAdmin}), 400)
+	}
+	facts, err := model.ReadAdminDirectoryFacts(t.Context(), time.Now(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := range facts {
+		if id != owner {
+			t.Fatal("directory scanned other account facts")
+		}
+	}
+}
 
 func TestAdminDirectoryProjection(t *testing.T) {
 	newTestDB(t)

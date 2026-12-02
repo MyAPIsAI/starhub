@@ -103,7 +103,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   const navigate = useNavigate();
   const channelsSection = useRef<HTMLElement>(null);
   const returnToChannels = useRef(false);
-  const detailReturnFocus = useRef<string | null>(null);
+  const [detailReturnFocus, setDetailReturnFocus] = useState<string | null>(null);
   const lang = i18n.language.startsWith("zh")
     ? "zh"
     : i18n.language.startsWith("ar")
@@ -126,7 +126,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     if (tab === "models") setModelCatalogVisited(true);
   }, [tab]);
   // Backend API hooks.
-  const usersQuery = useAdminUsers(tab === "customers");
+  const directoryOwner = tab === "customers" ? searchParams.get("user") ?? String((moneyActor && readPendingMoneyAdjustment(moneyActor)?.user_id) || "") : undefined;
+  const usersQuery = useAdminUsers(tab === "customers", directoryOwner);
   const updateUserMut = useUpdateUser();
   const metricsQuery = useAdminMetrics();
   const channelsQuery = useAdminChannels();
@@ -210,7 +211,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     setSearchParams(next, { replace: true });
   };
   const closeDetailUser = () => {
-    detailReturnFocus.current = searchParams.get("user");
+    setDetailReturnFocus(searchParams.get("user"));
     const next = new URLSearchParams(searchParams);
     next.delete("user");
     next.delete("detail_tab");
@@ -218,18 +219,6 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     ["q", "from", "to", "status", "reference"].forEach((key) => next.delete(`activity_${key}`));
     setSearchParams(next, { replace: true });
   };
-  useEffect(() => {
-    if (searchParams.has("user") || !detailReturnFocus.current) return;
-    const target = detailReturnFocus.current;
-    detailReturnFocus.current = null;
-    const frame = requestAnimationFrame(() => {
-      const row = target && /^[1-9]\d*$/.test(target)
-        ? document.querySelector<HTMLButtonElement>(`[data-account-open-user="${target}"]`)
-        : null;
-      (row ?? document.querySelector<HTMLInputElement>(".accounts-search input"))?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [searchParams]);
   const [topUpAmount, setTopUpAmount] = useState("1200");
   const [topUpType, setTopUpType] = useState<
     "gift" | "compensation" | "offline_payment" | "clawback"
@@ -450,7 +439,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         {tab === "customers" && (
           <>
             <div hidden={searchParams.has("user")}>
-              <AccountDirectory users={users} loading={usersQuery.isPending} error={usersQuery.isError} fetching={usersQuery.isFetching} onRetry={() => void usersQuery.refetch()} onOpen={openDetailUser} accountId={moneyActor} root={isRoot} />
+              <AccountDirectory enabled={!searchParams.has("user")} focusUser={detailReturnFocus} onFocusRestored={() => setDetailReturnFocus(null)} onOpen={openDetailUser} accountId={moneyActor} root={isRoot} />
             </div>
             {searchParams.has("user") && <AccountDetail key={detailUser?.id ?? "unavailable"}
               user={detailUser} loading={usersQuery.isPending} error={usersQuery.isError} root={isRoot}

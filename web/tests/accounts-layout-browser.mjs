@@ -113,7 +113,25 @@ try {
               status: 503,
               json: { success: false, message: "Fixture unavailable" },
             });
-          data = mode === "empty" ? [] : users;
+          const query = url.searchParams.get("q") || "";
+          const status = url.searchParams.get("status") || "";
+          const owner = url.searchParams.get("user_id");
+          const normalize = (value) => value.replace(/\s/g, "").toLowerCase();
+          const filtered = (mode === "empty" ? [] : users).filter(
+            (user) =>
+              (!owner || String(user.id) === owner) &&
+              (!status || String(user.status) === status) &&
+              normalize(
+                `${user.username} #${user.id} ${user.directory?.masked_phone || ""}`,
+              ).includes(normalize(query)),
+          );
+          const page = Number(url.searchParams.get("page") || 1);
+          data = {
+            items: filtered.slice((page - 1) * 20, page * 20),
+            total: filtered.length,
+            page,
+            page_size: 20,
+          };
         } else if (/^\/api\/user\/\d+\/activity$/.test(path)) {
           data = {
             user_id: Number(path.split("/")[3]),
@@ -207,7 +225,7 @@ try {
           .click();
         await expect.poll(() => mutations.length).toBe(1);
         assert.deepEqual(mutations[0], { id: 7, status: 2 });
-        await expect(table.locator('[data-status="2"]')).toHaveCount(1);
+        await expect(page.locator('.account-detail [data-status="2"]')).toHaveCount(1);
         await page
           .getByRole("button", { name: "Unfreeze Account", exact: true })
           .click();

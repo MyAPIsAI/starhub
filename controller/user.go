@@ -328,7 +328,33 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusForbidden, "administrator required")
 		return
 	}
-	users, err := model.ListUsers()
+	var users []model.User
+	var err error
+	var total int64
+	page := 1
+	paged := directory && r.URL.Query().Has("page")
+	if directory {
+		size := 20
+		if !paged {
+			size = 100
+		}
+		status, search := r.URL.Query().Get("status"), r.URL.Query().Get("q")
+		owner, _ := strconv.ParseInt(r.URL.Query().Get("user_id"), 10, 64)
+		if paged {
+			page, err = strconv.Atoi(r.URL.Query().Get("page"))
+		}
+		if err != nil || page < 1 || page > 1000000 || len(search) > 256 || (status != "" && status != "1" && status != "2") || (r.URL.Query().Has("user_id") && owner <= 0) {
+			common.ApiError(w, 400, "invalid account directory filter")
+			return
+		}
+		users, total, err = model.ListDirectoryUsers(r.Context(), page, size, status, search, owner)
+		if !paged && total > 100 {
+			common.ApiError(w, 400, "account directory pagination is required")
+			return
+		}
+	} else {
+		users, err = model.ListUsers()
+	}
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -338,7 +364,13 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 	var facts map[int64]model.AdminDirectoryFact
 	if directory {
 		w.Header().Set("Cache-Control", "private, no-store")
-		facts, err = model.ReadAdminDirectoryFacts(r.Context(), now)
+		owners := make([]int64, 0, len(users))
+		for _, user := range users {
+			owners = append(owners, user.ID)
+		}
+		if len(owners) > 0 {
+			facts, err = model.ReadAdminDirectoryFacts(r.Context(), now, owners...)
+		}
 		if err != nil {
 			common.ApiError(w, http.StatusServiceUnavailable, "account directory unavailable")
 			return
@@ -354,6 +386,10 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 			item["directory"] = fact
 		}
 		data = append(data, item)
+	}
+	if paged {
+		common.ApiSuccess(w, map[string]any{"items": data, "total": total, "page": page, "page_size": 20})
+		return
 	}
 	common.ApiSuccess(w, data)
 }
