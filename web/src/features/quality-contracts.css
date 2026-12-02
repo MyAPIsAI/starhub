@@ -1,0 +1,67 @@
+.quality-contracts {
+  margin: 24px auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 1400px;
+  background: var(--surface);
+}
+.quality-contracts p {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.quality-contracts label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.quality-contracts input,
+.quality-contracts select {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  max-width: 100%;
+}
+.quality-contracts form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.quality-contracts .quality-contract-confirm {
+  grid-column: 1/-1;
+  flex-direction: row;
+  align-items: center;
+}
+.quality-contract-scroll {
+  overflow-x: auto;
+  margin-block: 16px;
+}
+.quality-contracts table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 760px;
+}
+.quality-contracts th,
+.quality-contracts td {
+  text-align: start;
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.7;
+}
+.quality-contracts summary {
+  cursor: pointer;
+  margin-top: 20px;
+}
+@media (max-width: 600px) {
+  .quality-contracts {
+    padding: 16px;
+    margin: 16px;
+  }
+  .quality-contracts form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

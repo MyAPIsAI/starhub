@@ -117,6 +117,9 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&ModelListing{}); err != nil {
 		return fmt.Errorf("migrate model listing: %w", err)
 	}
+	if err := migrate(&QualityContract{}, &QualityContractHead{}); err != nil {
+		return err
+	}
 	if err := migrate(&ChannelConfigurationState{}); err != nil {
 		return fmt.Errorf("migrate channel configuration revision: %w", err)
 	}
