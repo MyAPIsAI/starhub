@@ -191,6 +191,19 @@ try {
     assert.equal((await anonymous.request.get(base + route)).status(), 401);
   assert.deepEqual(report.errors, []);
   report.checks.push("both private endpoints reject anonymous reads");
+  assert.ok(stored.items.every((row) => row.actor_role === 100));
+  await api("PUT", "/api/region-profile", { id: "default", name: "Audited region", expected_revision: 0 });
+  await api("PUT", "/api/region-profile/features", { expected_profile_id: "default", expected_revision: 0, features: { registration: false } });
+  const featureAudit = await api("GET", "/api/audit?q=features");
+  assert.equal(featureAudit.items[0].actor_role, 100);
+  assert.ok(featureAudit.items[0].changes.some((change) => change.field === "feature_flags" && change.before !== change.after));
+  await main.getByRole("textbox").fill("features");
+  await main.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(main.locator(".audit-diff")).toHaveCount(1);
+  await main.locator(".audit-diff summary").click();
+  await expect(main.locator(".audit-diff")).toContainText("registration");
+  await page.screenshot({ path: path.join(out,"confirmed-field-difference.png"),fullPage:true });
+  report.checks.push("actual request roles and confirmed configuration differences persist and are visible without credential fields");
   console.log(`Audit persistence: ${report.checks.length} checks passed`);
 } finally {
   await writeFile(

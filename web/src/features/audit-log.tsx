@@ -82,9 +82,9 @@ function AuditLogView() {
           <h1>{text("审计日志", "Audit logs", "سجلات التدقيق")}</h1>
           <p>
             {text(
-              "查看后台操作的请求记录。未留存历史角色或字段差异；摘要展示已记录的原因及请求结果。",
-              "Review recorded management requests. Historical roles and field differences are not retained; summaries show recorded reasons and request results.",
-              "مراجعة طلبات الإدارة المسجلة. لا تُحفظ الأدوار السابقة أو فروق الحقول؛ يعرض الملخص الأسباب المسجلة ونتائج الطلبات.",
+              "查看操作时角色、请求结果及已确认的脱敏字段差异。地区、事件与服务分组的版本化更新已接入差异记录；旧记录和未确认的差异保持未知。",
+              "Review recorded roles, outcomes and confirmed safe field differences. Versioned region, incident and service-group updates record differences; older or unconfirmed details remain unknown.",
+              "راجع الأدوار والنتائج وفروق الحقول الآمنة المؤكدة. تسجل تحديثات المنطقة والحوادث ومجموعات الخدمة ذات الإصدارات الفروق؛ وتبقى التفاصيل السابقة أو غير المؤكدة مجهولة.",
             )}
           </p>
         </div>
@@ -248,6 +248,28 @@ function AuditLogView() {
                         (row.user_id
                           ? `#${row.user_id}`
                           : text("未识别", "Unidentified", "غير معروف"))}
+                      <small className="audit-role">
+                        {text(
+                          "操作时角色",
+                          "Role at request",
+                          "الدور عند الطلب",
+                        )}
+                        :{" "}
+                        {row.actor_role === 100
+                          ? text(
+                              "超级管理员",
+                              "Root administrator",
+                              "المسؤول الرئيسي",
+                            )
+                          : row.actor_role === 10
+                            ? text("管理员", "Administrator", "المسؤول")
+                            : row.actor_role === 5
+                              ? text("财务", "Finance", "المالية")
+                              : row.actor_role === 1
+                                ? text("用户", "User", "المستخدم")
+                                : (row.actor_role ??
+                                  text("未记录", "Not recorded", "غير مسجل"))}
+                      </small>
                     </td>
                     <td className="audit-action">
                       <span dir="ltr">{row.method || "—"}</span>
@@ -256,6 +278,31 @@ function AuditLogView() {
                       <bdi>{row.path || "—"}</bdi>
                     </td>
                     <td className="audit-summary">
+                      {!!row.changes?.length && (
+                        <details className="audit-diff">
+                          <summary>
+                            {text(
+                              "字段差异",
+                              "Field differences",
+                              "فروق الحقول",
+                            )}{" "}
+                            ({row.changes.length})
+                          </summary>
+                          <dl>
+                            {row.changes.map((change) => (
+                              <div key={change.field}>
+                                <dt>
+                                  <bdi>{change.field}</bdi>
+                                </dt>
+                                <dd>
+                                  <bdi>{change.before ?? "∅"}</bdi> →{" "}
+                                  <bdi>{change.after ?? "∅"}</bdi>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
                       {row.reason && <p>{row.reason}</p>}
                       <span
                         className={`audit-status ${row.status >= 200 && row.status < 300 ? "is-success" : row.status >= 400 ? "is-failure" : ""}`}

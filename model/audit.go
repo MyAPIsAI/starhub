@@ -14,16 +14,24 @@ import (
 // The audit middleware writes one row per matching request after the
 // handler returns, regardless of the response status.
 type AuditLog struct {
-	Reason    string `gorm:"size:512;not null;default:''" json:"reason,omitempty"`
-	ID        int64  `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    int64  `gorm:"index;not null;default:0" json:"user_id"`
-	Username  string `gorm:"size:64;not null;default:''" json:"username"`
-	Method    string `gorm:"size:8;not null;default:''" json:"method"`
-	Path      string `gorm:"size:256;not null;default:''" json:"path"`
-	Status    int    `gorm:"not null;default:0" json:"status"`
-	IP        string `gorm:"size:64;not null;default:''" json:"ip"`
-	RequestID string `gorm:"size:64;not null;default:''" json:"request_id"`
-	CreatedAt int64  `gorm:"index;autoCreateTime" json:"created_at"`
+	ActorRole *int               `json:"actor_role,omitempty"`
+	Changes   []AuditFieldChange `gorm:"serializer:json;type:text" json:"changes,omitempty"`
+	Reason    string             `gorm:"size:512;not null;default:''" json:"reason,omitempty"`
+	ID        int64              `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID    int64              `gorm:"index;not null;default:0" json:"user_id"`
+	Username  string             `gorm:"size:64;not null;default:''" json:"username"`
+	Method    string             `gorm:"size:8;not null;default:''" json:"method"`
+	Path      string             `gorm:"size:256;not null;default:''" json:"path"`
+	Status    int                `gorm:"not null;default:0" json:"status"`
+	IP        string             `gorm:"size:64;not null;default:''" json:"ip"`
+	RequestID string             `gorm:"size:64;not null;default:''" json:"request_id"`
+	CreatedAt int64              `gorm:"index;autoCreateTime" json:"created_at"`
+}
+
+type AuditFieldChange struct {
+	Field  string  `json:"field"`
+	Before *string `json:"before"`
+	After  *string `json:"after"`
 }
 
 func InsertAuditLog(entry *AuditLog) error {

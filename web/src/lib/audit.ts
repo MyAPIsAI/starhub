@@ -7,6 +7,8 @@ export interface AuditLogEntry {
   status: number;
   ip: string;
   reason?: string;
+  actor_role?: number;
+  changes?: { field: string; before: string | null; after: string | null }[];
   created_at: number;
 }
 export interface AuditLogPage {
@@ -46,7 +48,19 @@ export function parseAuditPage(value: unknown): AuditLogPage {
       !["username", "method", "path", "ip"].every(
         (key) => typeof row[key] === "string",
       ) ||
-      (row.reason !== undefined && typeof row.reason !== "string")
+      (row.reason !== undefined && typeof row.reason !== "string") ||
+      (row.actor_role !== undefined && !integer(row.actor_role)) ||
+      (row.changes !== undefined &&
+        (!Array.isArray(row.changes) ||
+          row.changes.length > 100 ||
+          !row.changes.every(
+            (change) =>
+              object(change) &&
+              typeof change.field === "string" &&
+              [change.before, change.after].every(
+                (value) => value === null || typeof value === "string",
+              ),
+          )))
     )
       throw Error("Invalid audit entry");
     ids.add(row.id);

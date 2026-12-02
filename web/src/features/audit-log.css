@@ -247,3 +247,16 @@
     font-size: 11px;
   }
 }
+.audit-role {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.audit-diff dl {
+  max-width: 420px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.audit-diff dd {
+  margin: 4px 0 10px;
+}

@@ -28,6 +28,30 @@ describe("recorded audit data", () => {
   ])("rejects malformed records and inconsistent totals %#", (page) => {
     expect(() => parseAuditPage(page)).toThrow();
   });
+  it("preserves recorded roles and safe field differences without inventing old roles", () => {
+    const recorded = {
+      ...row,
+      actor_role: 100,
+      changes: [{ field: "enabled", before: "true", after: "false" }],
+    };
+    expect(parseAuditPage({ items: [recorded], total: 1 }).items[0]).toEqual(
+      recorded,
+    );
+    expect(
+      parseAuditPage({ items: [row], total: 1 }).items[0].actor_role,
+    ).toBeUndefined();
+    expect(() =>
+      parseAuditPage({
+        items: [
+          {
+            ...recorded,
+            changes: [{ field: "enabled", before: {}, after: "false" }],
+          },
+        ],
+        total: 1,
+      }),
+    ).toThrow();
+  });
   it("encodes literal searches and exact filters for server pagination", () => {
     const url = new URL(
       auditURL(2, 20, {

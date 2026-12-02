@@ -16,22 +16,35 @@ func Audit(next http.Handler) http.Handler {
 		// the request context or the operation changes the actor's account.
 		var actorID int64
 		var actorName string
+		var actorRole *int
 		if uid, ok := Sessions.Get(SessionToken(r)); ok {
 			if actor, err := model.GetUserByID(uid); err == nil {
 				actorID, actorName = actor.ID, actor.Username
+				role := actor.Role
+				actorRole = &role
 			}
+		}
+		var capture *auditChangeCapture
+		if actorRole != nil && (*actorRole == 10 || *actorRole == 100) {
+			capture = captureAuditChanges(r)
 		}
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		if shouldAudit(r) {
 			entry := &model.AuditLog{
-				UserID:   actorID,
-				Username: actorName,
-				Method:   r.Method,
-				Path:     r.URL.Path,
-				Status:   rec.status,
-				IP:       clientIP(r),
+				ActorRole: actorRole,
+				UserID:    actorID,
+				Username:  actorName,
+				Method:    r.Method,
+				Path:      r.URL.Path,
+				Status:    rec.status,
+				IP:        clientIP(r),
 				RequestID: CtxRequestIDValue(r.Context()),
+			}
+			if capture != nil && rec.status >= 200 && rec.status < 300 {
+				if after, err := model.ReadAuditSnapshot(r.Context(), capture.kind, capture.key); err == nil {
+					entry.Changes = model.DiffAuditSnapshots(capture.before, after, capture.expected)
+				}
 			}
 			// Best-effort: an audit failure must not change the response.
 			_ = model.InsertAuditLog(entry)
