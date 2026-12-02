@@ -1,5 +1,6 @@
 import { Pencil } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { ServiceGroupRoutingControl } from "./service-group-routing-control";
 import {
   configuredGroupRatio,
   validGroupDefinitionID,
@@ -135,16 +136,12 @@ export function ServiceGroupTable({
                     )}
                 </td>
                 <td>
-                  <span
-                    className="sgm-muted"
-                    title={text(
-                      "服务器尚未提供独立档位和质量配置",
-                      "Separate tier and quality settings are not available on this server",
-                      "لا توجد إعدادات مستقلة للمستوى والجودة",
-                    )}
-                  >
-                    —
-                  </span>
+                  <ServiceGroupRoutingControl
+                    group={id}
+                    id={group?.id ?? 0}
+                    writable={writable}
+                    policy={stats?.routing_policy}
+                  />
                 </td>
                 <td>
                   <span className="sgm-targets">

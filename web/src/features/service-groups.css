@@ -310,3 +310,24 @@
     top: 15px;
   }
 }
+.sgm-routing-form {
+  display: grid;
+  gap: 16px;
+}
+.sgm-routing-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.sgm-routing-form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+}
+.sgm-routing-form input:not([type="checkbox"]),
+.sgm-routing-form select {
+  padding: 9px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}

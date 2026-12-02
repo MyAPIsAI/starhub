@@ -66,6 +66,8 @@ func captureAuditChanges(r *http.Request) *auditChangeCapture {
 		capture.kind = "group"
 		if len(path) == 4 && path[3] == "sla" {
 			capture.kind, capture.key = "group-sla", path[2]
+		} else if len(path) == 4 && path[3] == "routing" {
+			capture.kind, capture.key = "group-routing", path[2]
 		} else if len(path) == 3 {
 			capture.key = path[2]
 		} else {

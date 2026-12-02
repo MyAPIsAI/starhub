@@ -52,17 +52,37 @@ func ReceiveResourceDirectory(w http.ResponseWriter, r *http.Request) {
 }
 
 func ResourceRoutingPolicy(w http.ResponseWriter, r *http.Request) {
+	if !common.IsAdminRole(requestRole(r)) {
+		common.ApiError(w, 403, "administrator required")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	group := r.PathValue("group")
 	if r.Method == http.MethodPut {
-		var p model.RoutingGroupPolicy
-		if !decodeJSONBody(w, r, &p) {
+		var input struct {
+			model.RoutingGroupPolicy
+			ExpectedRevision *int64 `json:"expected_revision"`
+			ExpectedGroupID  *int64 `json:"expected_group_id"`
+		}
+		if !decodeResourceBody(w, r, &input) {
 			return
 		}
-		p.GroupID = group
-		if err := model.SaveRoutingGroupPolicy(p); err != nil {
-			common.ApiError(w, 400, err.Error())
+		if input.ExpectedRevision == nil || input.ExpectedGroupID == nil {
+			common.ApiError(w, 400, "expected_revision and expected_group_id are required")
 			return
 		}
+		input.GroupID = group
+		p, err := model.SaveRoutingGroupPolicyIfRevision(r.Context(), input.RoutingGroupPolicy, *input.ExpectedGroupID, *input.ExpectedRevision)
+		if err != nil {
+			status := 400
+			if errors.Is(err, model.ErrGroupRoutingConflict) {
+				status = 409
+			}
+			common.ApiError(w, status, err.Error())
+			return
+		}
+		common.ApiSuccess(w, p)
+		return
 	}
 	p, err := model.GetRoutingGroupPolicy(group)
 	if err != nil {

@@ -454,9 +454,22 @@ func (f *relayFlow) pick() (*model.Channel, error) {
 }
 
 func (f *relayFlow) pickChannel() (*model.Channel, error) {
+	groups := []string{f.req.group}
+	if f.req.group == common.AutoGroup {
+		groups = f.req.autoGroups
+	}
+	strictGroupRouting, err := model.AnyGroupRequiresScored(groups)
+	if err != nil {
+		return nil, err
+	}
 	for {
+		groupPolicy, policyErr := model.GetRoutingGroupPolicy(f.currentGroup)
+		if policyErr != nil {
+			return nil, policyErr
+		}
+		scoredMode := setting.IsCommercialMode() || groupPolicy.RequireScored
 		f.trafficRule = nil
-		if !setting.IsCommercialMode() && f.trafficPolicy != nil {
+		if !scoredMode && f.trafficPolicy != nil {
 			f.trafficRule = f.trafficPolicy.Lookup(f.currentGroup, f.req.modelName)
 		}
 		f.recordAffinityReadiness()
@@ -499,7 +512,7 @@ func (f *relayFlow) pickChannel() (*model.Channel, error) {
 				excluded[key.channel] = true
 			}
 		}
-		if setting.IsCommercialMode() || f.routingStage == model.RoutingOrdinaryFallback {
+		if scoredMode || f.routingStage == model.RoutingOrdinaryFallback {
 			ch, err = model.GetScoredChannelStage(f.routingStage, f.currentGroup, f.req.modelName, excluded, preferred, hashKey, model.RoutingTextMode(f.mode), f.req.channelCheck, upstream.Profile{Capability: f.mode, Stream: f.req.stream})
 		} else {
 			ch, err = model.GetSatisfiedChannelTraffic(f.currentGroup, f.req.modelName, excluded, preferred, hashKey, f.trafficRule, upstream.Profile{Capability: f.mode, Stream: f.req.stream})
@@ -554,7 +567,7 @@ func (f *relayFlow) pickChannel() (*model.Channel, error) {
 			f.affinityMeta.ChannelID > 0 {
 			// The same bound channel may be a platform fallback, but strict
 			// sessions must not override protection via ordinary fallback.
-			if setting.IsCommercialMode() && f.routingStage == model.RoutingNormal {
+			if scoredMode && f.routingStage == model.RoutingNormal {
 				f.routingStage, f.stageSkipped = model.RoutingPlatformFallback, nil
 				continue
 			}
@@ -564,7 +577,7 @@ func (f *relayFlow) pickChannel() (*model.Channel, error) {
 		if f.req.group != common.AutoGroup || f.groupIdx >= len(f.req.autoGroups)-1 {
 			if f.routingStage < model.RoutingOrdinaryFallback {
 				f.routingStage++
-				if !setting.IsCommercialMode() {
+				if !setting.IsCommercialMode() && !strictGroupRouting {
 					f.routingStage = model.RoutingOrdinaryFallback
 				}
 				f.stageSkipped = nil

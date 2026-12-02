@@ -134,7 +134,11 @@ func GetSatisfiedChannelHashed(group, model string, exclude map[int64]bool, hash
 }
 
 func getSatisfiedChannel(group, model string, exclude map[int64]bool, preferred int64, hashKey string, profiles ...upstream.Profile) (*Channel, error) {
-	if setting.IsCommercialMode() {
+	policy, err := GetRoutingGroupPolicy(group)
+	if err != nil {
+		return nil, err
+	}
+	if setting.IsCommercialMode() || policy.RequireScored {
 		return GetScoredChannel(group, model, exclude, preferred, hashKey, modelIsText(model), nil, profiles...)
 	}
 	ch, err := GetSatisfiedChannelTraffic(group, model, exclude, preferred, hashKey, traffic.Snapshot().Lookup(group, model), profiles...)
@@ -151,6 +155,13 @@ func GetSatisfiedChannelTraffic(group, model string, exclude map[int64]bool, pre
 }
 
 func getSatisfiedChannelTraffic(group, model string, exclude map[int64]bool, preferred int64, hashKey string, allocation *traffic.Rule, fallback bool, compatible func(*Channel, string) (bool, error), profiles ...upstream.Profile) (*Channel, error) {
+	policy, err := GetRoutingGroupPolicy(group)
+	if err != nil {
+		return nil, err
+	}
+	if policy.RequireScored {
+		return nil, ErrNoChannel
+	}
 	if allocation != nil {
 		preferred, hashKey = 0, ""
 	}
@@ -166,7 +177,7 @@ func getSatisfiedChannelTraffic(group, model string, exclude map[int64]bool, pre
 		}
 		query = query.Where("channel_id NOT IN ?", ids)
 	}
-	err := query.Order("priority DESC").Find(&rows).Error
+	err = query.Order("priority DESC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}

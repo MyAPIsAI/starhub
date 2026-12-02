@@ -299,9 +299,9 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       )}
       <p className="sgm-footnote">
         {text(
-          "分组定义倍率大于 0 且不超过 100；已有零倍率选项原样保留。公开指标为运营目标，档位/质量尚未配置。启停经确认后生效，历史账单保持原计费快照。",
-          "Group definitions require a multiplier above 0 and at most 100; existing zero-valued options are retained. Published values are operator targets. Separate tier and quality settings are unavailable. Enable or disable changes require confirmation; historical charges retain their snapshots.",
-          "معامل تعريف المجموعة أكبر من صفر ولا يتجاوز 100؛ تُحفظ الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية، ولا تتوفر إعدادات المستوى والجودة. يتطلب التفعيل والتعطيل تأكيدًا ولا يغيّر الفواتير السابقة.",
+          "分组定义倍率大于 0 且不超过 100；已有零倍率选项原样保留。公开指标为运营目标，资源档位/质量独立约束评分路由，不修改客户计费。可用模型数按渠道目录覆盖统计，不保证已满足评分策略。",
+          "Definition multipliers are above 0 and at most 100; existing zero-valued options remain. Published values are operator targets. Resource tier and quality constrain scored routing without changing customer billing. Model counts describe channel coverage, not policy eligibility.",
+          "معامل التعريف أكبر من صفر ولا يتجاوز 100، وتبقى الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية. يقيد مستوى المورد وجودته التوجيه المسجل دون تغيير الفوترة. عدد النماذج يصف تغطية القنوات وليس أهلية السياسة.",
         )}
       </p>
       <Modal

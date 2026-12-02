@@ -1,5 +1,9 @@
 import type { ServiceGroup } from "./api/service-group";
 import { readServiceLevel } from "./service-level";
+import {
+  readGroupRoutingPolicy,
+  type GroupRoutingPolicy,
+} from "./group-routing-policy";
 
 export interface ManagedServiceGroup extends ServiceGroup {
   revision: number;
@@ -7,7 +11,12 @@ export interface ManagedServiceGroup extends ServiceGroup {
 export interface ServiceGroupCatalog {
   overview?: Record<
     string,
-    { available_models: number; bound_keys: number; status_included: boolean }
+    {
+      available_models: number;
+      bound_keys: number;
+      status_included: boolean;
+      routing_policy?: GroupRoutingPolicy;
+    }
   >;
   groups: ManagedServiceGroup[];
   group_ratios: Record<string, number>;
@@ -110,6 +119,9 @@ export function readServiceGroupCatalog(value: unknown): ServiceGroupCatalog {
       ))
   )
     throw new Error("Invalid group overview");
+  for (const [id, row] of Object.entries(overview ?? {}))
+    if (row.routing_policy !== undefined)
+      readGroupRoutingPolicy(row.routing_policy, id);
   return {
     overview,
     groups,

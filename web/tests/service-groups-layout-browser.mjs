@@ -64,6 +64,7 @@ try {
         default: 1,
         "legacy-zero": 0,
       };
+      let routingPolicy = { group_id: "common", group_record_id: 0, revision: 0, revision_guard: true, max_resource_ratio: "1", minimum_quality: "S2", price_tier: null, require_scored: false };
       page.on("pageerror", (error) => errors.push(error.message));
       await page.addInitScript(
         ({ language, width }) => {
@@ -85,6 +86,12 @@ try {
               status: 409,
               json: { success: false, message: "Stale configuration" },
             });
+          if (path === "/api/service-group/common/routing") {
+            assert.equal(body.expected_group_id, 1);
+            assert.equal(body.expected_revision, routingPolicy.revision);
+            routingPolicy = { ...routingPolicy, ...body, group_record_id: 1, revision: routingPolicy.revision + 1 };
+            return route.fulfill({ json: { success: true, data: routingPolicy } });
+          }
           assert.equal(path, "/api/service-group");
           const group = groups.find((g) => g.group_id === body.group_id);
           assert.equal(body.expected_group_id, group.id);
@@ -121,6 +128,7 @@ try {
             legal_version: "fixture",
             country_code: "+86",
           };
+        else if (path === "/api/service-group/common/routing") data = routingPolicy;
         else if (path === "/api/service-group/configuration") {
           if (mode === "error")
             return route.fulfill({
@@ -154,6 +162,7 @@ try {
                     : 0,
                   bound_keys: id === "common" ? 12 : id === "private" ? 4 : 0,
                   status_included: id === "common" && groups[0].enabled,
+                  routing_policy: id === "common" ? routingPolicy : undefined,
                 },
               ]),
             );
@@ -296,6 +305,20 @@ try {
         await cancel().click();
         checks++;
         mode = "normal";
+        await page.getByRole("button", { name: "Configure group routing common", exact: true }).click();
+        const routingDialog = page.getByRole("dialog");
+        await expect(routingDialog.getByRole("button", { name: "Save policy", exact: true })).toBeDisabled();
+        await routingDialog.getByRole("checkbox").first().check();
+        await routingDialog.locator('input[type="number"]').fill("10");
+        await routingDialog.getByRole("textbox", { name: "Maximum procurement ratio", exact: true }).fill("0.7");
+        await routingDialog.getByRole("combobox").selectOption("S1");
+        await routingDialog.getByRole("checkbox").last().check();
+        await page.screenshot({ path: "test-results/service-groups-layout/routing-policy.png" });
+        await routingDialog.getByRole("button", { name: "Save policy", exact: true }).click();
+        await expect(page.getByRole("button", { name: "Configure group routing common", exact: true })).toHaveText("T10 / S1");
+        assert.equal(ratios.common, 0.8);
+        assert.equal(routingPolicy.require_scored, true);
+        checks++;
         for (const failure of ["error", "malformed"]) {
           mode = failure;
           await page.reload();

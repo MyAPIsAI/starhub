@@ -45,6 +45,13 @@ func ReadAuditSnapshot(ctx context.Context, kind, key string) (*AuditSnapshot, e
 			}
 			result.Revision, result.Identity = incident.Revision, strconv.FormatInt(incident.ID, 10)
 			row = map[string]any{"status": incident.Status, "severity": incident.Severity, "component": incident.Component}
+		case "group-routing":
+			var policy RoutingGroupPolicy
+			if err := tx.First(&policy, "group_id = ?", key).Error; err != nil {
+				return err
+			}
+			result.Revision, result.Identity = policy.Revision, policy.GroupID
+			row = map[string]any{"price_tier": policy.PriceTier, "minimum_quality": policy.MinimumQuality, "max_resource_ratio": policy.MaxResourceRatio, "require_scored": policy.RequireScored}
 		case "group", "group-sla":
 			var group ServiceGroupConfig
 			if err := tx.First(&group, "group_id = ?", key).Error; err != nil {

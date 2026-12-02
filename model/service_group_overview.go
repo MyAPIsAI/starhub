@@ -6,9 +6,10 @@ import (
 )
 
 type ServiceGroupOverview struct {
-	AvailableModels int64 `json:"available_models"`
-	BoundKeys       int64 `json:"bound_keys"`
-	StatusIncluded  bool  `json:"status_included"`
+	RoutingPolicy   *RoutingGroupPolicy `json:"routing_policy"`
+	AvailableModels int64               `json:"available_models"`
+	BoundKeys       int64               `json:"bound_keys"`
+	StatusIncluded  bool                `json:"status_included"`
 }
 
 // ReadServiceGroupOverview exposes counts only, without token credentials or account identities.
@@ -21,6 +22,27 @@ func ReadServiceGroupOverview(ctx context.Context, catalog *ServiceGroupCatalog)
 	}
 	for group := range catalog.GroupRatios {
 		result[group] = ServiceGroupOverview{}
+	}
+	var policies []RoutingGroupPolicy
+	if err := DB.WithContext(ctx).Find(&policies).Error; err != nil {
+		return nil, err
+	}
+	byGroup := map[string]RoutingGroupPolicy{}
+	for _, policy := range policies {
+		byGroup[policy.GroupID] = policy
+	}
+	for id, overview := range result {
+		policy := RoutingGroupPolicy{GroupID: id, MaxResourceRatio: "1", MinimumQuality: "S2", RevisionGuard: true}
+		if stored, ok := byGroup[id]; ok {
+			if stored.GroupRecordID == 0 || stored.GroupRecordID == definitions[id].ID {
+				policy = stored
+			} else {
+				policy.Revision = stored.Revision
+			}
+		}
+		policy.RevisionGuard = true
+		overview.RoutingPolicy = &policy
+		result[id] = overview
 	}
 	type count struct {
 		GroupID string

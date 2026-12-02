@@ -17,6 +17,11 @@ import (
 
 // RoutingGroupPolicy is independent of the customer's billing multiplier.
 type RoutingGroupPolicy struct {
+	Revision         int64  `gorm:"not null;default:0" json:"revision"`
+	GroupRecordID    int64  `gorm:"not null;default:0" json:"group_record_id"`
+	PriceTier        *int   `json:"price_tier"`
+	RequireScored    bool   `gorm:"not null;default:false" json:"require_scored"`
+	RevisionGuard    bool   `gorm:"-" json:"revision_guard"`
 	GroupID          string `gorm:"primaryKey;size:64" json:"group_id"`
 	MaxResourceRatio string `gorm:"not null;default:'1'" json:"max_resource_ratio"`
 	MinimumQuality   string `gorm:"not null;default:'S2'" json:"minimum_quality"`
@@ -27,19 +32,31 @@ func SaveRoutingGroupPolicy(p RoutingGroupPolicy) error {
 		return ErrServiceGroupNotFound
 	}
 	ratio, ok := new(big.Rat).SetString(p.MaxResourceRatio)
-	if !ok || ratio.Sign() < 0 || ratio.Cmp(big.NewRat(100, 1)) > 0 || qualityRank(p.MinimumQuality) == 0 {
+	if !ok || ratio.Sign() < 0 || ratio.Cmp(big.NewRat(100, 1)) > 0 || qualityRank(p.MinimumQuality) == 0 || (p.PriceTier != nil && (*p.PriceTier < 0 || *p.PriceTier > 1000000)) {
 		return errors.New("invalid routing group policy")
 	}
 	return DB.Save(&p).Error
 }
 
 func GetRoutingGroupPolicy(group string) (RoutingGroupPolicy, error) {
-	p := RoutingGroupPolicy{GroupID: group, MaxResourceRatio: "1", MinimumQuality: "S2"}
+	p := RoutingGroupPolicy{GroupID: group, MaxResourceRatio: "1", MinimumQuality: "S2", RevisionGuard: true}
 	var stored RoutingGroupPolicy
 	err := DB.First(&stored, "group_id = ?", group).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return p, nil
 	}
+	if err == nil && stored.GroupRecordID > 0 {
+		var definition ServiceGroupConfig
+		err := DB.First(&definition, "group_id = ?", group).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return p, err
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) || definition.ID != stored.GroupRecordID {
+			p.Revision = stored.Revision
+			return p, nil
+		}
+	}
+	stored.RevisionGuard = true
 	return stored, err
 }
 
@@ -77,10 +94,13 @@ type routeCandidate struct {
 }
 
 func routeItemAllowed(item RouteItem, group RoutingGroupPolicy, text bool) bool {
+	if group.PriceTier != nil && item.PriceTier != *group.PriceTier {
+		return false
+	}
 	if item.State == "bad" || item.State == "disabled" {
 		return false
 	}
-	if text && qualityRank(item.QualityLevel) < qualityRank(group.MinimumQuality) && !(item.QualityLevel == "UN" && routeFallbackOnly(item)) {
+	if text && qualityRank(item.QualityLevel) < qualityRank(group.MinimumQuality) && !(item.QualityLevel == "UN" && routeFallbackOnly(item) && !group.RequireScored) {
 		return false
 	}
 	if p := item.Protection; p != nil && (p.CatalogExcluded || (p.Mode != "allowed" && p.Mode != "review")) {
