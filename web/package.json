@@ -34,7 +34,7 @@
     "test:browser:billing-layout": "node tests/billing-layout-browser.mjs",
     "test:browser:plugins": "node tests/task-plugins-browser.mjs",
     "test:browser:requests": "node tests/request-history-browser.mjs",
-    "test:browser:quality": "node tests/service-quality-browser.mjs",
+    "test:browser:quality": "node tests/quality-layout-browser.mjs && node tests/quality-report-browser.mjs",
     "test:browser:analytics": "node tests/admin-analytics-browser.mjs",
     "test:browser:accounts-layout": "node tests/accounts-layout-browser.mjs",
     "test:browser:account-detail": "node tests/account-detail-browser.mjs",
