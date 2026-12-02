@@ -72,6 +72,8 @@ func New() http.Handler {
 	mux.Handle("PUT /api/legal", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.PublishLegalDocumentHandler))))
 	mux.Handle("GET /api/legal", middleware.AdminAuth(http.HandlerFunc(controller.ListLegalDocumentsHandler)))
 	mux.Handle("GET /api/region-profile", middleware.AdminAuth(http.HandlerFunc(controller.ListRegionProfilesHandler)))
+	mux.Handle("GET /api/region-profile-overview", middleware.AdminAuth(http.HandlerFunc(controller.RegionProfileOverview)))
+	mux.Handle("PUT /api/region-profile/features", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.SaveRegionProfileFeatures))))
 	mux.Handle("GET /api/region-profile/{id}", middleware.AdminAuth(http.HandlerFunc(controller.GetRegionProfileHandler)))
 	mux.Handle("PUT /api/region-profile", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.SaveRegionProfileHandler))))
 	mux.Handle("DELETE /api/region-profile/{id}", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.DeleteRegionProfileHandler))))

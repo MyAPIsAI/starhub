@@ -42,6 +42,7 @@ import { FinanceOverview } from "../../features/finance-overview";
 import { ConfigurationSync } from "../../features/configuration-sync";
 import { ServerTokenPricing } from "../../features/server-token-pricing";
 import { ResourceRegions } from "../../features/resource-regions";
+import { RegionProfileDashboard } from "../../features/region-profile-dashboard";
 import { ChannelRoutingNotice } from "../../features/channel-routing-notice";
 import { ChannelModelDiscovery } from "../../features/channel-model-discovery";
 import { UpstreamUsageControl } from "../../features/upstream-usage-control";
@@ -398,18 +399,19 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "region" ? text("地区档案", "Region profile", "ملف المنطقة") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main
         className="admin-content"
         data-admin-tab={tab}
         data-incident-management={routeTab === "incidents" || undefined}
+        data-region-profile={routeTab === "region" || undefined}
         style={{
-          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" ? 1524 : 1200,
+          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" ? 1524 : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" ? "32px 32px 80px" : "var(--space-6)",
+          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" ? "32px 32px 80px" : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -715,7 +717,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
 
         {/* Tab 4: Resources & Sync */}
         {tab === "pricing" && <ServerTokenPricing />}
-        {tab === "region" && <ResourceRegions />}
+        {tab === "region" && <RegionProfileDashboard />}
         {tab === "configuration" && (
           <div className="catalog-management">
             <ConfigurationSync />

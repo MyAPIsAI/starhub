@@ -1,0 +1,252 @@
+.region-profile-dashboard {
+  min-width: 0;
+}
+.rpd-context {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+.rpd-scope {
+  display: block;
+  margin: 18px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rpd-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+.rpd-heading h1 {
+  font-size: 26px;
+  margin: 0 0 10px;
+}
+.rpd-heading p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 850px;
+}
+.rpd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.rpd-actions button {
+  gap: 6px;
+}
+.rpd-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--muted);
+}
+.rpd-callout svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.rpd-callout p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.rpd-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+.rpd-main {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.rpd-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rpd-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.rpd-card h2 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0;
+  line-height: 1.6;
+}
+.rpd-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.rpd-rows {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.rpd-rows > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 20px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.7;
+}
+.rpd-rows > div:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.rpd-rows dt {
+  color: var(--muted);
+}
+.rpd-rows dd {
+  text-align: end;
+  margin: 0;
+  min-width: 0;
+}
+.rpd-caption {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 8px 0 0;
+}
+.rpd-vendors {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.rpd-vendors > span {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.rpd-legal a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rpd-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  margin-top: 12px;
+}
+.rpd-features > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 15px 0;
+  font-size: 13px;
+}
+.rpd-features button {
+  flex-shrink: 0;
+}
+.rpd-history ol {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+}
+.rpd-history li {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  font-size: 13px;
+}
+.rpd-history li svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.rpd-history small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.rpd-history p:not(.rpd-caption) {
+  margin: 5px 0 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.rpd-notice {
+  font-size: 13px;
+  color: var(--success);
+}
+.region-profile-dashboard > [role="alert"] {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+.rpd-inventory {
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rpd-inventory summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.rpd-inventory > section {
+  margin-top: 16px;
+}
+@media (max-width: 1100px) {
+  .rpd-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rpd-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .admin-content[data-region-profile="true"] {
+    padding: 24px 16px 64px !important;
+  }
+  .rpd-heading h1 {
+    font-size: 24px;
+  }
+  .rpd-card {
+    padding: 18px;
+  }
+  .rpd-rows > div {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .rpd-rows dd {
+    text-align: start;
+  }
+  .rpd-features {
+    grid-template-columns: 1fr;
+  }
+}

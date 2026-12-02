@@ -113,14 +113,17 @@ export function Switch({
   onChange,
   id,
   label,
+  disabled,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   id: string;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <SwitchPrimitive.Root
+      disabled={disabled}
       type="button"
       checked={checked}
       onCheckedChange={onChange}

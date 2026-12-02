@@ -127,7 +127,15 @@ func SaveRegionProfile(profile *RegionProfile, expectedRevision int64) error {
 			}
 			profile.Revision = existing.Revision + 1
 			profile.CreatedAt = existing.CreatedAt
-			return tx.Save(profile).Error
+			profile.UpdatedAt = time.Now().Unix()
+			updated := tx.Model(&RegionProfile{}).Where("id = ? AND revision = ?", profile.ID, existing.Revision).Select("*").Omit("id", "created_at").Updates(profile)
+			if updated.Error != nil {
+				return updated.Error
+			}
+			if updated.RowsAffected != 1 {
+				return ErrRegionFeatureConflict
+			}
+			return nil
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
@@ -179,6 +187,6 @@ func DeleteRegionProfile(id string) error {
 		if res.RowsAffected == 0 {
 			return ErrRegionProfileNotFound
 		}
-		return nil
+		return tx.Where("profile_id = ?", id).Delete(&RegionFeatureRevision{}).Error
 	})
 }

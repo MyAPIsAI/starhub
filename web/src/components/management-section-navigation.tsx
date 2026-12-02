@@ -120,6 +120,7 @@ export function ManagementSectionNavigation() {
       "/console/system/models",
       "/console/system/groups",
       "/console/system/sync",
+      "/console/system/region",
     ].includes(pathname.replace(/\/$/, ""))
   )
     return null;
