@@ -172,7 +172,7 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 		}
 	}
 	if found {
-		if len(meta.Groups()) > 0 && !modelInList(group, meta.Groups()) {
+		if !meta.AllowsGroup(group) {
 			return false, nil
 		}
 		if meta.MaxOutput > 0 && req.output > meta.MaxOutput {

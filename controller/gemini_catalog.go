@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"sort"
 	"strconv"
 
@@ -94,7 +93,7 @@ func ListGeminiModels(w http.ResponseWriter, r *http.Request) {
 				fail(503, "catalog_unavailable", "model metadata is unavailable")
 				return
 			}
-			if !region.ModelVisible(name, meta) || meta != nil && len(meta.Groups()) > 0 && !slices.Contains(meta.Groups(), candidateGroup) {
+			if !region.ModelVisible(name, meta) || !meta.AllowsGroup(candidateGroup) {
 				continue
 			}
 			available[name] = meta

@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -97,6 +98,11 @@ func (m *ModelMeta) TagList() []string {
 // applies to every group.
 func (m *ModelMeta) Groups() []string {
 	return SplitList(m.CompatibleGroups)
+}
+
+// AllowsGroup applies the same metadata scope to catalogs, observations and routing.
+func (m *ModelMeta) AllowsGroup(group string) bool {
+	return m == nil || len(m.Groups()) == 0 || slices.Contains(m.Groups(), group)
 }
 
 /* --- persistence ------------------------------------------------------- */

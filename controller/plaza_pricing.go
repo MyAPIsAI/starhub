@@ -299,12 +299,12 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 
 		if cov != nil {
 			for _, coveredGroup := range sortedUnique(cov.Groups) {
-				if setting.ContainsGroupRatio(coveredGroup) && access[coveredGroup] {
+				if setting.ContainsGroupRatio(coveredGroup) && access[coveredGroup] && m.AllowsGroup(coveredGroup) {
 					row.AvailableGroups = append(row.AvailableGroups, coveredGroup)
 				}
 			}
 			row.ChannelCount = cov.ChannelCount
-			if setting.ContainsGroupRatio(group) && access[group] {
+			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
 				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags)
 			}
 		}

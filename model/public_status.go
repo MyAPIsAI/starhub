@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"starhub/setting"
@@ -94,7 +93,7 @@ func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusO
 		if !access[row.Group] || !setting.ContainsGroupRatio(row.Group) || !region.ModelVisible(row.Model, meta) {
 			continue
 		}
-		if meta != nil && len(meta.Groups()) > 0 && !slices.Contains(meta.Groups(), row.Group) {
+		if !meta.AllowsGroup(row.Group) {
 			continue
 		}
 		scope = append(scope, row)

@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"slices"
 	"time"
 )
 
@@ -60,7 +59,7 @@ func ReadServiceGroupOverview(ctx context.Context, catalog *ServiceGroupCatalog)
 			value, ok := result[group]
 			definition, defined := definitions[group]
 			_, configured := catalog.GroupRatios[group]
-			if !ok || !configured || (defined && !definition.Enabled) || (meta != nil && len(meta.Groups()) > 0 && !slices.Contains(meta.Groups(), group)) {
+			if !ok || !configured || (defined && !definition.Enabled) || !meta.AllowsGroup(group) {
 				continue
 			}
 			value.AvailableModels++
