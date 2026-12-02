@@ -203,6 +203,11 @@ try {
     group: "default",
   });
   const row = (id) => page.locator(`[data-key-id="${id}"]`).first();
+  async function keyAction(id, action) {
+    await row(id).locator('[data-key-action="more"]').click();
+    await row(id).getByRole("menu").locator(`[data-key-action="${action}"]`).click();
+  }
+
   async function keys() {
     await page.goto(base + "/console/keys");
     await row(existing.id).waitFor();
@@ -229,6 +234,7 @@ try {
       });
       await nextReadWindow();
       await page.goto(base + "/console/billing");
+      await page.locator(".bc-redemption > summary").click();
       await page.locator("#redeem-code-input").fill(codes.codes[0]);
       const response = page.waitForResponse(
         (r) =>
@@ -257,7 +263,7 @@ try {
             .innerText()
         ).includes("*"),
       );
-      await row(existing.id).locator('[data-key-action="reveal"]').click();
+      await keyAction(existing.id, "reveal");
       await page.locator("#key-auth-password").fill(password);
       await page.locator("#key-auth-password").press("Enter");
       await page.waitForFunction(
@@ -273,8 +279,8 @@ try {
           .innerText()) === existing.key,
         "verified key differs",
       );
-      await row(existing.id).locator('[data-key-action="reveal"]').click();
-      await row(existing.id).locator('[data-key-action="reveal"]').click();
+      await keyAction(existing.id, "reveal");
+      await keyAction(existing.id, "reveal");
       await page.waitForFunction(
         () => !document.querySelector("#key-auth-password"),
       );
@@ -344,7 +350,7 @@ try {
     "monthly policy edit retains spending and shows both period records",
     async () => {
       await keys();
-      await row(created.id).locator('[data-key-action="edit"]').click();
+      await keyAction(created.id, "edit");
       await page.locator("#native-key-period").selectOption("monthly");
       await page
         .getByRole("dialog")
@@ -554,6 +560,7 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 });
       const before = await api("GET", "/api/wallet/v2");
       await page.goto(base + "/admin?tab=customers");
+      await page.getByText(`#${created.user_id}`, { exact: true }).locator("..").locator(".accounts-username").click();
       await page
         .locator(`[data-admin-money-user="${created.user_id}"]`)
         .click();

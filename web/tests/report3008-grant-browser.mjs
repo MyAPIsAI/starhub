@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 const browser = await chromium.launch({channel:"chrome",headless:true});
-const base="http://127.0.0.1:5193";
+const base=process.env.STARHUB_WEB_URL || "http://127.0.0.1:5193";
 async function open(mode){
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await context.addInitScript(()=>localStorage.setItem("xy-language","zh"));
@@ -30,6 +30,7 @@ async function open(mode){
 
 try {
  const {context,page,errors,payloads}=await open("grant");
+ await page.locator('.accounts-id').filter({hasText:'#2'}).locator('..').locator('.accounts-username').click();
  await page.locator("[data-admin-money-user='2']").click();
  await page.locator("#admin-top-up-amount").fill("0.02");
  await page.locator("#admin-top-up-reason").fill("Fixture grant");

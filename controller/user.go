@@ -323,14 +323,37 @@ func UserUsage(w http.ResponseWriter, r *http.Request) {
 }
 
 func ListUsers(w http.ResponseWriter, r *http.Request) {
+	directory := r.URL.Query().Get("directory") == "1"
+	if directory && !common.IsAdminRole(requestRole(r)) {
+		common.ApiError(w, http.StatusForbidden, "administrator required")
+		return
+	}
 	users, err := model.ListUsers()
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	data := make([]map[string]any, 0, len(users))
+	now := time.Now().UTC()
+	var facts map[int64]model.AdminDirectoryFact
+	if directory {
+		w.Header().Set("Cache-Control", "private, no-store")
+		facts, err = model.ReadAdminDirectoryFacts(r.Context(), now)
+		if err != nil {
+			common.ApiError(w, http.StatusServiceUnavailable, "account directory unavailable")
+			return
+		}
+	}
 	for i := range users {
-		data = append(data, publicUser(&users[i]))
+		item := publicUser(&users[i])
+		if directory {
+			fact, ok := facts[users[i].ID]
+			if !ok {
+				fact = model.AdminDirectoryFact{MonthSpendNano: "0", MonthFrom: time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Unix(), MonthUntil: now.Unix() + 1}
+			}
+			item["directory"] = fact
+		}
+		data = append(data, item)
 	}
 	common.ApiSuccess(w, data)
 }

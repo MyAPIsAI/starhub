@@ -22,9 +22,9 @@ for(const tab of ['accounts','audit','redemption']){
  failed=true;
  await page.clock.setFixedTime(Date.now()+120000);
  await page.evaluate(()=>{window.dispatchEvent(new Event('offline'));window.dispatchEvent(new Event('online'));});
- if(tab==='accounts')await page.getByText('Failed to load',{exact:true}).waitFor();else await page.locator('[data-admin-tab] [role=alert]').waitFor();
+ if(tab==='accounts')await page.getByRole('alert').filter({hasText:'Failed to load'}).waitFor();else await page.locator('[data-admin-tab] [role=alert]').waitFor();
  assert.equal(await page.getByText(tab==='redemption'?'cached-fixture-code':'cached-fixture-user',{exact:true}).count(),0);
- if(tab==='accounts')assert.ok(!(await page.locator('h3').innerText()).includes('(0)'));
+ if(tab==='accounts')assert.ok((await page.locator('.accounts-heading').innerText()).includes('— accounts'));
  console.log('PASS cached admin error '+tab);await page.close();
 }
 }finally{await browser?.close();await server.close();}

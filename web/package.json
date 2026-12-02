@@ -36,6 +36,7 @@
     "test:browser:requests": "node tests/request-history-browser.mjs",
     "test:browser:quality": "node tests/service-quality-browser.mjs",
     "test:browser:analytics": "node tests/admin-analytics-browser.mjs",
+    "test:browser:accounts-layout": "node tests/accounts-layout-browser.mjs",
     "test:browser:incidents": "node tests/incidents-browser.mjs",
     "test:browser:status": "node tests/public-status-browser.mjs",
     "test:browser:status-layout": "node tests/status-layout-browser.mjs",

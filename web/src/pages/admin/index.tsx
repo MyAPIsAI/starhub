@@ -1,3 +1,4 @@
+import { AccountDirectory } from "../../features/account-directory";
 import { BusinessReport } from "../../features/business-report";
 import { ManagementNavigation } from "../../components/management-navigation";
 import { legacyAdminTab, type AdminTab } from "../../lib/admin-routes";
@@ -124,7 +125,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     if (tab === "models") setModelCatalogVisited(true);
   }, [tab]);
   // Backend API hooks.
-  const usersQuery = useAdminUsers();
+  const usersQuery = useAdminUsers(tab === "customers");
   const updateUserMut = useUpdateUser();
   const auditQuery = useAdminAudit(1, 20);
   const metricsQuery = useAdminMetrics();
@@ -378,17 +379,17 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main
         className="admin-content"
         data-admin-tab={tab}
         style={{
-          maxWidth: tab === "analytics" ? 1524 : 1200,
+          maxWidth: tab === "analytics" || tab === "customers" ? 1524 : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: tab === "analytics" ? "32px 32px 80px" : "var(--space-6)",
+          padding: tab === "analytics" || tab === "customers" ? "32px 32px 80px" : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -426,280 +427,16 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         {tab === "plugins" && <TaskPlugins />}
         {/* Tab 1: Customers */}
         {tab === "customers" && (
-          <div>
-            <div
-              className="admin-section-heading"
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "var(--space-6)",
-              }}
-            >
-              <div>
-                <h1
-                  style={{
-                    fontSize: "var(--text-xl)",
-                    fontWeight: "var(--weight-bold)",
-                    margin: 0,
-                  }}
-                >
-                  {t("adminCustomers")}
-                </h1>
-                <p
-                  style={{
-                    color: "var(--muted)",
-                    fontSize: "var(--text-sm)",
-                    margin: "4px 0 0 0",
-                  }}
-                >
-                  {text(
-                    "管理账号、额度、并发限制与手动加款。",
-                    "Manage accounts, quotas, concurrency, and manual top-ups.",
-                    "إدارة الحسابات والحصص والتزامن والشحن اليدوي.",
-                  )}
-                </p>
-              </div>
-
-              {isRoot && (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    const first = users?.[0];
-                    if (first) {
-                      setTopUpTarget(first);
-                      setTopUpAmount("");
-                      setTopUpReason("");
-                      setTopUpOpen(true);
-                    }
-                  }}
-                >
-                  <Plus size={15} style={{ marginInlineEnd: 4 }} />
-                  {t("manualTopUp")}
-                </Button>
-              )}
-            </div>
-
-            {/* Backend user list table */}
-            <section
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-lg)",
-                overflowX: "auto",
-              }}
-            >
-              <div
-                style={{
-                  padding: "var(--space-4)",
-                  borderBottom: "1px solid var(--border)",
-                  background: "var(--subtle)",
-                }}
-              >
-                <h3
-                  style={{
-                    margin: 0,
-                    fontSize: "var(--text-base)",
-                    fontWeight: 600,
-                  }}
-                >
-                  {text("用户列表", "User list", "قائمة المستخدمين")} (
-                  {users?.length ?? "—"})
-                </h3>
-              </div>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "var(--text-sm)",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      borderBottom: "1px solid var(--border)",
-                      background: "var(--subtle)",
-                    }}
-                  >
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("用户名", "Username", "اسم المستخدم")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("邮箱", "Email", "البريد")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {t("status")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("余额", "Balance", "الرصيد")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("已用", "Used", "المستخدم")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("分组", "Group", "المجموعة")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "end" }}>
-                      {text("操作", "Actions", "الإجراءات")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {usersQuery.isLoading && (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        style={{
-                          padding: "24px",
-                          textAlign: "center",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {text("加载中…", "Loading…", "جارٍ التحميل…")}
-                      </td>
-                    </tr>
-                  )}
-                  {usersQuery.isError && (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        style={{
-                          padding: "24px",
-                          textAlign: "center",
-                          color: "var(--danger)",
-                        }}
-                      >
-                        {text("加载失败", "Failed to load", "فشل التحميل")}
-                      </td>
-                    </tr>
-                  )}
-                  {users?.map((u) => (
-                    <tr
-                      key={u.id}
-                      style={{ borderBottom: "1px solid var(--border)" }}
-                    >
-                      <td
-                        style={{
-                          padding: "10px 14px",
-                          fontWeight: 500,
-                        }}
-                      >
-                        {u.username}
-                      </td>
-                      <td
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {u.email || "—"}
-                      </td>
-                      <td style={{ padding: "10px 14px" }}>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            padding: "2px 8px",
-                            borderRadius: 4,
-                            fontWeight: 600,
-                            background: userIsActive(u.status)
-                              ? "var(--success-soft)"
-                              : "var(--danger-soft)",
-                            color: userIsActive(u.status)
-                              ? "var(--success)"
-                              : "var(--danger)",
-                          }}
-                        >
-                          {userStatusText(u.status)}
-                        </span>
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontWeight: 600,
-                          color: "var(--brand)",
-                        }}
-                      >
-                        ${quotaToUsd(u.quota, u.quota_nano)}
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        ${quotaToUsd(u.used_quota, u.used_quota_nano)}
-                      </td>
-                      <td style={{ padding: "10px 14px" }}>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            padding: "2px 6px",
-                            background: "var(--subtle)",
-                            borderRadius: 3,
-                          }}
-                        >
-                          {u.group || "default"}
-                        </span>
-                      </td>
-                      <td style={{ padding: "10px 14px", textAlign: "end" }}>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 4,
-                            justifyContent: "flex-end",
-                          }}
-                        >
-                          <Button
-                            size="small"
-                            variant="secondary"
-                            disabled={!isRoot || moneyAdjustment.isPending}
-                            data-admin-money-user={u.id}
-                            onClick={() => {
-                              setTopUpTarget(u);
-                              setTopUpAmount("");
-                              setTopUpReason("");
-                              setTopUpOpen(true);
-                            }}
-                          >
-                            <Plus size={12} style={{ marginInlineEnd: 2 }} />
-                            {text("加款", "Top-up", "شحن")}
-                          </Button>
-                          <Button
-                            size="small"
-                            variant={
-                              userIsActive(u.status) ? "danger" : "primary"
-                            }
-                            onClick={() => handleToggleStatus(u)}
-                            disabled={
-                              updateUserMut.isPending &&
-                              updateUserMut.variables?.id === u.id
-                            }
-                          >
-                            {userIsActive(u.status)
-                              ? t("disableAccount")
-                              : t("enableAccount")}
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="secondary"
-                            onClick={() => {
-                              openDetailUser(u);
-                            }}
-                          >
-                            {text("详情", "Details", "التفاصيل")}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          </div>
+          <AccountDirectory
+            users={users}
+            loading={usersQuery.isPending}
+            error={usersQuery.isError}
+            fetching={usersQuery.isFetching}
+            onRetry={() => void usersQuery.refetch()}
+            onOpen={openDetailUser}
+            accountId={moneyActor}
+            root={isRoot}
+          />
         )}
 
         {/* Load the real catalog on first visit and preserve its draft across tabs. */}
@@ -2452,38 +2189,39 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         footer={
           <>
             {isRoot && (
-              <>
-                <Button
-                  onClick={() => {
-                    if (detailUser) {
-                      setTopUpTarget(detailUser);
-                      setTopUpAmount("");
-                      setTopUpReason("");
-                      setTopUpOpen(true);
-                      closeDetailUser();
-                    }
-                  }}
-                >
-                  {t("manualTopUp")}
-                </Button>
-                <Button
-                  variant={
-                    detailUser && userIsActive(detailUser.status)
-                      ? "danger"
-                      : "primary"
+              <Button
+                data-admin-money-user={detailUser?.id}
+                onClick={() => {
+                  if (detailUser) {
+                    setTopUpTarget(detailUser);
+                    setTopUpAmount("");
+                    setTopUpReason("");
+                    setTopUpOpen(true);
+                    closeDetailUser();
                   }
-                  onClick={() => {
-                    if (detailUser) {
-                      handleToggleStatus(detailUser);
-                      closeDetailUser();
-                    }
-                  }}
-                >
-                  {detailUser && userIsActive(detailUser.status)
-                    ? t("disableAccount")
-                    : t("enableAccount")}
-                </Button>
-              </>
+                }}
+              >
+                {t("manualTopUp")}
+              </Button>
+            )}
+            {isAdmin(authRole) && (
+              <Button
+                variant={
+                  detailUser && userIsActive(detailUser.status)
+                    ? "danger"
+                    : "primary"
+                }
+                onClick={() => {
+                  if (detailUser) {
+                    handleToggleStatus(detailUser);
+                    closeDetailUser();
+                  }
+                }}
+              >
+                {detailUser && userIsActive(detailUser.status)
+                  ? t("disableAccount")
+                  : t("enableAccount")}
+              </Button>
             )}
             <Button variant="secondary" onClick={closeDetailUser}>
               {text("关闭", "Close", "إغلاق")}

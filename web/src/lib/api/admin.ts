@@ -8,6 +8,7 @@ import { quotaMoneyNano, formatMoney } from "../money";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut, apiPost } from "./http";
+import { isAdmin, useSessionQueryIdentity } from "../system-access";
 
 // --- Types: Users ---
 
@@ -26,6 +27,14 @@ export interface AdminUser {
   aff_code: string;
   inviter_id: number;
   created_at: number; // unix seconds
+  directory?: {
+    masked_phone: string;
+    month_spend_nano: string;
+    key_count: number;
+    last_call_at: number;
+    month_from: number;
+    month_until: number;
+  };
 }
 
 export interface UpdateUserInput {
@@ -209,10 +218,16 @@ const ADMIN_CHANNELS_KEY = ["admin-channels"] as const;
 
 // --- Hooks: Users ---
 
-export function useAdminUsers() {
+export function useAdminUsers(directory = false) {
+  const identity = useSessionQueryIdentity();
   return useQuery({
-    queryKey: ADMIN_USERS_KEY,
-    queryFn: ({ signal }) => apiGet<AdminUser[]>("/api/user", signal),
+    queryKey: [...ADMIN_USERS_KEY, identity, directory],
+    enabled: identity[1] !== null && isAdmin(identity[3]),
+    queryFn: ({ signal }) =>
+      apiGet<AdminUser[]>(
+        directory ? "/api/user?directory=1" : "/api/user",
+        signal,
+      ),
   });
 }
 

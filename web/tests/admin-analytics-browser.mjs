@@ -145,7 +145,11 @@ try {
         release();
         checks++;
       }
-      await expect(kpi("requests")).toHaveText("5");
+      await expect(kpi("requests")).toHaveText("5").catch(async error => {
+        await page.screenshot({path: `${out}/failure-${language}-${width}.png`, fullPage: true});
+        console.error(JSON.stringify({language, width, url: page.url(), errors, body: (await page.locator("body").innerText()).slice(0, 2500)}));
+        throw error;
+      });
       await expect(kpi("success")).toHaveText("60.00%");
       await expect(kpi("spend")).toHaveText("$28.00");
       await expect(kpi("recharge")).toHaveText("—");
