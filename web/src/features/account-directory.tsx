@@ -202,6 +202,7 @@ export function AccountDirectory({
                     <td>
                       <button
                         className="accounts-username"
+                    data-account-open-user={u.id}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpen(u);

@@ -1,3 +1,4 @@
+import { AccountDetail } from "../../features/account-detail";
 import { AccountDirectory } from "../../features/account-directory";
 import { BusinessReport } from "../../features/business-report";
 import { ManagementNavigation } from "../../components/management-navigation";
@@ -36,7 +37,6 @@ import {
   useSystemAccess,
   isAdmin,
   ROLE_ROOT,
-  ROLE_FINANCE,
 } from "../../lib/system-access";
 import { FinanceOverview } from "../../features/finance-overview";
 import { ConfigurationSync } from "../../features/configuration-sync";
@@ -47,7 +47,6 @@ import { ChannelModelDiscovery } from "../../features/channel-model-discovery";
 import { UpstreamUsageControl } from "../../features/upstream-usage-control";
 import { ChannelProbeControls } from "../../features/channel-probe-controls";
 import { ChannelStatusControl } from "../../features/channel-status-control";
-import { FinanceRoleControl } from "../../features/finance-role-control";
 import {
   useAdminUsers,
   useUpdateUser,
@@ -55,7 +54,6 @@ import {
   useAdminMetrics,
   useAdminChannels,
   userIsActive,
-  userStatusText,
   quotaToUsd,
   type AdminUser,
 } from "../../lib/api/admin";
@@ -103,6 +101,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   const navigate = useNavigate();
   const channelsSection = useRef<HTMLElement>(null);
   const returnToChannels = useRef(false);
+  const detailReturnFocus = useRef<string | null>(null);
   const lang = i18n.language.startsWith("zh")
     ? "zh"
     : i18n.language.startsWith("ar")
@@ -205,13 +204,30 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   const openDetailUser = (u: AdminUser) => {
     const next = new URLSearchParams(searchParams);
     next.set("user", String(u.id));
+    next.delete("detail_tab");
+    next.delete("activity_page");
     setSearchParams(next, { replace: true });
   };
   const closeDetailUser = () => {
+    detailReturnFocus.current = searchParams.get("user");
     const next = new URLSearchParams(searchParams);
     next.delete("user");
+    next.delete("detail_tab");
+    next.delete("activity_page");
     setSearchParams(next, { replace: true });
   };
+  useEffect(() => {
+    if (searchParams.has("user") || !detailReturnFocus.current) return;
+    const target = detailReturnFocus.current;
+    detailReturnFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      const row = target && /^[1-9]\d*$/.test(target)
+        ? document.querySelector<HTMLButtonElement>(`[data-account-open-user="${target}"]`)
+        : null;
+      (row ?? document.querySelector<HTMLInputElement>(".accounts-search input"))?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [searchParams]);
   const [topUpAmount, setTopUpAmount] = useState("1200");
   const [topUpType, setTopUpType] = useState<
     "gift" | "compensation" | "offline_payment" | "clawback"
@@ -427,16 +443,18 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         {tab === "plugins" && <TaskPlugins />}
         {/* Tab 1: Customers */}
         {tab === "customers" && (
-          <AccountDirectory
-            users={users}
-            loading={usersQuery.isPending}
-            error={usersQuery.isError}
-            fetching={usersQuery.isFetching}
-            onRetry={() => void usersQuery.refetch()}
-            onOpen={openDetailUser}
-            accountId={moneyActor}
-            root={isRoot}
-          />
+          <>
+            <div hidden={searchParams.has("user")}>
+              <AccountDirectory users={users} loading={usersQuery.isPending} error={usersQuery.isError} fetching={usersQuery.isFetching} onRetry={() => void usersQuery.refetch()} onOpen={openDetailUser} accountId={moneyActor} root={isRoot} />
+            </div>
+            {searchParams.has("user") && <AccountDetail key={detailUser?.id ?? "unavailable"}
+              user={detailUser} loading={usersQuery.isPending} error={usersQuery.isError} root={isRoot}
+              busy={updateUserMut.isPending && updateUserMut.variables?.id === detailUser?.id}
+              actionError={updateUserMut.isError && updateUserMut.variables?.id === detailUser?.id}
+              onRetry={() => void usersQuery.refetch()} onBack={closeDetailUser} onToggle={handleToggleStatus}
+              onGrant={(user) => { setTopUpTarget(user); setTopUpAmount(""); setTopUpReason(""); setTopUpOpen(true); }}
+            />}
+          </>
         )}
 
         {/* Load the real catalog on first visit and preserve its draft across tabs. */}
@@ -2178,196 +2196,6 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
       </Modal>
 
       {/* Account detail modal */}
-      <Modal
-        size="default"
-        open={!!detailUser}
-        onOpenChange={(open) => {
-          if (!open) closeDetailUser();
-        }}
-        title={text("账户详情", "Account details", "تفاصيل الحساب")}
-        description={detailUser ? detailUser.username : ""}
-        footer={
-          <>
-            {isRoot && (
-              <Button
-                data-admin-money-user={detailUser?.id}
-                onClick={() => {
-                  if (detailUser) {
-                    setTopUpTarget(detailUser);
-                    setTopUpAmount("");
-                    setTopUpReason("");
-                    setTopUpOpen(true);
-                    closeDetailUser();
-                  }
-                }}
-              >
-                {t("manualTopUp")}
-              </Button>
-            )}
-            {isAdmin(authRole) && (
-              <Button
-                variant={
-                  detailUser && userIsActive(detailUser.status)
-                    ? "danger"
-                    : "primary"
-                }
-                onClick={() => {
-                  if (detailUser) {
-                    handleToggleStatus(detailUser);
-                    closeDetailUser();
-                  }
-                }}
-              >
-                {detailUser && userIsActive(detailUser.status)
-                  ? t("disableAccount")
-                  : t("enableAccount")}
-              </Button>
-            )}
-            <Button variant="secondary" onClick={closeDetailUser}>
-              {text("关闭", "Close", "إغلاق")}
-            </Button>
-          </>
-        }
-      >
-        {detailUser && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "var(--space-3)",
-            }}
-          >
-            <FinanceRoleControl
-              user={detailUser}
-              onUpdated={(role) =>
-                setDetailUser((current) =>
-                  current ? { ...current, role } : current,
-                )
-              }
-            />
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "var(--space-3)",
-              }}
-            >
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("用户名", "Username", "اسم المستخدم")}
-                </small>
-                <div style={{ fontWeight: 600 }}>{detailUser.username}</div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("邮箱", "Email", "البريد")}
-                </small>
-                <div>{detailUser.email || "—"}</div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("角色", "Role", "الدور")}
-                </small>
-                <div>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      fontWeight: 600,
-                      background: "var(--subtle)",
-                    }}
-                  >
-                    {detailUser.role >= 100
-                      ? "Root"
-                      : detailUser.role >= 10
-                        ? "Admin"
-                        : detailUser.role === ROLE_FINANCE
-                          ? text(
-                              "财务（只读）",
-                              "Finance (read-only)",
-                              "المالية (للقراءة فقط)",
-                            )
-                          : "User"}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>{t("status")}</small>
-                <div>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      fontWeight: 600,
-                      background: userIsActive(detailUser.status)
-                        ? "var(--success-soft)"
-                        : "var(--danger-soft)",
-                      color: userIsActive(detailUser.status)
-                        ? "var(--success)"
-                        : "var(--danger)",
-                    }}
-                  >
-                    {userStatusText(detailUser.status)}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("余额", "Balance", "الرصيد")}
-                </small>
-                <div
-                  className="mono"
-                  style={{ fontWeight: 600, color: "var(--brand)" }}
-                >
-                  ${quotaToUsd(detailUser.quota, detailUser.quota_nano)}
-                </div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("已用", "Used", "المستخدم")}
-                </small>
-                <div className="mono" style={{ color: "var(--muted)" }}>
-                  $
-                  {quotaToUsd(
-                    detailUser.used_quota,
-                    detailUser.used_quota_nano,
-                  )}
-                </div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("分组", "Group", "المجموعة")}
-                </small>
-                <div>{detailUser.group || "default"}</div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("邀请码", "Affiliate code", "رمز الإحالة")}
-                </small>
-                <div className="mono">{detailUser.aff_code || "—"}</div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("邀请人", "Inviter", "الداعي")}
-                </small>
-                <div>
-                  {detailUser.inviter_id ? `#${detailUser.inviter_id}` : "—"}
-                </div>
-              </div>
-              <div>
-                <small style={{ color: "var(--muted)" }}>
-                  {text("注册时间", "Registered", "مسجل")}
-                </small>
-                <div className="mono" style={{ fontSize: "var(--text-xs)" }}>
-                  {new Date(detailUser.created_at * 1000).toLocaleString()}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
     </WorkspaceLayout>
   );
 }

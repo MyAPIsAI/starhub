@@ -114,6 +114,18 @@ try {
               json: { success: false, message: "Fixture unavailable" },
             });
           data = mode === "empty" ? [] : users;
+        } else if (/^\/api\/user\/\d+\/activity$/.test(path)) {
+          data = {
+            user_id: Number(path.split("/")[3]),
+            tab: url.searchParams.get("tab"),
+            page: Number(url.searchParams.get("page")),
+            page_size: 20,
+            total: 0,
+            items: [],
+            concurrency_limit: 37,
+            concurrency_scope: "platform_per_account",
+            concurrency_editable: false,
+          };
         } else if (path === "/api/audit") data = { items: [], total: 0 };
         else if (path === "/api/metrics")
           data = {
@@ -176,7 +188,7 @@ try {
       await expect(page.locator(".accounts-username")).toHaveCount(1);
       await page.locator(".accounts-username").focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.locator(".account-detail-heading")).toBeVisible();
       await expect(page.locator("[data-admin-money-user='7']")).toBeVisible();
       await page.screenshot({
         path: `${out}/${language}-${width}-details.png`,
@@ -190,19 +202,19 @@ try {
         );
         assert.equal(mutations.length, 0);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await page.locator(".accounts-username").click();
         await page
           .getByRole("button", { name: "Freeze Account", exact: true })
           .click();
         await expect.poll(() => mutations.length).toBe(1);
         assert.deepEqual(mutations[0], { id: 7, status: 2 });
         await expect(table.locator('[data-status="2"]')).toHaveCount(1);
-        await page.locator(".accounts-username").click();
         await page
           .getByRole("button", { name: "Unfreeze Account", exact: true })
           .click();
         await expect.poll(() => mutations.length).toBe(2);
         assert.deepEqual(mutations[1], { id: 7, status: 1 });
+        await page.locator(".account-detail-back").click();
+        await expect(search).toHaveValue("fixture-00");
         await search.fill("nothing-matches");
         await expect(page.locator(".accounts-empty")).toContainText(
           "No matching accounts",
@@ -235,14 +247,14 @@ try {
         await page.reload();
         await expect(page.locator(".accounts-username")).toHaveCount(20);
         await page.locator(".accounts-username").first().click();
-        await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(page.locator(".account-detail-heading")).toBeVisible();
         await expect(page.locator("[data-admin-money-user]")).toHaveCount(0);
         await expect(
           page.getByRole("button", { name: "Freeze Account", exact: true }),
         ).toBeVisible();
-        await page.keyboard.press("Escape");
+        await page.locator(".account-detail-back").click();
         checks += 7;
-      } else await page.keyboard.press("Escape");
+      } else await page.locator(".account-detail-back").click();
       assert.deepEqual(errors, []);
       assert.ok(
         requests.every(([method]) => method === "GET" || method === "PUT"),
