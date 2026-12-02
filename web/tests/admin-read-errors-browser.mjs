@@ -11,7 +11,7 @@ for(const tab of ['accounts','audit','redemption']){
   if(path==='/api/user/self')return route.fulfill({json:{success:true,data:{id:1,username:'fixture',role:100,group:'default',status:1}}});
   const rows={
    '/api/user':[{id:2,username:'cached-fixture-user',status:1,role:1,quota:0,used_quota:0,group:'default'}],
-   '/api/audit':{items:[{id:1,username:'cached-fixture-user',method:'GET',path:'/fixture',status:200,ip:'127.0.0.1',created_at:1700000000}],total:1},
+   '/api/audit':{items:[{id:1,user_id:1,username:'cached-fixture-user',method:'GET',path:'/fixture',status:200,ip:'127.0.0.1',created_at:1700000000}],total:1},
    '/api/redemption':[{id:1,code:'cached-fixture-code',quota:1,status:1,created_at:1700000000,expired_at:0}]
   };
   if(!failed&&rows[path])return route.fulfill({json:{success:true,data:rows[path]}});

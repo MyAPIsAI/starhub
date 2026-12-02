@@ -210,6 +210,7 @@ func New() http.Handler {
 	mux.Handle("GET /api/log/", middleware.UserAuth(http.HandlerFunc(controller.ListLogs)))
 
 	mux.Handle("GET /api/audit", middleware.AdminAuth(http.HandlerFunc(controller.ListAuditLogs)))
+	mux.Handle("GET /api/audit/options", middleware.AdminAuth(http.HandlerFunc(controller.AuditFilterOptions)))
 	mux.Handle("GET /api/audit/", middleware.AdminAuth(http.HandlerFunc(controller.ListAuditLogs)))
 
 	mux.Handle("GET /api/metrics", middleware.AdminAuth(http.HandlerFunc(controller.GetMetrics)))

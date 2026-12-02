@@ -43,6 +43,7 @@ import { ConfigurationSync } from "../../features/configuration-sync";
 import { ServerTokenPricing } from "../../features/server-token-pricing";
 import { ResourceRegions } from "../../features/resource-regions";
 import { RegionProfileDashboard } from "../../features/region-profile-dashboard";
+import { AuditLog } from "../../features/audit-log";
 import { ChannelRoutingNotice } from "../../features/channel-routing-notice";
 import { ChannelModelDiscovery } from "../../features/channel-model-discovery";
 import { UpstreamUsageControl } from "../../features/upstream-usage-control";
@@ -51,7 +52,6 @@ import { ChannelStatusControl } from "../../features/channel-status-control";
 import {
   useAdminUsers,
   useUpdateUser,
-  useAdminAudit,
   useAdminMetrics,
   useAdminChannels,
   userIsActive,
@@ -128,7 +128,6 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   // Backend API hooks.
   const usersQuery = useAdminUsers(tab === "customers");
   const updateUserMut = useUpdateUser();
-  const auditQuery = useAdminAudit(1, 20);
   const metricsQuery = useAdminMetrics();
   const channelsQuery = useAdminChannels();
   const pluginsQuery = useTaskPlugins();
@@ -192,7 +191,6 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   // is shareable and survives a refresh. Resolve the id against the loaded
   // users list; an invalid or missing id closes the modal.
   const users = usersQuery.isError ? undefined : usersQuery.data;
-  const auditData = auditQuery.isError ? undefined : auditQuery.data;
   const redemptionData = redemptionsQuery.isError ? undefined : redemptionsQuery.data;
   useEffect(() => {
     const userId = searchParams.get("user");
@@ -399,7 +397,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "region" ? text("地区档案", "Region profile", "ملف المنطقة") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={tab === "audit" ? t("adminAudit") : tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "region" ? text("地区档案", "Region profile", "ملف المنطقة") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main
@@ -407,11 +405,12 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         data-admin-tab={tab}
         data-incident-management={routeTab === "incidents" || undefined}
         data-region-profile={routeTab === "region" || undefined}
+        data-audit-log={routeTab === "audit" || undefined}
         style={{
-          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" ? 1524 : 1200,
+          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" || routeTab === "audit" ? 1524 : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" ? "32px 32px 80px" : "var(--space-6)",
+          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" || routeTab === "audit" ? "32px 32px 80px" : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -1062,175 +1061,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
           </div>
         )}
 
-        {/* Tab 6: Audit Logs */}
-        {tab === "audit" && (
-          <div>
-            <h1
-              style={{
-                fontSize: "var(--text-xl)",
-                fontWeight: "var(--weight-bold)",
-                marginBottom: "var(--space-4)",
-              }}
-            >
-              {t("adminAudit")}
-            </h1>
-            <div
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-lg)",
-                overflowX: "auto",
-              }}
-            >
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "var(--text-sm)",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      background: "var(--subtle)",
-                      borderBottom: "1px solid var(--border)",
-                    }}
-                  >
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("时间", "Time", "الوقت")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("用户", "User", "المستخدم")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("方法", "Method", "الأسلوب")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("路径", "Path", "المسار")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("状态码", "Status", "الحالة")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("IP", "IP", "IP")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditQuery.isError && <tr><td colSpan={6} role="alert">{text("读取失败，请重试。", "Could not load records. Retry.", "تعذر تحميل السجلات. أعد المحاولة.")} <Button onClick={() => void auditQuery.refetch()}>{text("重试", "Retry", "إعادة المحاولة")}</Button></td></tr>}
-                  {auditQuery.isLoading && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          padding: "24px",
-                          textAlign: "center",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {text("加载中…", "Loading…", "جارٍ التحميل…")}
-                      </td>
-                    </tr>
-                  )}
-                  {auditData?.items.map((log) => (
-                    <tr
-                      key={log.id}
-                      style={{ borderBottom: "1px solid var(--border)" }}
-                    >
-                      <td
-                        className="mono"
-                        style={{ padding: "10px 14px", fontSize: 13 }}
-                      >
-                        {new Date(log.created_at * 1000).toLocaleString()}
-                      </td>
-                      <td style={{ padding: "10px 14px", fontWeight: 500 }}>
-                        {log.username || `#${log.user_id}`}
-                      </td>
-                      <td
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: 13,
-                        }}
-                      >
-                        {log.method}
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: 13,
-                          color: "var(--secondary)",
-                        }}
-                      >
-                        {log.path}
-                      </td>
-                      <td style={{ padding: "10px 14px" }}>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            padding: "2px 8px",
-                            borderRadius: 4,
-                            fontWeight: 600,
-                            background:
-                              log.status >= 200 && log.status < 300
-                                ? "var(--success-soft)"
-                                : "var(--danger-soft)",
-                            color:
-                              log.status >= 200 && log.status < 300
-                                ? "var(--success)"
-                                : "var(--danger)",
-                          }}
-                        >
-                          {log.status || "—"}
-                        </span>
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: 13,
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {log.ip || "—"}
-                      </td>
-                    </tr>
-                  ))}
-                  {auditData && auditData.items.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          padding: "24px",
-                          textAlign: "center",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {text("暂无记录", "No records", "لا سجلات")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {auditData && auditData.total > 20 && (
-              <p
-                style={{
-                  textAlign: "center",
-                  color: "var(--muted)",
-                  fontSize: "var(--text-xs)",
-                  marginTop: "var(--space-3)",
-                }}
-              >
-                {text(
-                  `显示前 20 条（共 ${auditData.total} 条）`,
-                  `Showing 20 of ${auditData.total}`,
-                  `عرض 20 من ${auditData.total}`,
-                )}
-              </p>
-            )}
-          </div>
-        )}
+        {tab === "audit" && <AuditLog />}
 
         {tab === "finance" && <FinanceOverview />}
 

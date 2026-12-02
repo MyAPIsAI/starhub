@@ -46,23 +46,8 @@ export interface UpdateUserInput {
   password?: string;
 }
 
-// --- Types: Audit ---
-
-export interface AuditLogEntry {
-  id: number;
-  user_id: number;
-  username: string;
-  method: string;
-  path: string;
-  status: number;
-  ip: string;
-  created_at: number; // unix seconds
-}
-
-export interface AuditLogPage {
-  items: AuditLogEntry[];
-  total: number;
-}
+export type { AuditLogEntry, AuditLogPage } from "../audit";
+export { useAdminAudit } from "./audit";
 
 // --- Types: Metrics ---
 
@@ -212,7 +197,6 @@ export interface UpstreamUsageResult {
 // --- Query keys ---
 
 const ADMIN_USERS_KEY = ["admin-users"] as const;
-const ADMIN_AUDIT_KEY = ["admin-audit"] as const;
 const ADMIN_METRICS_KEY = ["admin-metrics"] as const;
 const ADMIN_CHANNELS_KEY = ["admin-channels"] as const;
 
@@ -238,19 +222,6 @@ export function useUpdateUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_USERS_KEY });
     },
-  });
-}
-
-// --- Hooks: Audit ---
-
-export function useAdminAudit(page = 1, pageSize = 20) {
-  return useQuery({
-    queryKey: [...ADMIN_AUDIT_KEY, page, pageSize],
-    queryFn: ({ signal }) =>
-      apiGet<AuditLogPage>(
-        `/api/audit?p=${page}&page_size=${pageSize}`,
-        signal,
-      ),
   });
 }
 
