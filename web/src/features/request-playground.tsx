@@ -53,16 +53,40 @@ import {
 } from "../lib/request-contract";
 import { copyText } from "./code-example";
 import "../components/request-playground.css";
+import {
+  useRegionRuntime,
+  readStoredContent,
+  writeStoredContent,
+} from "../lib/region-runtime";
 
-function readDraft(draftKey: string | null) {
+function readDraft(draftKey: string | null, ttl: number) {
   if (!draftKey) return {};
   try {
-    return JSON.parse(sessionStorage.getItem(draftKey) || "{}");
+    return (readStoredContent(sessionStorage.getItem(draftKey), ttl) ??
+      {}) as Record<string, any>;
   } catch {
     return {};
   }
 }
-export default function Playground({
+export default function Playground(
+  props: Parameters<typeof PlaygroundView>[0],
+) {
+  const resolved = useRegionRuntime((s) => s.resolved),
+    identity = useSessionQueryIdentity(),
+    { i18n } = useTranslation();
+  return resolved ? (
+    <PlaygroundView key={JSON.stringify(identity)} {...props} />
+  ) : (
+    <p role="status">
+      {i18n.language === "zh"
+        ? "正在读取地区存储策略…"
+        : i18n.language === "ar"
+          ? "جارٍ قراءة سياسة التخزين…"
+          : "Reading regional storage policy…"}
+    </p>
+  );
+}
+function PlaygroundView({
   onCreate,
   initialModel,
   initialKey,
@@ -85,13 +109,18 @@ export default function Playground({
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const identity = useSessionQueryIdentity();
+  const policy = useRegionRuntime((s) => s.policy);
+  const contentAllowed = policy?.browser_content_allowed === true;
+  const retention = policy?.browser_retention_seconds ?? 60;
   const scope = JSON.stringify(identity);
   const owner = identity[1];
   const draftKey =
     owner !== null && Number.isSafeInteger(owner) && owner > 0
-      ? "veyra-request-draft-v4:" + owner
+      ? "veyra-request-draft-v5:" + owner
       : null;
-  const [draft] = useState(() => readDraft(draftKey));
+  const [draft] = useState(() =>
+    contentAllowed ? readDraft(draftKey, retention) : {},
+  );
   const { keys, loading: keysLoading, error: keysError } = useBackendKeys();
   const choicesQuery = useTokenChoices();
   const [keyId, setKeyId] = useState(
@@ -125,12 +154,19 @@ export default function Playground({
   const storedConversation = useMemo(() => {
     try {
       return readConversation(
-        conversationKey ? sessionStorage.getItem(conversationKey) : null,
+        contentAllowed && conversationKey
+          ? JSON.stringify(
+              readStoredContent(
+                sessionStorage.getItem(conversationKey),
+                retention,
+              ) ?? [],
+            )
+          : null,
       );
     } catch {
       return [];
     }
-  }, [conversationKey]);
+  }, [conversationKey, contentAllowed, retention]);
   const [conversation, setConversation] = useState<{
     key: string | null;
     turns: ConversationTurn[];
@@ -144,8 +180,8 @@ export default function Playground({
     const limited = boundedConversation(next);
     setConversation({ key: conversationKey, turns: limited });
     try {
-      if (conversationKey)
-        sessionStorage.setItem(conversationKey, JSON.stringify(limited));
+      if (conversationKey && contentAllowed)
+        sessionStorage.setItem(conversationKey, writeStoredContent(limited));
     } catch {
       /* Keep this session usable when browser storage is full. */
     }
@@ -226,7 +262,9 @@ export default function Playground({
   };
   const code = buildCurlRequest(
     request,
-    typeof window !== "undefined" ? `${window.location.origin}/v1` : undefined,
+    typeof window !== "undefined"
+      ? `${policy?.canonical_origin || window.location.origin}/v1`
+      : undefined,
   );
   const [copied, setCopied] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"result" | "code">("result");
@@ -248,11 +286,11 @@ export default function Playground({
     setCopied(false);
   }, [code]);
   useEffect(() => {
-    if (!draftKey || !isCurrentSession()) return;
+    if (!draftKey || !isCurrentSession() || !contentAllowed) return;
     try {
       sessionStorage.setItem(
         draftKey,
-        JSON.stringify({
+        writeStoredContent({
           keyId,
           model,
           protocol,
@@ -278,7 +316,39 @@ export default function Playground({
     chainId,
     sessionId,
     draftKey,
+    contentAllowed,
   ]);
+  useEffect(() => {
+    if (!owner) return;
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (!key) continue;
+        let ownLegacyDraft = false;
+        if (key.startsWith("veyra-request-draft-v3:")) {
+          try {
+            const scope = JSON.parse(
+              key.slice("veyra-request-draft-v3:".length),
+            );
+            ownLegacyDraft = Array.isArray(scope) && scope[1] === owner;
+          } catch {}
+        }
+        const ownDraft =
+          ownLegacyDraft ||
+          key === `veyra-request-draft-v4:${owner}` ||
+          key === `veyra-request-draft-v5:${owner}`;
+        const ownConversation = key.startsWith(
+          `myapis-conversation-v1:[${owner},`,
+        );
+        if (
+          (ownDraft || ownConversation) &&
+          (!contentAllowed ||
+            readStoredContent(sessionStorage.getItem(key), retention) === null)
+        )
+          sessionStorage.removeItem(key);
+      }
+    } catch {}
+  }, [owner, contentAllowed, retention]);
   useEffect(
     () => () => {
       operation.current++;

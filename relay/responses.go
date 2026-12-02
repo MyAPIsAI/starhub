@@ -7,12 +7,25 @@ import (
 	"fmt"
 
 	"starhub/common"
+	"starhub/model"
 	"starhub/relay/dto"
 )
 
 // ValidateResponsesRequest bounds accepted foreground requests before quota
 // admission. Provider-owned references need a separate scoped lifecycle.
 func ValidateResponsesRequest(req *dto.ResponsesRequest) error {
+	if model.DB != nil {
+		policy, err := model.ActiveRegionRuntime()
+		if err != nil {
+			return errors.New("region content policy unavailable")
+		}
+		if req.Background && !policy.AsyncContentAllowed {
+			return errors.New("region disallows durable asynchronous content")
+		}
+		if !policy.ResponsesStorageAllowed && (req.Store == nil || *req.Store || req.Background || req.PreviousResponseID != "" || (len(req.Conversation) > 0 && !bytes.Equal(bytes.TrimSpace(req.Conversation), []byte("null")))) {
+			return errors.New("region disallows stored Responses; send explicit store:false and complete input history")
+		}
+	}
 	if req.MaxOutputTokens != nil && *req.MaxOutputTokens > common.MaxChatMaxTokens {
 		return fmt.Errorf("max_output_tokens must not exceed %d", common.MaxChatMaxTokens)
 	}

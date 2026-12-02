@@ -4,8 +4,23 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Playground from "./request-playground";
 import { useSystemAccess } from "../lib/system-access";
+import { useRegionRuntime, writeStoredContent } from "../lib/region-runtime";
 
 const initialAccess = useSystemAccess.getState();
+vi.mock("../lib/region-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/region-runtime")>();
+  return {
+    ...actual,
+    useRegionRuntime: Object.assign(
+      (
+        selector: (
+          s: ReturnType<typeof actual.useRegionRuntime.getState>,
+        ) => unknown,
+      ) => selector(actual.useRegionRuntime.getState()),
+      actual.useRegionRuntime,
+    ),
+  };
+});
 
 vi.mock("../lib/system-access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/system-access")>();
@@ -83,6 +98,23 @@ const routingHint = "Cost routing selects an authorized, compatible candidate";
 
 describe("playground smart entry matching", () => {
   beforeEach(() => {
+    useRegionRuntime.setState({
+      resolved: true,
+      policy: {
+        profile_id: "default",
+        revision: 0,
+        brand_name: "MyAPIs",
+        brand_byline: "by Shine AI",
+        canonical_origin: "",
+        session_ttl_seconds: 604800,
+        cookie_same_site: "lax",
+        cookie_secure_only: false,
+        browser_content_allowed: true,
+        browser_retention_seconds: 86400,
+        responses_storage_allowed: true,
+        async_content_allowed: true,
+      },
+    });
     useSystemAccess
       .getState()
       .setSession({ id: 7, group: "standard", role: 1 });
@@ -92,14 +124,18 @@ describe("playground smart entry matching", () => {
     fixture.choicesError = false;
   });
   afterEach(() => {
+    useRegionRuntime.setState({ resolved: false, policy: null });
     vi.unstubAllGlobals();
     useSystemAccess.setState(initialAccess, true);
   });
 
   it("restores the same account's draft after its session epoch changes", () => {
     const getItem = vi.fn((key: string) =>
-      key === "veyra-request-draft-v4:7"
-        ? JSON.stringify({ model: "glm-5.2", prompt: "Latest account draft" })
+      key === "veyra-request-draft-v5:7"
+        ? writeStoredContent({
+            model: "glm-5.2",
+            prompt: "Latest account draft",
+          })
         : null,
     );
     vi.stubGlobal("sessionStorage", { getItem });
@@ -108,17 +144,18 @@ describe("playground smart entry matching", () => {
       .getState()
       .setSession({ id: 7, group: "standard", role: 1 });
     expect(render()).toContain("Latest account draft");
-    expect(getItem.mock.calls.filter(([key]) => key.startsWith("veyra-request-draft"))).toEqual([
-      ["veyra-request-draft-v4:7"],
-      ["veyra-request-draft-v4:7"],
-    ]);
+    expect(
+      getItem.mock.calls.filter(([key]) =>
+        key.startsWith("veyra-request-draft"),
+      ),
+    ).toEqual([["veyra-request-draft-v5:7"], ["veyra-request-draft-v5:7"]]);
   });
 
   it("does not restore a different account's draft", () => {
     vi.stubGlobal("sessionStorage", {
       getItem: (key: string) =>
-        key === "veyra-request-draft-v4:7"
-          ? JSON.stringify({ prompt: "Private account seven draft" })
+        key === "veyra-request-draft-v5:7"
+          ? writeStoredContent({ prompt: "Private account seven draft" })
           : null,
     });
     useSystemAccess
@@ -143,7 +180,11 @@ describe("playground smart entry matching", () => {
     );
     vi.stubGlobal("sessionStorage", { getItem });
     expect(render()).not.toContain("Unordered legacy draft");
-    expect(getItem.mock.calls.filter(([key]) => key.startsWith("veyra-request-draft"))).toEqual([["veyra-request-draft-v4:7"]]);
+    expect(
+      getItem.mock.calls.filter(([key]) =>
+        key.startsWith("veyra-request-draft"),
+      ),
+    ).toEqual([["veyra-request-draft-v5:7"]]);
   });
 
   describe.each(["OpenAI", "Anthropic"])("%s links", (protocol) => {
@@ -164,7 +205,7 @@ describe("playground smart entry matching", () => {
   it.each(["myapis-auto", "veyra-auto"])(
     "matches the saved %s draft without overwriting its model",
     (model) => {
-      const draft = JSON.stringify({
+      const draft = writeStoredContent({
         keyId: "review",
         model,
         protocol: "OpenAI",

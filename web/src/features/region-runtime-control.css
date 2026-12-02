@@ -1,0 +1,30 @@
+.region-runtime-control {
+  margin-top: 16px;
+}
+.region-runtime-form {
+  display: grid;
+  gap: 16px;
+}
+.region-runtime-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.region-runtime-form input,
+.region-runtime-form select {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  min-width: 0;
+}
+.region-runtime-form .region-runtime-check {
+  flex-direction: row;
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.region-runtime-check input {
+  margin-top: 4px;
+  flex-shrink: 0;
+}

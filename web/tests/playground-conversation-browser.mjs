@@ -39,7 +39,8 @@ try {
       (route) => {
         const path = new URL(route.request().url()).pathname;
         let data;
-        if (path === "/api/user/self")
+        if(path==="/api/public/region")data={id:"default",revision:0,default_language:language,supported_languages:["zh","en","ar","ko"],feature_flags:{},timezone:"UTC",country_code:"",legal_version:"",registration_enabled:true,phone_login_enabled:false,runtime_policy:{profile_id:"default",revision:0,brand_name:"MyAPIs",brand_byline:"by Shine AI",canonical_origin:"",session_ttl_seconds:604800,cookie_same_site:"lax",cookie_secure_only:false,browser_content_allowed:true,browser_retention_seconds:86400,responses_storage_allowed:true,async_content_allowed:true}};
+        else if (path === "/api/user/self")
           data = {
             id: owner,
             username: "fixture",

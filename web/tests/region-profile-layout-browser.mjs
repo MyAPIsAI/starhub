@@ -68,6 +68,7 @@ try {
           kind: "observed",
         },
       ];
+      let runtime={profile_id:"me",revision:0,brand_name:"MyAPIs",brand_byline:"by Shine AI",canonical_origin:"",session_ttl_seconds:604800,cookie_same_site:"lax",cookie_secure_only:false,browser_content_allowed:true,browser_retention_seconds:86400,responses_storage_allowed:true,async_content_allowed:true};
       page.on("pageerror", (error) => errors.push(error.message));
       await page.addInitScript(
         ({ language, width }) => {
@@ -83,6 +84,7 @@ try {
         if (req.method() !== "GET") {
           const body = req.postDataJSON();
           writes.push({ path, body });
+          if(path==="/api/region-runtime") {assert.equal(body.expected_revision,runtime.revision);runtime={...runtime,...body,revision:runtime.revision+1};return route.fulfill({json:{success:true,data:runtime}});}
           assert.equal(path, "/api/region-profile/features");
           if (mode === "conflict")
             return route.fulfill({
@@ -122,6 +124,7 @@ try {
           };
         else if (path === "/api/public/region")
           data = {
+            runtime_policy:runtime,
             id: "me",
             revision: profile.revision,
             default_language: language,
@@ -135,6 +138,7 @@ try {
             registration_enabled: true,
             legal_version: "fixture",
           };
+        else if(path==="/api/region-runtime")data=runtime;
         else if (path === "/api/region-profile-overview") {
           if (mode === "error")
             return route.fulfill({
@@ -228,6 +232,13 @@ try {
         fullPage: true,
       });
       checks++;
+      if(width===390){
+        await main.locator('.region-runtime-control > button').click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        await page.screenshot({path:`test-results/region-profile-layout/runtime-${language}-390.png`});
+        page.once('dialog',dialog=>dialog.accept());await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);checks++;
+      }
       await main.locator(".rpd-actions button").last().click();
       const registration = main.locator(
         '[data-region-feature="registration"] [role="switch"]',
@@ -286,6 +297,27 @@ try {
         await main.locator("summary").click();
         await expect(main.locator(".resource-regions")).toBeVisible();
         checks++;
+        await main.getByRole('button',{name:'Edit brand, cookies and content policy',exact:true}).click();
+        const runtimeDialog=page.getByRole('dialog');
+        await runtimeDialog.getByLabel('Brand name',{exact:true}).fill('Regional Review');
+        await runtimeDialog.getByLabel('Canonical origin (HTTPS, optional)',{exact:true}).fill('https://region.example');
+        await runtimeDialog.getByLabel('Session lifetime (seconds)',{exact:true}).fill('600');
+        await runtimeDialog.getByLabel('Allow playground drafts and history in browser session storage',{exact:true}).uncheck();
+        await runtimeDialog.getByLabel('Allow upstream Responses storage and continuation',{exact:true}).uncheck();
+        await runtimeDialog.getByLabel('I reviewed deployment prerequisites and retention effects; confirm save.',{exact:true}).check();
+        await page.screenshot({path:'test-results/region-profile-layout/runtime-editor.png'});
+        await runtimeDialog.getByRole('button',{name:'Save policy',exact:true}).click();
+        await expect(runtimeDialog).toHaveCount(0);
+        await expect(page.locator('.product-wordmark').first()).toHaveText('Regional Review');
+        assert.equal(await page.locator('link[data-region-canonical]').getAttribute('href'),'https://region.example/console/system/region');
+        await page.evaluate(()=>{sessionStorage.setItem('veyra-request-draft-v5:1',JSON.stringify({saved_at:Date.now(),value:{prompt:'Private fixture prompt'}}));sessionStorage.setItem('veyra-request-draft-v5:2','Other owner');sessionStorage.setItem('myapis-conversation-v1:[1,"key","model","OpenAI"]','Private fixture conversation');});
+        await page.goto(`http://127.0.0.1:${port}/console/playground`);
+        await expect(page.locator('#verify-prompt')).toBeVisible();
+        await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('veyra-request-draft-v5:1'))).toBe(null);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('veyra-request-draft-v5:2')),'Other owner');
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('myapis-conversation-v1:[1,"key","model","OpenAI"]')),null);
+        checks++;
+        await page.goto(`http://127.0.0.1:${port}/console/system/region`);
         for (const next of ["error", "malformed", "legacy", "disabled"]) {
           mode = next;
           await page.reload();

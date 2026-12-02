@@ -212,7 +212,11 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordLoginSuccess(req.Username)
-	const sessionTTL = 7 * 24 * time.Hour
+	sessionTTL, cookieSite, cookieSecure, policyErr := middleware.RegionSessionPolicy(r)
+	if policyErr != nil {
+		common.ApiError(w, 503, "region session policy unavailable or HTTPS required")
+		return
+	}
 	token := middleware.Sessions.CreateConfirmed(user, sessionTTL, clientIP(r), r.UserAgent())
 	if token == "" {
 		common.ApiError(w, http.StatusConflict, "account changed during login; retry sign-in")
@@ -223,8 +227,8 @@ func Login(w http.ResponseWriter, r *http.Request) {
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   middleware.SecureSessionCookie(r),
-		SameSite: http.SameSiteLaxMode,
+		Secure:   cookieSecure,
+		SameSite: cookieSite,
 		MaxAge:   int(sessionTTL.Seconds()),
 	})
 	common.ApiSuccess(w, map[string]any{

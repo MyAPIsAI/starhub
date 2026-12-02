@@ -97,6 +97,15 @@ func (s *SessionStore) TokenUnlockExpiry(session string, userID, tokenID int64, 
 }
 
 func activeSession(sd *sessionData, now time.Time) bool {
+	if sd != nil && model.DB != nil {
+		policy, err := model.ActiveRegionRuntime()
+		if err != nil {
+			return false
+		}
+		if policy.Revision > 0 && now.Sub(sd.created) > time.Duration(policy.SessionTTLSeconds)*time.Second {
+			return false
+		}
+	}
 	return sd != nil && now.Before(sd.expires) && now.Sub(sd.created) <= SessionMaxLifetime && now.Sub(sd.lastActive) <= SessionIdleExpiry
 }
 

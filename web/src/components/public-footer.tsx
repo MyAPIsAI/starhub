@@ -1,9 +1,11 @@
 import { Link, useLocation } from "react-router-dom";
 import { ProductBrand } from "./product-shell";
 import { usePreferences } from "../lib/preferences";
+import { useRegionRuntime } from "../lib/region-runtime";
 import "./public-footer.css";
 
 export function PublicFooter() {
+  const brand = useRegionRuntime((s) => s.policy);
   const { pathname } = useLocation();
   const language = usePreferences((s) => s.language);
   const text = (zh: string, en: string, ar: string, ko: string) =>
@@ -103,7 +105,9 @@ export function PublicFooter() {
         ))}
       </div>
       <div className="myapis-footer-bottom">
-        <span>© {new Date().getFullYear()} MyAPIs</span>
+        <span>
+          © {new Date().getFullYear()} {brand?.brand_name ?? "MyAPIs"}
+        </span>
         <span>
           {text(
             "实际可用模型、价格与服务状态以当前配置为准。",

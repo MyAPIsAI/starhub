@@ -26,6 +26,8 @@ import {
 import { readServiceGroupCatalog } from "../lib/service-group-config";
 import { apiGet, ApiError } from "../lib/api/http";
 import "./region-profile-dashboard.css";
+import { useRegionRuntime } from "../lib/region-runtime";
+import { RegionRuntimeControl } from "./region-runtime-control";
 
 type Draft = {
   id: string;
@@ -49,6 +51,7 @@ export function RegionProfileDashboard() {
   return <RegionProfileView key={JSON.stringify(identity)} />;
 }
 function RegionProfileView() {
+  const runtime = useRegionRuntime((s) => s.policy);
   const { text } = useSettingsText();
   const identity = useSessionQueryIdentity(),
     role = useSystemAccess((s) => s.role),
@@ -307,10 +310,12 @@ function RegionProfileView() {
                 ],
                 [
                   text("品牌名 / 域名", "Brand / domain", "العلامة / النطاق"),
-                  text(
-                    "未配置地区独立品牌或域名",
-                    "No region-specific brand or domain configured",
-                    "لم تُضبط علامة أو نطاق خاص بالمنطقة",
+                  runtime && runtime.profile_id === data.active_id ? (
+                    <span>
+                      {runtime.brand_name} / {runtime.canonical_origin || "—"}
+                    </span>
+                  ) : (
+                    "—"
                   ),
                 ],
                 [
@@ -357,6 +362,7 @@ function RegionProfileView() {
                       text("未配置", "Not configured", "غير مضبوط"),
                 ],
               ])}
+              <RegionRuntimeControl writable={Boolean(writable)} />
               <p className="rpd-caption">
                 {text(
                   "分组为平台当前配置，不代表地区专属绑定；时区不改写已有账务周期。",
@@ -492,10 +498,14 @@ function RegionProfileView() {
                     "Cookie policy",
                     "سياسة ملفات الارتباط",
                   ),
-                  text(
-                    "没有地区级配置",
-                    "No region-level configuration",
-                    "لا إعداد خاص بالمنطقة",
+                  runtime ? (
+                    <bdi>
+                      HttpOnly · host-only · {runtime.cookie_same_site} ·{" "}
+                      {runtime.session_ttl_seconds}s{" "}
+                      {runtime.cookie_secure_only ? "· Secure" : ""}
+                    </bdi>
+                  ) : (
+                    "—"
                   ),
                 ],
                 [
@@ -504,10 +514,33 @@ function RegionProfileView() {
                     "Request content storage",
                     "تخزين محتوى الطلبات",
                   ),
-                  text(
-                    "没有地区级配置；调试历史由用户选择",
-                    "No regional setting; playground history is user-controlled",
-                    "لا إعداد للمنطقة؛ يختار المستخدم سجل التجربة",
+                  runtime ? (
+                    <span>
+                      {text(
+                        "浏览器 / Responses / 异步任务",
+                        "Browser / Responses / async tasks",
+                        "المتصفح / Responses / مهام",
+                      )}
+                      :{" "}
+                      {[
+                        runtime.browser_content_allowed,
+                        runtime.responses_storage_allowed,
+                        runtime.async_content_allowed,
+                      ]
+                        .map((v) =>
+                          v
+                            ? text("允许", "Allowed", "مسموح")
+                            : text(
+                                "禁止新存储",
+                                "New storage blocked",
+                                "التخزين الجديد محظور",
+                              ),
+                        )
+                        .join(" / ")}{" "}
+                      · {runtime.browser_retention_seconds}s
+                    </span>
+                  ) : (
+                    "—"
                   ),
                 ],
               ])}

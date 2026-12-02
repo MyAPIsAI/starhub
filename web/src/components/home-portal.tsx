@@ -11,6 +11,7 @@ import {
 import type { Language } from "../config/placeholders";
 import { writtenLanguage } from "../lib/localize";
 import { BrandMark } from "./brand";
+import { useRegionRuntime } from "../lib/region-runtime";
 import "./home-portal.css";
 
 const routes = [
@@ -185,6 +186,7 @@ export function HomePortal({
   children: ReactNode;
 }) {
   const c = copy[writtenLanguage(language)];
+  const brand = useRegionRuntime((s) => s.policy);
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLElement>(null);
   const sticky = useRef<HTMLDivElement>(null);
@@ -377,8 +379,12 @@ export function HomePortal({
                   <div className="portal-gate">
                     <div className="portal-gate-orbit" aria-hidden="true" />
                     <BrandMark />
-                    <strong translate="no">MyAPIs</strong>
-                    <small translate="no">by Shine AI</small>
+                    <strong translate="no">
+                      {brand?.brand_name ?? "MyAPIs"}
+                    </strong>
+                    <small translate="no">
+                      {brand?.brand_byline ?? "by Shine AI"}
+                    </small>
                     <span dir="auto">{c.gateway}</span>
                     <p dir="auto">{c.gateNote}</p>
                   </div>

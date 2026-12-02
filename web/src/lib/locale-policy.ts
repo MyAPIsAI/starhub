@@ -3,6 +3,7 @@ import { apiGet } from "./api/http";
 
 export const projectLanguages: Language[] = ["zh", "en", "ar", "ko"];
 export interface PublicRegionPolicy {
+  runtime_policy?: unknown;
   id: string;
   revision: number;
   default_language: Language;

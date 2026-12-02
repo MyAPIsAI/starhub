@@ -120,6 +120,7 @@ try {
   );
 
   const saved = await api("PUT", "/api/region-profile", {
+    expected_revision:0,
     id: "default",
     name: "Persisted region",
     default_language: "en",
@@ -127,7 +128,7 @@ try {
     currency: "AED",
     timezone: "Asia/Dubai",
     country_code: "AE",
-    legal_version: "fixture-legal",
+    legal_version: "",
     feature_flags: JSON.stringify({ future_flag: false }),
     enabled: true,
   });
@@ -167,7 +168,7 @@ try {
     overview.history.map((row) => [row.revision, row.kind]),
     [
       [1, "features"],
-      [0, "observed"],
+      [0, "profile"],
     ],
   );
   assert.equal(overview.history[0].actor_id, "1");
@@ -235,6 +236,20 @@ try {
   report.checks.push(
     "refresh retains the saved revision and stale or cross-region writes create no history",
   );
+  const runtime=await api("GET","/api/region-runtime");
+  const runtimeUpdated=await api("PUT","/api/region-runtime",{...runtime,expected_revision:runtime.revision,brand_name:"Regional Review",cookie_same_site:"strict",session_ttl_seconds:600,browser_content_allowed:false,responses_storage_allowed:false,async_content_allowed:false,canonical_origin:"https://region.example"});
+  assert.equal(runtimeUpdated.revision,1);
+  assert.equal((await api("GET","/api/public/region")).runtime_policy.browser_content_allowed,false);
+  const staleRuntime=await context.request.put(base+"/api/region-runtime",{data:{...runtime,expected_revision:0}});assert.equal(staleRuntime.status(),409);
+  await page.reload();await expect(page.locator('.product-wordmark').first()).toHaveText('Regional Review');
+  await api("PUT","/api/region-profile/features",{expected_profile_id:"default",expected_revision:1,features:{registration:true}});
+  const reader=await browser.newContext();const registrationResponse=await reader.request.post(base+"/api/user/register",{data:{username:"runtime-reader",password:"RegionReader93"}});assert.equal(registrationResponse.status(),200,await registrationResponse.text());
+  await api("PUT","/api/region-profile/features",{expected_profile_id:"default",expected_revision:2,features:{registration:false}});
+  const readerLogin=await reader.request.post(base+"/api/user/login",{data:{username:"runtime-reader",password:"RegionReader93"}});
+  assert.equal(readerLogin.status(),200,await readerLogin.text());const cookieHeader=readerLogin.headers()['set-cookie'];assert.match(cookieHeader,/Max-Age=600/);assert.match(cookieHeader,/SameSite=Strict/i);assert.match(cookieHeader,/HttpOnly/i);
+  assert.equal((await reader.request.put(base+"/api/region-runtime",{data:{...runtimeUpdated,expected_revision:1}})).status(),403);
+  await reader.close();
+  report.checks.push("runtime policy persists, publishes real brand, guards revisions and issues strict 600-second host-only login cookies");
   assert.deepEqual(report.errors, []);
   console.log(
     `Region profile persistence: ${report.checks.length} checks passed`,

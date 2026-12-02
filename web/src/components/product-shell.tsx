@@ -18,6 +18,7 @@ import { Button } from "./ui/button";
 import { Select } from "./ui/primitives";
 import { Modal } from "./ui/overlay";
 import { BrandMark } from "./brand";
+import { useRegionRuntime } from "../lib/region-runtime";
 import { usePreferences } from "../lib/preferences";
 import { apiPut } from "../lib/api/http";
 import { toast } from "sonner";
@@ -35,6 +36,24 @@ import {
 
 export function ProductBrand({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
+  const brand = useRegionRuntime((s) => s.policy);
+  const location = useLocation();
+  useEffect(() => {
+    let link = document.querySelector<HTMLLinkElement>(
+      "link[data-region-canonical]",
+    );
+    if (!brand?.canonical_origin) {
+      link?.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "canonical";
+      link.dataset.regionCanonical = "true";
+      document.head.append(link);
+    }
+    link.href = brand.canonical_origin + location.pathname;
+  }, [brand?.canonical_origin, location.pathname]);
   return (
     <Link
       to="/"
@@ -44,8 +63,12 @@ export function ProductBrand({ compact = false }: { compact?: boolean }) {
     >
       <BrandMark />
       <span className="product-brand-lockup" dir="ltr">
-        <span className="product-wordmark">{t("pBrand")}</span>
-        <small className="product-brand-byline">by Shine AI</small>
+        <span className="product-wordmark">
+          {brand?.brand_name ?? t("pBrand")}
+        </span>
+        <small className="product-brand-byline">
+          {brand?.brand_byline ?? "by Shine AI"}
+        </small>
       </span>
     </Link>
   );

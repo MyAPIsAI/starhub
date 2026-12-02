@@ -22,6 +22,11 @@ import (
 
 // RelayTaskSubmitVideo serves POST /v1/video/generations (Sora-style).
 func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
+	policy, policyErr := model.ActiveRegionRuntime()
+	if policyErr != nil || !policy.AsyncContentAllowed {
+		writeModeError(w, 403, "invalid_request_error", "region_content_storage_disabled", "region disallows new asynchronous tasks requiring durable request content")
+		return
+	}
 	req := relayRequestFromContext(r)
 	if req.modelName == "" {
 		writeModeError(w, http.StatusInternalServerError, "server_error", "internal_error", "request model is missing")

@@ -123,6 +123,9 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&RoutingTierEvent{}); err != nil {
 		return err
 	}
+	if err := migrate(&RegionRuntimePolicy{}); err != nil {
+		return err
+	}
 	if err := migrate(&QualityContract{}, &QualityContractHead{}); err != nil {
 		return err
 	}

@@ -14,6 +14,7 @@ import { useProductPreview } from "./product-preview";
 import { useSystemAccess } from "./system-access";
 import { usePreferences } from "./preferences";
 import { getPublicRegionPolicy } from "./locale-policy";
+import { useRegionRuntime } from "./region-runtime";
 
 type RestoreStatus = "checking" | "ready" | "unavailable";
 
@@ -50,13 +51,24 @@ export function SessionRestoreProvider({ children }: { children: ReactNode }) {
   }, [accountId]);
   useEffect(() => {
     const abort = new AbortController();
-    getPublicRegionPolicy(abort.signal)
-      .then((policy) => {
-        if (!abort.signal.aborted)
-          usePreferences.getState().applyRegionPolicy(policy);
-      })
-      .catch(() => {});
-    return () => abort.abort();
+    const refreshPolicy = () =>
+      getPublicRegionPolicy(abort.signal)
+        .then((policy) => {
+          if (!abort.signal.aborted) {
+            usePreferences.getState().applyRegionPolicy(policy);
+            useRegionRuntime.getState().apply(policy.runtime_policy);
+          }
+        })
+        .catch(() => {
+          if (!abort.signal.aborted)
+            useRegionRuntime.getState().apply(undefined);
+        });
+    void refreshPolicy();
+    const timer = window.setInterval(() => void refreshPolicy(), 60000);
+    return () => {
+      window.clearInterval(timer);
+      abort.abort();
+    };
   }, [attempt]);
 
   useEffect(() => {

@@ -42,7 +42,12 @@ func ActiveRegionPublicHandler(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 503, "active deployment policy is unavailable")
 		return
 	}
-	common.ApiSuccess(w, map[string]any{"id": profile.ID, "revision": profile.Revision, "default_language": profile.DefaultLanguage, "supported_languages": profile.SupportedLanguageList(), "currency": profile.Currency, "accounting_currency": "USD", "timezone": profile.Timezone, "country_code": profile.CountryCode, "legal_version": profile.LegalVersion, "feature_flags": flags, "registration_enabled": profile.FeatureEnabled("registration"), "phone_login_enabled": profile.FeatureEnabled("sms") && profile.AuthEnabled("sms") && service.SMSAvailableForCountry(profile.CountryCode)})
+	runtime, runtimeErr := model.ActiveRegionRuntime()
+	if runtimeErr != nil {
+		common.ApiError(w, 503, "region runtime unavailable")
+		return
+	}
+	common.ApiSuccess(w, map[string]any{"runtime_policy": runtime, "id": profile.ID, "revision": profile.Revision, "default_language": profile.DefaultLanguage, "supported_languages": profile.SupportedLanguageList(), "currency": profile.Currency, "accounting_currency": "USD", "timezone": profile.Timezone, "country_code": profile.CountryCode, "legal_version": profile.LegalVersion, "feature_flags": flags, "registration_enabled": profile.FeatureEnabled("registration"), "phone_login_enabled": profile.FeatureEnabled("sms") && profile.AuthEnabled("sms") && service.SMSAvailableForCountry(profile.CountryCode)})
 }
 
 // ListRegionProfilesHandler handles GET /api/region-profile.

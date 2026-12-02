@@ -66,11 +66,25 @@ type Task struct {
 }
 
 func InsertTask(t *Task) error {
+	p, err := ActiveRegionRuntime()
+	if err != nil {
+		return err
+	}
+	if !p.AsyncContentAllowed {
+		return errors.New("region disallows asynchronous content storage")
+	}
 	return DB.Create(t).Error
 }
 
 // InsertTaskForChannel protects the captured connection before any native submit.
 func InsertTaskForChannel(task *Task, expected *Channel) error {
+	p, err := ActiveRegionRuntime()
+	if err != nil {
+		return err
+	}
+	if !p.AsyncContentAllowed {
+		return errors.New("region disallows asynchronous content storage")
+	}
 	return DB.Transaction(func(tx *gorm.DB) error {
 		// Acquire the writer before checking the connection to serialize channel edits.
 		if err := tx.Create(task).Error; err != nil {

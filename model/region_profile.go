@@ -235,6 +235,9 @@ func deleteRegionProfile(id string, expected *int64) error {
 			}
 			return ErrRegionProfileNotFound
 		}
+		if err := tx.Where("profile_id = ?", id).Delete(&RegionRuntimePolicy{}).Error; err != nil {
+			return err
+		}
 		return tx.Where("profile_id = ?", id).Delete(&RegionFeatureRevision{}).Error
 	})
 }
