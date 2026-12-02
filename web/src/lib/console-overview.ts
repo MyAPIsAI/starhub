@@ -1,5 +1,9 @@
 import { exactNano } from "./money";
-import { qualityRowState, type QualityState } from "./quality-report";
+import {
+  qualityRowState,
+  qualityStates,
+  type QualityState,
+} from "./quality-report";
 
 export interface OverviewDay {
   value: string;
@@ -89,6 +93,9 @@ export function readOverviewQuality(
     !Array.isArray(data.rows) ||
     !data.rows.every(
       (row) =>
+        row &&
+        qualityStates.includes(row.success_state) &&
+        qualityStates.includes(row.duration_state) &&
         Number.isSafeInteger(row.requests) &&
         row.requests >= 0 &&
         Number.isSafeInteger(row.success) &&

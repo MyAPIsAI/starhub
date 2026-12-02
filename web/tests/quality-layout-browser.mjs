@@ -136,6 +136,17 @@ try {
               minimum_samples: 20,
               rows: mode === "empty" ? [] : rows,
             };
+            if (mode === "overview-partial")
+              data.rows = [
+                {
+                  group: "partial",
+                  model: "partial",
+                  requests: 20,
+                  success: 20,
+                  success_state: "pass",
+                  duration_state: "pass",
+                },
+              ];
             if (mode === "malformed") data.from++;
           } else
             return route.fulfill({
@@ -146,7 +157,19 @@ try {
         },
       );
       const base = `http://127.0.0.1:${port}`;
-      await page.goto(base + "/console/quality?customer=99");
+      if (language === "en" && width === 1920) {
+        mode = "overview-partial";
+        await page.goto(base + "/console");
+        await expect(page.locator(".overview-quality strong")).toHaveText(
+          "1 / 1",
+        );
+        mode = "normal";
+        requests.length = 0;
+        await page
+          .locator('.overview-quality a[href="/console/quality"]')
+          .click();
+        checks++;
+      } else await page.goto(base + "/console/quality?customer=99");
       const main = page.locator(".quality-dashboard");
       await expect(
         main.locator(".qr-kpi").first().locator("strong"),

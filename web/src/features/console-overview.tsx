@@ -104,7 +104,7 @@ export default function ConsoleOverview({
   const useQuality = (count: number) => {
     const from = period.today - (count - 1) * 86400;
     return useQuery({
-      queryKey: ["quality-report", identity, from, period.until],
+      queryKey: ["overview-quality", identity, from, period.until],
       enabled: identity[1] !== null,
       retry: false,
       queryFn: async ({ signal }) =>
