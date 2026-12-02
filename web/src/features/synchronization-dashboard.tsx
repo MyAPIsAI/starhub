@@ -5,6 +5,9 @@ import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
 import { useResourceCatalog } from "../lib/api/resource";
 import { useRoutingSyncStatus } from "../lib/api/routing-sync";
+import { useResourceWindow } from "../lib/routing-resource-window";
+import { RoutingFleet } from "./routing-fleet";
+import { RoutingTierEvents } from "./routing-tier-events";
 import {
   isAdmin,
   useSessionQueryIdentity,
@@ -29,6 +32,8 @@ function SynchronizationView() {
   const role = useSystemAccess((s) => s.role);
   const routing = useRoutingSyncStatus();
   const inventory = useResourceCatalog();
+  const resourceQuery = useResourceWindow();
+  const resourceWindow = resourceQuery.isError ? undefined : resourceQuery.data;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(0);
@@ -226,6 +231,7 @@ function SynchronizationView() {
             onClick={() => {
               void routing.refetch();
               void inventory.refetch();
+              void resourceQuery.refetch();
             }}
           >
             <RefreshCw size={15} />
@@ -402,16 +408,26 @@ function SynchronizationView() {
               </li>
             )}
           </ul>
-          <p className="sync-caption">
-            {text(
-              "仅显示已返回的观测；未接入全实例完整性与回执延迟阈值。",
-              "Only returned observations are shown; fleet completeness and receipt-lag thresholds are unavailable.",
-              "تُعرض الملاحظات المستلمة فقط؛ اكتمال جميع العمليات وحدود تأخر الإيصالات غير متاحين.",
-            )}
-          </p>
+          <RoutingFleet />
         </section>
       </div>
       <section className="sync-resource-card">
+        <p className="sync-caption">
+          {text(
+            "近五分钟按共享账本中已完成请求的资源尝试计数，不含在途请求。缺失路由证据或超过十万条时仅展示下界（≥），成功率带 * 表示已归属样本。",
+            "Five-minute resource attempts use completed requests in the shared journal and exclude in-flight calls. Missing traces or more than 100000 records produce lower bounds (≥); * marks success rates among attributed samples.",
+            "محاولات خمس دقائق من الطلبات المكتملة في السجل المشترك دون الطلبات الجارية. تشير ≥ إلى حد أدنى و * إلى عينات منسوبة فقط.",
+          )}
+          {resourceQuery.isError && (
+            <span role="alert">
+              {text(
+                "资源指标未确认。",
+                "Resource metrics unconfirmed.",
+                "مقاييس الموارد غير مؤكدة.",
+              )}
+            </span>
+          )}
+        </p>
         <header>
           <div>
             <h2>
@@ -562,8 +578,21 @@ function SynchronizationView() {
                       : stateLabel(row.trend)}
                   </td>
                   <td>{row.score ?? "—"}</td>
-                  <td>—</td>
-                  <td>—</td>
+                  <td>
+                    {resourceWindow
+                      ? `${resourceWindow.complete ? "" : "≥"}${resourceWindow.rows.find((r) => r.resource_id === row.id)?.attempts ?? 0}`
+                      : "—"}
+                  </td>
+                  <td>
+                    {(() => {
+                      const observed = resourceWindow?.rows.find(
+                        (r) => r.resource_id === row.id,
+                      );
+                      return observed && observed.attempts > 0
+                        ? `${((observed.success / observed.attempts) * 100).toFixed(2)}%${resourceWindow?.complete ? "" : " *"}`
+                        : "—";
+                    })()}
+                  </td>
                   <td>
                     <span
                       className="sync-badge"
@@ -683,27 +712,7 @@ function SynchronizationView() {
               "عدم تطابق فئات الأسعار",
             )}
           </h2>
-          <p className="sync-caption">
-            {text(
-              "对比已加载快照与增量事件的价格档位。",
-              "Compare price tiers in the loaded snapshot and incremental events.",
-              "مقارنة فئات الأسعار في اللقطة المحملة والأحداث التزايدية.",
-            )}
-          </p>
-          <span className="sync-badge" data-tone="neutral">
-            {text(
-              "未提供对比数据",
-              "Comparison unavailable",
-              "المقارنة غير متاحة",
-            )}
-          </span>
-          <p>
-            {text(
-              "当前接口没有逐资源事件档位，无法确认是否一致；刷新不会执行全量同步。",
-              "Per-resource event tiers are unavailable, so consistency is unknown. Refresh does not perform a full synchronization.",
-              "فئات أحداث الموارد غير متاحة؛ الاتساق غير معروف. التحديث لا ينفذ مزامنة كاملة.",
-            )}
-          </p>
+          <RoutingTierEvents />
         </section>
         <section className="sync-card">
           <h2>

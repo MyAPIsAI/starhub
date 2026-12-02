@@ -117,6 +117,12 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&ModelListing{}); err != nil {
 		return fmt.Errorf("migrate model listing: %w", err)
 	}
+	if err := migrate(&RoutingFleetPolicy{}); err != nil {
+		return err
+	}
+	if err := migrate(&RoutingTierEvent{}); err != nil {
+		return err
+	}
 	if err := migrate(&QualityContract{}, &QualityContractHead{}); err != nil {
 		return err
 	}

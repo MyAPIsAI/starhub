@@ -32,6 +32,7 @@ try {
         writes = [];
       let mode = "normal",
         role = 100;
+      let fleetPolicy={revision:0,expected:[],heartbeat_seconds:30,load_lag_seconds:60};
       page.on("pageerror", (error) => errors.push(error.message));
       await page.addInitScript(
         ({ language, width }) => {
@@ -131,6 +132,10 @@ try {
           path = new URL(req.url()).pathname;
         if (!path.startsWith("/api/")) return route.continue();
         if (req.method() !== "GET") {
+          if(path==="/api/resource/routing-fleet"){
+            const body=req.postDataJSON();assert.equal(body.expected_revision,fleetPolicy.revision);fleetPolicy={revision:fleetPolicy.revision+1,expected:body.expected,heartbeat_seconds:body.heartbeat_seconds,load_lag_seconds:body.load_lag_seconds};
+            return route.fulfill({json:{success:true,data:{}}});
+          }
           writes.push(path);
           assert.equal(path, "/api/option/reload");
           return route.fulfill({
@@ -168,6 +173,9 @@ try {
             legal_version: "fixture",
             country_code: "+86",
           };
+        else if(path==="/api/resource/routing-fleet")data={policy:fleetPolicy,complete:false,members:fleetPolicy.expected.map(instance_id=>({instance_id,state:"missing",load_lag_seconds:null})),unexpected:[],instances:[{instance_id:"expected-boot"}],observed_at:new Date().toISOString()};
+        else if(path==="/api/resource/routing-tier-events")data={event_limit:200,retention_hours:24,rows:[{event:{event_id:"tier-1",resource_id:"resource-0",snapshot_version:"loaded-v1",checksum:"old-sum",price_tier:5,observed_at:Math.floor(Date.now()/1000)},previous_tier:3,loaded_tier:4,state:"mismatch"}]};
+        else if (path === "/api/resource/routing-window") {const until=Math.floor(Date.now()/1000)+1;data={from:until-300,until,complete:true,unattributed:0,truncated:false,rows:[{resource_id:"resource-0",attempts:4,success:3,duration_samples:3,duration_sum_ms:300}]};}
         else if (path === "/api/resource/routing-status") {
           if (mode === "error")
             return route.fulfill({
@@ -269,6 +277,8 @@ try {
         0,
       );
       await expect(main.locator(".sync-age[data-stale=true]")).toBeVisible();
+      await expect(main.locator('[data-sync-resource="resource-0"] td').nth(6)).toHaveText("4");
+      await expect(main.locator('[data-sync-resource="resource-0"] td').nth(7)).toHaveText("75.00%");
       await expect(
         main.locator('[data-sync-resource="resource-2"] td').nth(5),
       ).toHaveText("0");
@@ -362,6 +372,15 @@ try {
           )
           .toBeGreaterThan(before);
         assert.deepEqual(writes, []);
+        checks++;
+        await main.locator('.routing-fleet summary').click();
+        await main.getByRole('button',{name:'Edit expected fleet',exact:true}).click();
+        await main.getByLabel('Expected boot IDs (one per line)',{exact:true}).fill('expected-boot');
+        await main.locator('.routing-fleet input[type=checkbox]').check();
+        await page.screenshot({path:'test-results/synchronization-layout/fleet-editor.png',fullPage:true});
+        await main.getByRole('button',{name:'Save fleet',exact:true}).click();
+        await expect(main.locator('.routing-fleet')).toContainText('Incomplete');
+        await expect(main.locator('.sync-tier-events')).toContainText('mismatch');
         checks++;
         for (const next of [
           "error",

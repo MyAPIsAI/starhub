@@ -118,5 +118,9 @@ func RoutingSynchronizationStatus(ctx context.Context, now time.Time) (map[strin
 			return nil, err
 		}
 	}
-	return map[string]any{"received": received, "serving_process": RoutingPolicyInstanceStatus(now), "instances": instances, "heartbeat_active_seconds": 30, "fleet_complete": false, "inventory": inventoryStatus, "directory_receipt": directoryReceipt}, nil
+	fleet, err := ReadRoutingFleet(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"received": received, "serving_process": RoutingPolicyInstanceStatus(now), "instances": instances, "heartbeat_active_seconds": 30, "fleet_complete": fleet.Complete, "fleet": fleet, "inventory": inventoryStatus, "directory_receipt": directoryReceipt}, nil
 }

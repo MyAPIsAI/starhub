@@ -1,0 +1,117 @@
+import { useQuery } from "@tanstack/react-query";
+import { apiGet } from "../lib/api/http";
+import { isAdmin, useSessionQueryIdentity } from "../lib/system-access";
+import { useSettingsText } from "./settings-text";
+type Comparison = {
+  event: {
+    event_id: string;
+    resource_id: string;
+    snapshot_version: string;
+    checksum: string;
+    price_tier: number;
+    observed_at: number;
+  };
+  previous_tier: number | null;
+  loaded_tier: number | null;
+  state: string;
+};
+export function readTierComparisons(v: unknown): Comparison[] {
+  const data = v as {
+    event_limit: number;
+    retention_hours: number;
+    rows: Comparison[];
+  };
+  const tier = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
+  if (
+    !data ||
+    data.event_limit !== 200 ||
+    data.retention_hours !== 24 ||
+    !Array.isArray(data.rows) ||
+    data.rows.some(
+      (r) =>
+        !r?.event ||
+        typeof r.event.event_id !== "string" ||
+        typeof r.event.resource_id !== "string" ||
+        typeof r.event.snapshot_version !== "string" ||
+        typeof r.event.checksum !== "string" ||
+        !tier(r.event.price_tier) ||
+        !tier(r.event.observed_at) ||
+        (r.previous_tier !== null && !tier(r.previous_tier)) ||
+        (r.loaded_tier !== null && !tier(r.loaded_tier)) ||
+        !["not_loaded", "different_snapshot", "aligned", "mismatch"].includes(
+          r.state,
+        ),
+    )
+  )
+    throw Error("Invalid tier comparisons");
+  return data.rows;
+}
+export function RoutingTierEvents() {
+  const identity = useSessionQueryIdentity(),
+    { text } = useSettingsText();
+  const query = useQuery({
+    queryKey: ["routing-tier-events", identity],
+    enabled: isAdmin(identity[3]),
+    retry: false,
+    refetchInterval: 5000,
+    queryFn: async ({ signal }) =>
+      readTierComparisons(
+        await apiGet("/api/resource/routing-tier-events", signal),
+      ),
+  });
+  return (
+    <>
+      <p className="sync-caption">
+        {text(
+          "发布端显式上报的档位事件，对照相同版本与校验和的本进程加载快照。最近 24 小时最多 200 条事件；未上报及旧版本不能证明一致。",
+          "Publisher-reported tier events are compared with this process's snapshot of the same version and checksum. Up to 200 events from the last 24 hours; missing events and different versions do not confirm alignment.",
+          "تُقارن أحداث الفئات المبلغ عنها بلقطة العملية ذات الإصدار والمجموع نفسيهما. حتى 200 حدث خلال 24 ساعة؛ الغياب لا يؤكد التطابق.",
+        )}
+      </p>
+      {query.isError ? (
+        <p role="alert">
+          {text(
+            "档位证据未确认。",
+            "Tier evidence unconfirmed.",
+            "أدلة الفئات غير مؤكدة.",
+          )}
+        </p>
+      ) : query.isPending ? (
+        "—"
+      ) : query.data?.length ? (
+        <ul className="sync-tier-events">
+          {query.data.slice(0, 10).map((r) => (
+            <li key={r.event.event_id}>
+              <bdi>{r.event.resource_id}</bdi>
+              <br />
+              {r.previous_tier === null ? "?" : `P${r.previous_tier}`} → P
+              {r.event.price_tier} / {text("已加载", "Loaded", "محمل")}:{" "}
+              {r.loaded_tier === null ? "—" : `P${r.loaded_tier}`}
+              <br />
+              <span
+                className="sync-badge"
+                data-tone={
+                  r.state === "mismatch"
+                    ? "bad"
+                    : r.state === "aligned"
+                      ? "ok"
+                      : "neutral"
+                }
+              >
+                {r.state}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>
+          {text(
+            "尚无发布端档位事件，无法确认一致。",
+            "No publisher tier events; alignment unconfirmed.",
+            "لا توجد أحداث فئات؛ التطابق غير مؤكد.",
+          )}
+        </p>
+      )}
+    </>
+  );
+}

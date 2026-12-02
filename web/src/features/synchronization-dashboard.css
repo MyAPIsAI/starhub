@@ -382,3 +382,45 @@
     flex-shrink: 1;
   }
 }
+.routing-fleet {
+  margin-top: 16px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.routing-fleet summary {
+  cursor: pointer;
+  margin-block: 12px;
+}
+.routing-fleet form,
+.routing-fleet label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block: 12px;
+}
+.routing-fleet input,
+.routing-fleet textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.routing-fleet input[type="checkbox"] {
+  width: auto;
+  align-self: flex-start;
+}
+.sync-tier-events {
+  padding-inline-start: 16px;
+  max-height: 320px;
+  overflow: auto;
+}
+.sync-tier-events li {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.sync-resource-card > .sync-caption {
+  padding: 12px 20px 0;
+}
