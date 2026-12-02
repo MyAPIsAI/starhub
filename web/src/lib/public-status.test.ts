@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { publicStatusPeriodRate } from "./public-status";
+import {
+  publicStatusPeriodRate,
+  validatePublicStatusObservations,
+} from "./public-status";
+import type { PublicStatusOverview } from "./api/status";
 
 const day = (total_requests: number, success_count: number) => ({
   total_requests,
@@ -9,6 +13,45 @@ const day = (total_requests: number, success_count: number) => ({
   avg_duration_ms: null,
 });
 describe("public status period rates", () => {
+  it("requires contiguous hourly evidence and measured streaming percentiles", () => {
+    const observed = {
+      ...day(1, 1),
+      first_content_samples: 1,
+      first_content_p95_ms: 25,
+    };
+    const view: PublicStatusOverview = {
+      generated_at: 3599,
+      window_start: 0,
+      window_end: 3600,
+      window_15m_start: 2700,
+      history_start: "1970-01-01",
+      timezone: "UTC",
+      state: "operational",
+      models: [
+        {
+          id: "fixture",
+          vendor: "fixture",
+          vendor_display: "Fixture",
+          available: true,
+          state: "operational",
+          recent: observed,
+          recent_15m: day(1, 1),
+          history: day(1, 1),
+          days: [],
+          hours: [{ from: 0, until: 3600, ...day(1, 1) }],
+        },
+      ],
+    };
+    expect(validatePublicStatusObservations(view)).toBe(view);
+    for (const invalid of [
+      { ...view.models[0], recent: { ...observed, first_content_samples: 0 } },
+      { ...view.models[0], hours: [{ from: 1, until: 3600, ...day(1, 1) }] },
+      { ...view.models[0], recent_15m: day(0, 1) },
+    ])
+      expect(() =>
+        validatePublicStatusObservations({ ...view, models: [invalid] }),
+      ).toThrow();
+  });
   it("weights by requests instead of averaging daily percentages", () => {
     expect(publicStatusPeriodRate([day(1, 0), day(99, 99)])).toBe(0.99);
   });

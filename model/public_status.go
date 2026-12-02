@@ -9,15 +9,23 @@ import (
 
 // PublicStatusMetric deliberately omits customer, channel and billing fields.
 type PublicStatusMetric struct {
-	TotalRequests int64    `json:"total_requests"`
-	SuccessCount  int64    `json:"success_count"`
-	FailedCount   int64    `json:"failed_count"`
-	SuccessRate   *float64 `json:"success_rate"`
-	AvgDurationMS *int64   `json:"avg_duration_ms"`
+	TotalRequests       int64    `json:"total_requests"`
+	SuccessCount        int64    `json:"success_count"`
+	FailedCount         int64    `json:"failed_count"`
+	SuccessRate         *float64 `json:"success_rate"`
+	AvgDurationMS       *int64   `json:"avg_duration_ms"`
+	FirstContentP95MS   *int64   `json:"first_content_p95_ms"`
+	FirstContentSamples int64    `json:"first_content_samples"`
 }
 
 type PublicStatusDay struct {
 	Date string `json:"date"`
+	PublicStatusMetric
+}
+
+type PublicStatusHour struct {
+	From  int64 `json:"from"`
+	Until int64 `json:"until"`
 	PublicStatusMetric
 }
 
@@ -28,18 +36,21 @@ type PublicStatusModel struct {
 	Available     bool               `json:"available"`
 	State         string             `json:"state"`
 	Recent        PublicStatusMetric `json:"recent"`
+	Recent15      PublicStatusMetric `json:"recent_15m"`
+	Hours         []PublicStatusHour `json:"hours"`
 	History       PublicStatusMetric `json:"history"`
 	Days          []PublicStatusDay  `json:"days"`
 }
 
 type PublicStatusOverview struct {
-	GeneratedAt  int64               `json:"generated_at"`
-	WindowStart  int64               `json:"window_start"`
-	WindowEnd    int64               `json:"window_end"`
-	HistoryStart string              `json:"history_start"`
-	Timezone     string              `json:"timezone"`
-	State        string              `json:"state"`
-	Models       []PublicStatusModel `json:"models"`
+	GeneratedAt   int64               `json:"generated_at"`
+	WindowStart   int64               `json:"window_start"`
+	WindowEnd     int64               `json:"window_end"`
+	Window15Start int64               `json:"window_15m_start"`
+	HistoryStart  string              `json:"history_start"`
+	Timezone      string              `json:"timezone"`
+	State         string              `json:"state"`
+	Models        []PublicStatusModel `json:"models"`
 }
 
 type publicStatusScope struct {
@@ -61,7 +72,8 @@ func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusO
 	now = now.UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	view := &PublicStatusOverview{GeneratedAt: now.Unix(), WindowStart: now.Add(-24 * time.Hour).Unix(), WindowEnd: now.Unix() + 1,
-		HistoryStart: today.AddDate(0, 0, -89).Format("2006-01-02"), Timezone: "UTC", State: "unknown", Models: []PublicStatusModel{}}
+		Window15Start: now.Unix() + 1 - 900,
+		HistoryStart:  today.AddDate(0, 0, -89).Format("2006-01-02"), Timezone: "UTC", State: "unknown", Models: []PublicStatusModel{}}
 	var rows []publicStatusScope
 	err := DB.WithContext(ctx).Table("abilities AS a").
 		Select(`a.channel_id, a.model, a."group", CASE WHEN a.enabled = TRUE AND c.status = 1 AND ` + resourceGatewayAbilityCondition("a") + ` THEN 1 ELSE 0 END AS available`).

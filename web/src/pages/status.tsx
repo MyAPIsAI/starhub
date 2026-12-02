@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PublicStatusObservations } from "../features/public-status-observations";
 import { Activity, AlertCircle, CheckCircle2, Search } from "lucide-react";
 import { VendorMark } from "../components/vendor-mark";
 import { publicStatusPeriodRate } from "../lib/public-status";
@@ -239,9 +240,9 @@ export default function StatusPage() {
             </p>
             <p>
               {text(
-                "状态使用近 24 小时的成功/失败请求和当前资源可用性；无请求样本不判为正常。每日色条按 UTC 划分，期间成功率按请求总量加权，今天的数据可能尚未完整。不提供 15 分钟监控、首词 P95 或小时趋势。",
-                "Status uses 24h request outcomes and current resources. No samples never means healthy. Daily bars use UTC; period rates are weighted by requests and today may be incomplete. No 15-minute monitoring, first-token P95, or hourly series is provided.",
-                "تعتمد الحالة على نتائج طلبات 24 ساعة والموارد الحالية؛ غياب العينات لا يعني السلامة. الأيام بتوقيت UTC والنجاح موزون بعدد الطلبات، وقد لا يكتمل اليوم. لا تتوفر مراقبة 15 دقيقة أو P95 لأول رمز أو سلسلة ساعية.",
+                "状态使用近 24 小时的成功/失败请求和当前资源可用性；无请求样本不判为正常。每日色条按 UTC 划分，期间成功率按请求总量加权，今天的数据可能尚未完整。可展开查看十五分钟统计、成功流式首词 P95 和小时请求趋势。",
+                "Status uses 24h request outcomes and current resources. No samples never means healthy. Daily bars use UTC; period rates are weighted by requests and today may be incomplete. Expand a model for 15-minute statistics, observed streaming first-content P95 and hourly trends.",
+                "تعتمد الحالة على نتائج طلبات 24 ساعة والموارد الحالية؛ غياب العينات لا يعني السلامة. الأيام بتوقيت UTC والنجاح موزون بعدد الطلبات وقد لا يكتمل اليوم. وسّع النموذج لإحصاءات 15 دقيقة وP95 لأول محتوى مرصود واتجاهات ساعية.",
               )}
             </p>
           </details>
@@ -542,7 +543,8 @@ export default function StatusPage() {
                         {model.days.at(-1)?.date}
                       </time>
                     </div>
-                    <details>
+                    <PublicStatusObservations model={model} />
+                    <details className="public-status-daily">
                       <summary>
                         {text(
                           "查看每日数据",

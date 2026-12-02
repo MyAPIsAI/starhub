@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./http";
+import { validatePublicStatusObservations } from "../public-status";
 
 export type PublicServiceState =
   "operational" | "degraded" | "unavailable" | "unknown";
@@ -9,6 +10,8 @@ export interface PublicStatusMetric {
   failed_count: number;
   success_rate: number | null;
   avg_duration_ms: number | null;
+  first_content_p95_ms?: number | null;
+  first_content_samples?: number;
 }
 export interface PublicStatusModel {
   id: string;
@@ -17,6 +20,8 @@ export interface PublicStatusModel {
   available: boolean;
   state: PublicServiceState;
   recent: PublicStatusMetric;
+  recent_15m?: PublicStatusMetric;
+  hours?: Array<PublicStatusMetric & { from: number; until: number }>;
   history: PublicStatusMetric;
   days: Array<PublicStatusMetric & { date: string }>;
 }
@@ -24,6 +29,7 @@ export interface PublicStatusOverview {
   generated_at: number;
   window_start: number;
   window_end: number;
+  window_15m_start?: number;
   history_start: string;
   timezone: "UTC";
   state: PublicServiceState;
@@ -47,7 +53,7 @@ export function usePublicStatus() {
         !Number.isSafeInteger(view.generated_at)
       )
         throw new Error("Invalid public status response");
-      return view;
+      return validatePublicStatusObservations(view);
     },
   });
 }

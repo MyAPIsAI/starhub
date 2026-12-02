@@ -1,0 +1,131 @@
+import type { PublicStatusModel } from "../lib/api/status";
+import { useSettingsText } from "./settings-text";
+import "./public-status-observations.css";
+
+export function PublicStatusObservations({
+  model,
+}: {
+  model: PublicStatusModel;
+}) {
+  const { text } = useSettingsText();
+  const unknown = text("未提供", "Not provided", "غير متاح");
+  const percent = (value: number | null | undefined) =>
+    value == null ? "—" : `${(value * 100).toFixed(2)}%`;
+  return (
+    <details className="status-observations">
+      <summary>
+        {text(
+          "十五分钟监控与小时趋势",
+          "15-minute monitoring and hourly trend",
+          "مراقبة 15 دقيقة والاتجاه بالساعة",
+        )}
+      </summary>
+      <dl className="status-observation-metrics">
+        <div>
+          <dt>
+            {text(
+              "近十五分钟请求 / 成功率",
+              "15-minute requests / success rate",
+              "طلبات 15 دقيقة / النجاح",
+            )}
+          </dt>
+          <dd>
+            {model.recent_15m
+              ? `${model.recent_15m.total_requests} / ${percent(model.recent_15m.success_rate)}`
+              : unknown}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            {text(
+              "近二十四小时首词 P95（毫秒）",
+              "24h first-content P95 (ms)",
+              "P95 لأول محتوى خلال 24 ساعة (مللي ثانية)",
+            )}
+          </dt>
+          <dd>
+            {model.recent.first_content_samples === undefined
+              ? unknown
+              : `${model.recent.first_content_p95_ms ?? "—"} · ${model.recent.first_content_samples} ${text("有效样本", "valid samples", "عينات صالحة")}`}
+          </dd>
+        </div>
+      </dl>
+      <p>
+        {text(
+          "首词仅使用成功流式请求的实际观测；不以总耗时代替。小时桶按 UTC，首尾桶可能不足一小时，无样本不判为正常。",
+          "First content uses observed successful streaming requests, separately from total duration. Hourly buckets use UTC; edge buckets may be partial. No samples do not imply health.",
+          "يستخدم أول محتوى طلبات البث الناجحة المرصودة، منفصلًا عن المدة الكلية. الحاويات بالساعة UTC وقد تكون الطرفية جزئية؛ غياب العينات لا يعني السلامة.",
+        )}
+      </p>
+      {model.hours ? (
+        <div
+          className="status-hourly-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label={text(
+            "小时请求趋势",
+            "Hourly request trend",
+            "اتجاه الطلبات بالساعة",
+          )}
+        >
+          <table>
+            <caption>
+              {text(
+                "近二十四小时 · UTC",
+                "Last 24 hours · UTC",
+                "آخر 24 ساعة · UTC",
+              )}
+            </caption>
+            <thead>
+              <tr>
+                {[
+                  "UTC",
+                  text("请求", "Requests", "الطلبات"),
+                  text("成功率", "Success rate", "النجاح"),
+                  text(
+                    "平均耗时（毫秒）",
+                    "Average duration (ms)",
+                    "متوسط المدة (مللي ثانية)",
+                  ),
+                ].map((label) => (
+                  <th key={label}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {model.hours.map((hour) => (
+                <tr key={hour.from}>
+                  <td>
+                    <time dateTime={new Date(hour.from * 1000).toISOString()}>
+                      {new Date(hour.from * 1000)
+                        .toISOString()
+                        .slice(5, 16)
+                        .replace("T", " ")}
+                    </time>
+                  </td>
+                  <td>{hour.total_requests}</td>
+                  <td>
+                    <span className="status-hour-rate">
+                      {hour.success_rate !== null && (
+                        <i
+                          style={{
+                            width: `${Math.max(0, Math.min(100, hour.success_rate * 100))}%`,
+                          }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <bdi>{percent(hour.success_rate)}</bdi>
+                    </span>
+                  </td>
+                  <td>{hour.avg_duration_ms ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>{unknown}</p>
+      )}
+    </details>
+  );
+}

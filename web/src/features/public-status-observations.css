@@ -1,0 +1,54 @@
+.status-observations {
+  margin-top: 18px;
+}
+.status-observations summary {
+  cursor: pointer;
+}
+.status-observations p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.status-observation-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 12px 0;
+}
+.status-observation-metrics dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.status-observation-metrics dd {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.status-hourly-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.status-hourly-scroll table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 12px;
+}
+.status-hourly-scroll th,
+.status-hourly-scroll td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+.status-hour-rate {
+  display: block;
+  position: relative;
+  min-width: 90px;
+}
+.status-hour-rate i {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: -4px;
+  height: 3px;
+  background: var(--brand);
+}

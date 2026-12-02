@@ -63,6 +63,9 @@ try {
         failedUpstreamRequests++;
         response.writeHead(500);
         response.end(JSON.stringify({error:{message:"Fixture provider failure",type:"server_error"}}));
+      } else if (input.stream) {
+        response.setHeader("Content-Type", "text/event-stream");
+        response.end(`data: ${JSON.stringify({id:"fixture-stream",object:"chat.completion.chunk",model:input.model,choices:[{index:0,delta:{content:"ok"},finish_reason:null}]})}\n\ndata: ${JSON.stringify({id:"fixture-stream",object:"chat.completion.chunk",model:input.model,choices:[{index:0,delta:{},finish_reason:"stop"}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}})}\n\ndata: [DONE]\n\n`);
       } else {
         response.end(JSON.stringify({id:"fixture-status",model:input.model,choices:[{index:0,message:{role:"assistant",content:"ok"}}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}));
       }
@@ -100,6 +103,14 @@ try {
   const token = await api("POST","/api/token",{name:"status-fixture",unlimited_quota:true});
   const relay = (model) => admin.request.post(base + "/v1/chat/completions",{headers:{Authorization:`Bearer ${token.key}`},data:{model,messages:[{role:"user",content:"hello"}],max_tokens:8}});
   assert.equal((await relay("status-good")).status(),200);
+  const streaming = await admin.request.post(base + "/v1/chat/completions",{headers:{Authorization:`Bearer ${token.key}`},data:{model:"status-good",messages:[{role:"user",content:"hello"}],max_tokens:8,stream:true}});
+  assert.equal(streaming.status(),200); await streaming.text();
+  const observations = (await api("GET","/api/status/overview")).models.find((row) => row.id === "status-good");
+  assert.equal(observations.recent_15m.total_requests,2);
+  assert.equal(observations.recent.first_content_samples,1);
+  assert.ok(observations.recent.first_content_p95_ms > 0);
+  assert.equal(observations.hours.reduce((sum,hour)=>sum+hour.total_requests,0),2);
+  report.checks.push("real successful streaming observations drive first-content P95, 15-minute counts and hourly totals");
   await api("POST","/api/incident",{title:"Stored info notice",description:"Real database notice",severity:"info",component:"Other"});
   await page.reload({waitUntil:"domcontentloaded"});
   await card("status-good").waitFor();
@@ -186,11 +197,15 @@ try {
     await page.setViewportSize({width,height:1000});
     await page.reload({waitUntil:"domcontentloaded"});
     await card("status-good").waitFor();
-    const summary = card("status-good").locator("summary");
+    await card("status-good").locator(".status-observations summary").click();
+    assert.ok((await card("status-good").locator(".status-observation-metrics").innerText()).includes("1"));
+    assert.equal(await card("status-good").locator(".status-hourly-scroll tbody tr").count(),25);
+    await page.screenshot({path:path.join(out,`observations-${language}-${theme}-${width}.png`)});
+    const summary = card("status-good").locator(".public-status-daily summary");
     await summary.focus();
     await page.keyboard.press("Enter");
-    await card("status-good").locator("table").waitFor();
-    assert.equal(await card("status-good").locator("tbody tr").count(),30);
+    await card("status-good").locator(".public-status-daily table").waitFor();
+    assert.equal(await card("status-good").locator(".public-status-daily tbody tr").count(),30);
     await page.keyboard.press("Tab");
     assert.equal(await card("status-good").locator(".public-status-history").evaluate((node) => node === document.activeElement),true);
     await page.keyboard.press("End");

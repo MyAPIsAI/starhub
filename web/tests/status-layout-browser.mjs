@@ -197,7 +197,7 @@ try {
       await expect(card.locator('[data-metric="history-rate"]')).toHaveText(
         "99.09%",
       );
-      await card.locator("summary").focus();
+      await card.locator(".public-status-daily summary").focus();
       await page.keyboard.press("Enter");
       await expect(card.locator("tbody tr")).toHaveCount(90);
       await page.keyboard.press("Tab");

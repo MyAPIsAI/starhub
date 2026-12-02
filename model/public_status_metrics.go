@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"gorm.io/gorm"
 	"sort"
 	"time"
 )
@@ -11,6 +12,7 @@ type publicStatusCounts struct {
 	Date                                                               string
 	Total, Success, DurationSum, DurationCount                         int64
 	RecentTotal, RecentSuccess, RecentDurationSum, RecentDurationCount int64
+	Hour                                                               float64
 }
 
 const publicStatusCountSQL = `COUNT(*) AS total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success,
@@ -60,7 +62,7 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		sort.Strings(names)
 		filter = filter.Or("channel_id = ? AND model IN ?", id, names)
 	}
-	base := DB.WithContext(ctx).Model(&Log{}).Where("created_at >= ? AND created_at < ? AND status IN ?", start.Unix(), view.WindowEnd, []int{1, 2}).Where("request_observed = FALSE OR upstream_attempts > 0").Where(filter)
+	base := DB.WithContext(ctx).Model(&Log{}).Where("created_at >= ? AND created_at < ? AND status IN ?", start.Unix(), view.WindowEnd, []int{1, 2}).Where("request_observed = FALSE OR upstream_attempts > 0").Where(filter).Session(&gorm.Session{})
 	var totals []publicStatusCounts
 	err = base.Select("model, "+publicStatusCountSQL+`,
 		SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS recent_total,
@@ -75,6 +77,38 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 	day := DateFromUnix("created_at")
 	if err := base.Select("model, " + day + " AS date, " + publicStatusCountSQL).Group("model, " + day).Scan(&days).Error; err != nil {
 		return err
+	}
+	var quarters, hours []publicStatusCounts
+	if err := base.Where("created_at >= ?", view.Window15Start).Select("model, " + publicStatusCountSQL).Group("model").Scan(&quarters).Error; err != nil {
+		return err
+	}
+	hourSQL := "FLOOR(created_at / 3600.0) * 3600"
+	if err := base.Where("created_at >= ?", view.WindowStart).Select("model, " + hourSQL + " AS hour, " + publicStatusCountSQL).Group("model, " + hourSQL).Scan(&hours).Error; err != nil {
+		return err
+	}
+	type percentile struct {
+		Model        string
+		P95, Samples int64
+	}
+	var percentiles []percentile
+	samples := base.Where("created_at >= ? AND status = 1 AND request_mode = ? AND first_content_ms > 0", view.WindowStart, "stream").Select("model, first_content_ms, ROW_NUMBER() OVER (PARTITION BY model ORDER BY first_content_ms) AS sample_rank, COUNT(*) OVER (PARTITION BY model) AS sample_total")
+	if err := DB.WithContext(ctx).Table("(?) AS samples", samples).Select("model, MIN(first_content_ms) AS p95, MAX(sample_total) AS samples").Where("sample_rank * 100 >= sample_total * 95").Group("model").Scan(&percentiles).Error; err != nil {
+		return err
+	}
+	byQuarter := map[string]PublicStatusMetric{}
+	byHour := map[string]map[int64]PublicStatusMetric{}
+	for _, row := range quarters {
+		byQuarter[row.Model] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+	}
+	for _, row := range hours {
+		if byHour[row.Model] == nil {
+			byHour[row.Model] = map[int64]PublicStatusMetric{}
+		}
+		byHour[row.Model][int64(row.Hour)] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+	}
+	byPercentile := map[string]percentile{}
+	for _, row := range percentiles {
+		byPercentile[row.Model] = row
 	}
 	byModel := map[string]publicStatusCounts{}
 	byDay := map[string]map[string]PublicStatusMetric{}
@@ -92,6 +126,16 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		m := &view.Models[i]
 		row := byModel[m.ID]
 		m.Recent = statusMetric(row.RecentTotal, row.RecentSuccess, row.RecentDurationSum, row.RecentDurationCount)
+		m.Recent15 = byQuarter[m.ID]
+		if p, ok := byPercentile[m.ID]; ok {
+			value := p.P95
+			m.Recent.FirstContentP95MS = &value
+			m.Recent.FirstContentSamples = p.Samples
+		}
+		m.Hours = []PublicStatusHour{}
+		for at := view.WindowStart / 3600 * 3600; at < view.WindowEnd; at += 3600 {
+			m.Hours = append(m.Hours, PublicStatusHour{From: max(at, view.WindowStart), Until: min(at+3600, view.WindowEnd), PublicStatusMetric: byHour[m.ID][at]})
+		}
 		m.History = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
 		for date := start; date.Unix() < view.WindowEnd; date = date.AddDate(0, 0, 1) {
 			label := date.Format("2006-01-02")

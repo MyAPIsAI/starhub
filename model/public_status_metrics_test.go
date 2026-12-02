@@ -51,6 +51,53 @@ func TestPublicStatusMetricsRealSamplesAndPrivateIsolation(t *testing.T) {
 	}
 }
 
+func TestPublicStatusShortWindowPercentileAndHourlyBuckets(t *testing.T) {
+	newTestDB(t)
+	setting.ResetAllToDefaults()
+	t.Cleanup(setting.ResetAllToDefaults)
+	public := addChannel(t, "public", "default", "observed", 0, 1, 1)
+	private := addChannel(t, "private", "private", "observed", 0, 1, 1)
+	now := time.Date(2026, 11, 19, 12, 30, 0, 0, time.UTC)
+	view, scope, err := readPublicStatusCatalog(t.Context(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := int64(1); i <= 20; i++ {
+		value := i
+		if err := DB.Create(&Log{ChannelID: public.ID, Model: "observed", Status: 1, RequestMode: "stream", FirstContentMS: &value, DurationMs: 1000, CreatedAt: now.Unix() - 60}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	large := int64(99999)
+	for _, row := range []Log{
+		{ChannelID: private.ID, Model: "observed", Status: 1, RequestMode: "stream", FirstContentMS: &large, CreatedAt: now.Unix()},
+		{ChannelID: public.ID, Model: "observed", Status: 2, RequestMode: "stream", FirstContentMS: &large, CreatedAt: now.Unix()},
+		{ChannelID: public.ID, Model: "observed", Status: 1, RequestMode: "nonstream", FirstContentMS: &large, CreatedAt: now.Unix()},
+		{ChannelID: public.ID, Model: "observed", Status: 1, CreatedAt: view.Window15Start - 1},
+	} {
+		if err := DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := populatePublicStatusMetrics(t.Context(), view, scope); err != nil {
+		t.Fatal(err)
+	}
+	row := view.Models[0]
+	if row.Recent.FirstContentP95MS == nil || *row.Recent.FirstContentP95MS != 19 || row.Recent.FirstContentSamples != 20 || row.Recent15.TotalRequests != 22 {
+		t.Fatalf("incorrect short-window or stream percentile: %+v", row)
+	}
+	total := int64(0)
+	for i, hour := range row.Hours {
+		total += hour.TotalRequests
+		if hour.Until <= hour.From || (i > 0 && row.Hours[i-1].Until != hour.From) {
+			t.Fatal("hourly coverage has gaps")
+		}
+	}
+	if total != 23 || row.Hours[0].From != view.WindowStart || row.Hours[len(row.Hours)-1].Until != view.WindowEnd {
+		t.Fatal("hourly totals do not match observed scope", total)
+	}
+}
+
 func TestPublicStatusMetricsWindowBoundaryAndReadFailure(t *testing.T) {
 	newTestDB(t)
 	setting.ResetAllToDefaults()
