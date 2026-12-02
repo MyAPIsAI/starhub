@@ -137,7 +137,9 @@ export function readQualityReport(
   }
   return value as unknown as QualityReportData;
 }
-export function qualityRowState(row: QualityRow): QualityState {
+export function qualityRowState(
+  row: Pick<QualityRow, "success_state" | "duration_state">,
+): QualityState {
   const states = [row.success_state, row.duration_state];
   if (states.includes("below")) return "below";
   if (states.includes("insufficient")) return "insufficient";

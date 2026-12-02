@@ -80,6 +80,41 @@ describe("console overview UTC metrics", () => {
       ]),
     ).toEqual({ rate: 95, units: 2, passed: 1 });
   });
+  it("assesses single published targets and retains known failures", () => {
+    const summary = overviewQualitySummary([
+      {
+        requests: 100,
+        success: 100,
+        success_state: "pass",
+        duration_state: "unconfigured",
+      },
+      {
+        requests: 100,
+        success: 100,
+        success_state: "unconfigured",
+        duration_state: "pass",
+      },
+      {
+        requests: 100,
+        success: 90,
+        success_state: "below",
+        duration_state: "unconfigured",
+      },
+      {
+        requests: 100,
+        success: 90,
+        success_state: "below",
+        duration_state: "insufficient",
+      },
+      {
+        requests: 10,
+        success: 10,
+        success_state: "pass",
+        duration_state: "insufficient",
+      },
+    ]);
+    expect(summary).toMatchObject({ units: 4, passed: 2 });
+  });
   it("rejects a report for a different time scope or money representation", () => {
     const range = overviewWindow(now);
     const report: OverviewReport = {

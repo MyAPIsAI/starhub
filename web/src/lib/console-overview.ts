@@ -1,4 +1,5 @@
 import { exactNano } from "./money";
+import { qualityRowState, type QualityState } from "./quality-report";
 
 export interface OverviewDay {
   value: string;
@@ -16,8 +17,8 @@ export interface OverviewReport {
 export interface OverviewQualityRow {
   requests: number;
   success: number;
-  success_state: string;
-  duration_state: string;
+  success_state: QualityState;
+  duration_state: QualityState;
 }
 export interface OverviewQuality {
   from: number;
@@ -141,15 +142,11 @@ export function overviewQualitySummary(rows: OverviewQualityRow[]) {
   const requests = rows.reduce((total, row) => total + row.requests, 0);
   const successes = rows.reduce((total, row) => total + row.success, 0);
   const units = rows.filter((row) =>
-    [row.success_state, row.duration_state].every(
-      (state) => state === "pass" || state === "below",
-    ),
+    ["pass", "below"].includes(qualityRowState(row)),
   );
   return {
     rate: requests > 0 ? (successes / requests) * 100 : null,
     units: units.length,
-    passed: units.filter(
-      (row) => row.success_state === "pass" && row.duration_state === "pass",
-    ).length,
+    passed: units.filter((row) => qualityRowState(row) === "pass").length,
   };
 }
