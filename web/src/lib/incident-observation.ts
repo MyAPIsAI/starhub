@@ -16,7 +16,8 @@ const record = (v: unknown): v is ServiceIncident =>
     (key) => typeof v[key] === "string",
   ) &&
   integer(v.created_at) &&
-  integer(v.updated_at);
+  integer(v.updated_at) &&
+  (v.revision === undefined || integer(v.revision));
 const update = (v: unknown): v is IncidentUpdate =>
   object(v) &&
   integer(v.id) &&

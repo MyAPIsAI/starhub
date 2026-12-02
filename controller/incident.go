@@ -16,8 +16,9 @@ type createIncidentRequest struct {
 }
 
 type addIncidentUpdateRequest struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	Status           string `json:"status"`
+	Message          string `json:"message"`
+	ExpectedRevision *int64 `json:"expected_revision"`
 }
 
 // CreateIncidentHandler handles POST /api/incident (AdminAuth + Audit).
@@ -50,13 +51,21 @@ func AddIncidentUpdateHandler(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &req) {
 		return
 	}
+	if req.ExpectedRevision == nil || *req.ExpectedRevision < 0 {
+		common.ApiError(w, 400, "expected_revision is required and must be nonnegative")
+		return
+	}
 	update := &model.ServiceIncidentUpdate{
 		IncidentID: id,
 		Status:     req.Status,
 		Message:    req.Message,
 		CreatedBy:  requestUserID(r),
 	}
-	if err := model.AddIncidentUpdate(update); err != nil {
+	if err := model.AddIncidentUpdateIfRevision(update, *req.ExpectedRevision); err != nil {
+		if errors.Is(err, model.ErrIncidentConflict) {
+			common.ApiError(w, 409, err.Error())
+			return
+		}
 		common.ApiError(w, http.StatusBadRequest, err.Error())
 		return
 	}

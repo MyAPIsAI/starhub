@@ -20,6 +20,7 @@ export interface ServiceIncident {
   severity: string;
   created_at: number;
   updated_at: number;
+  revision?: number;
   resolved_at?: number;
   latest_update?: IncidentUpdate;
 }
@@ -61,11 +62,13 @@ export function useAddIncidentUpdate() {
       id: number;
       status: string;
       message: string;
+      expected_revision: number;
     }) =>
       parseIncidentUpdate(
         await apiPut<unknown>(`/api/incident/${input.id}`, {
           status: input.status,
           message: input.message,
+          expected_revision: input.expected_revision,
         }),
         input,
       ),

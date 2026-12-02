@@ -1,9 +1,29 @@
 package model
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
+
+func TestIncidentRevisionPreventsStaleStatusAndHistoryWrites(t *testing.T) {
+	newTestDB(t)
+	incident := &ServiceIncident{Title: "Concurrent incident"}
+	if err := CreateIncident(incident); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddIncidentUpdateIfRevision(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusResolved, Message: "Resolved by another operator"}, 0); err != nil {
+		t.Fatal(err)
+	}
+	err := AddIncidentUpdateIfRevision(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusInvestigating, Message: "Stale note"}, 0)
+	if !errors.Is(err, ErrIncidentConflict) {
+		t.Fatalf("stale update accepted: %v", err)
+	}
+	got, history, err := GetIncident(incident.ID)
+	if err != nil || got.Revision != 1 || got.Status != IncidentStatusResolved || got.ResolvedAt == nil || len(history) != 1 {
+		t.Fatalf("stale write changed incident: %+v %+v %v", got, history, err)
+	}
+}
 
 func TestCreateAndGetIncident(t *testing.T) {
 	newTestDB(t)

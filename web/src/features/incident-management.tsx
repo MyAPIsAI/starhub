@@ -14,6 +14,7 @@ import {
   type ServiceIncident,
 } from "../lib/api/incident";
 import { useSettingsText } from "./settings-text";
+import { ApiError } from "../lib/api/http";
 import "./incident-management.css";
 
 type Props = {
@@ -164,7 +165,12 @@ function IncidentCard({
         </details>
       </article>
       <div className="im-item-actions">
-        <Button size="small" variant="secondary" onClick={onEdit}>
+        <Button
+          size="small"
+          variant="secondary"
+          onClick={onEdit}
+          disabled={!Number.isSafeInteger(incident.revision)}
+        >
           {incident.status === "resolved"
             ? text(
                 "补充说明 / 重新打开",
@@ -254,6 +260,14 @@ function IncidentManagementView({
   const [message, setMessage] = useState("");
   const [discard, setDiscard] = useState(false);
   const [notice, setNotice] = useState("");
+  const current = useIncidentDetails(editing?.id ?? 0, editing !== null);
+  const changed =
+    (mutation.error instanceof ApiError && mutation.error.status === 409) ||
+    Boolean(
+      editing &&
+      current.data &&
+      current.data.incident.revision !== editing.revision,
+    );
   if (!isAdmin(role)) return null;
   const open = (incident: ServiceIncident) => {
     mutation.reset();
@@ -406,6 +420,8 @@ function IncidentManagementView({
               loading={mutation.isPending}
               disabled={
                 !message.trim() ||
+                changed ||
+                !Number.isSafeInteger(editing?.revision) ||
                 !statuses.includes(status as (typeof statuses)[number])
               }
             >
@@ -423,6 +439,8 @@ function IncidentManagementView({
               busy.current ||
               mutation.isPending ||
               !message.trim() ||
+              changed ||
+              !Number.isSafeInteger(editing.revision) ||
               !statuses.includes(status as (typeof statuses)[number])
             )
               return;
@@ -432,6 +450,7 @@ function IncidentManagementView({
                 id: editing.id,
                 status,
                 message: message.trim(),
+                expected_revision: editing.revision!,
               });
               setEditing(null);
               setNotice(
@@ -448,7 +467,36 @@ function IncidentManagementView({
           }}
         >
           <strong>{editing?.title}</strong>
-          {mutation.error && (
+          {changed && (
+            <div role="alert">
+              <p>
+                {text(
+                  "事件已被其他管理员更新。请载入最新状态并重新确认，说明草稿会保留。",
+                  "Another administrator updated this incident. Load its current state and confirm again; your message is preserved.",
+                  "حدث مسؤول آخر هذا الحادث. حمّل الحالة الحالية وأكد مجددًا؛ ستُحفظ مسودتك.",
+                )}
+              </p>
+              <Button
+                type="button"
+                disabled={
+                  !current.data || current.isFetching || current.isError
+                }
+                onClick={() => {
+                  if (!current.data) return;
+                  setEditing(current.data.incident);
+                  setStatus(current.data.incident.status);
+                  mutation.reset();
+                }}
+              >
+                {text(
+                  "载入最新状态",
+                  "Load current state",
+                  "تحميل الحالة الحالية",
+                )}
+              </Button>
+            </div>
+          )}
+          {mutation.error && !changed && (
             <p role="alert">
               {text(
                 "无法确认更新结果，草稿已保留。请先查看处理记录核对，再决定是否重试。",

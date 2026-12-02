@@ -130,7 +130,7 @@ try {
     const entry = await api("POST", "/api/incident", {
       title: `${status} announcement`, description: "First line.\nSecond line & workaround.", component: "OpenAI",
     });
-    await api("PUT", `/api/incident/${entry.id}`, { status, message: "Fixture status" });
+    await api("PUT", `/api/incident/${entry.id}`, { status, message: "Fixture status", expected_revision: entry.revision });
   }
   const records = await api("GET", "/api/incident");
   for (const [language, theme, width] of [["zh", "light", 1440], ["en", "dark", 320], ["ar", "light", 390]]) {
@@ -208,7 +208,7 @@ try {
   assert.equal(publicRequests.includes("/api/incident"), false);
   await publicPage.reload();
   await publicPage.locator(`[data-incident-id="${incident.id}"]`).getByText(title, { exact: true }).waitFor();
-  await api("PUT", `/api/incident/${incident.id}`, { status: "resolved", message: "Fixture resolved" });
+  await api("PUT", `/api/incident/${incident.id}`, { status: "resolved", message: "Fixture resolved", expected_revision: (await api("GET", `/api/incident/${incident.id}`)).incident.revision });
   await publicPage.reload();
   await publicPage.locator(`[data-incident-id="${incident.id}"] [data-incident-status="resolved"]`).waitFor();
   await publicPage.screenshot({ path: path.join(out, "public-anonymous.png"), animations: "disabled", timeout: 30000 });

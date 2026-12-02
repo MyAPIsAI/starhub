@@ -40,6 +40,7 @@ try {
         status,
         created_at: 1796000000,
         updated_at: 1796001000,
+        revision: 0,
         resolved_at: i === 1 ? 1796001000 : undefined,
         latest_update: {
           id: (i + 1) * 10 + 2,
@@ -91,7 +92,20 @@ try {
             const id = Number(path.split("/").pop()),
               row = incidents.find((entry) => entry.id === id);
             assert.ok(row);
-            assert.deepEqual(Object.keys(body).sort(), ["message", "status"]);
+            assert.deepEqual(Object.keys(body).sort(), [
+              "expected_revision",
+              "message",
+              "status",
+            ]);
+            if (mode === "write-conflict") {
+              row.revision++;
+              row.status = "resolved";
+            }
+            if (body.expected_revision !== row.revision)
+              return route.fulfill({
+                status: 409,
+                json: { success: false, message: "Incident changed" },
+              });
             const update = {
               id: row.latest_update.id + 1,
               incident_id: id,
@@ -104,6 +118,7 @@ try {
               latest_update: update,
               status: body.status,
               updated_at: update.created_at,
+              revision: row.revision + 1,
             });
             return route.fulfill({ json: { success: true, data: update } });
           }
@@ -270,7 +285,11 @@ try {
         assert.deepEqual(writes[1], {
           path: "/api/incident/1",
           method: "PUT",
-          body: { status: "resolved", message: "Preserved draft" },
+          body: {
+            status: "resolved",
+            message: "Preserved draft",
+            expected_revision: 0,
+          },
         });
         checks++;
         await active().locator(".im-item-actions button").click();
@@ -289,6 +308,34 @@ try {
             '[data-incident-section="active"] [data-managed-incident]',
           ),
         ).toHaveCount(1);
+        checks++;
+        await active().locator(".im-item-actions button").click();
+        await page.locator("#incident-update-message").fill("Concurrent draft");
+        mode = "write-conflict";
+        await page
+          .getByRole("button", { name: "Submit update", exact: true })
+          .click();
+        await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+          "Another administrator",
+        );
+        await page
+          .getByRole("button", { name: "Load current state", exact: true })
+          .click();
+        await expect(page.locator("#incident-update-status")).toHaveValue(
+          "resolved",
+        );
+        await expect(page.locator("#incident-update-message")).toHaveValue(
+          "Concurrent draft",
+        );
+        mode = "normal";
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: "Discard draft", exact: true })
+          .click();
         checks++;
         await main
           .getByRole("button", { name: "Publish incident", exact: true })

@@ -9,6 +9,7 @@ import (
 )
 
 var ErrIncidentNotFound = errors.New("service incident not found")
+var ErrIncidentConflict = errors.New("incident changed; reload its current state before updating")
 
 const (
 	IncidentSeverityInfo        = "info"
@@ -33,6 +34,7 @@ type ServiceIncident struct {
 	CreatedBy   int64  `gorm:"not null;default:0" json:"created_by"`
 	CreatedAt   int64  `gorm:"autoCreateTime" json:"created_at"`
 	UpdatedAt   int64  `gorm:"autoUpdateTime" json:"updated_at"`
+	Revision    int64  `gorm:"not null;default:0" json:"revision"`
 	ResolvedAt  *int64 `json:"resolved_at,omitempty"`
 }
 
@@ -63,6 +65,17 @@ func CreateIncident(incident *ServiceIncident) error {
 // AddIncidentUpdate adds a status update to an incident and updates its
 // current status. When the status is "resolved", ResolvedAt is set.
 func AddIncidentUpdate(update *ServiceIncidentUpdate) error {
+	return addIncidentUpdate(update, nil)
+}
+
+func AddIncidentUpdateIfRevision(update *ServiceIncidentUpdate, revision int64) error {
+	if revision < 0 {
+		return ErrIncidentConflict
+	}
+	return addIncidentUpdate(update, &revision)
+}
+
+func addIncidentUpdate(update *ServiceIncidentUpdate, expected *int64) error {
 	if update.IncidentID <= 0 {
 		return errors.New("incident_id is required")
 	}
@@ -79,18 +92,27 @@ func AddIncidentUpdate(update *ServiceIncidentUpdate) error {
 			}
 			return err
 		}
+		if expected != nil && incident.Revision != *expected {
+			return ErrIncidentConflict
+		}
 		if err := tx.Create(update).Error; err != nil {
 			return err
 		}
-		updates := map[string]any{"status": update.Status}
+		updates := map[string]any{"status": update.Status, "revision": incident.Revision + 1}
 		if update.Status == IncidentStatusResolved && (incident.Status != IncidentStatusResolved || incident.ResolvedAt == nil) {
 			now := time.Now().Unix()
 			updates["resolved_at"] = now
 		} else if update.Status != IncidentStatusResolved {
 			updates["resolved_at"] = nil
 		}
-		return tx.Model(&ServiceIncident{}).Where("id = ?", update.IncidentID).
-			Updates(updates).Error
+		result := tx.Model(&ServiceIncident{}).Where("id = ? AND revision = ?", update.IncidentID, incident.Revision).Updates(updates)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return ErrIncidentConflict
+		}
+		return nil
 	})
 }
 

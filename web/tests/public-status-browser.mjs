@@ -113,7 +113,7 @@ try {
   await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(() => document.querySelector("[data-status-state]")?.dataset.statusState === "unavailable");
   await api("PUT",`/api/channel/${ch.id}/status`,{enabled:true});
-  await api("PUT",`/api/incident/${incident.id}`,{status:"resolved",message:"Fixture restored"});
+  await api("PUT",`/api/incident/${incident.id}`,{status:"resolved",message:"Fixture restored",expected_revision:incident.revision});
   await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(() => document.querySelector("[data-status-state]")?.dataset.statusState === "operational");
   report.checks.push("real successful relay logs drive public health, info notices do not invent outages, critical notices affect the banner until resolved and cannot downgrade a known total resource outage");

@@ -8,6 +8,20 @@ import (
 	"starhub/model"
 )
 
+func TestIncidentUpdateRequiresRevisionAndRejectsStaleClients(t *testing.T) {
+	newTestDB(t)
+	incident := &model.ServiceIncident{Title: "Revision guarded"}
+	if err := model.CreateIncident(incident); err != nil {
+		t.Fatal(err)
+	}
+	request := testRequest{method: "PUT", target: "/api/incident/1", path: map[string]string{"id": "1"}, body: `{"status":"resolved","message":"Resolved"}`}
+	expectStatus(t, call(AddIncidentUpdateHandler, request), 400)
+	request.body = `{"status":"resolved","message":"Resolved","expected_revision":0}`
+	expectStatus(t, call(AddIncidentUpdateHandler, request), 200)
+	request.body = `{"status":"investigating","message":"Stale note","expected_revision":0}`
+	expectStatus(t, call(AddIncidentUpdateHandler, request), 409)
+}
+
 func TestIncidentManagementSummaryAndHistoryFailures(t *testing.T) {
 	newTestDB(t)
 	incident := &model.ServiceIncident{Title: "Saved incident", Description: "Initial message"}
