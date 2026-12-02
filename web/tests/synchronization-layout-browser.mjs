@@ -262,6 +262,9 @@ try {
       await expect(main.locator("thead th")).toHaveCount(10);
       await expect(main.locator(".sync-summary > section")).toHaveCount(3);
       await expect(main.locator(".sync-records > section")).toHaveCount(3);
+      await expect(
+        main.locator(".sync-footnote, .sync-advanced, .configuration-sync"),
+      ).toHaveCount(0);
       await expect(page.locator(".management-section-navigation")).toHaveCount(
         0,
       );
@@ -359,20 +362,6 @@ try {
           )
           .toBeGreaterThan(before);
         assert.deepEqual(writes, []);
-        checks++;
-        await main.locator("summary").click();
-        await expect(main.locator(".configuration-sync").first()).toBeVisible();
-        await expect(main.locator("[data-peer-sync=different]")).toContainText(
-          "Different version",
-        );
-        await main
-          .getByRole("button", { name: "Reload serving process", exact: true })
-          .click();
-        await expect.poll(() => writes.length).toBe(1);
-        await expect(main.locator(".configuration-sync-notice")).toContainText(
-          "v3",
-        );
-        await expect(main.locator(".sync-summary")).toContainText("loaded-v1");
         checks++;
         for (const next of [
           "error",

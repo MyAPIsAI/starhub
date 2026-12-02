@@ -152,8 +152,7 @@
   color: var(--danger);
 }
 .sync-caption,
-.sync-card > p,
-.sync-footnote {
+.sync-card > p {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.7;
@@ -323,21 +322,6 @@
   gap: 12px;
   padding: 14px 20px;
   font-size: 12px;
-}
-.sync-footnote {
-  margin: 0;
-}
-.sync-advanced {
-  font-size: 12px;
-  color: var(--muted);
-  min-width: 0;
-}
-.sync-advanced summary {
-  cursor: pointer;
-  width: fit-content;
-}
-.sync-advanced > section {
-  margin-top: 18px;
 }
 .sync-resource-dialog dl {
   display: grid;

@@ -16,7 +16,6 @@ import {
   syncResourceRows,
   type SyncResourceRow,
 } from "../lib/routing-sync-observation";
-import { ConfigurationSync } from "./configuration-sync";
 import { useSettingsText } from "./settings-text";
 import "./synchronization-dashboard.css";
 
@@ -34,7 +33,6 @@ function SynchronizationView() {
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<SyncResourceRow | null>(null);
-  const [advanced, setAdvanced] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -761,28 +759,6 @@ function SynchronizationView() {
           )}
         </section>
       </div>
-      <p className="sync-footnote">
-        {text(
-          "近 5 分钟调用和成功率暂无逐资源聚合数据，以“—”显示。目录条目不等于可路由；过期评分不代表当前可用性。刷新只读取真实状态。",
-          "Per-resource 5-minute calls and success rates are unavailable and shown as —. Inventory entries and stale scores do not confirm routability. Refresh only reads actual state.",
-          "إحصاءات الطلبات والنجاح لكل مورد خلال 5 دقائق غير متاحة وتُعرض —. إدخالات الدليل والتقييمات القديمة لا تثبت قابلية التوجيه. التحديث يقرأ الحالة الفعلية فقط.",
-        )}
-      </p>
-      <details
-        className="sync-advanced"
-        onToggle={(e) => {
-          if (e.currentTarget.open) setAdvanced(true);
-        }}
-      >
-        <summary>
-          {text(
-            "配置版本与实例心跳",
-            "Configuration versions and instance heartbeats",
-            "إصدارات الإعدادات ونبضات العمليات",
-          )}
-        </summary>
-        {advanced && <ConfigurationSync />}
-      </details>
       <Modal
         open={selected !== null}
         onOpenChange={(open) => {

@@ -1323,3 +1323,17 @@ Go 全量结果：本轮执行 `go test ./...`，31 个顶层失败项名称与�
 本轮完整前端单元 105 文件、1155 项通过、4 项既有跳过；新增 15 项覆盖非法/旧服务器响应、评分零值/非法值、重复资源、目录来源不推导健康、冷资源子类型/异常筛选和未知时间。浏览器脚本 `node tests/synchronization-layout-browser.mjs` 25 项检查通过，覆盖中/英/阿/韩 × 1920 浅色/390 深色、三卡/十列表/底部三卡、无水平页面溢出、严重/致命无障碍问题为零、搜索/筛选/分页、手机横向操作、详情与焦点返回、只读刷新、原配置重载与心跳、失败/非法/空/旧服务器响应及非管理员不请求接口。浏览器仅使用隔离接口桩，不修改真实数据。已实际查看新版中文桌面和阿语深色手机截图；截图位于 `web/test-results/synchronization-layout/`，并修复告警徽标的小字号对比度。
 
 后端专项 `go test ./controller ./model -run 'TestLoadedRoutingObservation|TestRoutingObservationRequires|TestRoutingReloadSeparatesReceipt|TestRoutingSnapshot|TestResourceReadFailure' -count=1` 通过，覆盖未加载状态、投影载荷隔离/不可变、保护代际与到期状态、真实管理员角色、缓存限制及既有接收/加载分离。生产构建、`go build -tags frontend ./...`、`go vet ./...` 通过，保留既有大包提示。日志为 `tmp/sync-rr3-{unit,browser,build,go-targeted,go-build,vet}.log`。本轮未重跑 Go 全量；第二十九节的全量失败和独立复测为历史记录，不作为本轮通过依据。未重启既有 3008，需更新后端及内嵌前端后重启生效；仅本地 main 提交，不推送。
+
+## 三十二、同步与路由状态移除 rr4 底部区域（2026-12-02）
+
+用户要求移除 `/console/system/sync` 的 `rr4.png` 红框区域，实际包含底部说明文字及“配置版本与实例心跳”展开区。本条覆盖第三十一节保留这两部分的安排。
+
+| 任务 | 内容 | 状态 |
+|---|---|---|
+| SY02 | 移除底部说明与配置版本/实例心跳展开区 | 已完成 |
+
+已删除这两部分及对应组件导入、展开状态和专用样式。本页不再挂载原配置同步组件，也不请求配置版本或提供配置重载操作。上方状态卡、资源表格、筛选/分页、只读详情、刷新及底部三张记录卡保持原流程。原独立 `/admin?tab=configuration` 页面仍使用 `ConfigurationSync`，相关组件、后端接口及其他页面能力保留；本轮没有修改后端逻辑或真实数据。
+
+本轮 `tests/routing-sync-observation.test.ts` 与 `tests/configuration-sync.test.tsx` 共 22 项通过；同步页浏览器检查 24 项通过，覆盖四语 × 桌面浅色/手机深色、红框两部分不存在、三卡/表格/记录卡保留、无障碍、筛选/分页、只读刷新、详情与焦点返回、异常响应及权限限制。已实际查看新版中文桌面和阿语深色手机截图，页面底部红框区域已去除；截图位于 `web/test-results/synchronization-layout/`。测试仅使用隔离数据。
+
+生产构建和 `go build -tags frontend ./...` 通过，保留既有大包提示，日志为 `tmp/sync-rr4-{unit,browser,build,go-build}.log`。本轮仅删除前端区域，未重跑完整前端测试、Go 测试或 vet，前节全量结果为历史记录。未重启现有 3008，需更新内嵌前端程序后重启生效；仅在本地 main 提交，不推送。
