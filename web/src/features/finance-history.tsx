@@ -138,7 +138,7 @@ export function FinanceHistory() {
           ? text("证据不完整", "Incomplete evidence", "أدلة غير مكتملة")
           : text("未知", "Unknown", "غير معروف");
   return (
-    <section className="usage-report finance-history" id="finance-history">
+    <section className="usage-report finance-history" id="finance-history-archive">
       <h2>
         {text(
           "逐日余额与对账",

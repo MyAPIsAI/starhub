@@ -38,6 +38,7 @@
     "test:browser:analytics": "node tests/admin-analytics-browser.mjs",
     "test:browser:accounts-layout": "node tests/accounts-layout-browser.mjs",
     "test:browser:account-detail": "node tests/account-detail-browser.mjs",
+    "test:browser:finance-layout": "node tests/finance-layout-browser.mjs",
     "test:browser:incidents": "node tests/incidents-browser.mjs",
     "test:browser:status": "node tests/public-status-browser.mjs",
     "test:browser:status-layout": "node tests/status-layout-browser.mjs",

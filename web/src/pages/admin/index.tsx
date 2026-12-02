@@ -397,7 +397,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main

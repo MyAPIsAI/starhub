@@ -15,7 +15,10 @@ import {
   ROLE_FINANCE,
   sessionQueryIdentity,
 } from "../src/lib/system-access";
-import { FinanceOverview } from "../src/features/finance-overview";
+import {
+  FinanceOverview,
+  FinanceOverviewArchive,
+} from "../src/features/finance-overview";
 import { FinanceRoleControl } from "../src/features/finance-role-control";
 import type { AdminUser } from "../src/lib/api/admin";
 import "../src/i18n";
@@ -163,7 +166,7 @@ describe("finance precision and role boundaries", () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <FinanceOverview />
+          <FinanceOverviewArchive />
         </MemoryRouter>
       </QueryClientProvider>,
     );

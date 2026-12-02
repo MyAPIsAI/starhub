@@ -471,15 +471,12 @@ try {
         await expect(page).toHaveURL(
           /finance\?account=2&date=2026-11-30#finance-history/,
         );
-        await expect(page.locator("#finance-history input").nth(0)).toHaveValue(
-          "2",
-        );
-        await expect(page.locator("#finance-history input").nth(1)).toHaveValue(
-          "2026-11-30",
-        );
-        await expect(page.locator("#finance-history input").nth(2)).toHaveValue(
-          "2026-12-01",
-        );
+        await expect(
+          page.locator("#finance-history select").nth(0),
+        ).toHaveValue("2");
+        await expect(
+          page.locator("#finance-history input[type=date]"),
+        ).toHaveValue("2026-11-30");
         checks += 2;
         await page.goto(
           `http://127.0.0.1:${port}/console/system/accounts?user=2`,

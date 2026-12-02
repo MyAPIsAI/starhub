@@ -10,7 +10,8 @@
   flex-wrap: wrap;
   margin-bottom: 24px;
 }
-.finance-heading h1 {
+.finance-heading h1,
+.finance-heading h2 {
   margin: 4px 0 10px;
   font-size: 28px;
 }
