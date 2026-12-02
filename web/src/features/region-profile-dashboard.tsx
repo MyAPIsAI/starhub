@@ -608,17 +608,23 @@ function RegionProfileView() {
                         {row.actor_id !== "0" ? ` · #${row.actor_id}` : ""}
                       </small>
                       <p>
-                        {row.kind === "observed"
+                        {row.kind === "profile"
                           ? text(
-                              "保存前观察到的配置",
-                              "Configuration observed before saving",
-                              "الإعدادات المرصودة قبل الحفظ",
+                              "已保存地区档案修订",
+                              "Saved region profile revision",
+                              "مراجعة ملف المنطقة محفوظة",
                             )
-                          : text(
-                              "已保存功能开关修订",
-                              "Saved feature revision",
-                              "مراجعة ميزات محفوظة",
-                            )}
+                          : row.kind === "observed"
+                            ? text(
+                                "保存前观察到的配置",
+                                "Configuration observed before saving",
+                                "الإعدادات المرصودة قبل الحفظ",
+                              )
+                            : text(
+                                "已保存功能开关修订",
+                                "Saved feature revision",
+                                "مراجعة ميزات محفوظة",
+                              )}
                       </p>
                     </div>
                   </li>

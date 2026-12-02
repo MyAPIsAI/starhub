@@ -2,8 +2,8 @@ package controller
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
-	"strings"
 
 	"starhub/common"
 	"starhub/model"
@@ -72,10 +72,18 @@ func GetRegionProfileHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // SaveRegionProfileHandler handles PUT /api/region-profile.
-// Admin-only: creates or updates a region profile with optimistic concurrency.
+// Root-only: creates or updates a region profile with optimistic concurrency.
 func SaveRegionProfileHandler(w http.ResponseWriter, r *http.Request) {
+	if requestRole(r) != common.RoleRoot {
+		common.ApiError(w, 403, "root role required")
+		return
+	}
 	var req saveRegionProfileRequest
 	if !decodeJSONBody(w, r, &req) {
+		return
+	}
+	if req.ExpectedRevision == nil || *req.ExpectedRevision < 0 {
+		common.ApiError(w, 400, "expected_revision is required and must be nonnegative")
 		return
 	}
 	enabled := true
@@ -98,12 +106,8 @@ func SaveRegionProfileHandler(w http.ResponseWriter, r *http.Request) {
 		FeatureFlags:       req.FeatureFlags,
 		Enabled:            enabled,
 	}
-	var expectedRev int64 = -1
-	if req.ExpectedRevision != nil {
-		expectedRev = *req.ExpectedRevision
-	}
-	if err := model.SaveRegionProfile(profile, expectedRev); err != nil {
-		if strings.Contains(err.Error(), "modified by another") {
+	if err := model.SaveRegionProfileByActor(profile, *req.ExpectedRevision, requestUserID(r)); err != nil {
+		if errors.Is(err, model.ErrRegionFeatureConflict) {
 			common.ApiError(w, http.StatusConflict, err.Error())
 			return
 		}
@@ -114,14 +118,28 @@ func SaveRegionProfileHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteRegionProfileHandler handles DELETE /api/region-profile/{id}.
-// Admin-only: deletes a region profile (refuses last enabled).
+// Root-only: deletes a region profile (refuses last enabled).
 func DeleteRegionProfileHandler(w http.ResponseWriter, r *http.Request) {
+	if requestRole(r) != common.RoleRoot {
+		common.ApiError(w, 403, "root role required")
+		return
+	}
+	var body struct {
+		ExpectedRevision *int64 `json:"expected_revision"`
+	}
+	if !decodeResourceBody(w, r, &body) {
+		return
+	}
+	if body.ExpectedRevision == nil || *body.ExpectedRevision < 0 {
+		common.ApiError(w, 400, "expected_revision is required and must be nonnegative")
+		return
+	}
 	id := r.PathValue("id")
 	if id == "" {
 		common.ApiError(w, http.StatusBadRequest, "region profile id is required")
 		return
 	}
-	if err := model.DeleteRegionProfile(id); err != nil {
+	if err := model.DeleteRegionProfileIfRevision(id, *body.ExpectedRevision); err != nil {
 		common.ApiError(w, http.StatusConflict, err.Error())
 		return
 	}

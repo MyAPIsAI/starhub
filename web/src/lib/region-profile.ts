@@ -43,7 +43,7 @@ export interface RegionProfileOverview {
         feature_flags: string;
         actor_id: string;
         created_at: number;
-        kind: "observed" | "features";
+        kind: "observed" | "features" | "profile";
       }[]
     | null;
 }
@@ -117,7 +117,7 @@ export function parseRegionProfileOverview(
       typeof row.actor_id !== "string" ||
       !/^\d+$/.test(row.actor_id) ||
       typeof row.feature_flags !== "string" ||
-      !["observed", "features"].includes(row.kind as string)
+      !["observed", "features", "profile"].includes(row.kind as string)
     )
       throw Error("Invalid region revision");
     parseRegionFlags(row.feature_flags);

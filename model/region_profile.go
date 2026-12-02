@@ -71,6 +71,18 @@ func (r *RegionProfile) IsModelAllowed(model string) bool {
 // SaveRegionProfile creates or updates a region profile with optimistic
 // concurrency control via the Revision field.
 func SaveRegionProfile(profile *RegionProfile, expectedRevision int64) error {
+	return saveRegionProfile(profile, expectedRevision, nil)
+}
+
+// SaveRegionProfileByActor requires a client revision and atomically records the write.
+func SaveRegionProfileByActor(profile *RegionProfile, expectedRevision, actor int64) error {
+	if expectedRevision < 0 {
+		return errors.New("expected_revision must be nonnegative")
+	}
+	return saveRegionProfile(profile, expectedRevision, &actor)
+}
+
+func saveRegionProfile(profile *RegionProfile, expectedRevision int64, actor *int64) error {
 	profile.CountryCode = strings.ToUpper(strings.TrimSpace(profile.CountryCode))
 	if profile.CountryCode != "" && phonenumbers.GetCountryCodeForRegion(profile.CountryCode) == 0 {
 		return errors.New("unsupported region country code")
@@ -123,7 +135,7 @@ func SaveRegionProfile(profile *RegionProfile, expectedRevision int64) error {
 		if err == nil {
 			// Update: check revision.
 			if expectedRevision >= 0 && existing.Revision != expectedRevision {
-				return errors.New("region profile was modified by another admin; reload and retry")
+				return ErrRegionFeatureConflict
 			}
 			profile.Revision = existing.Revision + 1
 			profile.CreatedAt = existing.CreatedAt
@@ -135,14 +147,26 @@ func SaveRegionProfile(profile *RegionProfile, expectedRevision int64) error {
 			if updated.RowsAffected != 1 {
 				return ErrRegionFeatureConflict
 			}
+			if actor != nil {
+				return recordRegionRevision(tx, &existing, profile, *actor, "profile")
+			}
 			return nil
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		// Create.
+		if expectedRevision > 0 {
+			return ErrRegionFeatureConflict
+		}
 		profile.Revision = 0
-		return tx.Create(profile).Error
+		if err := tx.Create(profile).Error; err != nil {
+			return err
+		}
+		if actor != nil {
+			return recordRegionRevision(tx, nil, profile, *actor, "profile")
+		}
+		return nil
 	})
 }
 
@@ -166,10 +190,27 @@ func ListRegionProfiles() ([]RegionProfile, error) {
 // DeleteRegionProfile removes a region profile. Refuses if it is the only
 // enabled profile (must always have at least one).
 func DeleteRegionProfile(id string) error {
+	return deleteRegionProfile(id, nil)
+}
+
+func DeleteRegionProfileIfRevision(id string, revision int64) error {
+	return deleteRegionProfile(id, &revision)
+}
+
+func deleteRegionProfile(id string, expected *int64) error {
 	if id == ActiveRegionID() {
 		return errors.New("cannot delete the active region profile")
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
+		if expected != nil {
+			var profile RegionProfile
+			if err := tx.First(&profile, "id = ?", id).Error; err != nil {
+				return err
+			}
+			if profile.Revision != *expected {
+				return ErrRegionFeatureConflict
+			}
+		}
 		var count int64
 		if err := tx.Model(&RegionProfile{}).Where("enabled = true").Count(&count).Error; err != nil {
 			return err
@@ -180,11 +221,18 @@ func DeleteRegionProfile(id string) error {
 				return errors.New("cannot delete the last enabled region profile")
 			}
 		}
-		res := tx.Where("id = ?", id).Delete(&RegionProfile{})
+		query := tx.Where("id = ?", id)
+		if expected != nil {
+			query = query.Where("revision = ?", *expected)
+		}
+		res := query.Delete(&RegionProfile{})
 		if res.Error != nil {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
+			if expected != nil {
+				return ErrRegionFeatureConflict
+			}
 			return ErrRegionProfileNotFound
 		}
 		return tx.Where("profile_id = ?", id).Delete(&RegionFeatureRevision{}).Error

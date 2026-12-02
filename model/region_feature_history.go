@@ -29,6 +29,17 @@ func ReadRegionFeatureHistory(ctx context.Context, id string) ([]RegionFeatureRe
 	return rows, err
 }
 
+func recordRegionRevision(tx *gorm.DB, previous *RegionProfile, next *RegionProfile, actor int64, kind string) error {
+	if previous != nil {
+		baseline := RegionFeatureRevision{ProfileID: previous.ID, Revision: previous.Revision, FeatureFlags: previous.FeatureFlags, CreatedAt: previous.UpdatedAt, Kind: "observed"}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&baseline).Error; err != nil {
+			return err
+		}
+	}
+	row := RegionFeatureRevision{ProfileID: next.ID, Revision: next.Revision, FeatureFlags: next.FeatureFlags, ActorID: actor, CreatedAt: next.UpdatedAt, Kind: kind}
+	return tx.Create(&row).Error
+}
+
 // SaveActiveRegionFeatures updates only supported feature keys and preserves every other field.
 func SaveActiveRegionFeatures(ctx context.Context, expectedID string, expected int64, patch map[string]bool, actor int64) (*RegionProfile, error) {
 	if expectedID == "" || expectedID != ActiveRegionID() {
@@ -73,7 +84,7 @@ func SaveActiveRegionFeatures(ctx context.Context, expectedID string, expected i
 		if !changed {
 			return errors.New("no effective feature changes")
 		}
-		previous := RegionFeatureRevision{ProfileID: result.ID, Revision: result.Revision, FeatureFlags: result.FeatureFlags, CreatedAt: result.UpdatedAt, Kind: "observed"}
+		previous := result
 		encoded, err := json.Marshal(flags)
 		if err != nil {
 			return err
@@ -86,15 +97,8 @@ func SaveActiveRegionFeatures(ctx context.Context, expectedID string, expected i
 		if update.RowsAffected != 1 {
 			return ErrRegionFeatureConflict
 		}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&previous).Error; err != nil {
-			return err
-		}
-		next := RegionFeatureRevision{ProfileID: result.ID, Revision: expected + 1, FeatureFlags: string(encoded), ActorID: actor, CreatedAt: now, Kind: "features"}
-		if err := tx.Create(&next).Error; err != nil {
-			return err
-		}
 		result.FeatureFlags, result.Revision, result.UpdatedAt = string(encoded), expected+1, now
-		return nil
+		return recordRegionRevision(tx, &previous, &result, actor, "features")
 	})
 	return &result, err
 }
