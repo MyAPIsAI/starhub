@@ -64,7 +64,11 @@ export function IncidentList({
                   {labels[incident.status] ?? incident.status}
                 </span>
               </header>
-              <p className="incident-description">{incident.description}</p>
+              <p className="incident-description">
+                {publicView && incident.latest_update
+                  ? incident.latest_update.message
+                  : incident.description}
+              </p>
               <div className="incident-meta">
                 <span>
                   {text("受影响供应商", "Impacted vendor", "المزوّد المتأثر")}:{" "}

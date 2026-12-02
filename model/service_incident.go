@@ -66,8 +66,10 @@ func AddIncidentUpdate(update *ServiceIncidentUpdate) error {
 	if update.IncidentID <= 0 {
 		return errors.New("incident_id is required")
 	}
-	if update.Status == "" {
-		return errors.New("status is required")
+	switch update.Status {
+	case IncidentStatusInvestigating, IncidentStatusIdentified, IncidentStatusMonitoring, IncidentStatusResolved:
+	default:
+		return errors.New("invalid incident status")
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var incident ServiceIncident
@@ -81,9 +83,11 @@ func AddIncidentUpdate(update *ServiceIncidentUpdate) error {
 			return err
 		}
 		updates := map[string]any{"status": update.Status}
-		if update.Status == IncidentStatusResolved {
+		if update.Status == IncidentStatusResolved && (incident.Status != IncidentStatusResolved || incident.ResolvedAt == nil) {
 			now := time.Now().Unix()
 			updates["resolved_at"] = now
+		} else if update.Status != IncidentStatusResolved {
+			updates["resolved_at"] = nil
 		}
 		return tx.Model(&ServiceIncident{}).Where("id = ?", update.IncidentID).
 			Updates(updates).Error
@@ -101,8 +105,65 @@ func GetIncident(id int64) (*ServiceIncident, []ServiceIncidentUpdate, error) {
 		return nil, nil, err
 	}
 	var updates []ServiceIncidentUpdate
-	DB.Where("incident_id = ?", id).Order("id ASC").Find(&updates)
+	if err := DB.Where("incident_id = ?", id).Order("id ASC").Find(&updates).Error; err != nil {
+		return nil, nil, err
+	}
 	return &incident, updates, nil
+}
+
+type IncidentSummary struct {
+	ServiceIncident
+	LatestUpdate *IncidentUpdateObservation `json:"latest_update,omitempty"`
+}
+
+type IncidentUpdateObservation struct {
+	ID         int64  `json:"id"`
+	IncidentID int64  `json:"incident_id"`
+	Status     string `json:"status"`
+	Message    string `json:"message"`
+	CreatedAt  int64  `json:"created_at"`
+}
+
+// ListIncidentSummaries batches the latest saved update without loading every timeline.
+func ListIncidentSummaries(limit int) ([]IncidentSummary, error) {
+	incidents, err := ListIncidents(limit)
+	if err != nil {
+		return nil, err
+	}
+	return summarizeIncidents(incidents)
+}
+
+func ListPublicIncidentSummaries() ([]IncidentSummary, error) {
+	incidents, err := ListPublicIncidents()
+	if err != nil {
+		return nil, err
+	}
+	return summarizeIncidents(incidents)
+}
+
+func summarizeIncidents(incidents []ServiceIncident) ([]IncidentSummary, error) {
+	if len(incidents) == 0 {
+		return nil, nil
+	}
+	ids := make([]int64, 0, len(incidents))
+	for _, incident := range incidents {
+		ids = append(ids, incident.ID)
+	}
+	latestIDs := DB.Model(&ServiceIncidentUpdate{}).Select("MAX(id)").Where("incident_id IN ?", ids).Group("incident_id")
+	var updates []ServiceIncidentUpdate
+	if err := DB.Where("id IN (?)", latestIDs).Find(&updates).Error; err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*IncidentUpdateObservation, len(updates))
+	for i := range updates {
+		row := updates[i]
+		byID[row.IncidentID] = &IncidentUpdateObservation{ID: row.ID, IncidentID: row.IncidentID, Status: row.Status, Message: row.Message, CreatedAt: row.CreatedAt}
+	}
+	result := make([]IncidentSummary, 0, len(incidents))
+	for _, incident := range incidents {
+		result = append(result, IncidentSummary{ServiceIncident: incident, LatestUpdate: byID[incident.ID]})
+	}
+	return result, nil
 }
 
 // ListIncidents returns all incidents, newest first.

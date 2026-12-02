@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 
 	"starhub/common"
@@ -64,9 +65,9 @@ func AddIncidentUpdateHandler(w http.ResponseWriter, r *http.Request) {
 
 // ListIncidentsHandler handles GET /api/incident (AdminAuth).
 func ListIncidentsHandler(w http.ResponseWriter, r *http.Request) {
-	incidents, err := model.ListIncidents(20)
+	incidents, err := model.ListIncidentSummaries(20)
 	if err != nil {
-		common.ApiError(w, http.StatusInternalServerError, err.Error())
+		common.ApiError(w, http.StatusInternalServerError, "incident list unavailable")
 		return
 	}
 	common.ApiSuccess(w, incidents)
@@ -80,7 +81,11 @@ func GetIncidentHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	incident, updates, err := model.GetIncident(id)
 	if err != nil {
-		common.ApiError(w, http.StatusNotFound, err.Error())
+		if errors.Is(err, model.ErrIncidentNotFound) {
+			common.ApiError(w, http.StatusNotFound, "incident not found")
+		} else {
+			common.ApiError(w, http.StatusInternalServerError, "incident history unavailable")
+		}
 		return
 	}
 	common.ApiSuccess(w, map[string]any{
@@ -91,9 +96,9 @@ func GetIncidentHandler(w http.ResponseWriter, r *http.Request) {
 
 // PublicIncidentsHandler handles GET /api/status/incidents (public, no auth).
 func PublicIncidentsHandler(w http.ResponseWriter, r *http.Request) {
-	incidents, err := model.ListPublicIncidents()
+	incidents, err := model.ListPublicIncidentSummaries()
 	if err != nil {
-		common.ApiError(w, http.StatusInternalServerError, err.Error())
+		common.ApiError(w, http.StatusInternalServerError, "incident list unavailable")
 		return
 	}
 	common.ApiSuccess(w, incidents)

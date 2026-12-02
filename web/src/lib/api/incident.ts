@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPost } from "./http";
+import { apiGet, apiPost, apiPut } from "./http";
+import {
+  parseIncidentDetails,
+  parseIncidentList,
+  parseIncidentUpdate,
+} from "../incident-observation";
 import {
   isAdmin,
   useSessionQueryIdentity,
@@ -16,6 +21,59 @@ export interface ServiceIncident {
   created_at: number;
   updated_at: number;
   resolved_at?: number;
+  latest_update?: IncidentUpdate;
+}
+
+export interface IncidentUpdate {
+  id: number;
+  incident_id: number;
+  status: string;
+  message: string;
+  created_at: number;
+}
+
+export interface IncidentDetails {
+  incident: ServiceIncident;
+  updates: IncidentUpdate[] | null;
+}
+
+export function useIncidentDetails(id: number, enabled: boolean) {
+  const identity = useSessionQueryIdentity();
+  const role = useSystemAccess((s) => s.role);
+  const account = useSystemAccess((s) => s.session.accountId);
+  return useQuery({
+    queryKey: ["incidents", "detail", identity, id],
+    enabled: enabled && account !== null && isAdmin(role),
+    retry: false,
+    queryFn: async ({ signal }) =>
+      parseIncidentDetails(
+        await apiGet<unknown>(`/api/incident/${id}`, signal),
+        id,
+      ),
+  });
+}
+
+export function useAddIncidentUpdate() {
+  const client = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: async (input: {
+      id: number;
+      status: string;
+      message: string;
+    }) =>
+      parseIncidentUpdate(
+        await apiPut<unknown>(`/api/incident/${input.id}`, {
+          status: input.status,
+          message: input.message,
+        }),
+        input,
+      ),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ["incidents"] });
+      void client.invalidateQueries({ queryKey: ["admin-audit"] });
+    },
+  });
 }
 
 export function useAdminIncidents(enabled: boolean) {
@@ -27,7 +85,7 @@ export function useAdminIncidents(enabled: boolean) {
     enabled: enabled && account !== null && isAdmin(role),
     retry: false,
     queryFn: async ({ signal }) =>
-      (await apiGet<ServiceIncident[] | null>("/api/incident", signal)) ?? [],
+      parseIncidentList(await apiGet<unknown>("/api/incident", signal)),
   });
 }
 
@@ -37,7 +95,10 @@ export function usePublicIncidents() {
     retry: false,
     refetchInterval: 60000,
     queryFn: async ({ signal }) =>
-      (await apiGet<ServiceIncident[] | null>("/api/status/incidents", signal)) ?? [],
+      (await apiGet<ServiceIncident[] | null>(
+        "/api/status/incidents",
+        signal,
+      )) ?? [],
   });
 }
 

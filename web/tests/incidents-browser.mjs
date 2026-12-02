@@ -71,7 +71,7 @@ try {
   page.on("pageerror", (error) => report.errors.push(String(error)));
   await page.goto(base + "/admin?tab=incidents");
   assert.equal((await api("GET", "/api/incident") ?? []).length, 0);
-  await page.getByRole("button", { name: "发布新公告", exact: true }).click();
+  await page.getByRole("button", { name: "发布事件", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const title = "Persisted incident <fixture>";
   const description = "Description & workaround from the database.";
@@ -141,8 +141,10 @@ try {
       await card().getByText(description, { exact: true }).waitFor();
       for (const record of records) {
         const item = page.locator(`[data-incident-id="${record.id}"]`);
-        assert.equal(await item.locator("[data-incident-status]").innerText(), statusLabels[language][record.status]);
-        assert.equal(await item.locator("time").getAttribute("datetime"), new Date(record.updated_at * 1000).toISOString());
+        const expectedLabel = view === "admin" && language === "zh" && record.status === "monitoring" ? "监控中" : statusLabels[language][record.status];
+        assert.equal(await item.locator("[data-incident-status]").innerText(), expectedLabel);
+        const expectedTime = view === "admin" ? record.latest_update?.created_at ?? record.created_at : record.updated_at;
+        assert.equal(await item.locator("time").getAttribute("datetime"), new Date(expectedTime * 1000).toISOString());
         assert.ok((await item.locator("time").innerText()).endsWith(" UTC"));
       }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${view} ${language} page overflow`);
@@ -164,7 +166,7 @@ try {
       await route.continue();
     });
     await page.goto(base + target);
-    const list = page.locator(".incident-list");
+    const list = page.locator(view === "admin" ? ".incident-management" : ".incident-list");
     await list.getByRole("status").getByText("正在读取公告…", { exact: true }).waitFor();
     assert.equal(await list.locator("[data-incident-id]").count(), 0);
     releaseRead();
@@ -184,7 +186,8 @@ try {
     await card().waitFor();
     readMode = "empty";
     await page.reload();
-    await list.getByRole("status").getByText("暂无公告。", { exact: true }).waitFor();
+    if (view === "admin") await page.waitForFunction(() => document.querySelectorAll(".im-empty").length === 2);
+    else await list.getByRole("status").getByText("暂无公告。", { exact: true }).waitFor();
     assert.equal(await list.getByRole("alert").count(), 0);
     await page.screenshot({ path: path.join(out, `${view}-empty.png`), animations: "disabled", timeout: 30000 });
     await page.unroute(base + endpoint);
@@ -216,6 +219,42 @@ try {
   await anonymous.request.post(base + "/api/user/login", { data: { username: "incident-reader", password: "IncidentReader93" } });
   assert.equal((await anonymous.request.post(base + "/api/incident", { data: { title: "Denied" } })).status(), 403);
   report.checks.push("anonymous and ordinary users cannot publish announcements");
+  await page.goto(base + "/console/system/incidents");
+  const managed = page.locator(`[data-managed-incident="${incident.id}"]`);
+  await managed.locator(".im-item-actions button").click();
+  await page.locator("#incident-update-status").selectOption("monitoring");
+  const reopenedMessage = "Reopened through the management page.";
+  await page.locator("#incident-update-message").fill(reopenedMessage);
+  await page.locator('button[form="incident-update-form"]').click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  const reopened = await api("GET", `/api/incident/${incident.id}`);
+  assert.equal(reopened.incident.status, "monitoring");
+  assert.equal(reopened.incident.resolved_at ?? null, null);
+  assert.equal(reopened.updates.at(-1).message, reopenedMessage);
+  await publicPage.reload();
+  await publicPage
+    .locator(`[data-incident-id="${incident.id}"]`)
+    .getByText(reopenedMessage, { exact: true })
+    .waitFor();
+  await managed.locator("summary").click();
+  await managed
+    .locator(".im-timeline")
+    .getByText("Fixture resolved", { exact: true })
+    .waitFor();
+  await managed.locator(".im-item-actions button").click();
+  await page.locator("#incident-update-status").selectOption("resolved");
+  await page
+    .locator("#incident-update-message")
+    .fill("Resolved through the management page.");
+  await page.locator('button[form="incident-update-form"]').click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.equal(
+    (await api("GET", `/api/incident/${incident.id}`)).incident.status,
+    "resolved",
+  );
+  report.checks.push(
+    "the management page persists updates and reopening, clears stale resolution time, reads real history and updates anonymous notices",
+  );
   assert.deepEqual(report.errors, []);
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {

@@ -79,6 +79,7 @@ import { ApiError } from "../../lib/api/http";
 import { copyText } from "../../features/code-example";
 import { useAdminIncidents, useCreateIncident } from "../../lib/api/incident";
 import { IncidentList } from "../../features/incident-list";
+import { IncidentManagement } from "../../features/incident-management";
 import { channelTypeOptions, channelTypeOption } from "../../lib/channel-types";
 
 const newChannelForm = (type = 1): ChannelInput => ({
@@ -397,17 +398,18 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main
         className="admin-content"
         data-admin-tab={tab}
+        data-incident-management={routeTab === "incidents" || undefined}
         style={{
-          maxWidth: tab === "analytics" || tab === "customers" ? 1524 : 1200,
+          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" ? 1524 : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: tab === "analytics" || tab === "customers" ? "32px 32px 80px" : "var(--space-6)",
+          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" ? "32px 32px 80px" : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -997,7 +999,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         )}
 
         {/* Tab 5: Incidents */}
-        {tab === "incidents" && (
+        {routeTab === "incidents" && <IncidentManagement incidents={incidentsQuery.data} loading={incidentsQuery.isPending} error={incidentsQuery.isError} refreshing={incidentsQuery.isFetching} onRetry={() => void incidentsQuery.refetch()} onCreate={() => {createIncidentMut.reset();setIncidentOpen(true);}} />}
+        {tab === "incidents" && routeTab !== "incidents" && (
           <div>
             <div
               className="admin-section-heading"

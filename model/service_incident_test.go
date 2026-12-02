@@ -116,3 +116,68 @@ func TestGetIncidentNotFound(t *testing.T) {
 		t.Fatalf("expected ErrIncidentNotFound, got %v", err)
 	}
 }
+
+func TestIncidentReopenAndResolvedNotesKeepAccurateResolutionTime(t *testing.T) {
+	newTestDB(t)
+	incident := &ServiceIncident{Title: "Recovery lifecycle"}
+	if err := CreateIncident(incident); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusResolved, Message: "Recovered"}); err != nil {
+		t.Fatal(err)
+	}
+	oldResolution := time.Now().Add(-time.Hour).Unix()
+	if err := DB.Model(incident).Update("resolved_at", oldResolution).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusResolved, Message: "Additional context"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := GetIncident(incident.ID)
+	if err != nil || got.ResolvedAt == nil || *got.ResolvedAt != oldResolution {
+		t.Fatalf("a note changed the recovery time: %+v %v", got, err)
+	}
+	if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusInvestigating, Message: "Reopened"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err = GetIncident(incident.ID)
+	if err != nil || got.ResolvedAt != nil || got.Status != IncidentStatusInvestigating {
+		t.Fatalf("reopened event retained a resolution: %+v %v", got, err)
+	}
+}
+
+func TestIncidentSummariesSelectLatestUpdatePerIncident(t *testing.T) {
+	newTestDB(t)
+	first, second := &ServiceIncident{Title: "First"}, &ServiceIncident{Title: "Second"}
+	for _, incident := range []*ServiceIncident{first, second} {
+		if err := CreateIncident(incident); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, message := range []string{"Original observation", "Latest observation"} {
+		if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: first.ID, Status: IncidentStatusMonitoring, Message: message}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := ListIncidentSummaries(20)
+	if err != nil || len(rows) != 2 || rows[0].ID != second.ID || rows[0].LatestUpdate != nil || rows[1].LatestUpdate == nil || rows[1].LatestUpdate.Message != "Latest observation" {
+		t.Fatalf("incorrect summaries: %+v %v", rows, err)
+	}
+}
+
+func TestIncidentRejectsUnknownStatusWithoutHistoryWrite(t *testing.T) {
+	newTestDB(t)
+	incident := &ServiceIncident{Title: "Validated state"}
+	if err := CreateIncident(incident); err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"", "unknown", "Resolved"} {
+		if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: status}); err == nil {
+			t.Fatalf("accepted invalid status %q", status)
+		}
+	}
+	got, updates, err := GetIncident(incident.ID)
+	if err != nil || len(updates) != 0 || got.Status != IncidentStatusInvestigating {
+		t.Fatalf("rejected status modified event: %+v %+v %v", got, updates, err)
+	}
+}

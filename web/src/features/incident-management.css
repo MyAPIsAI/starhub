@@ -1,0 +1,236 @@
+.incident-management {
+  min-width: 0;
+}
+.im-context {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.im-scope {
+  display: block;
+  margin: 18px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.im-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.im-heading h1 {
+  font-size: 26px;
+  margin: 0 0 10px;
+}
+.im-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 900px;
+}
+.im-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+}
+.im-actions > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--brand);
+  font-size: 12px;
+}
+.im-actions button {
+  gap: 6px;
+}
+.im-section {
+  margin-bottom: 32px;
+}
+.im-section > h2 {
+  font-size: 14px;
+  margin: 0 0 14px;
+}
+.im-item + .im-item {
+  margin-top: 18px;
+}
+.im-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 18px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.im-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.im-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.im-status {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid #e9c9a6;
+  border-radius: 4px;
+  color: #92400e;
+  background: #fffbeb;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.im-status[data-incident-status="resolved"] {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 25%, var(--border));
+}
+[data-theme="dark"] .im-status:not([data-incident-status="resolved"]) {
+  color: #fcd34d;
+  background: #3d301f;
+  border-color: #725b31;
+}
+.im-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 9px;
+  line-height: 1.7;
+}
+.im-latest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  color: var(--secondary);
+}
+.im-latest > time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.im-message {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.im-history {
+  font-size: 12px;
+}
+.im-history summary {
+  cursor: pointer;
+  color: var(--brand);
+  width: fit-content;
+}
+.im-timeline {
+  margin-top: 16px;
+}
+.im-timeline ol {
+  list-style: none;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 18px;
+  margin: 0;
+}
+.im-timeline li + li {
+  margin-top: 16px;
+}
+.im-timeline small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.im-timeline p {
+  line-height: 1.8;
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+.im-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+.im-item-actions button {
+  font-size: 12px;
+}
+.im-empty {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 20px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+.im-error {
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  padding: 20px;
+  font-size: 13px;
+}
+.im-notice {
+  font-size: 13px;
+  color: var(--success);
+}
+.im-dialog form {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.im-dialog label {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.im-dialog select,
+.im-dialog textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+}
+.im-dialog [role="alert"] {
+  color: var(--danger);
+  line-height: 1.7;
+}
+@media (max-width: 950px) {
+  .im-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .admin-content[data-incident-management="true"] {
+    padding: 24px 16px 64px !important;
+  }
+  .im-heading h1 {
+    font-size: 24px;
+  }
+  .im-card {
+    padding: 16px;
+  }
+  .im-actions {
+    flex-wrap: wrap;
+  }
+  .im-card > header {
+    flex-wrap: wrap;
+  }
+  .im-latest > time {
+    white-space: normal;
+  }
+}
