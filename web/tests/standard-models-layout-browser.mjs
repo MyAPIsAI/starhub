@@ -62,6 +62,7 @@ try {
           retrieved_at: "2026-11-30T12:00:00Z",
         }),
       }));
+      let listing;
       page.on("pageerror", (e) => errors.push(e.message));
       await page.addInitScript(
         ({ language, width }) => {
@@ -77,6 +78,17 @@ try {
         if (!path.startsWith("/api/")) return route.continue();
         if (req.method() !== "GET") {
           writes.push(path);
+          if (path === "/api/plaza/listings") {
+            const input = req.postDataJSON();
+            assert.equal(input.expected_revision, listing?.revision ?? 0);
+            listing = {
+              model: input.model,
+              listed: input.listed,
+              revision: (listing?.revision ?? 0) + 1,
+              updated_at: 1,
+            };
+            return route.fulfill({ json: { success: true, data: listing } });
+          }
           if (path === "/api/plaza/meta") {
             const body = req.postDataJSON();
             assert.equal(body.expected_catalog_revision, revision);
@@ -114,6 +126,11 @@ try {
             registration_enabled: false,
             legal_version: "fixture",
             country_code: "+86",
+          };
+        else if (path === "/api/plaza/listings")
+          data = {
+            schema: "model_listings_v1",
+            items: listing ? [listing] : [],
           };
         else if (path === "/api/plaza/meta/configuration") {
           if (mode === "metadata-error")
@@ -293,6 +310,20 @@ try {
         checks++;
       }
       if (language === "en" && width === 1920) {
+        const control = page.getByRole("button", {
+          name: "Change listing fixture-text",
+          exact: true,
+        });
+        await control.click();
+        await expect(page.getByRole("alertdialog")).toContainText(
+          "rejects new calls",
+        );
+        await page
+          .getByRole("button", { name: "Confirm change", exact: true })
+          .click();
+        await expect(control).toHaveText("Unlisted");
+        assert.equal(listing.listed, false);
+        checks++;
         const table = page.locator(".sm-model-table");
         await page.getByRole("button", { name: "Next", exact: true }).click();
         await expect(page.locator("[data-server-model]")).toHaveCount(4);
@@ -321,7 +352,7 @@ try {
             exact: true,
           }),
         ).toBeFocused();
-        assert.equal(writes.length, 0);
+        assert.deepEqual(writes, ["/api/plaza/listings"]);
         await page
           .getByRole("button", {
             name: "Edit model fixture-image",
@@ -350,7 +381,7 @@ try {
             exact: true,
           }),
         ).toHaveValue("Updated fixture");
-        assert.deepEqual(writes, ["/api/plaza/meta"]);
+        assert.deepEqual(writes, ["/api/plaza/listings", "/api/plaza/meta"]);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
         await page.locator(".sm-model-identity").click();
         await page

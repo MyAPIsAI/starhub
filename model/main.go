@@ -114,6 +114,9 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&RegionFeatureRevision{}); err != nil {
 		return fmt.Errorf("migrate region feature history: %w", err)
 	}
+	if err := migrate(&ModelListing{}); err != nil {
+		return fmt.Errorf("migrate model listing: %w", err)
+	}
 	if err := migrate(&ChannelConfigurationState{}); err != nil {
 		return fmt.Errorf("migrate channel configuration revision: %w", err)
 	}

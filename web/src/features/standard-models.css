@@ -355,3 +355,11 @@
     font-size: 23px;
   }
 }
+.sm-listing-control {
+  margin-bottom: 8px;
+}
+.sm-listing-control small {
+  display: block;
+  max-width: 180px;
+  white-space: normal;
+}

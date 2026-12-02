@@ -24,6 +24,13 @@ func ReadAuditSnapshot(ctx context.Context, kind, key string) (*AuditSnapshot, e
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row any
 		switch kind {
+		case "listing":
+			var listing ModelListing
+			if err := tx.First(&listing, "model = ?", key).Error; err != nil {
+				return err
+			}
+			result.Revision, result.Identity = listing.Revision, listing.Model
+			row = map[string]any{"listed": listing.Listed}
 		case "region":
 			var profile RegionProfile
 			if err := tx.First(&profile, "id = ?", key).Error; err != nil {

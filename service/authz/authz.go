@@ -165,7 +165,7 @@ func pathResource(path string) (Resource, bool) {
 		return ResourceRegion, true
 	case path == "/api/service-group" || strings.HasPrefix(path, "/api/service-group/"):
 		return ResourceServiceGroup, true
-	case path == "/api/plaza/meta" || strings.HasPrefix(path, "/api/plaza/meta/"):
+	case path == "/api/plaza/meta" || strings.HasPrefix(path, "/api/plaza/meta/"), path == "/api/plaza/listings":
 		return ResourceModelMeta, true
 	}
 	return "", false

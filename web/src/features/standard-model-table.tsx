@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ModelListingControl } from "./model-listing-control";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Search, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
@@ -301,6 +302,10 @@ export function StandardModelTable({
                     </button>
                   </td>
                   <td>
+                    <ModelListingControl
+                      model={row.model}
+                      writable={writable}
+                    />
                     <span
                       className={`sm-availability ${model?.is_available ? "is-available" : ""}`}
                     >
@@ -388,9 +393,9 @@ export function StandardModelTable({
       )}
       <p className="sm-list-note">
         {text(
-          "投放与资源清单分别统计：渠道数为单个分组的最大启用覆盖数，映射实例为清单配置数。可用状态对应当前账号分组，并非独立上架开关；最终计费受分组与时段规则影响。",
-          "Channel coverage is the maximum enabled count within a single group. Mapped instances are counted separately from the inventory. Availability reflects the current account group, not an independent listing switch. Group and time rules affect final charges.",
-          "عدد القنوات هو أكبر تغطية مفعلة ضمن مجموعة واحدة. تُحسب الموارد المرتبطة من القائمة بشكل منفصل. التوفر خاص بمجموعة الحساب وليس مفتاح نشر مستقلًا. تتأثر الفوترة النهائية بالمجموعة والفترة.",
+          "投放与资源清单分别统计：渠道数为单个分组的最大启用覆盖数，映射实例为清单配置数。独立上架开关控制新请求准入，可用状态还取决于当前账号分组与渠道；最终计费受分组与时段规则影响。",
+          "Channel coverage is the maximum enabled count within a single group. Mapped instances are counted separately. Independent listing controls new admissions; availability also depends on the account group and channels. Group and time rules affect final charges.",
+          "عدد القنوات هو أكبر تغطية مفعلة ضمن مجموعة واحدة. تُحسب الموارد المرتبطة بشكل منفصل. يتحكم الإدراج المستقل في قبول الطلبات الجديدة، ويعتمد التوفر أيضًا على المجموعة والقنوات. تتأثر الرسوم بالمجموعة والفترة.",
         )}
       </p>
     </section>

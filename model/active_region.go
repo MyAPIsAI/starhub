@@ -83,6 +83,9 @@ func (profile *RegionProfile) PaymentEnabled(name string) bool {
 }
 
 func (profile *RegionProfile) ModelVisible(name string, metadata *ModelMeta) bool {
+	if metadata != nil && metadata.Listed != nil && !*metadata.Listed {
+		return false
+	}
 	if !profile.IsModelAllowed(name) {
 		return false
 	}
@@ -95,9 +98,6 @@ func (profile *RegionProfile) ModelVisible(name string, metadata *ModelMeta) boo
 func (profile *RegionProfile) CheckModel(name string) (bool, error) {
 	if !profile.IsModelAllowed(name) {
 		return false, nil
-	}
-	if profile.AllowedVendors == "" {
-		return true, nil
 	}
 	metadata, _, err := GetModelMeta(name)
 	if err != nil {

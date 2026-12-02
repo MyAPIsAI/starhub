@@ -28,6 +28,7 @@ import (
 // length). The plaza is a projection over the channel graph, so a missing
 // metadata row must never hide a model that can actually be served.
 type ModelMeta struct {
+	Listed      *bool  `gorm:"-" json:"-"`
 	Model       string `gorm:"primaryKey;size:128" json:"model"`
 	DisplayName string `gorm:"size:256;not null;default:''" json:"display_name"`
 	// Automatic placeholders do not independently publish unavailable models to the plaza.
@@ -102,7 +103,7 @@ func (m *ModelMeta) Groups() []string {
 
 // AllowsGroup applies the same metadata scope to catalogs, observations and routing.
 func (m *ModelMeta) AllowsGroup(group string) bool {
-	return m == nil || len(m.Groups()) == 0 || slices.Contains(m.Groups(), group)
+	return m == nil || (m.Listed == nil || *m.Listed) && (len(m.Groups()) == 0 || slices.Contains(m.Groups(), group))
 }
 
 /* --- persistence ------------------------------------------------------- */
@@ -119,13 +120,19 @@ func UpsertModelMeta(m *ModelMeta) error {
 func GetModelMeta(name string) (*ModelMeta, bool, error) {
 	var m ModelMeta
 	err := DB.Where("model = ?", name).First(&m).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, false, nil
-		}
+	found := err == nil
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, false, err
 	}
-	return &m, true, nil
+	listed, err := ModelListed(context.Background(), name)
+	if err != nil {
+		return nil, false, err
+	}
+	if !found && listed {
+		return nil, false, nil
+	}
+	m.Listed = &listed
+	return &m, found, nil
 }
 
 // ListModelMeta returns every metadata row keyed by model name, so the plaza
@@ -137,7 +144,22 @@ func ListModelMeta() (map[string]*ModelMeta, error) {
 	}
 	out := make(map[string]*ModelMeta, len(rows))
 	for i := range rows {
+		listed := true
+		rows[i].Listed = &listed
 		out[rows[i].Model] = &rows[i]
+	}
+	listings, err := ReadModelListings(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	for _, listing := range listings {
+		meta := out[listing.Model]
+		if meta == nil {
+			meta = &ModelMeta{Model: listing.Model}
+			out[listing.Model] = meta
+		}
+		listed := listing.Listed
+		meta.Listed = &listed
 	}
 	return out, nil
 }

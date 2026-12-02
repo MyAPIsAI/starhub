@@ -21,7 +21,7 @@ func captureAuditChanges(r *http.Request) *auditChangeCapture {
 		return nil
 	}
 	path := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(path) < 2 || path[0] != "api" || (path[1] != "region-profile" && path[1] != "incident" && path[1] != "service-group") {
+	if len(path) < 2 || path[0] != "api" || (path[1] != "region-profile" && path[1] != "incident" && path[1] != "service-group" && !(path[1] == "plaza" && len(path) == 3 && path[2] == "listings")) {
 		return nil
 	}
 	if r.Body == nil {
@@ -45,6 +45,9 @@ func captureAuditChanges(r *http.Request) *auditChangeCapture {
 	}
 	capture := &auditChangeCapture{expected: expected}
 	switch path[1] {
+	case "plaza":
+		capture.kind = "listing"
+		_ = json.Unmarshal(input["model"], &capture.key)
 	case "region-profile":
 		capture.kind = "region"
 		if len(path) == 3 && path[2] == "features" {
