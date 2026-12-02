@@ -31,6 +31,7 @@ export interface IncidentUpdate {
   status: string;
   message: string;
   created_at: number;
+  public?: boolean;
 }
 
 export interface IncidentDetails {
@@ -63,12 +64,14 @@ export function useAddIncidentUpdate() {
       status: string;
       message: string;
       expected_revision: number;
+      public: boolean;
     }) =>
       parseIncidentUpdate(
         await apiPut<unknown>(`/api/incident/${input.id}`, {
           status: input.status,
           message: input.message,
           expected_revision: input.expected_revision,
+          public: input.public,
         }),
         input,
       ),

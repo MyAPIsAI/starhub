@@ -142,6 +142,14 @@ function IncidentCard({
                   {rows.map((row) => (
                     <li key={row.id}>
                       <small>
+                        {row.public
+                          ? text("公开说明", "Public message", "رسالة عامة")
+                          : text(
+                              "内部备注",
+                              "Internal note",
+                              "ملاحظة داخلية",
+                            )}{" "}
+                        ·{" "}
                         {labels[row.status as keyof typeof labels] ??
                           row.status}{" "}
                         · <time dir="ltr">{timestamp(row.created_at)}</time>
@@ -258,6 +266,7 @@ function IncidentManagementView({
   const [editing, setEditing] = useState<ServiceIncident | null>(null);
   const [status, setStatus] = useState("investigating");
   const [message, setMessage] = useState("");
+  const [publicMessage, setPublicMessage] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [notice, setNotice] = useState("");
   const current = useIncidentDetails(editing?.id ?? 0, editing !== null);
@@ -274,11 +283,13 @@ function IncidentManagementView({
     setEditing(incident);
     setStatus(incident.status);
     setMessage("");
+    setPublicMessage(false);
     setNotice("");
   };
   const close = () => {
     if (mutation.isPending || busy.current) return;
-    if (message || status !== editing?.status) setDiscard(true);
+    if (message || publicMessage || status !== editing?.status)
+      setDiscard(true);
     else setEditing(null);
   };
   const rows = error ? [] : incidents;
@@ -403,9 +414,9 @@ function IncidentManagementView({
           "تحديث إشعار الحادث",
         )}
         description={text(
-          "状态和说明会保存至服务器，并影响公开服务状态页。",
-          "The status and message are saved to the server and affect the public status page.",
-          "تُحفظ الحالة والرسالة في الخادم وتؤثران على صفحة الحالة العامة.",
+          "状态会更新到公开状态页。说明默认为内部备注，勾选公开后才会展示给访客；历史说明须审核后重新提交公开。",
+          "Status changes are public. Messages are internal unless explicitly published. Review and resubmit historical messages before publishing them.",
+          "تغييرات الحالة عامة. الرسائل داخلية ما لم تنشر صراحة. راجع الرسائل السابقة وأعد إرسالها قبل نشرها.",
         )}
         className="im-dialog"
         footer={
@@ -451,6 +462,7 @@ function IncidentManagementView({
                 status,
                 message: message.trim(),
                 expected_revision: editing.revision!,
+                public: publicMessage,
               });
               setEditing(null);
               setNotice(
@@ -523,6 +535,20 @@ function IncidentManagementView({
           </select>
           <label htmlFor="incident-update-message">
             {text("更新说明", "Update message", "رسالة التحديث")}
+          </label>
+          <label htmlFor="incident-update-public" className="im-publish-choice">
+            <input
+              id="incident-update-public"
+              type="checkbox"
+              checked={publicMessage}
+              disabled={mutation.isPending}
+              onChange={(event) => setPublicMessage(event.target.checked)}
+            />
+            {text(
+              "公开说明到服务状态页",
+              "Publish message on the status page",
+              "نشر الرسالة على صفحة الحالة",
+            )}
           </label>
           <textarea
             id="incident-update-message"

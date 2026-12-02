@@ -225,6 +225,7 @@ try {
   await page.locator("#incident-update-status").selectOption("monitoring");
   const reopenedMessage = "Reopened through the management page.";
   await page.locator("#incident-update-message").fill(reopenedMessage);
+  await page.locator("#incident-update-public").check();
   await page.locator('button[form="incident-update-form"]').click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   const reopened = await api("GET", `/api/incident/${incident.id}`);
@@ -237,6 +238,15 @@ try {
     .getByText(reopenedMessage, { exact: true })
     .waitFor();
   await managed.locator("summary").click();
+  await managed.locator(".im-item-actions button").click();
+  await page.locator("#incident-update-message").fill("Confidential internal diagnostic marker");
+  assert.equal(await page.locator("#incident-update-public").isChecked(), false);
+  await page.locator('button[form="incident-update-form"]').click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await publicPage.reload();
+  await publicPage.locator(`[data-incident-id="${incident.id}"]`).getByText(reopenedMessage, { exact: true }).waitFor();
+  assert.equal((await publicPage.locator("body").innerText()).includes("Confidential internal diagnostic marker"), false);
+  report.checks.push("internal notes remain private while explicitly published messages stay visible anonymously");
   await managed
     .locator(".im-timeline")
     .getByText("Fixture resolved", { exact: true })

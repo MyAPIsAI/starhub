@@ -28,7 +28,7 @@ func TestIncidentManagementSummaryAndHistoryFailures(t *testing.T) {
 	if err := model.CreateIncident(incident); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.AddIncidentUpdate(&model.ServiceIncidentUpdate{IncidentID: incident.ID, Status: model.IncidentStatusMonitoring, Message: "Latest saved update"}); err != nil {
+	if err := model.AddIncidentUpdate(&model.ServiceIncidentUpdate{IncidentID: incident.ID, Status: model.IncidentStatusMonitoring, Message: "Latest saved update", Public: true}); err != nil {
 		t.Fatal(err)
 	}
 	rr := call(ListIncidentsHandler, testRequest{target: "/api/incident"})

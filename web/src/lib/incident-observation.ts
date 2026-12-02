@@ -26,7 +26,8 @@ const update = (v: unknown): v is IncidentUpdate =>
   v.incident_id > 0 &&
   typeof v.status === "string" &&
   typeof v.message === "string" &&
-  integer(v.created_at);
+  integer(v.created_at) &&
+  (v.public === undefined || typeof v.public === "boolean");
 
 export function parseIncidentList(value: unknown): ServiceIncident[] {
   if (value == null) return [];

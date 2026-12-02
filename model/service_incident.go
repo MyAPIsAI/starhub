@@ -44,6 +44,7 @@ type ServiceIncidentUpdate struct {
 	IncidentID int64  `gorm:"index;not null" json:"incident_id"`
 	Status     string `gorm:"size:32;not null" json:"status"`
 	Message    string `gorm:"type:text;not null;default:''" json:"message"`
+	Public     bool   `gorm:"not null;default:false" json:"public"`
 	CreatedBy  int64  `gorm:"not null;default:0" json:"created_by"`
 	CreatedAt  int64  `gorm:"autoCreateTime" json:"created_at"`
 }
@@ -143,6 +144,7 @@ type IncidentUpdateObservation struct {
 	IncidentID int64  `json:"incident_id"`
 	Status     string `json:"status"`
 	Message    string `json:"message"`
+	Public     bool   `json:"public"`
 	CreatedAt  int64  `json:"created_at"`
 }
 
@@ -152,7 +154,7 @@ func ListIncidentSummaries(limit int) ([]IncidentSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	return summarizeIncidents(incidents)
+	return summarizeIncidents(incidents, false)
 }
 
 func ListPublicIncidentSummaries() ([]IncidentSummary, error) {
@@ -160,10 +162,10 @@ func ListPublicIncidentSummaries() ([]IncidentSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	return summarizeIncidents(incidents)
+	return summarizeIncidents(incidents, true)
 }
 
-func summarizeIncidents(incidents []ServiceIncident) ([]IncidentSummary, error) {
+func summarizeIncidents(incidents []ServiceIncident, public bool) ([]IncidentSummary, error) {
 	if len(incidents) == 0 {
 		return nil, nil
 	}
@@ -172,6 +174,9 @@ func summarizeIncidents(incidents []ServiceIncident) ([]IncidentSummary, error) 
 		ids = append(ids, incident.ID)
 	}
 	latestIDs := DB.Model(&ServiceIncidentUpdate{}).Select("MAX(id)").Where("incident_id IN ?", ids).Group("incident_id")
+	if public {
+		latestIDs = latestIDs.Where(map[string]any{"public": true})
+	}
 	var updates []ServiceIncidentUpdate
 	if err := DB.Where("id IN (?)", latestIDs).Find(&updates).Error; err != nil {
 		return nil, err
@@ -179,7 +184,7 @@ func summarizeIncidents(incidents []ServiceIncident) ([]IncidentSummary, error) 
 	byID := make(map[int64]*IncidentUpdateObservation, len(updates))
 	for i := range updates {
 		row := updates[i]
-		byID[row.IncidentID] = &IncidentUpdateObservation{ID: row.ID, IncidentID: row.IncidentID, Status: row.Status, Message: row.Message, CreatedAt: row.CreatedAt}
+		byID[row.IncidentID] = &IncidentUpdateObservation{ID: row.ID, IncidentID: row.IncidentID, Status: row.Status, Message: row.Message, Public: row.Public, CreatedAt: row.CreatedAt}
 	}
 	result := make([]IncidentSummary, 0, len(incidents))
 	for _, incident := range incidents {

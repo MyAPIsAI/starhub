@@ -19,6 +19,7 @@ type addIncidentUpdateRequest struct {
 	Status           string `json:"status"`
 	Message          string `json:"message"`
 	ExpectedRevision *int64 `json:"expected_revision"`
+	Public           bool   `json:"public"`
 }
 
 // CreateIncidentHandler handles POST /api/incident (AdminAuth + Audit).
@@ -59,6 +60,7 @@ func AddIncidentUpdateHandler(w http.ResponseWriter, r *http.Request) {
 		IncidentID: id,
 		Status:     req.Status,
 		Message:    req.Message,
+		Public:     req.Public,
 		CreatedBy:  requestUserID(r),
 	}
 	if err := model.AddIncidentUpdateIfRevision(update, *req.ExpectedRevision); err != nil {

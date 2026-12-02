@@ -194,6 +194,11 @@
   margin-top: 8px;
   font-weight: 600;
 }
+.im-dialog .im-publish-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .im-dialog select,
 .im-dialog textarea {
   width: 100%;

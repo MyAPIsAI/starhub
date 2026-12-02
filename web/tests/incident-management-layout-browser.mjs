@@ -95,6 +95,7 @@ try {
             assert.deepEqual(Object.keys(body).sort(), [
               "expected_revision",
               "message",
+              "public",
               "status",
             ]);
             if (mode === "write-conflict") {
@@ -111,6 +112,7 @@ try {
               incident_id: id,
               status: body.status,
               message: body.message,
+              public: body.public,
               created_at: 1796001500,
             };
             updates.get(id).push(update);
@@ -248,6 +250,8 @@ try {
       if (language === "en" && width === 1920) {
         await trigger.click();
         await page.locator("#incident-update-message").fill("Preserved draft");
+        await expect(page.locator("#incident-update-public")).not.toBeChecked();
+        await page.screenshot({ path: "test-results/incident-management-layout/internal-note-dialog.png", fullPage: true });
         await page.keyboard.press("Escape");
         await expect(page.getByRole("alertdialog")).toBeVisible();
         await page
@@ -289,6 +293,7 @@ try {
             status: "resolved",
             message: "Preserved draft",
             expected_revision: 0,
+            public: false,
           },
         });
         checks++;
