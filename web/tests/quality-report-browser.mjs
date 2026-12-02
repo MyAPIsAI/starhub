@@ -16,20 +16,20 @@ try {
   if(path==='/api/user/self')data={id:1,username:'fixture',role:1,group:'default',status:1};
   else if(path==='/api/user/quality-report') {
    const search=new URL(route.request().url()).searchParams;
-   data={from:Number(search.get('from')),until:Number(search.get('until')),minimum_samples:20,rows:[{group:'frozen',model:'actual',requests:20,success:19,cancelled:1,retry_success:2,historical:3,rejected:4,duration_samples:19,duration_p95_ms:900,target:{revision:1,updated_at:1,targets:{success_rate_ppm:990000,p95_latency_ms:1000}},success_state:'below',duration_state:'insufficient',buckets:[{name:'0-1024',samples:18,p95_ms:150},{name:'unknown',samples:1,p95_ms:null}]}]};
+   data={from:Number(search.get('from')),until:Number(search.get('until')),minimum_samples:20,rows:[{group:'frozen',model:'actual',requests:20,success:19,cancelled:1,retry_success:2,historical:3,rejected:4,duration_samples:19,duration_p95_ms:900,target:{revision:1,updated_at:1,targets:{success_rate_ppm:990000,p95_latency_ms:1000}},success_state:'below',duration_state:'insufficient',buckets:[{name:'0-1024',samples:18,p95_ms:150},{name:'1025-8192',samples:0,p95_ms:null},{name:'8193-32768',samples:0,p95_ms:null},{name:'32769+',samples:0,p95_ms:null},{name:'unknown',samples:1,p95_ms:170}]}]};
   }
   else if(path==='/api/log')data={filtering_supported:true,items:[],total:0,page:1,page_size:20};
   else return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
   return route.fulfill({json:{success:true,data}});
  });
  await page.goto(base+'/console/quality');
- await page.locator('.quality-report-row summary').waitFor();
- await page.locator('.quality-report-row summary').click();
- assert.match(await page.locator('.quality-report-row').innerText(),/95.00%/);
+ await page.locator('.qr-detail:visible').waitFor();
+ await page.locator('.qr-detail:visible').click();
+ assert.match(await page.locator('.qr-unit-detail').innerText(),/95.00%/);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:`test-results/quality-report/${language}-${width}.png`});
  const request=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/log'&&new URL(req.url()).searchParams.has('actual_model'));
- await page.locator('.quality-report-row a').click();
+ await page.locator('.qr-unit-detail a').click();
  const url=new URL((await request).url());
  assert.equal(url.searchParams.get('actual_model'),'actual');assert.equal(url.searchParams.get('exact_group'),'frozen');assert.equal(url.searchParams.get('scope'),'mine');
  assert.deepEqual(errors,[]);console.log(`PASS quality report ${language} ${width}`);await page.close();
