@@ -116,9 +116,11 @@ export function ManagementSectionNavigation() {
   if (
     !isAdmin(role) ||
     !entries ||
-    ["/console/system/models", "/console/system/groups"].includes(
-      pathname.replace(/\/$/, ""),
-    )
+    [
+      "/console/system/models",
+      "/console/system/groups",
+      "/console/system/sync",
+    ].includes(pathname.replace(/\/$/, ""))
   )
     return null;
   return (

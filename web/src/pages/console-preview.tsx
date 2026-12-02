@@ -3,7 +3,7 @@ import UsageReport from "../features/usage-report";
 import { WorkspaceNavigation } from "../components/workspace-navigation";
 import { PageTabs } from "../components/page-tabs";
 import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
-import { ConfigurationSync } from "../features/configuration-sync";
+import { SynchronizationDashboard } from "../features/synchronization-dashboard";
 import { RouteRedirect } from "../components/route-redirect";
 import { consoleSection, workspaceManagementPaths } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
@@ -526,7 +526,7 @@ function ConsoleWorkspace() {
     navigation.find((item) => item.path === (["requests", "exports"].includes(section ?? "") ? "usage" : section)) || navigation[0];
   const systemNavigation = [
     {path:"upstream-health", label:c("运维 · 上游状态", "Operations · Upstream", "العمليات · المنبع"), Icon: Activity},
-    {path:"configuration-sync", label:c("运维 · 配置同步", "Operations · Synchronization", "العمليات · المزامنة"), Icon: Settings},
+    {path:"configuration-sync", label:c("同步与路由状态", "Synchronization and routing status", "حالة المزامنة والتوجيه"), Icon: Settings},
     {
       path: "model-pricing",
       label: c("标准模型与价格", "Standard models and pricing", "النماذج القياسية والأسعار"),
@@ -590,7 +590,7 @@ function ConsoleWorkspace() {
         {section === null && <section className="xy-card" style={{padding:28}}><h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1><Link to="/console">{t("pOverview")}</Link></section>}
         {section === "gateway-settings" && <GatewaySettings />}
         {isSystemAdmin && section === "upstream-health" && <div className="gateway-settings"><UpstreamHealth /><UpstreamEvents /></div>}
-        {isSystemAdmin && section === "configuration-sync" && <ConfigurationSync />}
+        {isSystemAdmin && section === "configuration-sync" && <SynchronizationDashboard />}
         {systemSection && !isSystemAdmin && (
           <section className="xy-card" style={{ padding: 28 }}>
             <ShieldCheck size={28} />

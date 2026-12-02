@@ -73,6 +73,11 @@ func ResourceRoutingPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 func ResourceRoutingStatus(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/api/resource/routing-status" && requestRole(r) != common.RoleAdmin && requestRole(r) != common.RoleRoot {
+		common.ApiError(w, http.StatusForbidden, "admin role required")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	syncStatus, err := model.RoutingSynchronizationStatus(r.Context(), time.Now())
 	if err != nil {
 		common.ApiError(w, 500, "routing synchronization status unavailable")
@@ -103,7 +108,7 @@ func ResourceRoutingStatus(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "event count unavailable")
 		return
 	}
-	common.ApiSuccess(w, map[string]any{"instance_id": model.RoutingNodeID(), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance", "synchronization": syncStatus})
+	common.ApiSuccess(w, map[string]any{"instance_id": model.RoutingNodeID(), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance", "synchronization": syncStatus, "loaded_snapshot": model.ObserveLoadedRoutingSnapshot(states, time.Now())})
 }
 
 func ResourcePlatformMetrics(w http.ResponseWriter, r *http.Request) {
