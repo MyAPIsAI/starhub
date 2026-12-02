@@ -3,6 +3,7 @@ import { apiGet } from "../lib/api/http";
 import { isAdmin, useSessionQueryIdentity } from "../lib/system-access";
 import { useSettingsText } from "./settings-text";
 type Comparison = {
+  source?: "received_snapshot" | "publisher_event";
   event: {
     event_id: string;
     resource_id: string;
@@ -63,9 +64,9 @@ export function RoutingTierEvents() {
     <>
       <p className="sync-caption">
         {text(
-          "发布端显式上报的档位事件，对照相同版本与校验和的本进程加载快照。最近 24 小时最多 200 条事件；未上报及旧版本不能证明一致。",
-          "Publisher-reported tier events are compared with this process's snapshot of the same version and checksum. Up to 200 events from the last 24 hours; missing events and different versions do not confirm alignment.",
-          "تُقارن أحداث الفئات المبلغ عنها بلقطة العملية ذات الإصدار والمجموع نفسيهما. حتى 200 حدث خلال 24 ساعة؛ الغياب لا يؤكد التطابق.",
+          "自动记录已接收快照的档位，亦支持发布端独立事件；来源分别标明。对照本进程相同版本与校验和的加载值，最多读取近 24 小时 200 条。回执不等于全实例已加载，缺失与旧版本保持未确认。",
+          "Tiers are captured automatically from received snapshots; independent publisher events are also supported and labeled separately. Compare against this process's matching version and checksum, among up to 200 observations from 24 hours. Receipt does not confirm fleet loading; absent or different-version evidence remains unconfirmed.",
+          "تُسجل الفئات تلقائياً من اللقطات المستلمة، وتُميز أحداث الناشر المستقلة. المقارنة بلقطة العملية ذات الإصدار والمجموع نفسيهما، حتى 200 ملاحظة خلال 24 ساعة. الاستلام لا يؤكد تحميل جميع المثيلات.",
         )}
       </p>
       {query.isError ? (
@@ -83,6 +84,11 @@ export function RoutingTierEvents() {
           {query.data.slice(0, 10).map((r) => (
             <li key={r.event.event_id}>
               <bdi>{r.event.resource_id}</bdi>
+              <small>
+                {r.source === "received_snapshot"
+                  ? text("快照回执", "Snapshot receipt", "إيصال اللقطة")
+                  : text("发布端事件", "Publisher event", "حدث الناشر")}
+              </small>
               <br />
               {r.previous_tier === null ? "?" : `P${r.previous_tier}`} → P
               {r.event.price_tier} / {text("已加载", "Loaded", "محمل")}:{" "}

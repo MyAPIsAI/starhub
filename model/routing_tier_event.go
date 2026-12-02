@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"gorm.io/gorm/clause"
+	"sort"
 	"time"
 )
 
@@ -40,6 +41,7 @@ func RecordRoutingTierEvent(ctx context.Context, e RoutingTierEvent, now time.Ti
 }
 
 type RoutingTierComparison struct {
+	Source       string           `json:"source"`
 	Event        RoutingTierEvent `json:"event"`
 	LoadedTier   *int             `json:"loaded_tier"`
 	PreviousTier *int             `json:"previous_tier"`
@@ -52,6 +54,18 @@ func ReadRoutingTierComparisons(ctx context.Context, now time.Time) ([]RoutingTi
 		return nil, err
 	}
 	loaded := ObserveLoadedRoutingSnapshot(nil, now)
+	receipts := []RoutingTierReceipt{}
+	if err := DB.WithContext(ctx).Where("current = ? AND observed_at >= ?", true, now.Add(-24*time.Hour).Unix()).Order("observed_at DESC, resource_id").Limit(200).Find(&receipts).Error; err != nil {
+		return nil, err
+	}
+	receiptByEvent := map[string]RoutingTierReceipt{}
+	for _, r := range receipts {
+		event := tierReceiptEvent(r)
+		events = append(events, event)
+		receiptByEvent[event.ID] = r
+	}
+	sort.SliceStable(events, func(i, j int) bool { return events[i].ObservedAt > events[j].ObservedAt })
+	events = events[:min(200, len(events))]
 	result := []RoutingTierComparison{}
 	seen := map[string]bool{}
 	for i, e := range events {
@@ -59,9 +73,13 @@ func ReadRoutingTierComparisons(ctx context.Context, now time.Time) ([]RoutingTi
 			continue
 		}
 		seen[e.ResourceID] = true
-		c := RoutingTierComparison{Event: e, State: "not_loaded"}
+		c := RoutingTierComparison{Event: e, State: "not_loaded", Source: "publisher_event"}
+		if r, ok := receiptByEvent[e.ID]; ok {
+			c.Source = "received_snapshot"
+			c.PreviousTier = r.PreviousTier
+		}
 		for _, prior := range events[i+1:] {
-			if prior.ResourceID == e.ResourceID {
+			if prior.ResourceID == e.ResourceID && c.PreviousTier == nil {
 				tier := prior.PriceTier
 				c.PreviousTier = &tier
 				break

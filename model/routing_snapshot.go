@@ -257,6 +257,9 @@ func ApplyRoutingSnapshot(s RouteSnapshot, now time.Time) (applyErr error) {
 				return errors.New("out of order snapshot")
 			}
 		}
+		if err := recordRoutingTierReceipt(tx, s, items, old, now); err != nil {
+			return err
+		}
 		return tx.Save(&RoutingSnapshotRecord{ID: 1, Payload: string(payload), Version: s.SnapshotVersion, Checksum: s.Checksum, PublishedAt: s.PublishedAt, ReceivedAt: now}).Error
 	})
 	if err == nil {
