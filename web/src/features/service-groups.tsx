@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
 import { ApiError } from "../lib/api/http";
@@ -18,7 +17,6 @@ import {
 } from "../lib/service-group-config";
 import { isAdmin, useSystemAccess } from "../lib/system-access";
 import { useSettingsText } from "./settings-text";
-import { ServiceGroupTargets } from "./service-group-targets";
 import { ServiceGroupTable } from "./service-group-table";
 import "../components/catalog-management.css";
 import "./service-groups.css";
@@ -51,9 +49,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
   const [review, setReview] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
-  const [advancedVisited, setAdvancedVisited] = useState(false);
   if (!allowed)
     return (
       <p role="alert">
@@ -68,13 +64,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
   const groups = new Map(data?.groups.map((g) => [g.group_id, g]));
   const ids = [
     ...new Set([...groups.keys(), ...Object.keys(data?.group_ratios ?? {})]),
-  ]
-    .sort()
-    .filter((id) =>
-      `${id} ${groups.get(id)?.name ?? ""}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-    );
+  ].sort();
   const pages = Math.max(1, Math.ceil(ids.length / 20));
   const currentPage = Math.min(page, pages - 1);
   const pending = upsert.isPending || remove.isPending;
@@ -314,103 +304,6 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           "معامل تعريف المجموعة أكبر من صفر ولا يتجاوز 100؛ تُحفظ الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية، ولا تتوفر إعدادات المستوى والجودة. يتطلب التفعيل والتعطيل تأكيدًا ولا يغيّر الفواتير السابقة.",
         )}
       </p>
-      <details
-        className="sgm-additional"
-        onToggle={(event) => {
-          if (event.currentTarget.open) setAdvancedVisited(true);
-        }}
-      >
-        <summary>
-          {text(
-            "更多分组管理与公开目标",
-            "More group controls and targets",
-            "المزيد من إدارة المجموعات والأهداف",
-          )}
-        </summary>
-        <Button
-          disabled={query.isFetching}
-          onClick={() => {
-            setNotice("");
-            void query.refetch();
-          }}
-        >
-          {text("刷新分组", "Refresh groups", "تحديث المجموعات")}
-        </Button>
-        <div className="cm-callout">
-          <p>
-            {text(
-              "这里展示数据库配置。最终费用还受模型规则、用户/分组矩阵和运行中设置影响。网关会检查停用状态与自定义账号名单；名单只匹配真实服务器用户 ID，演示标识不授予调用权限。",
-              "This view shows database configuration. Final charges also depend on model rules, user/group matrices and running settings. The gateway checks disabled groups and custom account lists. Only exact server user IDs grant access; Demo identifiers do not.",
-              "تعرض هذه الصفحة إعدادات قاعدة البيانات. تعتمد الرسوم أيضًا على قواعد النماذج ومصفوفات المستخدم والمجموعة والإعدادات الفعلية. تتحقق البوابة من تعطيل المجموعة وقوائم الحسابات المخصصة. تمنح معرّفات مستخدمي الخادم المطابقة فقط حق الوصول؛ ولا تمنحه معرّفات العرض التجريبي.",
-            )}
-          </p>
-          <Link to="/admin?tab=configuration">
-            {text(
-              "查看配置同步",
-              "View configuration sync",
-              "عرض مزامنة الإعدادات",
-            )}
-          </Link>
-        </div>
-        {data && (
-          <p className="sgm-versions">
-            <span>
-              {text("配置版本", "Configuration version", "إصدار الإعدادات")}:{" "}
-              <bdi>v{data.option_version}</bdi>
-            </span>
-            <span>
-              {text(
-                "响应进程加载版本",
-                "Response process loaded version",
-                "الإصدار المحمّل في العملية المستجيبة",
-              )}
-              : <bdi>v{data.loaded_option_version}</bdi>
-            </span>
-          </p>
-        )}
-        <div className="cm-toolbar">
-          <label className="cm-search">
-            <Search size={17} />
-            <input
-              aria-label={text(
-                "搜索分组定义",
-                "Search group definitions",
-                "البحث في تعريفات المجموعات",
-              )}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-              placeholder={text(
-                "搜索名称或标识",
-                "Search names or identifiers",
-                "ابحث بالاسم أو المعرّف",
-              )}
-            />
-          </label>
-          <span>
-            {ids.length} {text("条配置", "entries", "إعدادات")}
-          </span>
-        </div>
-        {data && data.groups.length === 0 && (
-          <p>
-            {text(
-              "暂无数据库分组定义。已有倍率键会保留，可在下方登记；不会自动创建定义。",
-              "No database group definitions. Existing ratio entries remain and can be registered below; definitions are not created automatically.",
-              "لا توجد تعريفات مجموعات. تبقى مفاتيح المعاملات ويمكن تسجيلها أدناه؛ لا تُنشأ التعريفات تلقائيًا.",
-            )}
-          </p>
-        )}
-        <p className="sgm-footnote">
-          {text(
-            "统计覆盖所有现存账号。密钥按固定分组统计，空分组继承账号当前分组，自动分组不重复计入。模型数为当前区域内启用路由的去重模型数；状态页按实际匿名公开范围判断，不代表健康检查。",
-            "Counts cover all retained accounts. Keys use their fixed group or inherit their owner's current group; automatic groups are not duplicated. Models count distinct enabled routes within the current region. Status membership follows the anonymous public scope and is not a health check.",
-            "تشمل الأعداد جميع الحسابات الحالية. تُحسب المفاتيح حسب مجموعتها الثابتة أو مجموعة مالكها، دون تكرار التوجيه التلقائي. تُحسب النماذج المميزة ذات المسارات المفعلة في المنطقة. تتبع صفحة الحالة النطاق العام وليست فحص صحة.",
-          )}
-        </p>
-        {advancedVisited && <ServiceGroupTargets />}
-      </details>
       <Modal
         className="service-group-dialog"
         open={!!draft}

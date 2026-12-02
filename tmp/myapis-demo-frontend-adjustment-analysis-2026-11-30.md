@@ -1289,3 +1289,17 @@ Go 全量结果：本轮执行 `go test ./...`，31 个顶层失败项名称与�
 后端专项 `go test ./controller ./model -run 'TestServiceGroupOverview|TestGroupCatalog|TestServiceGroup' -count=1` 通过，新增独立数据库测试验证多账号密钥聚合、空分组与空账号组回退、自动分组不重复、模型去重/关闭资源/停用分组、私有分组与实际匿名公开范围、只读无令牌变更及管理角色/private/no-store。生产构建、`go build -tags frontend ./...`、`go vet ./...` 通过，保留既有大包提示。已实际查看中文桌面、阿语深色手机右侧操作截图，并修复停用说明与定制徽标的对比度问题。截图在 `web/test-results/service-groups-layout/`；日志在 `tmp/service-groups-ff2-{unit,build,browser,go-targeted,go-build,vet,go-test}.log`。
 
 本轮完整 `go test ./...` 未通过，共 32 项顶层失败：上一轮同名 31 项全部仍在，新增一次观测为 `TestResponsesProductionTerminalResults/true/failed`，提示生产分钟日志为空。该测试的独立复测 `-count=1` 通过，随后 `-count=3` 也全部通过，见 `tmp/service-groups-ff2-responses-{recheck,repeat}.log`。该测试及 Responses/计量实现均不在本轮修改中；测试用当前时间截断分钟并以固定分钟截止取记录，存在跨分钟时间边界影响的可能，这是基于测试代码的推断，并未确认根因。故记录为额外一次不可稳定复现的波动项，不将本轮全量描述为通过，也不把首次失败从比较中删除。明细见 `tmp/service-groups-ff2-go-test-comparison.json`。本轮服务分组专项与新增测试通过；未重启既有 3008，需更新后端及内嵌前端后重启；仅本地 main 提交，不推送。
+
+## 三十、服务分组移除 ff3 红框区域（2026-12-02）
+
+用户要求移除 `/console/system/groups` 页面 `ff3.png` 红框中的“更多分组管理与公开目标”。本条覆盖第二十九节保留该展开区的安排。
+
+| 任务 | 内容 | 状态 |
+|---|---|---|
+| SG02 | 移除更多分组管理与公开目标展开区及其页面加载 | 已完成 |
+
+已删除整个展开区，包括其中的刷新、版本、搜索、补充说明及公开目标编辑组件挂载，清理对应状态、导入和样式。主表格、表格下方独立说明、新增/编辑/删除窗口、启停确认、修订冲突和草稿保护保持原流程。公开目标的已有后端接口及独立组件源文件保留，本页不再提供该编辑入口，也不会发起其独立列表请求；主表中已保存公开目标仍正常展示。未修改真实分组、账号或后端逻辑。
+
+本轮专项单元测试 `tests/service-group-management.test.tsx` 与 `tests/service-group-config.test.ts` 共 36 项通过；`node tests/service-groups-layout-browser.mjs` 18 项检查通过，覆盖中/英/阿/韩四语、1920 浅色/390 深色、无障碍、展开区缺失、独立说明保留、启停确认、精确版本请求、409 草稿、错误/空结果及权限限制。浏览器使用隔离接口桩，不写真实数据。已实际查看新版中文桌面和阿语深色手机截图，红框入口已去除，无页面水平溢出。截图在 `web/test-results/service-groups-layout/`。
+
+生产构建及 `go build -tags frontend ./...` 通过，保留既有大包提示；日志为 `tmp/service-groups-ff3-{unit,browser,build,go-build}.log`。本轮只删除前端区域，未重跑完整前端或 Go 测试；上一节全量 Go 的失败和复测记录属于历史验证，不作为本轮通过依据。未重启既有 3008，需更新内嵌前端程序后重启生效；仅在本地 main 提交，不推送。

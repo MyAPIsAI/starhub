@@ -193,6 +193,10 @@ try {
         0,
       );
       await expect(page.locator(".service-group-targets")).toHaveCount(0);
+      await expect(page.locator(".sgm-additional")).toHaveCount(0);
+      await expect(
+        page.locator(".service-group-management > .sgm-footnote"),
+      ).toBeVisible();
       assert.ok(!reads.includes("/api/service-group"));
       assert.ok(
         await page
@@ -292,16 +296,6 @@ try {
         await cancel().click();
         checks++;
         mode = "normal";
-        await page.locator(".sgm-additional summary").click();
-        await expect(page.locator(".service-group-targets")).toBeVisible();
-        await page
-          .getByRole("textbox", {
-            name: "Search group definitions",
-            exact: true,
-          })
-          .fill("private");
-        await expect(page.locator("[data-config-group]")).toHaveCount(1);
-        checks++;
         for (const failure of ["error", "malformed"]) {
           mode = failure;
           await page.reload();
