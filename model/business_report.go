@@ -25,6 +25,7 @@ type BusinessReport struct {
 	VerifiedPaymentsAvailable bool           `json:"verified_payments_available"`
 	CollectedNano             string         `json:"collected_nano"`
 	Rankings                  []BusinessRank `json:"rankings"`
+	Usage                     BusinessUsage  `json:"usage"`
 }
 
 func ReadBusinessReport(ctx context.Context, from, until int64) (*BusinessReport, error) {
@@ -84,7 +85,7 @@ func ReadBusinessReport(ctx context.Context, from, until int64) (*BusinessReport
 			}
 		}
 		// The current payment workflow is simulated; it cannot certify paying accounts.
-		return nil
+		return readBusinessUsage(tx, from, until, &result.Usage)
 	})
 	return result, err
 }

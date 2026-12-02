@@ -378,17 +378,17 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={t("adminPortal")}
+      title={t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
       navigation={<ManagementNavigation />}
     >
       <main
         className="admin-content"
         data-admin-tab={tab}
         style={{
-          maxWidth: 1200,
+          maxWidth: tab === "analytics" ? 1524 : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: "var(--space-6)",
+          padding: tab === "analytics" ? "32px 32px 80px" : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -709,26 +709,10 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
 
         {/* Tab 3: Analytics */}
         {tab === "analytics" && (
-          <div>
-            <h1
-              style={{
-                fontSize: "var(--text-xl)",
-                fontWeight: "var(--weight-bold)",
-                marginBottom: "var(--space-4)",
-              }}
-            >
-              {t("adminAnalytics")}
-            </h1>
-            <p
-              style={{ color: "var(--muted)", marginBottom: "var(--space-4)" }}
-            >
-              {text(
-                "总请求数与成功率按所有用户保留的调用记录累计统计，包含失败和取消的调用。",
-                "Total requests and success rate cover all retained call records across all users, including failed and cancelled calls.",
-                "يشمل إجمالي الطلبات ومعدل النجاح جميع سجلات الاستدعاء المحفوظة لكل المستخدمين، بما فيها الاستدعاءات الفاشلة والملغاة.",
-              )}
-            </p>
+          <div className="operations-page">
             <BusinessReport />
+            <details className="operations-diagnostics">
+              <summary>{text("平台运行统计（累计 / 当前快照）", "Platform diagnostics (lifetime / current snapshot)", "تشخيص المنصة (تراكمي / لقطة حالية)")}</summary>
             {metricsQuery.isError && (
               <div role="alert" style={{ marginBottom: "var(--space-4)" }}>
                 {text(
@@ -966,6 +950,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   </table>
                 </section>
               )}
+            </details>
           </div>
         )}
 
