@@ -32,6 +32,26 @@ const catalog = {
 };
 
 describe("authoritative group configuration", () => {
+  it("reads optional server overview counts and rejects invalid summaries", () => {
+    const overview = {
+      actual: { available_models: 3, bound_keys: 12, status_included: true },
+    };
+    expect(readServiceGroupCatalog({ ...catalog, overview }).overview).toEqual(
+      overview,
+    );
+    expect(readServiceGroupCatalog(catalog).overview).toBeUndefined();
+    for (const value of [
+      null,
+      [],
+      { actual: null },
+      { actual: { ...overview.actual, bound_keys: -1 } },
+      { actual: { ...overview.actual, available_models: 1.5 } },
+      { actual: { ...overview.actual, status_included: "yes" } },
+    ])
+      expect(() =>
+        readServiceGroupCatalog({ ...catalog, overview: value }),
+      ).toThrow();
+  });
   it("keeps exact int64 identities and validates replacement list boundaries", () => {
     expect(parseGroupAccountIDs("1, 2\n9223372036854775807")).toEqual([
       "1",

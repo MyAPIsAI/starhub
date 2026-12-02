@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Layers3, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
 import { ApiError } from "../lib/api/http";
@@ -19,6 +19,7 @@ import {
 import { isAdmin, useSystemAccess } from "../lib/system-access";
 import { useSettingsText } from "./settings-text";
 import { ServiceGroupTargets } from "./service-group-targets";
+import { ServiceGroupTable } from "./service-group-table";
 import "../components/catalog-management.css";
 import "./service-groups.css";
 
@@ -52,6 +53,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [advancedVisited, setAdvancedVisited] = useState(false);
   if (!allowed)
     return (
       <p role="alert">
@@ -102,7 +104,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
         draft.description.length <= 512 &&
         validGroupMultiplier(draft.multiplier) &&
         draftAccounts !== null));
-  const begin = (id = "", deleting = false) => {
+  const begin = (id = "", deleting = false, toggling = false) => {
     if (!data) return;
     const original = groups.get(id) ?? null;
     const ratio = configuredGroupRatio(data, id);
@@ -110,7 +112,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
     remove.reset();
     setError("");
     setNotice("");
-    setReview(deleting);
+    setReview(deleting || toggling);
     setDraft({
       original,
       id,
@@ -124,7 +126,8 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           : id
             ? ""
             : "1"),
-      enabled: original?.enabled ?? true,
+      enabled:
+        toggling && original ? !original.enabled : (original?.enabled ?? true),
       visibility: original?.visibility ?? "common",
       accountText: original?.account_ids.join("\n") ?? "",
       replaceAccounts: false,
@@ -215,57 +218,44 @@ export function ServiceGroups({ role: _role }: { role: number }) {
   const unknown = text("未配置", "Unconfigured", "غير مهيّأ");
   return (
     <div className="catalog-management service-group-management">
+      <div className="sgm-context">
+        <span>
+          {text(
+            "模型与资源 · 服务器配置",
+            "Models and resources · Server configuration",
+            "النماذج والموارد · إعداد الخادم",
+          )}
+        </span>
+        <span>
+          {text(
+            "管理员会话 · 真实配置",
+            "Administrator session · Live configuration",
+            "جلسة مسؤول · إعداد فعلي",
+          )}
+        </span>
+      </div>
       <header className="cm-heading">
         <div>
-          <span className="pricing-eyebrow">
-            <Layers3 size={16} />
-            {text("系统设置", "System settings", "إعدادات النظام")}
-          </span>
           <h1>{text("服务分组", "Service groups", "مجموعات الخدمة")}</h1>
           <p>
             {text(
-              "管理数据库中的分组定义与倍率。保存会修改服务器配置；表格中的选项倍率与分组定义分别展示。",
-              "Manage database group definitions and ratios. Saving changes server configuration; option ratios and stored definitions are shown separately.",
-              "أدر تعريفات مجموعات قاعدة البيانات ومعاملاتها. يغيّر الحفظ إعدادات الخادم؛ تُعرض معاملات الخيارات والتعريفات بشكل منفصل.",
+              "售价以平台基准价及分组倍率为基础。公开目标、可用模型与密钥绑定分别展示。",
+              "Prices start from platform base rates and group multipliers. Published targets, model availability and key bindings are shown separately.",
+              "تستند الأسعار إلى السعر الأساسي ومعامل المجموعة. تُعرض الأهداف والتوفر وروابط المفاتيح منفصلة.",
             )}
           </p>
         </div>
         <div className="cm-actions">
-          <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-            }}
-          >
-            {text("刷新分组", "Refresh groups", "تحديث المجموعات")}
-          </Button>
           <Button
             variant="primary"
             disabled={!versionWritable}
             onClick={() => begin()}
           >
             <Plus size={16} />
-            {text("新增分组定义", "Add group definition", "إضافة تعريف مجموعة")}
+            {text("新增分组", "Add group", "إضافة مجموعة")}
           </Button>
         </div>
       </header>
-      <div className="cm-callout">
-        <p>
-          {text(
-            "这里展示数据库配置。最终费用还受模型规则、用户/分组矩阵和运行中设置影响。网关会检查停用状态与自定义账号名单；名单只匹配真实服务器用户 ID，演示标识不授予调用权限。",
-            "This view shows database configuration. Final charges also depend on model rules, user/group matrices and running settings. The gateway checks disabled groups and custom account lists. Only exact server user IDs grant access; Demo identifiers do not.",
-            "تعرض هذه الصفحة إعدادات قاعدة البيانات. تعتمد الرسوم أيضًا على قواعد النماذج ومصفوفات المستخدم والمجموعة والإعدادات الفعلية. تتحقق البوابة من تعطيل المجموعة وقوائم الحسابات المخصصة. تمنح معرّفات مستخدمي الخادم المطابقة فقط حق الوصول؛ ولا تمنحه معرّفات العرض التجريبي.",
-          )}
-        </p>
-        <Link to="/admin?tab=configuration">
-          {text(
-            "查看配置同步",
-            "View configuration sync",
-            "عرض مزامنة الإعدادات",
-          )}
-        </Link>
-      </div>
       {query.isLoading && (
         <p role="status">
           {text(
@@ -284,157 +274,22 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           )}
         </p>
       )}
-      {data && (
-        <p className="sgm-versions">
-          <span>
-            {text("配置版本", "Configuration version", "إصدار الإعدادات")}:{" "}
-            <bdi>v{data.option_version}</bdi>
-          </span>
-          <span>
-            {text(
-              "响应进程加载版本",
-              "Response process loaded version",
-              "الإصدار المحمّل في العملية المستجيبة",
-            )}
-            : <bdi>v{data.loaded_option_version}</bdi>
-          </span>
-        </p>
-      )}
       {notice && (
         <p className="pricing-notice" role="status">
           {notice}
         </p>
       )}
-      <div className="cm-toolbar">
-        <label className="cm-search">
-          <Search size={17} />
-          <input
-            aria-label={text(
-              "搜索分组定义",
-              "Search group definitions",
-              "البحث في تعريفات المجموعات",
-            )}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            placeholder={text(
-              "搜索名称或标识",
-              "Search names or identifiers",
-              "ابحث بالاسم أو المعرّف",
-            )}
-          />
-        </label>
-        <span>
-          {ids.length} {text("条配置", "entries", "إعدادات")}
-        </span>
-      </div>
-      {data && data.groups.length === 0 && (
-        <p>
-          {text(
-            "暂无数据库分组定义。已有倍率键会保留，可在下方登记；不会自动创建定义。",
-            "No database group definitions. Existing ratio entries remain and can be registered below; definitions are not created automatically.",
-            "لا توجد تعريفات مجموعات. تبقى مفاتيح المعاملات ويمكن تسجيلها أدناه؛ لا تُنشأ التعريفات تلقائيًا.",
-          )}
-        </p>
-      )}
-      <div
-        className="cm-table"
-        role="region"
-        tabIndex={0}
-        aria-label={text(
-          "分组配置表，可横向滚动",
-          "Group configuration table, horizontally scrollable",
-          "جدول إعدادات المجموعات قابل للتمرير أفقيًا",
-        )}
-      >
-        <table>
-          <thead>
-            <tr>
-              <th>{text("分组", "Group", "المجموعة")}</th>
-              <th>{text("定义状态", "Definition state", "حالة التعريف")}</th>
-              <th>{text("定义倍率", "Definition ratio", "معامل التعريف")}</th>
-              <th>{text("选项倍率", "Option ratio", "معامل الخيار")}</th>
-              <th>
-                {text("元数据版本", "Metadata revision", "إصدار البيانات")}
-              </th>
-              <th>{text("操作", "Actions", "الإجراءات")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ids.slice(currentPage * 20, currentPage * 20 + 20).map((id) => {
-              const group = groups.get(id);
-              const ratio = data ? configuredGroupRatio(data, id) : undefined;
-              const editable =
-                versionWritable &&
-                validGroupDefinitionID(id) &&
-                (!group || group.revision < Number.MAX_SAFE_INTEGER);
-              return (
-                <tr key={id} data-config-group={id}>
-                  <td>
-                    <strong>{group?.name ?? id}</strong>
-                    <code dir="ltr">{id}</code>
-                    {group?.description && <small>{group.description}</small>}
-                  </td>
-                  <td>
-                    {group
-                      ? group.enabled
-                        ? text("启用", "Enabled", "مفعّلة")
-                        : text("停用", "Disabled", "معطّلة")
-                      : text(
-                          "仅有倍率，未登记定义",
-                          "Ratio only; no definition",
-                          "معامل فقط دون تعريف",
-                        )}
-                    {group?.visibility === "custom" && (
-                      <small>
-                        {text(
-                          "自定义账号范围",
-                          "Custom account scope",
-                          "نطاق حسابات مخصص",
-                        )}
-                      </small>
-                    )}
-                  </td>
-                  <td>
-                    <bdi>{group?.multiplier ?? "—"}</bdi>
-                  </td>
-                  <td>
-                    <bdi>{ratio === undefined ? unknown : ratio}</bdi>
-                  </td>
-                  <td>
-                    <bdi>{group ? `v${group.revision}` : "—"}</bdi>
-                  </td>
-                  <td>
-                    <div className="cm-actions">
-                      <Button disabled={!editable} onClick={() => begin(id)}>
-                        {group
-                          ? text("编辑定义", "Edit definition", "تحرير التعريف")
-                          : text(
-                              "登记分组",
-                              "Register group",
-                              "تسجيل المجموعة",
-                            )}
-                      </Button>
-                      {group && (
-                        <Button
-                          disabled={!editable}
-                          onClick={() => begin(id, true)}
-                        >
-                          {text("删除定义", "Delete definition", "حذف التعريف")}
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
       {data && (
-        <div className="cm-actions">
+        <ServiceGroupTable
+          data={data}
+          ids={ids.slice(currentPage * 20, (currentPage + 1) * 20)}
+          writable={versionWritable}
+          onEdit={(id) => begin(id)}
+          onToggle={(id) => begin(id, false, true)}
+        />
+      )}
+      {data && pages > 1 && (
+        <div className="cm-actions sgm-pagination">
           <Button
             disabled={currentPage === 0}
             onClick={() => setPage(currentPage - 1)}
@@ -452,7 +307,110 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           </Button>
         </div>
       )}
-      <ServiceGroupTargets />
+      <p className="sgm-footnote">
+        {text(
+          "分组定义倍率大于 0 且不超过 100；已有零倍率选项原样保留。公开指标为运营目标，档位/质量尚未配置。启停经确认后生效，历史账单保持原计费快照。",
+          "Group definitions require a multiplier above 0 and at most 100; existing zero-valued options are retained. Published values are operator targets. Separate tier and quality settings are unavailable. Enable or disable changes require confirmation; historical charges retain their snapshots.",
+          "معامل تعريف المجموعة أكبر من صفر ولا يتجاوز 100؛ تُحفظ الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية، ولا تتوفر إعدادات المستوى والجودة. يتطلب التفعيل والتعطيل تأكيدًا ولا يغيّر الفواتير السابقة.",
+        )}
+      </p>
+      <details
+        className="sgm-additional"
+        onToggle={(event) => {
+          if (event.currentTarget.open) setAdvancedVisited(true);
+        }}
+      >
+        <summary>
+          {text(
+            "更多分组管理与公开目标",
+            "More group controls and targets",
+            "المزيد من إدارة المجموعات والأهداف",
+          )}
+        </summary>
+        <Button
+          disabled={query.isFetching}
+          onClick={() => {
+            setNotice("");
+            void query.refetch();
+          }}
+        >
+          {text("刷新分组", "Refresh groups", "تحديث المجموعات")}
+        </Button>
+        <div className="cm-callout">
+          <p>
+            {text(
+              "这里展示数据库配置。最终费用还受模型规则、用户/分组矩阵和运行中设置影响。网关会检查停用状态与自定义账号名单；名单只匹配真实服务器用户 ID，演示标识不授予调用权限。",
+              "This view shows database configuration. Final charges also depend on model rules, user/group matrices and running settings. The gateway checks disabled groups and custom account lists. Only exact server user IDs grant access; Demo identifiers do not.",
+              "تعرض هذه الصفحة إعدادات قاعدة البيانات. تعتمد الرسوم أيضًا على قواعد النماذج ومصفوفات المستخدم والمجموعة والإعدادات الفعلية. تتحقق البوابة من تعطيل المجموعة وقوائم الحسابات المخصصة. تمنح معرّفات مستخدمي الخادم المطابقة فقط حق الوصول؛ ولا تمنحه معرّفات العرض التجريبي.",
+            )}
+          </p>
+          <Link to="/admin?tab=configuration">
+            {text(
+              "查看配置同步",
+              "View configuration sync",
+              "عرض مزامنة الإعدادات",
+            )}
+          </Link>
+        </div>
+        {data && (
+          <p className="sgm-versions">
+            <span>
+              {text("配置版本", "Configuration version", "إصدار الإعدادات")}:{" "}
+              <bdi>v{data.option_version}</bdi>
+            </span>
+            <span>
+              {text(
+                "响应进程加载版本",
+                "Response process loaded version",
+                "الإصدار المحمّل في العملية المستجيبة",
+              )}
+              : <bdi>v{data.loaded_option_version}</bdi>
+            </span>
+          </p>
+        )}
+        <div className="cm-toolbar">
+          <label className="cm-search">
+            <Search size={17} />
+            <input
+              aria-label={text(
+                "搜索分组定义",
+                "Search group definitions",
+                "البحث في تعريفات المجموعات",
+              )}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
+              placeholder={text(
+                "搜索名称或标识",
+                "Search names or identifiers",
+                "ابحث بالاسم أو المعرّف",
+              )}
+            />
+          </label>
+          <span>
+            {ids.length} {text("条配置", "entries", "إعدادات")}
+          </span>
+        </div>
+        {data && data.groups.length === 0 && (
+          <p>
+            {text(
+              "暂无数据库分组定义。已有倍率键会保留，可在下方登记；不会自动创建定义。",
+              "No database group definitions. Existing ratio entries remain and can be registered below; definitions are not created automatically.",
+              "لا توجد تعريفات مجموعات. تبقى مفاتيح المعاملات ويمكن تسجيلها أدناه؛ لا تُنشأ التعريفات تلقائيًا.",
+            )}
+          </p>
+        )}
+        <p className="sgm-footnote">
+          {text(
+            "统计覆盖所有现存账号。密钥按固定分组统计，空分组继承账号当前分组，自动分组不重复计入。模型数为当前区域内启用路由的去重模型数；状态页按实际匿名公开范围判断，不代表健康检查。",
+            "Counts cover all retained accounts. Keys use their fixed group or inherit their owner's current group; automatic groups are not duplicated. Models count distinct enabled routes within the current region. Status membership follows the anonymous public scope and is not a health check.",
+            "تشمل الأعداد جميع الحسابات الحالية. تُحسب المفاتيح حسب مجموعتها الثابتة أو مجموعة مالكها، دون تكرار التوجيه التلقائي. تُحسب النماذج المميزة ذات المسارات المفعلة في المنطقة. تتبع صفحة الحالة النطاق العام وليست فحص صحة.",
+          )}
+        </p>
+        {advancedVisited && <ServiceGroupTargets />}
+      </details>
       <Modal
         className="service-group-dialog"
         open={!!draft}
@@ -480,6 +438,18 @@ export function ServiceGroups({ role: _role }: { role: number }) {
             <Button disabled={pending} onClick={close}>
               {text("取消", "Cancel", "إلغاء")}
             </Button>
+            {draft?.original && !review && (
+              <Button
+                variant="danger"
+                disabled={pending || conflict || !versionWritable}
+                onClick={() => {
+                  setDraft({ ...draft, remove: true });
+                  setReview(true);
+                }}
+              >
+                {text("删除定义", "Delete definition", "حذف التعريف")}
+              </Button>
+            )}
             {review ? (
               <Button
                 variant="primary"

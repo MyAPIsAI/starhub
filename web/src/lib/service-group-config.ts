@@ -5,6 +5,10 @@ export interface ManagedServiceGroup extends ServiceGroup {
   revision: number;
 }
 export interface ServiceGroupCatalog {
+  overview?: Record<
+    string,
+    { available_models: number; bound_keys: number; status_included: boolean }
+  >;
   groups: ManagedServiceGroup[];
   group_ratios: Record<string, number>;
   option_version: number;
@@ -90,7 +94,24 @@ export function readServiceGroupCatalog(value: unknown): ServiceGroupCatalog {
     )
   )
     throw new Error("Invalid configured ratio");
+  const overview = c.overview as ServiceGroupCatalog["overview"];
+  if (
+    overview !== undefined &&
+    (!overview ||
+      typeof overview !== "object" ||
+      Array.isArray(overview) ||
+      Object.entries(overview).some(
+        ([id, entry]) =>
+          !id ||
+          !entry ||
+          !integer(entry.available_models) ||
+          !integer(entry.bound_keys) ||
+          typeof entry.status_included !== "boolean",
+      ))
+  )
+    throw new Error("Invalid group overview");
   return {
+    overview,
     groups,
     group_ratios: Object.fromEntries(ratios) as Record<string, number>,
     option_version: c.option_version,

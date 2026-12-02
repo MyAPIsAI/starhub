@@ -41,6 +41,12 @@ func ListServiceGroups(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetServiceGroupCatalog(w http.ResponseWriter, r *http.Request) {
+	withOverview := r.URL.Query().Get("overview") == "1"
+	if withOverview && !common.IsAdminRole(requestRole(r)) {
+		common.ApiError(w, http.StatusForbidden, "administrator required")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	catalog, err := model.ReadServiceGroupCatalog(r.Context())
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, "service group configuration is unavailable")
@@ -50,9 +56,18 @@ func GetServiceGroupCatalog(w http.ResponseWriter, r *http.Request) {
 	for i := range catalog.Groups {
 		groups = append(groups, serviceGroupJSON(&catalog.Groups[i]))
 	}
-	common.ApiSuccess(w, map[string]any{"groups": groups, "group_ratios": catalog.GroupRatios, "option_version": catalog.OptionVersion,
+	response := map[string]any{"groups": groups, "group_ratios": catalog.GroupRatios, "option_version": catalog.OptionVersion,
 		"loaded_option_version": model.LoadedOptionVersion(), "revision_guards": true, "option_version_guard": true,
-		"account_access_guard": true, "account_list_validation": true})
+		"account_access_guard": true, "account_list_validation": true}
+	if withOverview {
+		overview, err := model.ReadServiceGroupOverview(r.Context(), catalog)
+		if err != nil {
+			common.ApiError(w, http.StatusInternalServerError, "service group overview is unavailable")
+			return
+		}
+		response["overview"] = overview
+	}
+	common.ApiSuccess(w, response)
 }
 
 // UpsertServiceGroup creates or updates a service group. It also syncs
