@@ -248,6 +248,9 @@ try {
           "$9,007,199.254740993",
         );
         await expect(page.getByRole("dialog")).toContainText("$0.000000001");
+        await expect(
+          page.getByRole("link", { name: "View account journal" }),
+        ).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(
           page.locator(".reconciliation-row-result").first(),
@@ -315,6 +318,23 @@ try {
         ).toBeVisible();
         await page.locator(".finance-archive > summary").click();
         await expect(page.locator("#finance-history-archive")).toHaveCount(0);
+        role = 10;
+        await page.goto(
+          `http://127.0.0.1:${port}/console/system/finance?account=2&date=2026-11-30`,
+        );
+        await expect(
+          page.locator(".reconciliation-scroll tbody tr"),
+        ).toHaveCount(14);
+        await page.locator(".reconciliation-row-result").first().click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "View account journal" }),
+        ).toHaveCount(0);
+        await page.screenshot({
+          path: "test-results/finance-layout/admin-detail.png",
+          fullPage: true,
+        });
+        await page.keyboard.press("Escape");
         role = 5;
         reads.length = 0;
         await page.goto(

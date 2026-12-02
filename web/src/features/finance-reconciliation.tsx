@@ -11,6 +11,7 @@ import {
   useSessionQueryIdentity,
   canReadFinance,
   isAdmin,
+  ROLE_ROOT,
 } from "../lib/system-access";
 import { formatFinanceAmount } from "../lib/finance-format";
 import { formatMoney } from "../lib/money";
@@ -603,7 +604,7 @@ export function FinanceReconciliation() {
                 </p>
               </details>
             ))}
-            {isAdmin(identity[3]) && (
+            {identity[3] === ROLE_ROOT && (
               <Button asChild>
                 <Link
                   to={`/console/system/accounts?user=${owner}&detail_tab=ledger`}
