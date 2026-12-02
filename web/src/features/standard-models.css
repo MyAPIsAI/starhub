@@ -3,7 +3,7 @@
   line-height: 1.7;
 }
 .server-model-metadata > .cm-table {
-  max-height: 650px;
+  max-height: none;
 }
 .server-model-metadata .cm-table td {
   max-width: 320px;
@@ -39,12 +39,27 @@
   gap: 20px;
   margin: 12px 0;
 }
-.sm-limits dd { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
-.sm-price-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sm-price-comparison section { min-width: 0; padding-top: 16px; border-top: 1px solid var(--border); }
-.sm-price-comparison h3 { font-size: 16px; }
+.sm-limits dd {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.sm-price-comparison {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sm-price-comparison section {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.sm-price-comparison h3 {
+  font-size: 16px;
+}
 @media (max-width: 640px) {
-  .sm-limits, .sm-price-comparison { grid-template-columns: 1fr; }
+  .sm-limits,
+  .sm-price-comparison {
+    grid-template-columns: 1fr;
+  }
 }
 .sm-references > div {
   display: flex;
@@ -70,4 +85,273 @@
 .server-model-metadata [role="alert"],
 .server-model-dialog [role="alert"] {
   color: var(--danger);
+}
+
+.xy-main[data-console-section="model-pricing"],
+.admin-content[data-admin-tab="models"] {
+  max-width: 1524px !important;
+  padding: 28px 32px 80px !important;
+}
+.server-model-metadata {
+  max-width: none;
+  gap: 20px;
+}
+.sm-page-context {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.server-model-metadata .cm-heading {
+  align-items: center;
+}
+.server-model-metadata .cm-heading h1 {
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+.server-model-metadata .cm-heading p {
+  font-size: 13px;
+}
+.sm-management-tools {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sm-management-tools summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.sm-management-tools .cm-actions {
+  margin: 14px 0;
+}
+.standard-model-list {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sm-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sm-list-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  width: 280px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.sm-list-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  height: 100%;
+}
+.sm-list-search:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.sm-list-search input:focus-visible {
+  outline: none;
+}
+.sm-list-toolbar select {
+  height: 38px;
+  font-size: 13px;
+  padding-block: 6px;
+}
+.server-model-metadata .sm-model-table {
+  border-radius: 8px;
+  max-height: none;
+}
+.sm-model-table table {
+  min-width: 1160px;
+  table-layout: fixed;
+}
+.server-model-metadata .cm-table.sm-model-table th {
+  padding: 12px 14px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.server-model-metadata .cm-table.sm-model-table td {
+  padding: 13px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  min-width: 0;
+  white-space: normal;
+}
+.server-model-metadata .cm-table.sm-model-table td:last-child {
+  padding-inline: 6px;
+}
+.server-model-metadata .cm-table.sm-model-table th:last-child {
+  font-size: 0;
+}
+.sm-model-table th:nth-child(1) {
+  width: 22%;
+}
+.sm-model-table th:nth-child(2) {
+  width: 9%;
+}
+.sm-model-table th:nth-child(3) {
+  width: 17%;
+}
+.sm-model-table th:nth-child(4) {
+  width: 15%;
+}
+.sm-model-table th:nth-child(5) {
+  width: 13%;
+  white-space: normal;
+}
+.sm-model-table th:nth-child(6) {
+  width: 10%;
+}
+.sm-model-table th:nth-child(7) {
+  width: 10%;
+}
+.sm-model-table th:nth-child(8) {
+  width: 4%;
+}
+.sm-model-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.sm-model-identity > span:last-child {
+  min-width: 0;
+}
+.sm-model-identity .vendor-mark {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+.sm-model-identity strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.sm-model-identity code {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sm-base-price {
+  color: var(--text);
+  text-decoration: none;
+}
+.sm-base-price > span {
+  display: block;
+}
+.sm-model-table td > small,
+.sm-reference small {
+  display: block;
+  font-size: 11px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.sm-reference {
+  border: 0;
+  padding: 0;
+  text-align: start;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sm-deployment-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sm-deployment-groups a {
+  color: var(--success);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+.sm-coverage {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sm-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sm-availability i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.sm-availability.is-available {
+  color: var(--success);
+}
+.sm-muted,
+.sm-list-note {
+  color: var(--muted);
+}
+.sm-list-note {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+.sm-list-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+[dir="rtl"] .sm-list-pagination svg {
+  transform: scaleX(-1);
+}
+@media (max-width: 640px) {
+  .xy-main[data-console-section="model-pricing"],
+  .admin-content[data-admin-tab="models"] {
+    padding: 20px 16px 48px !important;
+  }
+  .sm-page-context {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sm-list-search {
+    flex: 1;
+    width: auto;
+  }
+  .server-model-metadata .cm-heading {
+    gap: 16px;
+  }
+  .server-model-metadata .cm-heading h1 {
+    font-size: 23px;
+  }
 }

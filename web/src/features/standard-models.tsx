@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
@@ -16,6 +17,7 @@ import "../components/catalog-management.css";
 import "./standard-models.css";
 import { formatTokenCount } from "../lib/token-count";
 import { TokenCountInput } from "../components/token-count-input";
+import { StandardModelTable } from "./standard-model-table";
 import { ModelPriceSummary } from "./model-price-summary";
 import { ModelIdentifierCorrection } from "./model-identifier-correction";
 import {
@@ -36,6 +38,7 @@ type Draft = {
   revision: number;
 };
 export function StandardModels({ role: _role }: { role: number }) {
+  const client = useQueryClient();
   const { text } = useSettingsText(),
     role = useSystemAccess((s) => s.role),
     authenticated = useSystemAccess((s) => s.session.accountId !== null);
@@ -46,9 +49,7 @@ export function StandardModels({ role: _role }: { role: number }) {
   const query = usePlazaModelMeta(allowed && !demo),
     upsert = useUpsertModelMeta(),
     remove = useDeleteModelMeta();
-  const [search, setSearch] = useState(""),
-    [page, setPage] = useState(0),
-    [draft, setDraft] = useState<Draft | null>(null),
+  const [draft, setDraft] = useState<Draft | null>(null),
     [review, setReview] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -98,15 +99,8 @@ export function StandardModels({ role: _role }: { role: number }) {
     );
   const data = query.isError ? undefined : query.data;
   const rows = data?.models ?? [],
-    current = rows.find((row) => row.model === selected),
-    filtered = rows.filter((row) =>
-      `${row.model} ${row.display_name ?? ""} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-    );
-  const pages = Math.max(1, Math.ceil(filtered.length / 20)),
-    currentPage = Math.min(page, pages - 1),
-    readable = !!data && query.isSuccess && !query.isError,
+    current = rows.find((row) => row.model === selected);
+  const readable = !!data && query.isSuccess && !query.isError,
     pending = upsert.isPending || remove.isPending;
   const writable =
     !!data && readable && data.revision < Number.MAX_SAFE_INTEGER;
@@ -315,66 +309,110 @@ export function StandardModels({ role: _role }: { role: number }) {
   );
   return (
     <div className="catalog-management server-model-metadata">
+      <div className="sm-page-context">
+        <span>
+          {text(
+            "模型与资源 · 服务器配置",
+            "Models and resources · Server configuration",
+            "النماذج والموارد · إعداد الخادم",
+          )}
+        </span>
+        <span>
+          {text(
+            "管理员会话 · 真实配置",
+            "Administrator session · Live configuration",
+            "جلسة مسؤول · إعداد فعلي",
+          )}
+        </span>
+      </div>
       <header className="cm-heading">
         <div>
           <h1>
             {text(
-              "标准模型元数据",
-              "Standard model metadata",
-              "بيانات النماذج القياسية",
+              "标准模型与价格",
+              "Standard models and pricing",
+              "النماذج القياسية والأسعار",
             )}
           </h1>
           <p>
             {text(
-              "这里只展示服务器登记的模型身份、参考数据和能力/上下文约束；空库和错误不回退演示模型。计费价格、渠道与密钥权限独立管理。",
-              "Only server-registered model identities, reference data and capability/context constraints appear here. Empty storage and errors do not fall back to Demo models. Billing prices, channels and key permissions are managed separately.",
-              "تُعرض هنا هويات النماذج وبياناتها المرجعية وقيود القدرات والسياق المسجلة في الخادم فقط. لا تُستبدل البيانات الفارغة أو الأخطاء بنماذج تجريبية. تُدار أسعار الفوترة والقنوات وصلاحيات المفاتيح منفصلة.",
+              "对客的调用身份与计费基准。模型可用性由资源映射与投放决定。",
+              "Customer-facing model identities and base prices. Availability depends on resource mappings and deployment.",
+              "هويات النماذج وأسعارها الأساسية للعملاء. يعتمد التوفر على ربط الموارد ونشرها.",
             )}
           </p>
         </div>
         <div className="cm-actions">
-          <OfficialReferenceImport />
-          <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-            }}
-          >
-            {text("刷新模型", "Refresh models", "تحديث النماذج")}
-          </Button>
           <Button
             variant="primary"
             disabled={!writable}
             onClick={() => begin()}
           >
             {text(
-              "登记模型元数据",
-              "Register model metadata",
-              "تسجيل بيانات نموذج",
+              "+ 新增标准模型",
+              "+ Add standard model",
+              "+ إضافة نموذج قياسي",
             )}
           </Button>
         </div>
       </header>
-      <div className="cm-actions">
-        <Link to="/admin?tab=pricing">
-          {text("模型计费定价", "Model billing prices", "أسعار فوترة النماذج")}
-        </Link>
-        <Link to="/console/channels">
+      <details className="sm-management-tools">
+        <summary>
           {text(
-            "渠道与资源清单",
-            "Channels and resource inventory",
-            "القنوات وقائمة الموارد",
+            "更多模型管理",
+            "More model controls",
+            "المزيد من إدارة النماذج",
           )}
-        </Link>
-        <Link to="/console/model-pricing?demo=1">
-          {text(
-            "浏览器演示定价（独立）",
-            "Browser Demo pricing (separate)",
-            "تسعير المتصفح التجريبي (مستقل)",
-          )}
-        </Link>
-      </div>
+        </summary>
+        <div className="cm-actions">
+          <OfficialReferenceImport />
+          <Button
+            disabled={query.isFetching}
+            onClick={() => {
+              setNotice("");
+              void Promise.allSettled([
+                query.refetch(),
+                ...["server-pricing", "resource-catalog", "plaza-models"].map(
+                  (key) => client.invalidateQueries({ queryKey: [key] }),
+                ),
+              ]);
+            }}
+          >
+            {text("刷新模型", "Refresh models", "تحديث النماذج")}
+          </Button>
+          <Link to="/admin?tab=pricing">
+            {text(
+              "模型计费定价",
+              "Model billing prices",
+              "أسعار فوترة النماذج",
+            )}
+          </Link>
+          <Link to="/console/channels">
+            {text(
+              "渠道与资源清单",
+              "Channels and resource inventory",
+              "القنوات وقائمة الموارد",
+            )}
+          </Link>
+          <Link to="/console/model-pricing?demo=1">
+            {text(
+              "浏览器演示定价（独立）",
+              "Browser Demo pricing (separate)",
+              "تسعير المتصفح التجريبي (مستقل)",
+            )}
+          </Link>
+        </div>
+        {data && (
+          <small>
+            {text(
+              "模型目录版本",
+              "Model catalog version",
+              "إصدار فهرس النماذج",
+            )}
+            : <bdi>v{data.revision}</bdi>
+          </small>
+        )}
+      </details>
       {query.isLoading && (
         <p role="status">
           {text(
@@ -394,269 +432,123 @@ export function StandardModels({ role: _role }: { role: number }) {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {data && (
-        <p>
-          {text("模型目录版本", "Model catalog version", "إصدار فهرس النماذج")}:{" "}
-          <bdi>v{data.revision}</bdi>
-        </p>
-      )}
-      {readable &&
-        (selected ? (
-          <section className="pricing-panel">
-            <div className="cm-actions">
-              <Button onClick={() => selectModel()}>
-                {text(
-                  "返回服务器模型列表",
-                  "Back to server model list",
-                  "العودة إلى قائمة نماذج الخادم",
-                )}
-              </Button>
-              {current && (
-                <>
-                  <Button disabled={!writable} onClick={() => begin(current)}>
-                    {text("编辑元数据", "Edit metadata", "تحرير البيانات")}
-                  </Button>
-                  <Button
-                    disabled={!writable}
-                    onClick={() => begin(current, true)}
-                  >
-                    {text("删除元数据", "Delete metadata", "حذف البيانات")}
-                  </Button>
-                </>
-              )}
-            </div>
-            {current ? (
-              <>
-                <h2>
-                  <bdi>{current.model}</bdi>
-                </h2>
-                {current.display_name && <p>{current.display_name}</p>}
-                <p>{current.vendor_display || current.vendor || "—"}</p>
-                <p>{current.description || "—"}</p>
-                <p>
-                  {text("能力标签", "Capability tags", "وسوم القدرات")}:{" "}
-                  <bdi>{current.tags || "—"}</bdi>
-                </p>
-                <dl className="sm-limits">
-                  {[
-                    [
-                      text("上下文上限", "Context limit", "حد السياق"),
-                      current.context_length,
-                    ],
-                    [
-                      text("最大输入", "Max input", "أقصى إدخال"),
-                      current.max_input ?? 0,
-                    ],
-                    [
-                      text("最大输出", "Max output", "أقصى إخراج"),
-                      current.max_output,
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd title={`${value} tokens`}>
-                        {value
-                          ? formatTokenCount(Number(value))
-                          : text("未知", "Unknown", "غير معروف")}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="sm-price-comparison">
-                  <ModelPriceSummary model={current.model} />
-                  <section>
-                    <h3>
-                      {text(
-                        "官方参考价",
-                        "Official reference prices",
-                        "الأسعار الرسمية المرجعية",
-                      )}
-                    </h3>
-                    {reference(current)}
-                    <OfficialReferenceSource meta={current} />
-                    <ModelIdentifierCorrection
-                      model={current.model}
-                      onCorrected={(id, pricingReady, reloadPending) => {
-                        selectModel(id);
-                        setNotice(
-                          pricingReady && !reloadPending
-                            ? text(
-                                "模型标识已迁移，当前进程已加载对应费率。其他进程接单时会校验版本。",
-                                "Model ID migrated and this process loaded the prices. Other processes check their versions at admission.",
-                                "رُحّل المعرف وحمّلت العملية الأسعار؛ تتحقق العمليات الأخرى من الإصدار عند القبول.",
-                              )
-                            : text(
-                                "模型标识迁移已提交，配置同步尚未完成。请核对配置状态；未加载所需费率的进程会拒绝相关新请求，不要再次迁移模型。",
-                                "The model ID migration is committed; configuration synchronization is pending. Check configuration status. Processes missing the required prices reject affected new requests. Do not migrate the model again.",
-                                "تم اعتماد ترحيل المعرف ولا تزال مزامنة الإعدادات معلقة. تحقق من الحالة؛ ترفض العمليات غير المحدثة الطلبات الجديدة المتأثرة. لا تكرر الترحيل.",
-                              ),
-                        );
-                      }}
-                    />
-                  </section>
-                </div>
-              </>
-            ) : (
-              <p>
-                {text(
-                  "服务器没有此模型的登记元数据。",
-                  "No metadata is registered for this model on the server.",
-                  "لم تُسجل بيانات هذا النموذج في الخادم.",
-                )}
-              </p>
-            )}
-          </section>
-        ) : (
-          <>
-            <label className="cm-search">
+      {readable && selected && (
+        <section className="pricing-panel">
+          <div className="cm-actions">
+            <Button onClick={() => selectModel()}>
               {text(
-                "搜索服务器模型",
-                "Search server models",
-                "البحث في نماذج الخادم",
+                "返回服务器模型列表",
+                "Back to server model list",
+                "العودة إلى قائمة نماذج الخادم",
               )}
-              <input
-                aria-label={text(
-                  "搜索服务器模型",
-                  "Search server models",
-                  "البحث في نماذج الخادم",
-                )}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(0);
-                }}
-              />
-            </label>
-            <div
-              className="cm-table"
-              tabIndex={0}
-              role="region"
-              aria-label={text(
-                "服务器模型表，可横向滚动",
-                "Server model table, horizontally scrollable",
-                "جدول نماذج الخادم، قابل للتمرير أفقيًا",
-              )}
-            >
-              <table>
-                <thead>
-                  <tr>
-                    <th>{text("模型标识", "Model ID", "معرّف النموذج")}</th>
-                    <th>{text("厂商", "Vendor", "المورّد")}</th>
-                    <th>
-                      {text(
-                        "能力元数据",
-                        "Capability metadata",
-                        "بيانات القدرات",
-                      )}
-                    </th>
-                    <th>
-                      {text(
-                        "上下文 / 最大输出",
-                        "Context / max output",
-                        "السياق / أقصى إخراج",
-                      )}
-                    </th>
-                    <th>{text("模型说明", "Description", "الوصف")}</th>
-                    <th>{text("操作", "Action", "الإجراء")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered
-                    .slice(currentPage * 20, (currentPage + 1) * 20)
-                    .map((row) => (
-                      <tr key={row.model} data-server-model={row.model}>
-                        <td>
-                          <button
-                            className="cm-text-button"
-                            onClick={() => selectModel(row.model)}
-                          >
-                            <bdi>{row.model}</bdi>
-                            {row.display_name && (
-                              <small style={{ display: "block" }}>
-                                {row.display_name}
-                              </small>
-                            )}
-                          </button>
-                        </td>
-                        <td>{row.vendor_display || row.vendor || "—"}</td>
-                        <td>
-                          <bdi>{row.tags || "—"}</bdi>
-                        </td>
-                        <td>
-                          <bdi>
-                            <span title={`${row.context_length} tokens`}>
-                              {row.context_length
-                                ? formatTokenCount(row.context_length)
-                                : "—"}
-                            </span>{" "}
-                            /{" "}
-                            <span title={`${row.max_output} tokens`}>
-                              {row.max_output
-                                ? formatTokenCount(row.max_output)
-                                : "—"}
-                            </span>
-                          </bdi>
-                        </td>
-                        <td>{row.description || "—"}</td>
-                        <td>
-                          <div className="cm-actions">
-                            <Button
-                              size="small"
-                              disabled={!writable}
-                              onClick={() => begin(row)}
-                            >
-                              {text(
-                                "编辑元数据",
-                                "Edit metadata",
-                                "تحرير البيانات",
-                              )}
-                            </Button>
-                            <Button
-                              size="small"
-                              disabled={!writable}
-                              onClick={() => begin(row, true)}
-                            >
-                              {text(
-                                "删除元数据",
-                                "Delete metadata",
-                                "حذف البيانات",
-                              )}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-            {!rows.length && (
-              <p>
-                {text(
-                  "服务器尚未登记模型元数据；不会自动导入演示目录。",
-                  "No model metadata is registered on the server; the Demo catalog is not imported automatically.",
-                  "لم تُسجل بيانات نماذج في الخادم ولا يُستورد الفهرس التجريبي تلقائيًا.",
-                )}
-              </p>
+            </Button>
+            {current && (
+              <>
+                <Button disabled={!writable} onClick={() => begin(current)}>
+                  {text("编辑元数据", "Edit metadata", "تحرير البيانات")}
+                </Button>
+                <Button
+                  disabled={!writable}
+                  onClick={() => begin(current, true)}
+                >
+                  {text("删除元数据", "Delete metadata", "حذف البيانات")}
+                </Button>
+              </>
             )}
-            <div className="cm-actions">
-              <Button
-                disabled={currentPage === 0}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                {text("上一页", "Previous", "السابق")}
-              </Button>
-              <span>
-                {currentPage + 1} / {pages} · {filtered.length}
-              </span>
-              <Button
-                disabled={currentPage + 1 >= pages}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                {text("下一页", "Next", "التالي")}
-              </Button>
-            </div>
-          </>
-        ))}
+          </div>
+          {current ? (
+            <>
+              <h2>
+                <bdi>{current.model}</bdi>
+              </h2>
+              {current.display_name && <p>{current.display_name}</p>}
+              <p>{current.vendor_display || current.vendor || "—"}</p>
+              <p>{current.description || "—"}</p>
+              <p>
+                {text("能力标签", "Capability tags", "وسوم القدرات")}:{" "}
+                <bdi>{current.tags || "—"}</bdi>
+              </p>
+              <dl className="sm-limits">
+                {[
+                  [
+                    text("上下文上限", "Context limit", "حد السياق"),
+                    current.context_length,
+                  ],
+                  [
+                    text("最大输入", "Max input", "أقصى إدخال"),
+                    current.max_input ?? 0,
+                  ],
+                  [
+                    text("最大输出", "Max output", "أقصى إخراج"),
+                    current.max_output,
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd title={`${value} tokens`}>
+                      {value
+                        ? formatTokenCount(Number(value))
+                        : text("未知", "Unknown", "غير معروف")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="sm-price-comparison">
+                <ModelPriceSummary model={current.model} />
+                <section>
+                  <h3>
+                    {text(
+                      "官方参考价",
+                      "Official reference prices",
+                      "الأسعار الرسمية المرجعية",
+                    )}
+                  </h3>
+                  {reference(current)}
+                  <OfficialReferenceSource meta={current} />
+                  <ModelIdentifierCorrection
+                    model={current.model}
+                    onCorrected={(id, pricingReady, reloadPending) => {
+                      selectModel(id);
+                      setNotice(
+                        pricingReady && !reloadPending
+                          ? text(
+                              "模型标识已迁移，当前进程已加载对应费率。其他进程接单时会校验版本。",
+                              "Model ID migrated and this process loaded the prices. Other processes check their versions at admission.",
+                              "رُحّل المعرف وحمّلت العملية الأسعار؛ تتحقق العمليات الأخرى من الإصدار عند القبول.",
+                            )
+                          : text(
+                              "模型标识迁移已提交，配置同步尚未完成。请核对配置状态；未加载所需费率的进程会拒绝相关新请求，不要再次迁移模型。",
+                              "The model ID migration is committed; configuration synchronization is pending. Check configuration status. Processes missing the required prices reject affected new requests. Do not migrate the model again.",
+                              "تم اعتماد ترحيل المعرف ولا تزال مزامنة الإعدادات معلقة. تحقق من الحالة؛ ترفض العمليات غير المحدثة الطلبات الجديدة المتأثرة. لا تكرر الترحيل.",
+                            ),
+                      );
+                    }}
+                  />
+                </section>
+              </div>
+            </>
+          ) : (
+            <p>
+              {text(
+                "服务器没有此模型的登记元数据。",
+                "No metadata is registered for this model on the server.",
+                "لم تُسجل بيانات هذا النموذج في الخادم.",
+              )}
+            </p>
+          )}
+        </section>
+      )}
+      {readable && (
+        <div hidden={!!selected}>
+          <StandardModelTable
+            rows={rows}
+            writable={writable}
+            onSelect={selectModel}
+            onEdit={(row) => begin(row)}
+          />
+        </div>
+      )}
+
       <Modal
         className="server-model-dialog"
         open={!!draft}

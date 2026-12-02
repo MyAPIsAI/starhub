@@ -113,7 +113,12 @@ export function ManagementSectionNavigation() {
     .flatMap((group) => group.items)
     .find((item) => navigationItemActive(item, pathname));
   const entries = item && sections[item.id];
-  if (!isAdmin(role) || !entries) return null;
+  if (
+    !isAdmin(role) ||
+    !entries ||
+    pathname.replace(/\/$/, "") === "/console/system/models"
+  )
+    return null;
   return (
     <div className="management-section-navigation">
       <PageTabs

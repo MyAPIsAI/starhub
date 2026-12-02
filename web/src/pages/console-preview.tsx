@@ -529,7 +529,7 @@ function ConsoleWorkspace() {
     {path:"configuration-sync", label:c("运维 · 配置同步", "Operations · Synchronization", "العمليات · المزامنة"), Icon: Settings},
     {
       path: "model-pricing",
-      label: c("标准模型", "Standard models", "النماذج القياسية"),
+      label: c("标准模型与价格", "Standard models and pricing", "النماذج القياسية والأسعار"),
       Icon: CircleDollarSign,
     },
     {
