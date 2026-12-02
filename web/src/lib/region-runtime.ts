@@ -42,8 +42,16 @@ export function readRegionRuntime(v: unknown): RegionRuntime {
     throw Error("Invalid region runtime policy");
   if (p.canonical_origin) {
     const u = new URL(p.canonical_origin);
-    if (u.protocol !== "https:" || u.origin !== p.canonical_origin)
+    if (
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password ||
+      u.pathname !== "/" ||
+      u.search ||
+      u.hash
+    )
       throw Error("Invalid canonical origin");
+    return { ...p, canonical_origin: u.origin };
   }
   return p;
 }

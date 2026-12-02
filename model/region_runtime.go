@@ -54,6 +54,13 @@ func SaveRegionRuntime(ctx context.Context, p RegionRuntimePolicy, expected int6
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") || len(p.CanonicalOrigin) > 256 || !safe(p.CanonicalOrigin) {
 			return nil, errors.New("canonical origin must be an HTTPS origin without a path or credentials")
 		}
+		if u.Hostname() == "" || (strings.Contains(u.Hostname(), ":") && !strings.HasPrefix(u.Host, "[")) {
+			return nil, errors.New("canonical origin host is invalid")
+		}
+		if strings.ContainsFunc(u.Host, func(r rune) bool { return r > 127 }) {
+			return nil, errors.New("canonical origin host must use ASCII or punycode")
+		}
+		u.Host = strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(u.Host), ":443"), ":")
 		p.CanonicalOrigin = strings.TrimSuffix(u.String(), "/")
 	}
 	p.Revision = expected + 1

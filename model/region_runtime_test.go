@@ -38,7 +38,7 @@ func TestRegionRuntimeCASValidationAndLegacySeparation(t *testing.T) {
 	if got.Revision != 1 || got.BrandName != "Regional Review" {
 		t.Fatal("legacy profile write reset runtime policy")
 	}
-	for _, origin := range []string{"http://unsafe.example", "https://user:secret@example.com", "https://example.com/path", "javascript:alert(1)"} {
+	for _, origin := range []string{"http://unsafe.example", "https://user:secret@example.com", "https://example.com/path", "javascript:alert(1)", "https://:443", "https://::1"} {
 		p.CanonicalOrigin = origin
 		if _, err := SaveRegionRuntime(ctx, p, 1); err == nil {
 			t.Fatalf("unsafe origin accepted: %s", origin)
@@ -46,5 +46,10 @@ func TestRegionRuntimeCASValidationAndLegacySeparation(t *testing.T) {
 	}
 	if err := InsertTask(&Task{UserID: 1, Platform: "video"}); err == nil {
 		t.Fatal("new durable task accepted while disabled")
+	}
+	p.CanonicalOrigin = "https://EXAMPLE.COM:443/"
+	stored, err := SaveRegionRuntime(ctx, p, 1)
+	if err != nil || stored.CanonicalOrigin != "https://example.com" {
+		t.Fatalf("origin not browser-compatible: %+v %v", stored, err)
 	}
 }
