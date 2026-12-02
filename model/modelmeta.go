@@ -131,7 +131,12 @@ func GetModelMeta(name string) (*ModelMeta, bool, error) {
 	if !found && listed {
 		return nil, false, nil
 	}
-	m.Listed = &listed
+	if !listed {
+		m.Listed = &listed
+		if !found {
+			m.Model = name
+		}
+	}
 	return &m, found, nil
 }
 
@@ -144,8 +149,6 @@ func ListModelMeta() (map[string]*ModelMeta, error) {
 	}
 	out := make(map[string]*ModelMeta, len(rows))
 	for i := range rows {
-		listed := true
-		rows[i].Listed = &listed
 		out[rows[i].Model] = &rows[i]
 	}
 	listings, err := ReadModelListings(context.Background())
