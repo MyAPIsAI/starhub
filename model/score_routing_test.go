@@ -106,13 +106,13 @@ func TestDegradedResourceRecoversThroughIsolatedProbes(t *testing.T) {
 
 func TestScoredRoutingConstraintsSurviveStaleSnapshot(t *testing.T) {
 	channels, s := scoredFixture(t, 4)
-	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "0.4", MinimumQuality: "S2"}); err != nil {
+	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "0.4", MinimumQuality: "S2", RequireScored: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := GetSatisfiedChannel("default", "test-model"); err != ErrNoChannel {
 		t.Fatalf("price cap ignored: %v", err)
 	}
-	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "1", MinimumQuality: "S0"}); err != nil {
+	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "1", MinimumQuality: "S0", RequireScored: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := GetSatisfiedChannel("default", "test-model"); err != ErrNoChannel {
@@ -121,7 +121,9 @@ func TestScoredRoutingConstraintsSurviveStaleSnapshot(t *testing.T) {
 	if _, err := GetScoredChannel("default", "test-model", nil, 0, "", false, nil); err != nil {
 		t.Fatalf("nontext applied quality filter: %v", err)
 	}
-	_ = SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "1", MinimumQuality: "S2"})
+	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "1", MinimumQuality: "S2", RequireScored: true}); err != nil {
+		t.Fatal(err)
+	}
 	// Move publication time without bypassing the public version-conflict guard.
 	if err := DB.Where("id = 1").Delete(&RoutingSnapshotRecord{}).Error; err != nil {
 		t.Fatal(err)
@@ -136,7 +138,9 @@ func TestScoredRoutingConstraintsSurviveStaleSnapshot(t *testing.T) {
 	if err != nil || ch.ID != channels[3].ID {
 		t.Fatalf("stale priority fallback: %+v %v", ch, err)
 	}
-	_ = SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "0.4", MinimumQuality: "S2"})
+	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "0.4", MinimumQuality: "S2", RequireScored: true}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := GetSatisfiedChannel("default", "test-model"); err != ErrNoChannel {
 		t.Fatalf("stale snapshot bypassed price cap: %v", err)
 	}
