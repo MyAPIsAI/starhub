@@ -158,7 +158,7 @@ func TestRelayFlowRuleAffinitySkipRetry(t *testing.T) {
 	flow2 := newRuleAffinityFlow(t, 7, common.DefaultGroup, "gpt-4o", body)
 	// runChannels with an attempt that always reports upstream error.
 	flow2.runChannels(func(ch *model.Channel) attemptResult {
-		return attemptResult{outcome: attemptUpstreamError, cause: errors.New("upstream 500")}
+		return runRetryHTTPFixture(t, flow2, ch, http.StatusInternalServerError, false)
 	})
 	// The loop must stop after A fails; B must never be tried.
 	if flow2.sent != 1 {
