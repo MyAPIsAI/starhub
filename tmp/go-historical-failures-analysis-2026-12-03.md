@@ -93,7 +93,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestAffinitySkipRetryRequiresActualHit | 已完成：未命中绑定时使用真实 HTTP 失败后成功，验证 off/prefer 均可重试；定向通过 |
 | TestCommercialRetryBudgetAndUncertainBoundary | 已完成：真实 HTTP 503 按配置预算尝试，发送后断连的副作用请求只执行一次；定向通过 |
 | TestSmartRetryChecksEveryCandidate | 已完成：兼容性筛选后实际发送再验证全阶段排除，含筛选错误回归通过 |
-| TestBILL005ConcurrentPreConsume | 待修复 |
+| TestBILL005ConcurrentPreConsume | 已完成：并发成功/拒绝日志分别验证，拒绝零扣费零上游发送，成功金额与余额一致；定向通过 |
 | TestBILL007RechargeThenConsume | 待修复 |
 | TestP2ConcurrentPreConsumeNoOverdraft | 待修复 |
 | TestNativeProtocolsUseRegisteredAuthRateAndBillingChain | 待修复 |

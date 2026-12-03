@@ -138,9 +138,10 @@ func TestBILL005ConcurrentPreConsume(t *testing.T) {
 		t.Fatal("balances must never go negative")
 	}
 
-	// 4. Exactly one log entry for the successful call.
-	if _, total, _ := model.ListLogs(env.rootID, 1, 10, "gpt-bill-005"); total != 1 {
-		t.Fatalf("expected 1 success log, got %d rows", total)
+	// 4. Keep the denial observable and charge exactly one successful call.
+	logs := assertObservedRequestLogs(t, env.rootID, "gpt-bill-005", 1, 1)
+	if logs[0].Quota != actual {
+		t.Fatalf("successful log charge=%d want=%d", logs[0].Quota, actual)
 	}
 
 	t.Logf("BILL-005: 2 concurrent requests, 1 success 1 rejected, upstream hits=1, charged=%d once, balances correct",
