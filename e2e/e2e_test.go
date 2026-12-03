@@ -862,21 +862,26 @@ func TestP1BackgroundChannelTestRecovers(t *testing.T) {
 			map[string]any{"model": model, "messages": []map[string]string{{"role": "user", "content": "hi"}}})
 	}
 
-	// the relay auto-disables a channel whose upstream key is broken
+	// Production failures isolate the credential without changing channel status.
 	chFix := createChannelID(t, env, map[string]any{
 		"name": "to-recover", "key": "sk-wrong-key", "base_url": upstream.URL,
 		"models": "gpt-4o-mini", "priority": 10,
 	})
 	res := chat("gpt-4o-mini")
-	if res.Status != 401 || !strings.Contains(res.Body, "Incorrect API key provided") {
-		t.Fatalf("broken upstream key should pass 401 through: %d %s", res.Status, res.Body)
+	if res.Status != 502 || !strings.Contains(res.Body, "upstream_credential_rejected") {
+		t.Fatalf("broken provider credential should return 502: %d %s", res.Status, res.Body)
 	}
+	assertCredentialIsolated(t, chFix, "sk-wrong-key")
 	token, _ := model.GetTokenByID(env.tokenID)
 	if token.RemainQuota != common.DefaultTokenQuota {
 		t.Fatalf("401 request must be refunded, got %d", token.RemainQuota)
 	}
 
-	// the admin repairs the key; the channel stays disabled until probed
+	// A legacy auto-disabled channel remains eligible for background recovery.
+	if err := model.UpdateChannelStatus(chFix, common.ChannelStatusAutoDisabled); err != nil {
+		t.Fatal(err)
+	}
+	// The admin repairs the key; the legacy status remains until a valid probe.
 	res = doRequest(env.base, "PUT", "/api/channel/", env.session,
 		map[string]any{"id": chFix, "key": upstreamKey})
 	if res.Status != 200 {
@@ -905,8 +910,8 @@ func TestP1BackgroundChannelTestRecovers(t *testing.T) {
 		t.Fatalf("a passing probe should re-enable the channel, got %d", cFix.Status)
 	}
 	cBad, _ := model.GetChannelByID(chBad)
-	if cBad.Status != common.ChannelStatusAutoDisabled {
-		t.Fatalf("a failing probe should auto-disable the channel, got %d", cBad.Status)
+	if cBad.Status != common.ChannelStatusEnabled {
+		t.Fatalf("a diagnostic failure must not change channel authority, got %d", cBad.Status)
 	}
 	cManual, _ := model.GetChannelByID(chManual)
 	if cManual.Status != common.ChannelStatusManuallyDisabled {

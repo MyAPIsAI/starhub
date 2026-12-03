@@ -108,7 +108,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestFailedRelayModelAttribution | 已完成：同一错误映射修复后，OpenAI/Claude 重试耗尽、请求模型归属、退款全部子用例通过 |
 
 | TestP1RelayFailoverRefundAndTrace | 已完成：受控错误分类断言替代旧原始错误文本，退款/轨迹/400 不重试均通过 |
-| TestP1BackgroundChannelTestRecovers | 待修复 |
+| TestP1BackgroundChannelTestRecovers | 已完成：验证供应商认证失败为 502 且凭证独立隔离；显式构造旧自动禁用状态测试后台恢复，手动禁用保持；定向通过 |
 | TestP1MultiKeyChannelKeyIsolation | 待修复 |
 | TestP0EndToEndRelayFlow | 待修复 |
 | TestScoredRoutingConstraintsSurviveStaleSnapshot | 待修复 |
