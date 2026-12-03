@@ -22,6 +22,25 @@ func MoneyWallet(w http.ResponseWriter, r *http.Request) {
 	common.ApiSuccess(w, map[string]any{"schema": "wallet_v2", "user_id": account.UserID, "amount_unit": common.MoneyUnitNano, "balance_nano": account.AvailableNano, "reserved_nano": account.ReservedNano, "total_nano": model.MoneyTotalAvailableAndHeld(*account), "spent_nano": account.SpentNano, "revision": account.Sequence, "api_quota_linked": true, "simulation_conversion_available": false})
 }
 
+func MoneyBillingOverview(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	owner := requestUserID(r)
+	if target := r.URL.Query().Get("user_id"); target != "" && target != strconv.FormatInt(owner, 10) {
+		common.ApiError(w, 403, "billing overview belongs to another account")
+		return
+	}
+	if _, err := model.ReadMoneyAccount(owner); err != nil {
+		common.ApiError(w, 503, "billing overview unavailable")
+		return
+	}
+	result, err := model.ReadBillingOverview(r.Context(), owner)
+	if err != nil {
+		common.ApiError(w, 503, "billing overview unavailable")
+		return
+	}
+	common.ApiSuccess(w, result)
+}
+
 func MoneyLedger(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	userID := requestUserID(r)

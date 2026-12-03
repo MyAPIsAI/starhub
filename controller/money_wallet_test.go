@@ -28,6 +28,21 @@ func TestCanonicalWalletUsesSpendableQuotaAndNeverPromotesSimulation(t *testing.
 	}
 }
 
+func TestBillingOverviewHTTPIsOwnerScopedAndPrivate(t *testing.T) {
+	newTestDB(t)
+	for _, role := range []int{common.RoleUser, common.RoleRoot} {
+		u := newUser(t, fmt.Sprintf("overview-%d", role), role, 1)
+		w := call(MoneyBillingOverview, testRequest{target: "/api/wallet/v2/overview", userID: u.ID, role: role})
+		var result model.BillingOverview
+		decodeData(t, w, &result)
+		if w.Code != 200 || result.UserID != u.ID || result.Schema != "billing_overview_v1" || len(result.Series) != 30 || result.Credits != "0" || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+			t.Fatalf("overview owner/simulation/cache changed: %+v", result)
+		}
+		w = call(MoneyBillingOverview, testRequest{target: "/api/wallet/v2/overview?user_id=999999", userID: u.ID, role: role})
+		expectStatus(t, w, 403)
+	}
+}
+
 func TestMoneyAdjustmentHTTPGuardsOwnerPayloadAndRole(t *testing.T) {
 	newTestDB(t)
 	root := newUser(t, "wallet-admin", common.RoleRoot, 0)

@@ -35,7 +35,8 @@ try {
         { language, width },
       );
       const errors = [],
-        mutations = [];
+        mutations = [],
+        ledgerRequests = [];
       page.on("pageerror", (e) => errors.push(e.message));
       let mode = "normal";
       const now = Math.floor(Date.now() / 1000),
@@ -161,6 +162,40 @@ try {
               api_quota_linked: true,
               simulation_conversion_available: false,
             };
+          } else if (path === "/api/wallet/v2/overview") {
+            if (mode === "history-error")
+              return route.fulfill({
+                status: 503,
+                json: { success: false, message: "Fixture unavailable" },
+              });
+            data = {
+              schema: "billing_overview_v1",
+              user_id: mode === "bad-history" ? 8 : 7,
+              amount_unit: "usd_nano",
+              revision: mode === "partial" ? 9731 : 5,
+              as_of: now,
+              month: new Date(today * 1000).toISOString().slice(0, 7) + "-01",
+              series: Array.from({ length: 30 }, (_, index) => {
+                const end = today - (28 - index) * 86400;
+                return {
+                  date: new Date((end - 86400) * 1000)
+                    .toISOString()
+                    .slice(0, 10),
+                  exact:
+                    rows.find((entry) => entry.created_at < end)
+                      ?.available_after_nano ?? null,
+                };
+              }),
+              credits: "25000000000",
+              creditCount: 1,
+              debits: "0",
+              spent: "5000000000",
+              latest: {
+                amount: "25000000000",
+                date: new Date(now * 1000).toISOString().slice(0, 10),
+              },
+              days: "238",
+            };
           } else if (path === "/api/wallet")
             data = {
               user_id: 7,
@@ -170,11 +205,11 @@ try {
               updated_at: now,
             };
           else if (path === "/api/ledger/v2") {
+            ledgerRequests.push(url.href);
             const size = Number(url.searchParams.get("page_size")),
               pageNum = Number(url.searchParams.get("page"));
-            let items =
-              mode === "partial" && size === 1000 ? rows.slice(0, 4) : rows;
-            let total = mode === "partial" && size === 1000 ? 1001 : 5;
+            let items = rows;
+            let total = 5;
             if (mode === "pagination" && size === 10) {
               const entries = Array.from({ length: 12 }, (_, index) =>
                 row(
@@ -192,11 +227,6 @@ try {
               items = [];
               total = 0;
             }
-            if (mode === "bad-history" && size === 1000)
-              items = rows.map((row) => ({
-                ...row,
-                sequence: row.sequence + 1,
-              }));
             data = {
               schema: "money_ledger_v2",
               user_id: 7,
@@ -449,16 +479,32 @@ try {
       ).toBeDisabled();
       mode = "partial";
       await page.goto(base + "/console/billing");
+      await expect(page.locator(".bc-month-funds dl")).toContainText(
+        "$25.0000",
+      );
+      await expect(
+        page.locator(".bc-balance-chart .recharts-area"),
+      ).toBeVisible();
+      await expect(page.locator(".bc-month-funds button")).toHaveCount(0);
+      mode = "bad-history";
+      await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-month-funds button")).toBeVisible();
       await expect(page.locator(".bc-month-funds dl")).not.toContainText(
         "$25.0000",
       );
-      mode = "bad-history";
+      mode = "history-error";
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-month-funds button")).toBeVisible();
+      mode = "normal";
+      await page.locator(".bc-month-funds button").click();
+      await expect(page.locator(".bc-month-funds dl")).toContainText(
+        "$25.0000",
+      );
       mode = "wallet-error";
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("—");
+      assert.ok(ledgerRequests.length > 0);
+      assert.ok(ledgerRequests.every((url) => !url.includes("page_size=1000")));
       mode = "foreign";
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("—");

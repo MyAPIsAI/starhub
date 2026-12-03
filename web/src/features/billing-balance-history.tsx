@@ -10,13 +10,12 @@ import {
 } from "recharts";
 import { apiGet } from "../lib/api/http";
 import { assertTokenSession } from "../lib/api/tokens";
-import {
-  validateMoneyLedger,
-  type MoneyLedgerPage,
-  type SpendableWallet,
-} from "../lib/api/money-wallet";
+import { type SpendableWallet } from "../lib/api/money-wallet";
 import { useSessionQueryIdentity } from "../lib/system-access";
-import { billingOverview } from "../lib/billing-overview";
+import {
+  validateBillingOverview,
+  type BillingOverview,
+} from "../lib/billing-overview";
 import { formatMoney } from "../lib/money";
 import { Button } from "../components/ui/button";
 
@@ -29,22 +28,17 @@ export function useBillingOverview(wallet?: SpendableWallet) {
       wallet?.revision,
       Math.floor(Date.now() / 86400000),
     ],
-    enabled: identity[1] !== null && Boolean(wallet),
+    enabled: identity[1] !== null,
     retry: false,
     staleTime: 60000,
     queryFn: async ({ signal }) => {
       assertTokenSession(identity);
-      const result = validateMoneyLedger(
-        await apiGet<MoneyLedgerPage>(
-          `/api/ledger/v2?user_id=${identity[1]}&page=1&page_size=1000`,
-          signal,
-        ),
+      const result = validateBillingOverview(
+        await apiGet<BillingOverview>("/api/wallet/v2/overview", signal),
         identity[1]!,
-        1,
-        1000,
       );
       assertTokenSession(identity);
-      return billingOverview(result.items, result.total, wallet!, Date.now());
+      return result;
     },
   });
 }
@@ -59,7 +53,13 @@ export function BillingBalanceHistory({
   const data = query.isError ? null : query.data;
   const unknown = query.isLoading
     ? text("加载中…", "Loading…", "جارٍ التحميل…")
-    : text("历史尚未确认", "History unconfirmed", "السجل غير مؤكد");
+    : query.isError
+      ? text(
+          "暂时无法读取资金历史，请重试",
+          "Funding history is unavailable. Please retry.",
+          "سجل الأموال غير متاح. يرجى المحاولة مجددًا.",
+        )
+      : text("历史尚未确认", "History unconfirmed", "السجل غير مؤكد");
   const value = (amount?: string) =>
     amount === undefined ? "—" : formatMoney(amount, "total");
   return (
