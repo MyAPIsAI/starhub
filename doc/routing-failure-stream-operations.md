@@ -32,3 +32,11 @@ retirement and audit procedure before changing persisted data.
 Validate the resulting deployment with read-only status and logs first. Verify
 that pending counts stop growing when paused, or decrease through acknowledged
 delivery when enabled. A local code fix alone is not evidence of deployment.
+
+The administrator routing-status endpoint includes `failure_delivery` with
+`enabled`, `state`, `pending`, `failed`, oldest pending age, head retry metadata
+and last delivery time. `paused` explicitly means retained events are not being
+sent; it is not an ingestion success. The worker checks delivery health every
+30 seconds and throttles repeated alerts to five minutes. Monitoring reads do
+not send webhooks. A restored receiver drains batches of at most 64 in original
+order; each batch acknowledgement or backoff is persisted with one update.

@@ -46,16 +46,16 @@ type LocalRoutingState struct {
 }
 
 type ResourceEventOutbox struct {
-	ID              string `gorm:"primaryKey" json:"event_id"`
+	ID              string `gorm:"primaryKey;index:idx_resource_outbox_pending_stream,priority:4" json:"event_id"`
 	Path            string `json:"path"`
 	Payload         string `gorm:"type:text" json:"-"`
 	CreatedAt       int64  `json:"created_at"`
 	Attempts        int    `json:"attempts"`
 	NextAttemptAt   int64  `json:"next_attempt_at"`
-	DeliveredAt     int64  `json:"delivered_at"`
+	DeliveredAt     int64  `gorm:"index:idx_resource_outbox_pending_stream,priority:1" json:"delivered_at"`
 	LastError       string `json:"last_error"`
-	StreamStartedAt int64  `gorm:"index" json:"stream_started_at,omitempty"`
-	StreamSequence  int64  `json:"stream_sequence,omitempty"`
+	StreamStartedAt int64  `gorm:"index;index:idx_resource_outbox_pending_stream,priority:2" json:"stream_started_at,omitempty"`
+	StreamSequence  int64  `gorm:"index:idx_resource_outbox_pending_stream,priority:3" json:"stream_sequence,omitempty"`
 }
 
 var routingBootID = uuid.NewString()

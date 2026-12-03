@@ -128,7 +128,12 @@ func ResourceRoutingStatus(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "event count unavailable")
 		return
 	}
-	common.ApiSuccess(w, map[string]any{"instance_id": model.RoutingNodeID(), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance", "synchronization": syncStatus, "loaded_snapshot": model.ObserveLoadedRoutingSnapshot(states, time.Now())})
+	delivery, err := model.ReadRoutingFailureDelivery(r.Context(), time.Now())
+	if err != nil {
+		common.ApiError(w, 500, "routing failure delivery status unavailable")
+		return
+	}
+	common.ApiSuccess(w, map[string]any{"instance_id": model.RoutingNodeID(), "snapshot_version": version, "snapshot_age_seconds": max(0, int64(age.Seconds())), "ready": ready, "fallback": ready && age > 3*time.Minute, "local_states": states, "events": events, "pending_events": pending, "failure_delivery": delivery, "observations": observations, "storage": model.CurrentDialect(), "scope": "single_instance", "synchronization": syncStatus, "loaded_snapshot": model.ObserveLoadedRoutingSnapshot(states, time.Now())})
 }
 
 func ResourcePlatformMetrics(w http.ResponseWriter, r *http.Request) {

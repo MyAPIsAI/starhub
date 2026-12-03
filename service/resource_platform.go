@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"gorm.io/gorm"
+
 	"starhub/model"
 )
 
@@ -158,9 +160,7 @@ func RunResourcePlatform(ctx context.Context) {
 }
 
 func DeliverResourceEventsOnce(ctx context.Context) error {
-	if err := deliverHardFailureBatch(ctx); err != nil {
-		return err
-	}
+	streamErr := deliverHardFailureBatch(ctx)
 	var rows []model.ResourceEventOutbox
 	if err := model.DB.Where("delivered_at = 0 AND stream_sequence = 0 AND next_attempt_at <= ?", time.Now().Unix()).Order("created_at, id").Limit(32).Find(&rows).Error; err != nil {
 		return err
@@ -184,7 +184,7 @@ func DeliverResourceEventsOnce(ctx context.Context) error {
 			return dbErr
 		}
 	}
-	return model.DB.Where("delivered_at > 0 AND delivered_at < ?", time.Now().Add(-7*24*time.Hour).Unix()).Delete(&model.ResourceEventOutbox{}).Error
+	return errors.Join(streamErr, model.DB.WithContext(ctx).Where("delivered_at > 0 AND delivered_at < ?", time.Now().Add(-7*24*time.Hour).Unix()).Delete(&model.ResourceEventOutbox{}).Error)
 }
 
 func RunLocalRoutingProbesOnce(ctx context.Context) error {
@@ -253,6 +253,7 @@ func RunResourceEventDelivery(ctx context.Context) {
 			if err := DeliverResourceEventsOnce(ctx); err != nil {
 				log.Printf("resource event delivery failed: %v", err)
 			}
+			checkRoutingFailureDeliveryAlerts(ctx, time.Now())
 		}
 		select {
 		case <-ctx.Done():
@@ -266,11 +267,19 @@ func deliverHardFailureBatch(ctx context.Context) error {
 	if !model.RoutingFailureStreamEnabled() {
 		return nil
 	}
-	var rows []model.ResourceEventOutbox
-	if err := model.DB.Where("delivered_at = 0 AND stream_sequence > 0").Order("stream_started_at, stream_sequence").Limit(64).Find(&rows).Error; err != nil {
+	// Inspect only the indexed head during backoff, without loading payloads.
+	var head []model.ResourceEventOutbox
+	if err := model.PendingRoutingFailureEvents(model.DB.WithContext(ctx)).Select("id", "next_attempt_at").Limit(1).Find(&head).Error; err != nil {
 		return err
 	}
-	if len(rows) == 0 || rows[0].NextAttemptAt > time.Now().Unix() {
+	if len(head) == 0 || head[0].NextAttemptAt > time.Now().Unix() {
+		return nil
+	}
+	var rows []model.ResourceEventOutbox
+	if err := model.PendingRoutingFailureEvents(model.DB.WithContext(ctx)).Limit(64).Find(&rows).Error; err != nil {
+		return err
+	}
+	if len(rows) == 0 {
 		return nil
 	}
 	payload := make([]json.RawMessage, 0, len(rows))
@@ -294,17 +303,18 @@ func deliverHardFailureBatch(ctx context.Context) error {
 			}
 		}
 	}
-	// Retrying the entire ordered batch is safe because event IDs are durable.
+	// Commit acknowledgements or a shared conservative backoff in one write.
+	ids := make([]string, 0, len(rows))
+	maxAttempts := 0
 	for _, row := range rows {
-		updates := map[string]any{"attempts": row.Attempts + 1, "last_error": "", "delivered_at": time.Now().Unix()}
-		if err != nil {
-			updates["last_error"] = err.Error()
-			updates["delivered_at"] = 0
-			updates["next_attempt_at"] = time.Now().Add(model.ResourceEventRetryDelay(row.Attempts + 1)).Unix()
-		}
-		if dbErr := model.DB.Model(&model.ResourceEventOutbox{}).Where("id = ?", row.ID).Updates(updates).Error; dbErr != nil {
-			return dbErr
-		}
+		ids = append(ids, row.ID)
+		maxAttempts = max(maxAttempts, row.Attempts)
 	}
-	return nil
+	updates := map[string]any{"attempts": gorm.Expr("attempts + 1"), "last_error": "", "delivered_at": time.Now().Unix(), "next_attempt_at": 0}
+	if err != nil {
+		updates["last_error"], updates["delivered_at"] = err.Error(), 0
+		updates["next_attempt_at"] = time.Now().Add(model.ResourceEventRetryDelay(maxAttempts + 1)).Unix()
+	}
+	dbErr := model.DB.WithContext(ctx).Model(&model.ResourceEventOutbox{}).Where("id IN ? AND delivered_at = 0", ids).Updates(updates).Error
+	return errors.Join(err, dbErr)
 }

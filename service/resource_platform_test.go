@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"starhub/metric"
 	"starhub/model"
 )
@@ -190,8 +191,8 @@ func TestHardFailureBatchPreservesSequenceAcrossRetries(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
-	if err := DeliverResourceEventsOnce(t.Context()); err != nil {
-		t.Fatal(err)
+	if err := DeliverResourceEventsOnce(t.Context()); err == nil {
+		t.Fatal("missing hard failure delivery error")
 	}
 	if err := DeliverResourceEventsOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -225,6 +226,80 @@ func TestDisabledHardFailureDeliveryPreservesBacklog(t *testing.T) {
 	}
 	if err := model.DB.First(&row, "id = ?", row.ID).Error; err != nil || row.Attempts != 0 || row.DeliveredAt != 0 {
 		t.Fatal(row, err)
+	}
+}
+
+func TestHardFailure503DoesNotBlockOtherResourceEvents(t *testing.T) {
+	resourceTestDB(t)
+	rows := []model.ResourceEventOutbox{
+		{ID: "stream-head", StreamStartedAt: 1, StreamSequence: 1, Payload: `{"event_id":"stream-head"}`},
+		{ID: "ordinary-event", Path: "/internal/routing/protection-events", Payload: `{"event_id":"ordinary-event"}`},
+	}
+	if err := model.DB.Create(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/routing/hard-failure-events" {
+			w.WriteHeader(503)
+			return
+		}
+		fmt.Fprint(w, `{"accepted":true,"event_id":"ordinary-event"}`)
+	}))
+	defer server.Close()
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
+	if err := DeliverResourceEventsOnce(t.Context()); err == nil {
+		t.Fatal("missing delivery failure")
+	}
+	if err := model.DB.Order("id").Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.ID == "ordinary-event" && row.DeliveredAt == 0 {
+			t.Fatal("other protocol blocked", row)
+		}
+		if row.ID == "stream-head" && (row.DeliveredAt != 0 || row.Attempts != 1 || row.LastError == "") {
+			t.Fatal("stream retry lost", row)
+		}
+	}
+}
+
+func TestHardFailureAcknowledgementsPersistAsOneBatch(t *testing.T) {
+	resourceTestDB(t)
+	for i := 1; i <= 3; i++ {
+		row := model.ResourceEventOutbox{ID: fmt.Sprintf("event-%d", i), StreamStartedAt: 1, StreamSequence: int64(i), Payload: fmt.Sprintf(`{"event_id":"event-%d"}`, i)}
+		if err := model.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `[{"event_id":"event-1","accepted":true},{"event_id":"event-2","accepted":true},{"event_id":"event-3","accepted":true}]`)
+	}))
+	defer server.Close()
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
+	writes := 0
+	name := "test:batch_ack_failure"
+	if err := model.DB.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
+		if tx.Statement.Table == "resource_event_outboxes" {
+			writes++
+			tx.AddError(fmt.Errorf("injected receipt failure"))
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	defer model.DB.Callback().Update().Remove(name)
+	if err := deliverHardFailureBatch(t.Context()); err == nil {
+		t.Fatal("missing receipt failure")
+	}
+	var delivered int64
+	if err := model.DB.Model(&model.ResourceEventOutbox{}).Where("delivered_at>0").Count(&delivered).Error; err != nil || delivered != 0 || writes != 1 {
+		t.Fatal("partial receipt persisted", delivered, writes, err)
+	}
+	model.DB.Callback().Update().Remove(name)
+	if err := deliverHardFailureBatch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Model(&model.ResourceEventOutbox{}).Where("delivered_at>0").Count(&delivered).Error; err != nil || delivered != 3 {
+		t.Fatal(delivered, err)
 	}
 }
 
