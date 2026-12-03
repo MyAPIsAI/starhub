@@ -132,7 +132,7 @@ func RunResourcePlatform(ctx context.Context) {
 		if err := NotifyResourceCatalogOnce(ctx); err != nil {
 			log.Printf("resource catalog notification failed: %v", err)
 		}
-		if os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" {
+		if model.RoutingFailureStreamEnabled() {
 			if err := model.QueueRoutingWatermark(time.Now()); err != nil {
 				log.Printf("routing watermark persistence failed: %v", err)
 			}
@@ -263,6 +263,9 @@ func RunResourceEventDelivery(ctx context.Context) {
 }
 
 func deliverHardFailureBatch(ctx context.Context) error {
+	if !model.RoutingFailureStreamEnabled() {
+		return nil
+	}
 	var rows []model.ResourceEventOutbox
 	if err := model.DB.Where("delivered_at = 0 AND stream_sequence > 0").Order("stream_started_at, stream_sequence").Limit(64).Find(&rows).Error; err != nil {
 		return err

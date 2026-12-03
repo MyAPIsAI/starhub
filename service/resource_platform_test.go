@@ -210,6 +210,24 @@ func TestHardFailureBatchPreservesSequenceAcrossRetries(t *testing.T) {
 	}
 }
 
+func TestDisabledHardFailureDeliveryPreservesBacklog(t *testing.T) {
+	resourceTestDB(t)
+	row := model.ResourceEventOutbox{ID: "retained", StreamStartedAt: 1, StreamSequence: 1, Payload: `{}`}
+	if err := model.DB.Create(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled stream was delivered") }))
+	defer server.Close()
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "0")
+	if err := DeliverResourceEventsOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.First(&row, "id = ?", row.ID).Error; err != nil || row.Attempts != 0 || row.DeliveredAt != 0 {
+		t.Fatal(row, err)
+	}
+}
+
 func TestObservationConflictDoesNotBlockFutureWork(t *testing.T) {
 	resourceTestDB(t)
 	work := model.ResourceObservationWork{ProbeID: uuid.NewString(), Phase: "result", Result: `{}`, CreatedAt: time.Now().Unix()}

@@ -33,6 +33,13 @@ type pendingRoutingFailure struct {
 	endedAt  time.Time
 }
 
+// Keep existing custom deployments compatible; paired Compose deployments set
+// an explicit flag that must agree with the receiver's detection contract.
+func RoutingFailureStreamEnabled() bool {
+	flag := os.Getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED")
+	return os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" && (flag == "" || flag == "1")
+}
+
 func BeginRoutingAttempt(attempt *RoutingAttempt) {
 	if attempt == nil {
 		return
@@ -44,7 +51,9 @@ func BeginRoutingAttempt(attempt *RoutingAttempt) {
 	}
 	attempt.AttemptID = uuid.NewString()
 	attempt.StartedAt = time.Now()
-	failureStreamState.inflight[attempt.AttemptID] = attempt.StartedAt
+	if RoutingFailureStreamEnabled() {
+		failureStreamState.inflight[attempt.AttemptID] = attempt.StartedAt
+	}
 }
 
 func EndRoutingAttempt(attempt *RoutingAttempt, requestID, class string, status int, now time.Time) error {
@@ -53,8 +62,9 @@ func EndRoutingAttempt(attempt *RoutingAttempt, requestID, class string, status 
 	}
 	failureStreamState.Lock()
 	defer failureStreamState.Unlock()
-	if os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") == "" {
+	if !RoutingFailureStreamEnabled() {
 		delete(failureStreamState.inflight, attempt.AttemptID)
+		delete(failureStreamState.pending, attempt.AttemptID)
 		return nil
 	}
 	if requestID == "" {
@@ -94,7 +104,7 @@ func flushRoutingFailure(id string) error {
 // A watermark never advances past an unfinished attempt. The stream sequence
 // and outbox write commit together, so transport retries cannot create gaps.
 func QueueRoutingWatermark(now time.Time) error {
-	if os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") == "" {
+	if !RoutingFailureStreamEnabled() {
 		return nil
 	}
 	failureStreamState.Lock()

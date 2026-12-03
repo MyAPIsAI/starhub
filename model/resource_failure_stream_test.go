@@ -131,6 +131,36 @@ func TestFailureStreamConcurrentBackgroundWrites(t *testing.T) {
 	}
 }
 
+func TestFailureStreamDisabledRetainsExistingOutbox(t *testing.T) {
+	newTestDB(t)
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
+	if err := QueueRoutingWatermark(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"0", "invalid"} {
+		t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", value)
+		a := &RoutingAttempt{}
+		BeginRoutingAttempt(a)
+		if a.AttemptID == "" {
+			t.Fatal("diagnostic attempt ID missing")
+		}
+		if err := EndRoutingAttempt(a, "disabled-request", "success", 200, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if err := QueueRoutingWatermark(time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		var count int64
+		if err := DB.Model(&ResourceEventOutbox{}).Count(&count).Error; err != nil || count != 1 {
+			t.Fatal("disabled producer changed outbox", count, err)
+		}
+		if len(failureStreamState.inflight) != 0 || len(failureStreamState.pending) != 0 {
+			t.Fatal("disabled producer retained attempts")
+		}
+	}
+}
+
 func TestFailureStreamFencesInflightAttemptsAndRestart(t *testing.T) {
 	channels, _ := scoredFixture(t, 1)
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
