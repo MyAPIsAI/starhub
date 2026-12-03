@@ -74,3 +74,41 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 5 | 错误码和故障转移约定 | 待修复 |
 | 6 | 路由限制与普通回退边界 | 待修复 |
 | 7 | Go 全量构建、静态检查、测试 | 待验证 |
+
+### 逐项状态
+
+用户后续要求每修复 1 个问题单独提交。前 4 项已在 c88a217 验证提交，其余按以下条目分别记录。
+
+| 测试 | 状态与结果 |
+|---|---|
+| TestPricingOptionDispatcher | 已完成：验证必要键及唯一性，定向通过 |
+| TestBytePlusVideoConnectivityWithoutCapabilities | 已完成：初始化隔离数据库，定向通过 |
+| TestMetricsPersistedUsage | 已完成：历史请求数断言，定向通过 |
+| Test6xxClientCancellation | 已完成：独立取消状态，定向通过 |
+| TestClaudeStreamRetainsKnownInputAtEarlyEOF | 已完成：修复生产转换器忽略 message_start 用量，保留 unexpected EOF；含完整流的快照回归通过 |
+| TestArkCapabilityProbes | 待修复 |
+| TestP3ClaudeInboundToOpenAIChannel | 待修复 |
+| TestP3OpenAIInToGeminiChannel | 待修复 |
+| TestRelayFlowRuleAffinitySkipRetry | 待修复 |
+| TestAffinitySkipRetryRequiresActualHit | 待修复 |
+| TestCommercialRetryBudgetAndUncertainBoundary | 待修复 |
+| TestSmartRetryChecksEveryCandidate | 待修复 |
+| TestBILL005ConcurrentPreConsume | 待修复 |
+| TestBILL007RechargeThenConsume | 待修复 |
+| TestP2ConcurrentPreConsumeNoOverdraft | 待修复 |
+| TestNativeProtocolsUseRegisteredAuthRateAndBillingChain | 待修复 |
+| TestGroupAccountPolicyControlsRealRelayAndPublicCatalog | 待修复 |
+| TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable | 待修复 |
+| TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 待修复 |
+| TestP3TaskLifecycle | 待修复 |
+| TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 待修复 |
+| TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 待修复 |
+| TestBILL002FullFailureRefund | 待修复 |
+| TestP5Observability | 待修复 |
+| TestFailedRelayModelAttribution | 待修复 |
+| TestP1RelayFailoverRefundAndTrace | 待修复 |
+| TestP1BackgroundChannelTestRecovers | 待修复 |
+| TestP1MultiKeyChannelKeyIsolation | 待修复 |
+| TestP0EndToEndRelayFlow | 待修复 |
+| TestScoredRoutingConstraintsSurviveStaleSnapshot | 待修复 |
+| TestLocalCircuitHalfOpenAndLateSuccessFence | 待修复 |

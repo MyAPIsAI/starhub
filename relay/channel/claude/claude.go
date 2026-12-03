@@ -192,6 +192,9 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		case "error":
 			return nil, fmt.Errorf("upstream sent a stream error")
 		case "message_start":
+			if ev.UsageFields != nil {
+				return &dto.ChatStreamEvent{Usage: snapshot}, nil
+			}
 			continue
 		case "content_block_start", "content_block_delta", "message_delta", "message_stop":
 		default:

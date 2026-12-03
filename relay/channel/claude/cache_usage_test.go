@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -59,10 +60,10 @@ func TestConvertedClaudeStreamKeepsCacheDetailsAcrossPartialOutputUpdates(t *tes
 			snapshots = append(snapshots, event.Usage)
 		}
 	}
-	if text != "local" || len(outputCounts) < 2 || outputCounts[0] != 3 || outputCounts[len(outputCounts)-1] != 20 {
+	if text != "local" || len(outputCounts) < 3 || outputCounts[0] != 0 || outputCounts[1] != 3 || outputCounts[len(outputCounts)-1] != 20 {
 		t.Fatalf("cumulative output counts: %v %s", outputCounts, text)
 	}
-	if snapshots[0].CompletionTokens != 3 || snapshots[len(snapshots)-1].CompletionTokens != 20 {
+	if snapshots[0].CompletionTokens != 0 || snapshots[1].CompletionTokens != 3 || snapshots[len(snapshots)-1].CompletionTokens != 20 {
 		t.Fatal("later stream report mutated prior snapshot")
 	}
 }
@@ -76,9 +77,11 @@ func TestClaudeStreamRetainsKnownInputAtEarlyEOF(t *testing.T) {
 	}
 	defer reader.Close()
 	known := false
+	truncated := false
 	for {
 		event, err := reader.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			truncated = true
 			break
 		}
 		if err != nil {
@@ -93,5 +96,8 @@ func TestClaudeStreamRetainsKnownInputAtEarlyEOF(t *testing.T) {
 	}
 	if !known {
 		t.Fatal("known input omitted at EOF")
+	}
+	if !truncated {
+		t.Fatal("incomplete stream was accepted as a complete response")
 	}
 }
