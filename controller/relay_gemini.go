@@ -248,6 +248,9 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 		if !parsed {
 			continue
 		}
+		if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
+			flow.sw.RecordResponseError()
+		}
 		output += geminiFallbackOutput(chunk)
 		if parsed, err := dto.ParseGeminiUsage(frame.Data); err == nil && parsed != nil {
 			usage = parsed

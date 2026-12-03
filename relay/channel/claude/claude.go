@@ -122,6 +122,9 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 		}
 		switch ev.Type {
 		case "error":
+			if observer, ok := w.(interface{ RecordResponseError() }); ok {
+				observer.RecordResponseError()
+			}
 			return accounting.Snapshot(), content.String(), fmt.Errorf("upstream sent a stream error")
 		case "message_stop":
 			if observer, ok := w.(interface{ RecordResponseComplete() }); ok {

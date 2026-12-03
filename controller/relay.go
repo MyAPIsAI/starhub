@@ -38,8 +38,11 @@ type statusWriter struct {
 	firstContent       func()
 	writeError         error
 	responseCompleted  bool
+	responseErrorSent  bool
 	onResponseComplete func()
 }
+
+func (w *statusWriter) RecordResponseError() { w.responseErrorSent = true }
 
 func (w *statusWriter) RecordResponseComplete() {
 	if w.writeError == nil && w.wrote && w.status >= 200 && w.status < 300 {
@@ -407,6 +410,15 @@ func newRelayFlow(ctx context.Context, w http.ResponseWriter, req relayRequest, 
 // finish closes the request-level metric span. Install it with defer
 // right after newRelayFlow.
 func (f *relayFlow) finish() {
+	if (f.mode == "chat" || f.mode == "gemini") && f.req.stream && f.lastErr != nil &&
+		f.sw.wrote && f.sw.status >= 200 && f.sw.status < 300 && !f.sw.responseCompleted &&
+		!f.sw.responseErrorSent && f.sw.writeError == nil && !errors.Is(f.ctx.Err(), context.Canceled) &&
+		strings.HasPrefix(f.sw.Header().Get("Content-Type"), "text/event-stream") {
+		f.sw.RecordResponseError()
+		if err := relay.WriteChatStreamError(f.w, f.inbound); err != nil {
+			log.Printf("stream error notification could not be delivered")
+		}
+	}
 	for _, cancel := range f.upstreamCancels {
 		cancel()
 	}
@@ -848,8 +860,8 @@ func (f *relayFlow) applyOutcome(res attemptResult) {
 // exhausted writes the terminal error when every candidate failed. When
 // every channel was merely unsupported the request itself is invalid for
 // the model's channels (400 rather than 502). Once any part of the client
-// response has been committed the error envelope must not be appended: the
-// attempt is logged and the stream ends without corrupting what was sent.
+// response has been committed no JSON response can replace it. finish emits
+// a protocol stream error when possible, without retrying committed content.
 func (f *relayFlow) exhausted() {
 	if f.sw.wrote {
 		if f.lastErr != nil {

@@ -1258,6 +1258,15 @@ function DocsContent() {
                     ),
                   ],
                   [
+                    "200 (SSE)",
+                    "upstream_response_incomplete / api_error / UNAVAILABLE",
+                    text(
+                      "流式响应已开始后中断，HTTP 状态无法改写。OpenAI 返回错误数据帧，Claude 返回 error 事件，Gemini 返回原生错误对象；不补成功结束标记、不自动重放。已发生用量仍按最终账本结算。",
+                      "After a stream starts, interruption cannot change its HTTP status. OpenAI receives an error data frame, Claude an error event, and Gemini a native error object. No successful terminal marker or automatic replay is added. Incurred usage settles through the final ledger.",
+                      "بعد بدء البث لا يمكن تغيير حالة HTTP. يعيد OpenAI إطار خطأ وClaude حدث error وGemini كائن خطأ أصلياً، دون علامة نجاح أو إعادة تشغيل تلقائية. يُسوّى الاستخدام المتحقق في السجل النهائي.",
+                    ),
+                  ],
+                  [
                     "503",
                     "no_available_channel",
                     text(

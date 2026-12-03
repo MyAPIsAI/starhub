@@ -81,13 +81,14 @@ func TestGeminiNativeOutcomesAndUsageFallback(t *testing.T) {
 		stream         bool
 		input, output  int64
 		status         int
+		interrupted    bool
 	}{
-		{"zero", `{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":0,"candidatesTokenCount":0}}`, false, 0, 0, 1},
-		{"text fallback", `{"candidates":[{"content":{"parts":[{"text":"12345678"}]},"finishReason":"STOP"}]}`, false, 2, 2, 1},
-		{"blocked measured", `{"promptFeedback":{"blockReason":"SAFETY"},"usageMetadata":{"promptTokenCount":3}}`, false, 3, 0, 2},
-		{"length", `{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1}}`, false, 3, 1, 1},
-		{"broken SSE", "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"12345678\"}]}}]}\n\n", true, 2, 2, 2},
-		{"final usage after finish", "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\ndata: {\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":1}}\n\n", true, 3, 1, 1},
+		{"zero", `{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":0,"candidatesTokenCount":0}}`, false, 0, 0, 1, false},
+		{"text fallback", `{"candidates":[{"content":{"parts":[{"text":"12345678"}]},"finishReason":"STOP"}]}`, false, 2, 2, 1, false},
+		{"blocked measured", `{"promptFeedback":{"blockReason":"SAFETY"},"usageMetadata":{"promptTokenCount":3}}`, false, 3, 0, 2, false},
+		{"length", `{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1}}`, false, 3, 1, 1, false},
+		{"broken SSE", "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"12345678\"}]}}]}\n\n", true, 2, 2, 2, true},
+		{"final usage after finish", "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\ndata: {\"usageMetadata\":{\"promptTokenCount\":3,\"candidatesTokenCount\":1}}\n\n", true, 3, 1, 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			newTestDB(t)
@@ -113,7 +114,11 @@ func TestGeminiNativeOutcomesAndUsageFallback(t *testing.T) {
 			rec := httptest.NewRecorder()
 			geminiTestHandler().ServeHTTP(rec, geminiTestRequest(token.PlaintextKey(), path, `{"contents":[{"parts":[{"text":"12345678"}]}],"generationConfig":{"maxOutputTokens":16}}`))
 			logs, count, err := model.ListLogs(user.ID, 1, 10, "")
-			if rec.Code != 200 || rec.Body.String() != tc.response || calls.Load() != 1 || err != nil || count != 1 || logs[0].PromptTokens != tc.input || logs[0].CompletionTokens != tc.output || logs[0].Status != tc.status {
+			wireMatches := rec.Body.String() == tc.response
+			if tc.interrupted {
+				wireMatches = strings.HasPrefix(rec.Body.String(), tc.response) && strings.Count(rec.Body.String(), `"status":"UNAVAILABLE"`) == 1
+			}
+			if rec.Code != 200 || !wireMatches || calls.Load() != 1 || err != nil || count != 1 || logs[0].PromptTokens != tc.input || logs[0].CompletionTokens != tc.output || logs[0].Status != tc.status {
 				t.Fatalf("outcome lost: %d %s calls=%d logs=%+v %v", rec.Code, rec.Body, calls.Load(), logs, err)
 			}
 		})
@@ -233,11 +238,11 @@ func TestGeminiEmbeddingsViaGeminiChannel(t *testing.T) {
 // predictions come back as b64_json entries (per-image billing intact).
 func TestImagenViaGeminiChannel(t *testing.T) {
 	for _, tc := range []struct {
-		name           string
-		request        string
-		sampleCount    int
-		predictions    string
-		charge         int64
+		name        string
+		request     string
+		sampleCount int
+		predictions string
+		charge      int64
 	}{
 		{"explicit n", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2,
 			`{"predictions":[{"bytesBase64Encoded":"QUJD"},{"bytesBase64Encoded":"REVG"}]}`, 40000},

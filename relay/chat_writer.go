@@ -102,6 +102,21 @@ func NewChatStreamEmitter(w http.ResponseWriter, inbound dto.InboundFormat, mode
 	return &openAIStreamEmitter{w: w, model: model}
 }
 
+// WriteChatStreamError terminates an interrupted SSE response without claiming
+// successful completion or exposing provider messages, credentials or payloads.
+func WriteChatStreamError(w http.ResponseWriter, inbound dto.InboundFormat) error {
+	envelope := &dto.ErrorEnvelope{Type: "api_error", Code: "upstream_response_incomplete", Message: "The upstream response was interrupted. Check request logs for final usage and charges."}
+	body := dto.BuildOpenAIErrorBody(envelope)
+	prefix := "\n\ndata: "
+	if inbound == dto.InboundClaude {
+		body = dto.BuildClaudeErrorBody(envelope)
+		prefix = "\n\nevent: error\ndata: "
+	} else if inbound == dto.InboundGemini {
+		body = dto.BuildGeminiErrorBody(http.StatusBadGateway, envelope.Message)
+	}
+	return writeSSE(w, prefix+string(body))
+}
+
 // openAIStreamEmitter re-serializes IR stream events as OpenAI chat
 // completion chunks. Tool call deltas replay as delta.tool_calls fragments
 // grouped by index (id and name ride the first fragment).

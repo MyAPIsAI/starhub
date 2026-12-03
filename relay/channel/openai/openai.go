@@ -169,6 +169,9 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			if canFlush {
 				flusher.Flush()
 			}
+			if observer, ok := w.(interface{ RecordResponseError() }); ok {
+				observer.RecordResponseError()
+			}
 			return usage, content.String(), fmt.Errorf("upstream sent a stream error")
 		}
 		textDelta, chunkUsage, finishReason, perr := dto.ParseOpenAIStreamPayload([]byte(payload))
