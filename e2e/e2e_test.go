@@ -957,19 +957,19 @@ func TestP1MultiKeyChannelKeyIsolation(t *testing.T) {
 		"key_mode": "round_robin", "base_url": upstream.URL, "models": "gpt-4o-mini",
 	})
 
-	// round robin starts at the first (broken) key: the request 401s and only
-	// that key is disabled, the channel keeps serving
+	// Round robin starts at the broken key; only its protection state changes.
 	res := chat("gpt-4o-mini")
-	if res.Status != 401 || !strings.Contains(res.Body, "Incorrect API key provided") {
-		t.Fatalf("broken key should pass 401 through: %d %s", res.Status, res.Body)
+	if res.Status != 502 || !strings.Contains(res.Body, "upstream_credential_rejected") {
+		t.Fatalf("broken provider key should return 502: %d %s", res.Status, res.Body)
 	}
+	assertCredentialIsolated(t, ch, "sk-bad-key-000001")
 	got, _ := model.GetChannelByID(ch)
 	if got.Status != common.ChannelStatusEnabled {
 		t.Fatalf("one broken key must not disable the whole channel, got status %d", got.Status)
 	}
-	if st := got.KeyStatuses(); len(st) != 3 || st[0] != common.StatusDisabled ||
+	if st := got.KeyStatuses(); len(st) != 3 || st[0] != common.StatusEnabled ||
 		st[1] != common.StatusEnabled || st[2] != common.StatusEnabled {
-		t.Fatalf("per-key statuses = %v, want only key 0 disabled", st)
+		t.Fatalf("production protection must preserve configured key statuses: %v", st)
 	}
 
 	// the next requests skip the dead key and succeed through the good ones
@@ -992,7 +992,7 @@ func TestP1MultiKeyChannelKeyIsolation(t *testing.T) {
 	res = doRequest(env.base, "GET", "/api/channel/"+fmt.Sprint(ch), env.session, nil)
 	if res.Status != 200 || !strings.Contains(res.Body, `"key_mode":"round_robin"`) ||
 		!strings.Contains(res.Body, `"key_count":3`) ||
-		!strings.Contains(res.Body, `"multi_key_status":[2,1,1]`) {
+		!strings.Contains(res.Body, `"multi_key_status":[1,1,1]`) {
 		t.Fatalf("channel API should expose multi-key state: %s", res.Body)
 	}
 	if strings.Contains(res.Body, "sk-good-1") || strings.Contains(res.Body, "sk-bad-key-000001") {
