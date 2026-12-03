@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"starhub/middleware"
-	"starhub/model"
 )
 
 func TestNativeProtocolsUseRegisteredAuthRateAndBillingChain(t *testing.T) {
@@ -79,9 +78,9 @@ func TestNativeProtocolsUseRegisteredAuthRateAndBillingChain(t *testing.T) {
 					t.Fatalf("rate error is not native: %s %v", body, err)
 				}
 			}
-			logs, count, err := model.ListLogs(env.rootID, 1, 10, "")
-			if err != nil || count != 1 || calls.Load() != 1 || logs[0].Protocol != tc.protocol || logs[0].PromptTokens != 20 || logs[0].CompletionTokens != 10 || logs[0].Quota <= 0 {
-				t.Fatalf("native billing chain lost: %+v count=%d calls=%d err=%v", logs, count, calls.Load(), err)
+			logs := assertObservedRequestLogs(t, env.rootID, "", 1, 1)
+			if calls.Load() != 1 || logs[0].Protocol != tc.protocol || logs[0].PromptTokens != 20 || logs[0].CompletionTokens != 10 || logs[0].Quota <= 0 {
+				t.Fatalf("native billing chain lost: %+v calls=%d", logs, calls.Load())
 			}
 		})
 	}

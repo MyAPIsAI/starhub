@@ -96,7 +96,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestBILL005ConcurrentPreConsume | 已完成：并发成功/拒绝日志分别验证，拒绝零扣费零上游发送，成功金额与余额一致；定向通过 |
 | TestBILL007RechargeThenConsume | 已完成：充值前拒绝记录零扣费，充值后成功记录及余额/用量精确核对；定向通过 |
 | TestP2ConcurrentPreConsumeNoOverdraft | 已完成：2 成功/2 拒绝分别校验，成功纳美元金额及双方余额一致；定向通过 |
-| TestNativeProtocolsUseRegisteredAuthRateAndBillingChain | 待修复 |
+| TestNativeProtocolsUseRegisteredAuthRateAndBillingChain | 已完成：原生协议成功结算与限流拒绝分开验证，拒绝零发送/零扣费；全部协议子用例通过 |
 | TestGroupAccountPolicyControlsRealRelayAndPublicCatalog | 待修复 |
 | TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable | 待修复 |
 | TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 待修复 |
