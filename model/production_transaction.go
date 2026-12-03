@@ -40,6 +40,10 @@ func DatabaseErrorKind(err error) string {
 	if strings.Contains(err.Error(), "production storage capacity exceeded") {
 		return "capacity"
 	}
+	var sqliteError interface{ Code() int }
+	if errors.As(err, &sqliteError) && (sqliteError.Code()&255 == 5 || sqliteError.Code()&255 == 6) {
+		return "lock_timeout"
+	}
 	var my *mysqlDriver.MySQLError
 	if errors.As(err, &my) {
 		switch my.Number {
