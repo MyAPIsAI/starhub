@@ -822,7 +822,7 @@ func TestP1RelayFailoverRefundAndTrace(t *testing.T) {
 	quotaAfterSuccesses := common.DefaultTokenQuota - expected1 - expected2
 	userBefore, _ := model.GetUserByID(env.rootID)
 	res = chat("gpt-fail")
-	if res.Status != 502 || !strings.Contains(res.Body, "upstream_upstream_failure") ||
+	if res.Status != 502 || !strings.Contains(res.Body, "upstream_unavailable") ||
 		strings.Contains(res.Body, "returned 500") {
 		t.Fatalf("exhausted channels should return a controlled 502, got %d %s", res.Status, res.Body)
 	}

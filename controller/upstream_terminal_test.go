@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"strconv"
 	"testing"
@@ -22,6 +23,27 @@ func TestUpstreamTerminalHTTPContract(t *testing.T) {
 			if !flow.upstreamTerminal() || recorder.Code != tc.client || recorder.Header().Get("Retry-After") != "7" {
 				t.Fatalf("upstream=%d client=%d retry-after=%q, want %d/7", tc.upstream, recorder.Code, recorder.Header().Get("Retry-After"), tc.client)
 			}
+			var body struct {
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.Error.Code != "upstream_unavailable" {
+				t.Fatalf("unexpected public error: %s", recorder.Body.String())
+			}
 		})
+	}
+}
+
+func TestUpstreamPublicErrorCodes(t *testing.T) {
+	for class, want := range map[string]string{
+		"credential_rejected": "upstream_credential_rejected", "quota_exhausted": "upstream_quota_exhausted",
+		"model_unavailable": "upstream_model_unavailable", "rate_limited": "upstream_rate_limited",
+		"request_rejected": "upstream_request_rejected", "upstream_failure": "upstream_unavailable",
+		"transport_failure": "upstream_unavailable", "unknown_internal_class": "upstream_unavailable", "": "upstream_unavailable",
+	} {
+		if got := upstreamPublicErrorCode(class); got != want {
+			t.Fatalf("class=%q code=%q, want %q", class, got, want)
+		}
 	}
 }

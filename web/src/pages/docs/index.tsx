@@ -1222,12 +1222,21 @@ function DocsContent() {
                     ),
                   ],
                   [
-                    "502",
+                    "408 / 502 / 503 / 504",
                     "upstream_unavailable",
                     text(
                       "上游服务不可用。只有协议允许且结果可安全重试时才尝试其他渠道；已执行的用量可能结算，最终费用请查看调用日志。",
                       "The upstream is unavailable. Other channels are tried only when the protocol and result permit safe retry. Incurred usage may be billed; check request logs for the final charge.",
                       "المنبع غير متاح. تُجرب قنوات أخرى فقط عندما يسمح البروتوكول والنتيجة بمحاولة آمنة. قد تُحاسب الاستخدامات المتحققة؛ راجع سجلات الطلبات.",
+                    ),
+                  ],
+                  [
+                    "4xx / 502",
+                    "upstream_credential_rejected / upstream_quota_exhausted / upstream_model_unavailable / upstream_rate_limited / upstream_request_rejected",
+                    text(
+                      "分别表示上游凭据、额度、模型权限、频率或请求被拒绝。上游 401、403 转为 502；其他状态按响应保留。Retry-After 存在时应遵守，勿将供应商额度错误当作网关账户余额不足。",
+                      "The provider rejected credentials, quota, model access, rate, or the request. Provider 401 and 403 become 502; other statuses are retained. Respect Retry-After when present. Provider quota errors do not mean the gateway account balance is insufficient.",
+                      "رفض المزود بيانات الاعتماد أو الحصة أو الوصول للنموذج أو المعدل أو الطلب. تتحول 401 و403 إلى 502 وتبقى الحالات الأخرى. احترم Retry-After عند وجوده؛ حصة المزود ليست رصيد حساب البوابة.",
                     ),
                   ],
                   [

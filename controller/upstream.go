@@ -128,9 +128,27 @@ func (f *relayFlow) upstreamTerminal() bool {
 	if delay := f.lastUpstream.verdict.Delay; delay > 0 {
 		f.w.Header().Set("Retry-After", strconv.Itoa(delay))
 	}
-	middleware.SetRequestFailure(f.ctx, "upstream", "upstream_"+f.lastUpstream.verdict.Class, "No eligible upstream completed the request.")
-	f.errorOut(status, "server_error", "upstream_"+f.lastUpstream.verdict.Class, "No eligible upstream completed the request.")
+	code := upstreamPublicErrorCode(f.lastUpstream.verdict.Class)
+	middleware.SetRequestFailure(f.ctx, "upstream", code, "No eligible upstream completed the request.")
+	f.errorOut(status, "server_error", code, "No eligible upstream completed the request.")
 	return true
+}
+
+func upstreamPublicErrorCode(class string) string {
+	switch class {
+	case "credential_rejected":
+		return "upstream_credential_rejected"
+	case "quota_exhausted":
+		return "upstream_quota_exhausted"
+	case "model_unavailable":
+		return "upstream_model_unavailable"
+	case "rate_limited":
+		return "upstream_rate_limited"
+	case "request_rejected":
+		return "upstream_request_rejected"
+	default:
+		return "upstream_unavailable"
+	}
 }
 
 func GetUpstreamPolicy(w http.ResponseWriter, r *http.Request) {
