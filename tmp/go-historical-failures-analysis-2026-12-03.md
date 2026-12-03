@@ -86,7 +86,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestMetricsPersistedUsage | 已完成：历史请求数断言，定向通过 |
 | Test6xxClientCancellation | 已完成：独立取消状态，定向通过 |
 | TestClaudeStreamRetainsKnownInputAtEarlyEOF | 已完成：修复生产转换器忽略 message_start 用量，保留 unexpected EOF；含完整流的快照回归通过 |
-| TestArkCapabilityProbes | 待修复 |
+| TestArkCapabilityProbes | 已完成：正常聊天探测模拟补齐 finish_reason，定向通过 |
 | TestP3ClaudeInboundToOpenAIChannel | 待修复 |
 | TestP3OpenAIInToGeminiChannel | 待修复 |
 | TestRelayFlowRuleAffinitySkipRetry | 待修复 |

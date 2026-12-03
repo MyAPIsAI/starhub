@@ -522,7 +522,7 @@ func TestArkCapabilityProbes(t *testing.T) {
 			fmt.Fprint(w, `{"data":[{"url":"https://example.test/probe.png"}]}`)
 		case "/api/v3/chat/completions":
 			chats++
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"pong"}}]}`)
+			fmt.Fprint(w, `{"choices":[{"message":{"content":"pong"},"finish_reason":"stop"}]}`)
 		default:
 			t.Errorf("unexpected probe path %s", r.URL.Path)
 		}
