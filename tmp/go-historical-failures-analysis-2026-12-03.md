@@ -72,7 +72,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 3 | 重试与亲和路由测试 | 已完成：真实 HTTP 发送与重试边界定向通过 |
 | 4 | 请求日志与异步计费验证 | 已完成：10 项日志/计费定向测试通过，含唯一资金流水关联及双方余额 |
 | 5 | 错误码和故障转移约定 | 已完成：错误码矩阵、认证保护、退款、指标与独立告警路径通过 |
-| 6 | 路由限制与普通回退边界 | 待修复 |
+| 6 | 路由限制与普通回退边界 | 已完成：严格策略与允许普通兜底的独立回归通过 |
 | 7 | Go 全量构建、静态检查、测试 | 待验证 |
 
 ### 逐项状态
@@ -111,7 +111,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestP1MultiKeyChannelKeyIsolation | 已完成：坏凭证独立保护、配置状态不变、后续好凭证可用且只扣成功费用，管理响应不暴露密钥；定向通过 |
 | TestP0EndToEndRelayFlow | 已完成：隔离认证失败与健康回退场景；验证凭证保护、含拒绝的用户/全局统计、手动探测证据持久化且不改健康；完整端到端通过 |
 | TestScoredRoutingConstraintsSurviveStaleSnapshot | 已完成：明确 RequireScored 硬约束，验证新旧快照均不绕过价格/质量，保留普通兜底允许降级的独立回归；定向通过 |
-| TestLocalCircuitHalfOpenAndLateSuccessFence | 待修复 |
+| TestLocalCircuitHalfOpenAndLateSuccessFence | 已完成：严格分组下熔断禁止回退，迟到成功不关闭熔断，半开租约及退避恢复均通过 |
 
 ### 错误映射约定
 

@@ -148,6 +148,9 @@ func TestScoredRoutingConstraintsSurviveStaleSnapshot(t *testing.T) {
 
 func TestLocalCircuitHalfOpenAndLateSuccessFence(t *testing.T) {
 	_, _ = scoredFixture(t, 1)
+	if err := SaveRoutingGroupPolicy(RoutingGroupPolicy{GroupID: "default", MaxResourceRatio: "1", MinimumQuality: "S2", RequireScored: true}); err != nil {
+		t.Fatal(err)
+	}
 	ch, err := GetSatisfiedChannel("default", "test-model")
 	if err != nil {
 		t.Fatal(err)
