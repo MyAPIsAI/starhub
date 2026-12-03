@@ -71,7 +71,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 2 | 流式及 Ark 探测响应完整性 | 已完成：4 项及 Claude 完整流回归通过 |
 | 3 | 重试与亲和路由测试 | 已完成：真实 HTTP 发送与重试边界定向通过 |
 | 4 | 请求日志与异步计费验证 | 已完成：10 项日志/计费定向测试通过，含唯一资金流水关联及双方余额 |
-| 5 | 错误码和故障转移约定 | 待修复 |
+| 5 | 错误码和故障转移约定 | 已完成：错误码矩阵、认证保护、退款、指标与独立告警路径通过 |
 | 6 | 路由限制与普通回退边界 | 待修复 |
 | 7 | Go 全量构建、静态检查、测试 | 待验证 |
 
@@ -104,7 +104,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 已完成：捕获价格的 80000 扣费与唯一消费流水/已完成预扣一致，非仅修改日志数量；定向通过 |
 | TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 已完成：逐一验证上游生命周期次数、唯一消费流水、取消状态、实际用量、账户与令牌精确余额；定向通过 |
 | TestBILL002FullFailureRefund | 已完成：生产终止映射将供应商 500 转为网关 502，完整退款/失败日志/零使用量测试通过 |
-| TestP5Observability | 待修复 |
+| TestP5Observability | 已完成：补齐合法结束标记；验证生产凭证保护与旧渠道禁用告警为独立路径，指标及 webhook 通过 |
 | TestFailedRelayModelAttribution | 已完成：同一错误映射修复后，OpenAI/Claude 重试耗尽、请求模型归属、退款全部子用例通过 |
 
 | TestP1RelayFailoverRefundAndTrace | 已完成：受控错误分类断言替代旧原始错误文本，退款/轨迹/400 不重试均通过 |

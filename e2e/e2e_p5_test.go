@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"starhub/common"
 	"starhub/metric"
+	"starhub/model"
 	"starhub/service"
 	"starhub/setting"
 )
@@ -46,7 +48,8 @@ func TestP5Observability(t *testing.T) {
 			chunks := []string{
 				`data: {"id":"mock","choices":[{"index":0,"delta":{"role":"assistant"}}]}`,
 				`data: {"id":"mock","choices":[{"index":0,"delta":{"content":"hello"}}]}`,
-				`data: {"id":"mock","choices":[{"index":0,"delta":{}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}`,
+				`data: {"id":"mock","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+				`data: {"id":"mock","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5}}`,
 				`data: [DONE]`,
 			}
 			for _, c := range chunks {
@@ -57,7 +60,7 @@ func TestP5Observability(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		fmt.Fprintf(w, `{"id":"mock","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"hi"}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}`, req.Model)
+		fmt.Fprintf(w, `{"id":"mock","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}`, req.Model)
 	}))
 	t.Cleanup(upstream.Close)
 
@@ -191,8 +194,7 @@ func TestP5Observability(t *testing.T) {
 		t.Fatalf("upstream_error count = %d, want >= 1", upstreamErrCount)
 	}
 
-	// 5. Alerting: a broken-key channel (401) auto-disables and fires
-	// the webhook notifier.
+	// 5. Production credential isolation must not disable a whole channel.
 	brokenUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
@@ -200,15 +202,24 @@ func TestP5Observability(t *testing.T) {
 	}))
 	t.Cleanup(brokenUpstream.Close)
 
-	createChannelID(t, env, map[string]any{
+	brokenChannel := createChannelID(t, env, map[string]any{
 		"name": "p5-broken-key", "key": upstreamKey, "base_url": brokenUpstream.URL,
 		"models": "gpt-4o-broken", "group": "default",
 	})
 	res = doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey,
 		map[string]any{"model": "gpt-4o-broken",
 			"messages": []map[string]string{{"role": "user", "content": "hi"}}})
-	if res.Status != 401 {
-		t.Fatalf("broken key relay should pass through 401, got %d %s", res.Status, res.Body)
+	if res.Status != 502 || !strings.Contains(res.Body, "upstream_credential_rejected") {
+		t.Fatalf("broken provider key should return 502, got %d %s", res.Status, res.Body)
+	}
+	assertCredentialIsolated(t, brokenChannel, upstreamKey)
+	broken, err := model.GetChannelByID(brokenChannel)
+	if err != nil || broken.Status != common.ChannelStatusEnabled {
+		t.Fatalf("credential isolation changed channel authority: %+v err=%v", broken, err)
+	}
+	// Exercise the distinct legacy auto-disable notification path explicitly.
+	if err := service.DisableChannel(brokenChannel, "legacy health failure fixture"); err != nil {
+		t.Fatal(err)
 	}
 
 	// The webhook should have received a channel_disabled alert. The
