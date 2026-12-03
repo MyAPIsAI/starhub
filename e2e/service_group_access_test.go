@@ -112,13 +112,10 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 		}
 	}
 	after, err := model.GetUserByID(env.rootID)
-	var logs int64
 	if err != nil || after.Quota != before.Quota || after.UsedQuota != before.UsedQuota || privateHits.Load() != 0 || commonHits.Load() != 0 {
 		t.Fatal("denied request reached an upstream or changed account usage")
 	}
-	if err := model.DB.Model(&model.Log{}).Count(&logs).Error; err != nil || logs != 0 {
-		t.Fatal("denied request created a usage log")
-	}
+	assertObservedRequestLogs(t, env.rootID, "", 0, 4)
 	group.AccountIDs = strconv.FormatInt(env.rootID, 10)
 	if err := model.UpsertServiceGroup(group); err != nil {
 		t.Fatal(err)
