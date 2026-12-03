@@ -296,9 +296,10 @@ export function useUpdateUser() {
 
 // --- Hooks: Metrics ---
 
-export function useAdminMetrics() {
+export function useAdminMetrics(enabled = true) {
   return useQuery({
     queryKey: ADMIN_METRICS_KEY,
+    enabled,
     queryFn: ({ signal }) => apiGet<MetricsSnapshot>("/api/metrics", signal),
     refetchInterval: 15000,
   });

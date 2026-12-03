@@ -156,6 +156,9 @@ try {
       await expect(kpi("paying")).toHaveText("—");
       await expect(page.locator(".operations-rankings")).toContainText("__proto__");
       await expect(page.locator(".operations-kpis > article")).toHaveCount(7);
+      await expect(page.locator(".operations-notes")).toHaveCount(0);
+      await expect(page.locator(".operations-diagnostics")).toHaveCount(0);
+      await expect(page.locator('input[type="date"]')).toHaveCount(0);
       await expect(
         page.locator(".operations-breakdowns > article"),
       ).toHaveCount(3);
@@ -226,12 +229,6 @@ try {
             )
             .toBe(days * 86400);
         }
-        await page.locator(".operations-notes summary").click();
-        const before = reports.length;
-        await page.locator('input[type="date"]').first().fill("2020-01-01");
-        await expect(page.getByRole("alert")).toContainText("31 days");
-        assert.equal(reports.length, before);
-        await expect(kpi("spend")).toHaveText("—");
         await periods.nth(1).click();
         await expect(kpi("requests")).toHaveText("5");
         const refresh = () =>
@@ -253,22 +250,16 @@ try {
         mode = "failed";
         await refresh();
         await expect(kpi("success")).toHaveText("0.00%");
-        await page.locator(".operations-diagnostics > summary").click();
-        await expect(page.locator(".operations-diagnostics")).toContainText(
-          "100",
-        );
-        await expect(page.locator(".operations-diagnostics")).toContainText(
-          "80.00%",
-        );
-        checks += 6;
+        checks += 4;
       }
       assert.deepEqual(errors, []);
       assert.ok(requests.every(([method]) => method === "GET"));
+      assert.ok(!requests.some(([, path]) => path === "/api/metrics"));
       checks++;
       await context.close();
     }
   console.log(
-    `PASS ${checks} admin analytics browser checks; 4 languages, desktop/mobile, light/dark, RTL, accessibility, periods, invalid range, errors/retry, empty and failed requests`,
+    `PASS ${checks} admin analytics browser checks; 4 languages, desktop/mobile, light/dark, RTL, accessibility, periods, removed footer/diagnostics, errors/retry, empty and failed requests`,
   );
 } finally {
   await browser?.close();

@@ -56,7 +56,7 @@ export function BusinessReport() {
           : en;
   const identity = useSessionQueryIdentity();
   const [range, setRange] = useState(() => windowFor(7));
-  const [preset, setPreset] = useState<number | null>(7);
+  const [preset, setPreset] = useState(7);
   const start = Date.parse(range.from + "T00:00:00Z") / 1000;
   const end = Date.parse(range.until + "T00:00:00Z") / 1000;
   const valid = validUsageWindow(start, end);
@@ -599,82 +599,6 @@ export function BusinessReport() {
             .slice(0, 10) ?? [],
         )}
       </div>
-      <footer className="operations-notes">
-        {data && (
-          <p>
-            {text(
-              "消耗账号",
-              "Consuming accounts",
-              "الحسابات المستهلكة",
-              "사용 계정",
-            )}
-            : {number(data.consuming_accounts)}
-          </p>
-        )}
-        <p>
-          {text(
-            "当前支付流程为模拟流程，充值金额与真实付费账号暂不可核验。活跃指有调用记录；新注册按注册时间；消耗含已扣费的失败和取消调用。历史分组或厂商缺失时显示未知。",
-            "Payments are simulated; verified top-up amounts and paying account counts are unavailable. Active accounts have recorded requests; new accounts use registration time. Charges include billed failed and cancelled calls. Missing historical groups or vendors remain unknown.",
-            "المدفوعات تجريبية؛ مبالغ الشحن وأعداد الدافعين الحقيقية غير متاحة. الحساب النشط لديه طلب مسجل والجديد حسب وقت التسجيل. تشمل الرسوم الطلبات الفاشلة والملغاة المحاسبة. تبقى المجموعات والموردون التاريخيون المفقودون مجهولين.",
-            "결제는 모의 방식으로 실제 충전액과 결제 계정 수를 확인할 수 없습니다. 활성 계정은 호출 기록 기준이며 신규 계정은 등록 시간 기준입니다. 청구된 실패 및 취소 호출도 포함합니다. 누락된 과거 그룹과 공급업체는 알 수 없음으로 표시합니다.",
-          )}
-        </p>
-        <details>
-          <summary>
-            {text(
-              "统计口径与自定义日期",
-              "Scope and custom dates",
-              "النطاق والتواريخ المخصصة",
-              "통계 기준 및 사용자 지정 날짜",
-            )}
-          </summary>
-          <div className="operations-dates">
-            <label>
-              {text(
-                "开始日期（UTC）",
-                "Start date (UTC)",
-                "تاريخ البداية (UTC)",
-                "시작 날짜 (UTC)",
-              )}
-              <input
-                type="date"
-                value={range.from}
-                onChange={(e) => {
-                  setPreset(null);
-                  setRange({ ...range, from: e.target.value });
-                }}
-              />
-            </label>
-            <label>
-              {text(
-                "结束日期（不含，UTC）",
-                "End date (exclusive, UTC)",
-                "تاريخ النهاية (غير مشمول، UTC)",
-                "종료 날짜 (미포함, UTC)",
-              )}
-              <input
-                type="date"
-                value={range.until}
-                onChange={(e) => {
-                  setPreset(null);
-                  setRange({ ...range, until: e.target.value });
-                }}
-              />
-            </label>
-          </div>
-          <p dir="ltr">
-            UTC · {range.from || "—"} → {range.until || "—"}
-          </p>
-          <p>
-            {text(
-              "仅统计平台保留的账号调用记录；与下方实例启动以来的运行分类口径不同。",
-              "Covers retained account request records; instance counters below use a different lifetime scope.",
-              "يشمل سجلات طلبات الحسابات المحفوظة؛ عدادات المثيل أدناه ذات نطاق زمني مختلف.",
-              "보존된 계정 호출 기록을 집계하며 아래 인스턴스 실행 통계와 기간 기준이 다릅니다.",
-            )}
-          </p>
-        </details>
-      </footer>
     </section>
   );
 }
