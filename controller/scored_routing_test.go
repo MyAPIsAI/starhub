@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/middleware"
 	"starhub/model"
 	"starhub/relay"
@@ -122,14 +123,11 @@ func TestCommercialRetryBudgetAndUncertainBoundary(t *testing.T) {
 				t.Fatal("missing total retry deadline")
 			}
 			calls := 0
-			flow.runChannels(func(*model.Channel) attemptResult {
+			flow.runChannels(func(ch *model.Channel) attemptResult {
 				calls++
-				if uncertain {
-					return attemptResult{outcome: attemptUncertain}
-				}
-				return attemptResult{outcome: attemptUpstreamError, statusCode: 503}
+				return runRetryHTTPFixture(t, flow, ch, http.StatusServiceUnavailable, uncertain)
 			})
-			want := 3
+			want := upstream.CurrentPolicy().MaxAttempts
 			if uncertain {
 				want = 1
 			}
