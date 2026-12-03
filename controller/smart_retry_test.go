@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -35,6 +36,13 @@ func TestSmartRetryChecksEveryCandidate(t *testing.T) {
 		t.Fatalf("pick=%v err=%v checks=%d trail=%v", ch, err, checks, flow.trail)
 	}
 	flow.begin(ch)
+	flow.beginMetricAttempt(ch)
+	result := runRetryHTTPFixture(t, flow, ch, http.StatusServiceUnavailable, false)
+	if result.outcome != attemptUpstreamError || flow.sent != 1 {
+		t.Fatalf("upstream attempt = %+v, sent=%d", result, flow.sent)
+	}
+	flow.span.EndAttempt(flow.attempt, attemptOutcomeToMetric(result.outcome), result.statusCode)
+	flow.attempt = nil
 	if _, err := flow.pick(); !errors.Is(err, model.ErrNoChannel) {
 		t.Fatalf("unexpected retry: %v", err)
 	}

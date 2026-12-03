@@ -69,7 +69,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 |---|---|---|
 | 1 | 测试初始化、配置键、历史指标、取消状态 | 已修复，4 项定向测试通过 |
 | 2 | 流式及 Ark 探测响应完整性 | 已完成：4 项及 Claude 完整流回归通过 |
-| 3 | 重试与亲和路由测试 | 待修复 |
+| 3 | 重试与亲和路由测试 | 已完成：真实 HTTP 发送与重试边界定向通过 |
 | 4 | 请求日志与异步计费验证 | 待修复 |
 | 5 | 错误码和故障转移约定 | 待修复 |
 | 6 | 路由限制与普通回退边界 | 待修复 |
@@ -92,7 +92,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestRelayFlowRuleAffinitySkipRetry | 已完成：本地 HTTP 服务经过真实准入、发送和错误分类，验证绑定失败只发送一次；定向通过 |
 | TestAffinitySkipRetryRequiresActualHit | 已完成：未命中绑定时使用真实 HTTP 失败后成功，验证 off/prefer 均可重试；定向通过 |
 | TestCommercialRetryBudgetAndUncertainBoundary | 已完成：真实 HTTP 503 按配置预算尝试，发送后断连的副作用请求只执行一次；定向通过 |
-| TestSmartRetryChecksEveryCandidate | 待修复 |
+| TestSmartRetryChecksEveryCandidate | 已完成：兼容性筛选后实际发送再验证全阶段排除，含筛选错误回归通过 |
 | TestBILL005ConcurrentPreConsume | 待修复 |
 | TestBILL007RechargeThenConsume | 待修复 |
 | TestP2ConcurrentPreConsumeNoOverdraft | 待修复 |
