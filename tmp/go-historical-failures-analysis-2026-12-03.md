@@ -90,7 +90,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestP3ClaudeInboundToOpenAIChannel | 已完成：OpenAI 模拟补齐完成原因和独立用量尾帧，定向通过 |
 | TestP3OpenAIInToGeminiChannel | 已完成：Gemini 模拟流补齐 STOP，定向通过 |
 | TestRelayFlowRuleAffinitySkipRetry | 已完成：本地 HTTP 服务经过真实准入、发送和错误分类，验证绑定失败只发送一次；定向通过 |
-| TestAffinitySkipRetryRequiresActualHit | 待修复 |
+| TestAffinitySkipRetryRequiresActualHit | 已完成：未命中绑定时使用真实 HTTP 失败后成功，验证 off/prefer 均可重试；定向通过 |
 | TestCommercialRetryBudgetAndUncertainBoundary | 待修复 |
 | TestSmartRetryChecksEveryCandidate | 待修复 |
 | TestBILL005ConcurrentPreConsume | 待修复 |

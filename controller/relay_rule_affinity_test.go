@@ -183,9 +183,9 @@ func TestAffinitySkipRetryRequiresActualHit(t *testing.T) {
 		f.runChannels(func(ch *model.Channel) attemptResult {
 			calls++
 			if calls == 1 {
-				return attemptResult{outcome: attemptUpstreamError, cause: errors.New("fixture")}
+				return runRetryHTTPFixture(t, f, ch, http.StatusServiceUnavailable, false)
 			}
-			return attemptResult{outcome: attemptSuccess}
+			return runRetryHTTPFixture(t, f, ch, http.StatusOK, false)
 		})
 		if calls != 2 {
 			t.Fatalf("%s: %d attempts", mode, calls)
