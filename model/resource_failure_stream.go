@@ -33,11 +33,9 @@ type pendingRoutingFailure struct {
 	endedAt  time.Time
 }
 
-// Keep existing custom deployments compatible; paired Compose deployments set
-// an explicit flag that must agree with the receiver's detection contract.
+// Require explicit opt-in after the receiver's detection contract is configured.
 func RoutingFailureStreamEnabled() bool {
-	flag := os.Getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED")
-	return os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" && (flag == "" || flag == "1")
+	return os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" && os.Getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED") == "1"
 }
 
 func BeginRoutingAttempt(attempt *RoutingAttempt) {

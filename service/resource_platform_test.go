@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -162,6 +163,7 @@ func TestResourceOutboxRequiresMatchingAcknowledgement(t *testing.T) {
 
 func TestHardFailureBatchPreservesSequenceAcrossRetries(t *testing.T) {
 	resourceTestDB(t)
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	for i := 3; i >= 1; i-- {
 		id := fmt.Sprintf("event-%d", i)
 		if err := model.DB.Create(&model.ResourceEventOutbox{ID: id, StreamStartedAt: 1, StreamSequence: int64(i), Payload: fmt.Sprintf(`{"event_id":%q}`, id)}).Error; err != nil {
@@ -220,17 +222,25 @@ func TestDisabledHardFailureDeliveryPreservesBacklog(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled stream was delivered") }))
 	defer server.Close()
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
-	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "0")
-	if err := DeliverResourceEventsOnce(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if err := model.DB.First(&row, "id = ?", row.ID).Error; err != nil || row.Attempts != 0 || row.DeliveredAt != 0 {
-		t.Fatal(row, err)
+	for _, value := range []string{"unset", "", "0"} {
+		t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", value)
+		if value == "unset" {
+			if err := os.Unsetenv("ROUTING_HARD_FAILURE_STREAM_ENABLED"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := DeliverResourceEventsOnce(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.DB.First(&row, "id = ?", row.ID).Error; err != nil || row.Attempts != 0 || row.DeliveredAt != 0 {
+			t.Fatal(row, err)
+		}
 	}
 }
 
 func TestHardFailure503DoesNotBlockOtherResourceEvents(t *testing.T) {
 	resourceTestDB(t)
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	rows := []model.ResourceEventOutbox{
 		{ID: "stream-head", StreamStartedAt: 1, StreamSequence: 1, Payload: `{"event_id":"stream-head"}`},
 		{ID: "ordinary-event", Path: "/internal/routing/protection-events", Payload: `{"event_id":"ordinary-event"}`},
@@ -265,6 +275,7 @@ func TestHardFailure503DoesNotBlockOtherResourceEvents(t *testing.T) {
 
 func TestHardFailureAcknowledgementsPersistAsOneBatch(t *testing.T) {
 	resourceTestDB(t)
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	for i := 1; i <= 3; i++ {
 		row := model.ResourceEventOutbox{ID: fmt.Sprintf("event-%d", i), StreamStartedAt: 1, StreamSequence: int64(i), Payload: fmt.Sprintf(`{"event_id":"event-%d"}`, i)}
 		if err := model.DB.Create(&row).Error; err != nil {

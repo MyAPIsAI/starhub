@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ func (failureStreamBusyError) Code() int     { return 517 }
 func TestFailureStreamRetriesRolledBackPacketWithoutSequenceGaps(t *testing.T) {
 	newTestDB(t)
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	attempts := 0
 	name := "test:failure_stream_busy"
 	if err := DB.Callback().Create().Before("gorm:create").Register(name, func(tx *gorm.DB) {
@@ -48,6 +50,7 @@ func TestFailureStreamRetriesRolledBackPacketWithoutSequenceGaps(t *testing.T) {
 func TestFailureStreamRetriesTerminalBeforeAdvancingWatermark(t *testing.T) {
 	newTestDB(t)
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	a := &RoutingAttempt{}
 	BeginRoutingAttempt(a)
 	name := "test:failure_stream_unavailable"
@@ -98,6 +101,7 @@ func TestFailureStreamRetriesTerminalBeforeAdvancingWatermark(t *testing.T) {
 func TestFailureStreamConcurrentBackgroundWrites(t *testing.T) {
 	newTestDB(t)
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	var wg sync.WaitGroup
 	for worker := 0; worker < 3; worker++ {
 		wg.Add(1)
@@ -138,8 +142,13 @@ func TestFailureStreamDisabledRetainsExistingOutbox(t *testing.T) {
 	if err := QueueRoutingWatermark(time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"0", "invalid"} {
+	for _, value := range []string{"unset", "", "0", "invalid"} {
 		t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", value)
+		if value == "unset" {
+			if err := os.Unsetenv("ROUTING_HARD_FAILURE_STREAM_ENABLED"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		a := &RoutingAttempt{}
 		BeginRoutingAttempt(a)
 		if a.AttemptID == "" {
@@ -164,6 +173,7 @@ func TestFailureStreamDisabledRetainsExistingOutbox(t *testing.T) {
 func TestFailureStreamFencesInflightAttemptsAndRestart(t *testing.T) {
 	channels, _ := scoredFixture(t, 1)
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", "http://resource.invalid")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
 	t.Setenv("NODE_NAME", "gateway-test")
 	ch, err := GetSatisfiedChannel("default", channels[0].Models)
 	if err != nil {

@@ -4,12 +4,14 @@ The gateway producer and the resource receiver must be enabled as a pair.
 The resource receiver rejects the stream with HTTP 503 when hard-failure
 detection is disabled. A healthy `/api/health` does not validate this contract.
 
-Paired Compose deployments explicitly default `ROUTING_HARD_FAILURE_STREAM_ENABLED`
-to `0`. This pauses both gateway stream production and delivery without deleting
+The gateway defaults `ROUTING_HARD_FAILURE_STREAM_ENABLED` to disabled when the
+variable is absent or empty. Paired Compose deployments also default it to `0`.
+This pauses both gateway stream production and delivery without deleting
 queued events. Catalog notifications, snapshots and ordinary protection events
-remain independent. Existing custom deployments without this variable retain
-their previous enabled behavior when `RESOURCE_CATALOG_NOTIFY_URL` is set.
-Set `0` to pause or `1` to enable; other nonempty values disable production.
+remain independent. Setting `RESOURCE_CATALOG_NOTIFY_URL` alone does not enable
+this stream. Set `1` to opt in after configuring the receiver; the resource URL
+must also be present. Every other value leaves production and delivery disabled.
+Existing deployments that need this stream must now explicitly set `1`.
 
 Before enabling the stream, configure the resource receiver with detection,
 the `attempt-http-v1` contract, the exact gateway node roster and an agreed
@@ -18,8 +20,9 @@ automatic routing actions merely to make event ingestion succeed. Follow the
 resource project's deployment instructions for the complete contract.
 
 For the deployment audited on 2026-12-03, the receiver has none of the
-`ROUTING_HARD_FAILURE_*` detection settings. The gateway therefore needs an
-explicit pause until the detection contract is intentionally configured.
+`ROUTING_HARD_FAILURE_*` detection settings. The gateway therefore needs a
+pause until the detection contract is intentionally configured. The default-off
+gateway behavior provides this pause without requiring a deployment variable.
 
 Before a rollout, take a consistent SQLite backup and preserve the current
 image and configuration. Pausing does not repair or remove the existing backlog.
