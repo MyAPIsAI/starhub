@@ -58,7 +58,8 @@ func newMockUpstream(t *testing.T) *httptest.Server {
 				`data: {"id":"mock","choices":[{"index":0,"delta":{"role":"assistant"}}]}`,
 				`data: {"id":"mock","choices":[{"index":0,"delta":{"content":"hello "}}]}`,
 				`data: {"id":"mock","choices":[{"index":0,"delta":{"content":"world"}}]}`,
-				`data: {"id":"mock","choices":[{"index":0,"delta":{}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`,
+				`data: {"id":"mock","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+				`data: {"id":"mock","choices":[],"usage":{"prompt_tokens":100,"completion_tokens":50}}`,
 				`data: [DONE]`,
 			}
 			for _, c := range chunks {
@@ -69,7 +70,7 @@ func newMockUpstream(t *testing.T) *httptest.Server {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		fmt.Fprintf(w, `{"id":"mock","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"hello world"}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`, req.Model)
+		fmt.Fprintf(w, `{"id":"mock","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"hello world"},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`, req.Model)
 	}))
 	t.Cleanup(upstream.Close)
 	return upstream
