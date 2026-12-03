@@ -44,7 +44,7 @@ func TestMetricsPersistedUsage(t *testing.T) {
 	// Simulate a process restart: persisted totals must survive registry reset.
 	metric.BeginRequest(metric.RequestMeta{}).EndRequest(http.StatusOK)
 	metric.Reset()
-	want := model.RequestLogSummary{TotalRequests: 5, SuccessCount: 3, FailedCount: 2}
+	want := model.RequestLogSummary{TotalRequests: 5, SuccessCount: 3, FailedCount: 2, HistoricalRequests: 5}
 	if got := read(); got != want {
 		t.Fatalf("persisted usage = %+v, want %+v", got, want)
 	}

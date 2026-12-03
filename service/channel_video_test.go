@@ -10,6 +10,7 @@ import (
 )
 
 func TestBytePlusVideoConnectivityWithoutCapabilities(t *testing.T) {
+	newTestDB(t)
 	reads := 0
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.URL.Path != "/api/v3/contents/generations/tasks" || r.Header.Get("Authorization") != "Bearer fixture" {

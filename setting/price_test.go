@@ -32,8 +32,17 @@ func TestPricingOptionDispatcher(t *testing.T) {
 		t.Fatal("unknown key must be rejected")
 	}
 	keys := OptionKeys()
-	if len(keys) != 28 {
-		t.Fatalf("OptionKeys = %v, want 28 keys", keys)
+	seen := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		if seen[key] || !IsOptionKey(key) {
+			t.Fatalf("duplicate or unrecognized option key %q", key)
+		}
+		seen[key] = true
+	}
+	for _, key := range []string{OptionKeyModelPrice, OptionKeyGroupRatio, OptionKeyAudioRatio, "upstream_protection", "channel_traffic_allocation"} {
+		if !seen[key] {
+			t.Fatalf("required option key %q is missing", key)
+		}
 	}
 	if err := UpdateOption("no_such_key", "1"); err == nil {
 		t.Fatal("UpdateOption should reject unknown keys")

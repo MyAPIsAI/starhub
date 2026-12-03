@@ -151,7 +151,7 @@ func Test6xxClientCancellation(t *testing.T) {
 
 	// 11. Assert: cancellation is observable without charging quota.
 	logs, total, err := model.ListLogs(env.rootID, 1, 10, "gpt-cancel-test")
-	if err != nil || total != 1 || len(logs) != 1 || logs[0].Status != 2 || logs[0].Quota != 0 || logs[0].ChannelID != slowChannelID || logs[0].RequestedModel != "gpt-cancel-test" {
+	if err != nil || total != 1 || len(logs) != 1 || logs[0].Status != 3 || logs[0].Quota != 0 || logs[0].ChannelID != slowChannelID || logs[0].RequestedModel != "gpt-cancel-test" {
 		t.Fatalf("cancel must write one unbilled log: total=%d logs=%+v err=%v", total, logs, err)
 	}
 
