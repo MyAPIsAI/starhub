@@ -122,7 +122,7 @@ func newGeminiUpstream(t *testing.T) *httptest.Server {
 			flusher := w.(http.Flusher)
 			for _, data := range []string{
 				`{"candidates":[{"content":{"parts":[{"text":"hello "}]}}]}`,
-				`{"candidates":[{"content":{"parts":[{"text":"from gemini"}]}}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":50,"totalTokenCount":150}}`,
+				`{"candidates":[{"content":{"parts":[{"text":"from gemini"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":50,"totalTokenCount":150}}`,
 			} {
 				fmt.Fprintf(w, "data: %s\n\n", data)
 				flusher.Flush()

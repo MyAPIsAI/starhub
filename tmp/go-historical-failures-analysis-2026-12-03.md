@@ -68,7 +68,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 批次 | 范围 | 状态 |
 |---|---|---|
 | 1 | 测试初始化、配置键、历史指标、取消状态 | 已修复，4 项定向测试通过 |
-| 2 | 流式及 Ark 探测响应完整性 | 待修复 |
+| 2 | 流式及 Ark 探测响应完整性 | 已完成：4 项及 Claude 完整流回归通过 |
 | 3 | 重试与亲和路由测试 | 待修复 |
 | 4 | 请求日志与异步计费验证 | 待修复 |
 | 5 | 错误码和故障转移约定 | 待修复 |
@@ -88,7 +88,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestClaudeStreamRetainsKnownInputAtEarlyEOF | 已完成：修复生产转换器忽略 message_start 用量，保留 unexpected EOF；含完整流的快照回归通过 |
 | TestArkCapabilityProbes | 已完成：正常聊天探测模拟补齐 finish_reason，定向通过 |
 | TestP3ClaudeInboundToOpenAIChannel | 已完成：OpenAI 模拟补齐完成原因和独立用量尾帧，定向通过 |
-| TestP3OpenAIInToGeminiChannel | 待修复 |
+| TestP3OpenAIInToGeminiChannel | 已完成：Gemini 模拟流补齐 STOP，定向通过 |
 | TestRelayFlowRuleAffinitySkipRetry | 待修复 |
 | TestAffinitySkipRetryRequiresActualHit | 待修复 |
 | TestCommercialRetryBudgetAndUncertainBoundary | 待修复 |
