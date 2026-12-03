@@ -1,29 +1,64 @@
 .quality-contracts {
-  margin: 24px auto;
-  padding: 24px;
+  margin: 24px 0 0;
+  padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 16px;
-  max-width: 1400px;
+  border-radius: 12px;
+  min-width: 0;
+  font-size: 13px;
   background: var(--surface);
+}
+.quality-dashboard:has(+ .quality-contracts) {
+  margin-bottom: 0;
+}
+.quality-contract-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: start;
+  gap: 24px;
+}
+.quality-contract-heading > div {
+  min-width: 0;
+}
+.quality-contracts h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
 }
 .quality-contracts p {
   line-height: 1.7;
   overflow-wrap: anywhere;
+  margin: 12px 0 0;
+}
+.quality-contract-heading p {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .quality-contracts label {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
+  font-size: 12px;
+  color: var(--secondary);
 }
-.quality-contracts input,
+.quality-contracts input:not([type="checkbox"]),
 .quality-contracts select {
-  padding: 10px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: inherit;
   max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  font: inherit;
+  line-height: 20px;
+}
+.quality-contract-month input {
+  height: 36px;
 }
 .quality-contracts form {
   display: grid;
@@ -54,12 +89,23 @@
 }
 .quality-contracts summary {
   cursor: pointer;
-  margin-top: 20px;
+  margin-top: 16px;
+  line-height: 1.6;
+}
+.quality-contracts summary:focus-visible,
+.quality-contracts input:focus-visible,
+.quality-contracts select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 @media (max-width: 600px) {
   .quality-contracts {
     padding: 16px;
-    margin: 16px;
+    margin: 20px 0 0;
+  }
+  .quality-contract-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .quality-contracts form {
     grid-template-columns: minmax(0, 1fr);

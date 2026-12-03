@@ -280,28 +280,36 @@ function ContractView() {
   ];
   return (
     <section className="quality-contracts">
-      <h2>
-        {text(
-          "正式质量合同与核算",
-          "Quality contracts and accounting",
-          "عقود الجودة والحساب",
-        )}
-      </h2>
-      <p>
-        {text(
-          "按记录时间与 UTC 半开区间核算；只计已观测且尝试上游的请求，成功率包含失败和取消，耗时仅计有测量的成功请求。合同发布后不可改写，当前目标元数据不追溯变成合同。",
-          "Accounting uses recorded request time and half-open UTC intervals. Observed upstream requests include failures and cancellations; duration uses measured successes. Published versions are immutable; current target metadata does not create historical contracts.",
-          "الحساب حسب وقت التسجيل وفترات UTC. تشمل الطلبات المرصودة الفشل والإلغاء، والمدة للنجاح المقاس. الإصدارات ثابتة ولا تنشئ الأهداف الحالية عقوداً تاريخية.",
-        )}
-      </p>
-      <label>
-        {text("核算月份（UTC）", "Accounting month (UTC)", "شهر الحساب (UTC)")}
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-        />
-      </label>
+      <div className="quality-contract-heading">
+        <div>
+          <h2>
+            {text(
+              "正式质量合同与核算",
+              "Quality contracts and accounting",
+              "عقود الجودة والحساب",
+            )}
+          </h2>
+          <p>
+            {text(
+              "按记录时间与 UTC 半开区间核算；只计已观测且尝试上游的请求，成功率包含失败和取消，耗时仅计有测量的成功请求。合同发布后不可改写，当前目标元数据不追溯变成合同。",
+              "Accounting uses recorded request time and half-open UTC intervals. Observed upstream requests include failures and cancellations; duration uses measured successes. Published versions are immutable; current target metadata does not create historical contracts.",
+              "الحساب حسب وقت التسجيل وفترات UTC. تشمل الطلبات المرصودة الفشل والإلغاء، والمدة للنجاح المقاس. الإصدارات ثابتة ولا تنشئ الأهداف الحالية عقوداً تاريخية.",
+            )}
+          </p>
+        </div>
+        <label className="quality-contract-month">
+          {text(
+            "核算月份（UTC）",
+            "Accounting month (UTC)",
+            "شهر الحساب (UTC)",
+          )}
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+          />
+        </label>
+      </div>
       {query.isError ? (
         <p role="alert">
           {text(
