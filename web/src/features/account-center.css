@@ -739,6 +739,83 @@
   flex: 1;
   flex-direction: column;
 }
+.ac-main-panels > [data-account-panel="devices"] > .ac-devices-card {
+  flex: none;
+  border-radius: 12px;
+}
+.ac-devices-card .ac-devices-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.ac-devices-heading > div {
+  flex: 1;
+  min-width: 180px;
+}
+.ac-devices-heading p {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.ac-devices-heading > .button {
+  flex-shrink: 0;
+}
+.ac-devices-card .ac-devices {
+  padding: 0;
+}
+.ac-devices-card .ac-device {
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 20px 24px;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+.ac-devices-card .ac-device:last-child {
+  border-bottom: 0;
+}
+.ac-device--current {
+  background: color-mix(in srgb, var(--success-soft) 30%, var(--surface));
+}
+.ac-devices-card .ac-device > svg {
+  width: 44px;
+  height: 44px;
+  padding: 12px;
+  margin-top: 0;
+  border-radius: 12px;
+  background: var(--subtle);
+}
+.ac-device-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ac-device-title .ac-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+}
+.ac-devices-card .ac-device p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.ac-devices-card .ac-device-expiry {
+  flex-shrink: 0;
+  font-size: 12px;
+  text-align: end;
+}
+.ac-devices-card .ac-devices > .ac-empty-hint,
+.ac-devices-card .ac-devices > [role="alert"] {
+  padding-inline: 24px;
+}
+.ac-devices-card .ac-device-actions {
+  margin-top: 0;
+  padding: 10px 24px;
+  border-top: 1px solid var(--border);
+}
 .ac-main-panels > .ac-closure {
   flex: 1;
 }
@@ -1033,6 +1110,20 @@
   }
 }
 @media (max-width: 640px) {
+  .ac-devices-card .ac-devices-heading,
+  .ac-devices-card .ac-device,
+  .ac-devices-card .ac-device-actions {
+    padding-inline: 16px;
+  }
+  .ac-devices-card .ac-device {
+    gap: 12px;
+  }
+  .ac-devices-card .ac-device-expiry {
+    flex-basis: 100%;
+    padding-inline-start: 56px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
   .myapis-workspace .xy-main[data-console-section="settings"] {
     padding: 24px 16px 40px;
   }

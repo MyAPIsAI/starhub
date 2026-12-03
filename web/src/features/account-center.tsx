@@ -452,11 +452,13 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             <AccountSecurity profile={profile} />
           </div>
           <div data-account-panel="devices" hidden={tab !== "devices"}>
-            <section className="ac-card" aria-labelledby="ac-devices-title">
-              <div className="ac-section-heading">
+            <section
+              className="ac-card ac-devices-card"
+              aria-labelledby="ac-devices-title"
+            >
+              <div className="ac-section-heading ac-devices-heading">
                 <div>
                   <h2 id="ac-devices-title">
-                    <Monitor size={18} />
                     {c("登录设备", "Signed-in devices", "أجهزة الدخول")}
                   </h2>
                   <p>
@@ -467,35 +469,74 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
                     )}
                   </p>
                 </div>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={!otherSessions || terminateOthersMut.isPending}
+                  onClick={() => {
+                    terminateOthersMut.mutate(undefined, {
+                      onSuccess: () => {
+                        setNotice(
+                          c(
+                            "其他设备已下线。",
+                            "Other devices were signed out.",
+                            "سُجل خروج الأجهزة الأخرى.",
+                          ),
+                        );
+                      },
+                      onError: () =>
+                        setNotice(
+                          c(
+                            "未能确认设备操作结果，请重新读取列表后核对。",
+                            "The device operation could not be confirmed. Reload the list to check.",
+                            "تعذر تأكيد عملية الأجهزة. أعد تحميل القائمة للتحقق.",
+                          ),
+                        ),
+                    });
+                  }}
+                >
+                  {c(
+                    "退出其他所有设备",
+                    "Sign out all other devices",
+                    "خروج جميع الأجهزة الأخرى",
+                  )}
+                </Button>
               </div>
               <div className="ac-devices">
                 {backendSessions.map((session, i) => (
-                  <div className="ac-device" key={i}>
+                  <div
+                    className={`ac-device${session.is_current ? " ac-device--current" : ""}`}
+                    key={i}
+                  >
                     <Monitor size={18} />
                     <div>
-                      <strong>
-                        {session.is_current
-                          ? c("当前会话", "Current session", "الجلسة الحالية")
-                          : c("其他会话", "Other session", "جلسة أخرى")}
-                      </strong>
+                      <div className="ac-device-title">
+                        <strong>
+                          {session.is_current
+                            ? c("当前会话", "Current session", "الجلسة الحالية")
+                            : c("其他会话", "Other session", "جلسة أخرى")}
+                        </strong>
+                        {session.is_current && (
+                          <span className="ac-badge ac-badge--success">
+                            {c("当前设备", "Current device", "الجهاز الحالي")}
+                          </span>
+                        )}
+                      </div>
                       <p dir="ltr">
                         {c("创建于", "Created", "أُنشئت")}{" "}
                         {new Date(session.created_at * 1000).toLocaleString(
                           language === "zh" ? "zh-CN" : "en-GB",
                         )}
                       </p>
-                      <small>
-                        {c("过期于", "Expires", "تنتهي")}{" "}
+                    </div>
+                    <small className="ac-device-expiry">
+                      {c("过期于", "Expires", "تنتهي")}{" "}
+                      <bdi dir="ltr">
                         {new Date(session.expires_at * 1000).toLocaleString(
                           language === "zh" ? "zh-CN" : "en-GB",
                         )}
-                      </small>
-                    </div>
-                    {session.is_current && (
-                      <span className="ac-badge ac-badge--success">
-                        {c("当前", "Current", "الحالي")}
-                      </span>
-                    )}
+                      </bdi>
+                    </small>
                   </div>
                 ))}
                 {sessionsQuery.isLoading && (
@@ -570,37 +611,6 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
                         "Reload devices",
                         "إعادة تحميل الأجهزة",
                       )}
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!otherSessions || terminateOthersMut.isPending}
-                  onClick={() => {
-                    terminateOthersMut.mutate(undefined, {
-                      onSuccess: () => {
-                        setNotice(
-                          c(
-                            "其他设备已下线。",
-                            "Other devices were signed out.",
-                            "سُجل خروج الأجهزة الأخرى.",
-                          ),
-                        );
-                      },
-                      onError: () =>
-                        setNotice(
-                          c(
-                            "未能确认设备操作结果，请重新读取列表后核对。",
-                            "The device operation could not be confirmed. Reload the list to check.",
-                            "تعذر تأكيد عملية الأجهزة. أعد تحميل القائمة للتحقق.",
-                          ),
-                        ),
-                    });
-                  }}
-                >
-                  {c(
-                    "下线其他设备",
-                    "Sign out other devices",
-                    "خروج الأجهزة الأخرى",
-                  )}
                 </Button>
                 <Button
                   size="small"

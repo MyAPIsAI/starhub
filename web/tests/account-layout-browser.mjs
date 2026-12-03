@@ -266,10 +266,12 @@ try {
           .boundingBox();
         const sidebar = await page.locator(".ac-sidebar").boundingBox();
         assert.ok(
-          Math.abs(devices.y + devices.height - sidebar.y - sidebar.height) <=
-            1,
+          devices.height < sidebar.height / 2,
+          `Devices must fit their rows: ${devices.height} versus sidebar ${sidebar.height}`,
         );
+        assert.equal(Math.round(devices.y), Math.round(sidebar.y));
       }
+      await expect(page.locator('.ac-devices-heading > .button')).toBeEnabled();
       await page.locator('.ac-account-header a[href*="tab=close"]').focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/tab=close/);

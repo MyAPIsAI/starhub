@@ -279,7 +279,7 @@ describe("confirmed account center identifiers", () => {
     expect(html).not.toContain('class="ac-device"');
     expect(html).not.toContain("No active sessions.");
     expect(html).toMatch(
-      /<button[^>]*disabled[^>]*>Sign out other devices<\/button>/,
+      /<button[^>]*disabled[^>]*>Sign out all other devices<\/button>/,
     );
     expect(html).toContain("Reload devices");
   });
