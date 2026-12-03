@@ -107,12 +107,13 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestP5Observability | 待修复 |
 | TestFailedRelayModelAttribution | 已完成：同一错误映射修复后，OpenAI/Claude 重试耗尽、请求模型归属、退款全部子用例通过 |
 
-### 错误映射约定
-
-沿用已有端到端约定：供应商内部 500 在最终失败时返回网关 502，供应商 401/403 继续转换为 502；429、503、504 及 Retry-After 保留。新增状态码矩阵测试，避免将客户参数错误或上游冷却提示误改为通用错误。错误详情继续使用受控分类，不恢复供应商原始错误文本。
-| TestP1RelayFailoverRefundAndTrace | 待修复 |
+| TestP1RelayFailoverRefundAndTrace | 已完成：受控错误分类断言替代旧原始错误文本，退款/轨迹/400 不重试均通过 |
 | TestP1BackgroundChannelTestRecovers | 待修复 |
 | TestP1MultiKeyChannelKeyIsolation | 待修复 |
 | TestP0EndToEndRelayFlow | 待修复 |
 | TestScoredRoutingConstraintsSurviveStaleSnapshot | 待修复 |
 | TestLocalCircuitHalfOpenAndLateSuccessFence | 待修复 |
+
+### 错误映射约定
+
+沿用已有端到端约定：供应商内部 500 在最终失败时返回网关 502，供应商 401/403 继续转换为 502；429、503、504 及 Retry-After 保留。新增状态码矩阵测试，避免将客户参数错误或上游冷却提示误改为通用错误。错误详情继续使用受控分类，不恢复供应商原始错误文本。
