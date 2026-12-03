@@ -1,0 +1,181 @@
+{
+  "verified_code_commit": "d3891aee3516a6f1edb304f786976e46531f3ae6",
+  "build": {
+    "command": "go build ./...",
+    "exit_code": 0
+  },
+  "vet": {
+    "command": "go vet ./...",
+    "exit_code": 0
+  },
+  "test": {
+    "command": "go test -json ./... -count=1",
+    "exit_code": 0,
+    "started_at": "2026-12-03T10:32:45.7538814+08:00",
+    "finished_at": "2026-12-03T10:39:51.9732074+08:00",
+    "passed_packages": 30,
+    "skipped_packages": 10,
+    "passed_top_level_tests": 1602,
+    "skipped_top_level_tests": 4,
+    "failed_top_level_tests": 0,
+    "failures": [],
+    "skipped_test_cases": [
+      {
+        "package": "starhub/internal/operator",
+        "test": "TestNetworkOperatorConfiguration"
+      },
+      {
+        "package": "starhub/service",
+        "test": "TestNetworkProductionCollectionPublicationDeliveryAndRestart/mysql"
+      },
+      {
+        "package": "starhub/service",
+        "test": "TestNetworkProductionCollectionPublicationDeliveryAndRestart/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkNonemptyUniqueOwnershipIndex/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkNonemptyUniqueOwnershipIndex/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkApplicationInitialization/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkApplicationInitialization/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkTextDefaultsPreserveRuntimeUpserts/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkTextDefaultsPreserveRuntimeUpserts/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestSQLDialectStatistics/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestSQLDialectStatistics/postgres"
+      },
+      {
+        "package": "starhub/e2e",
+        "test": "TestP6BrowserServer"
+      },
+      {
+        "package": "starhub/e2e",
+        "test": "TestP3PerformanceProfile"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionLockCancellationAndDeadlockRetry/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionLockCancellationAndDeadlockRetry/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkPublicationRacesRetentionWithoutFalseCompleteness/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkPublicationRacesRetentionWithoutFalseCompleteness/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionPayloadBoundaries/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionPayloadBoundaries/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionCursorAndQueryPlans/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionCursorAndQueryPlans/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionStorage/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionStorage/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionPublication/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkProductionPublication/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkCapabilityFilterRejectsMalformedAndUnknownValues/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkCapabilityFilterRejectsMalformedAndUnknownValues/postgres"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkRoutingConcurrentFirstStateAndSnapshot/mysql"
+      },
+      {
+        "package": "starhub/model",
+        "test": "TestNetworkRoutingConcurrentFirstStateAndSnapshot/postgres"
+      },
+      {
+        "package": "starhub/controller",
+        "test": "TestServiceQualityLargeLogPerformance"
+      }
+    ]
+  },
+  "historical_failures": 31,
+  "resolved": [
+    "Test6xxClientCancellation",
+    "TestAffinitySkipRetryRequiresActualHit",
+    "TestArkCapabilityProbes",
+    "TestBILL002FullFailureRefund",
+    "TestBILL005ConcurrentPreConsume",
+    "TestBILL007RechargeThenConsume",
+    "TestBytePlusVideoConnectivityWithoutCapabilities",
+    "TestClaudeStreamRetainsKnownInputAtEarlyEOF",
+    "TestCommercialRetryBudgetAndUncertainBoundary",
+    "TestFailedRelayModelAttribution",
+    "TestGroupAccountPolicyControlsRealRelayAndPublicCatalog",
+    "TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable",
+    "TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs",
+    "TestLocalCircuitHalfOpenAndLateSuccessFence",
+    "TestMetricsPersistedUsage",
+    "TestNativeProtocolsUseRegisteredAuthRateAndBillingChain",
+    "TestNativeResponseLifecycleActualRouterRetainsOriginalAccount",
+    "TestP0EndToEndRelayFlow",
+    "TestP1BackgroundChannelTestRecovers",
+    "TestP1MultiKeyChannelKeyIsolation",
+    "TestP1RelayFailoverRefundAndTrace",
+    "TestP2ConcurrentPreConsumeNoOverdraft",
+    "TestP3ClaudeInboundToOpenAIChannel",
+    "TestP3OpenAIInToGeminiChannel",
+    "TestP3TaskLifecycle",
+    "TestP5Observability",
+    "TestPricingOptionDispatcher",
+    "TestRelayFlowRuleAffinitySkipRetry",
+    "TestScoredRoutingConstraintsSurviveStaleSnapshot",
+    "TestSmartRetryChecksEveryCandidate",
+    "TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts"
+  ],
+  "unresolved": [],
+  "raw_log": "tmp/go-historical-failures-repair-go-test.jsonl"
+}
