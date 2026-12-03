@@ -70,7 +70,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 1 | 测试初始化、配置键、历史指标、取消状态 | 已修复，4 项定向测试通过 |
 | 2 | 流式及 Ark 探测响应完整性 | 已完成：4 项及 Claude 完整流回归通过 |
 | 3 | 重试与亲和路由测试 | 已完成：真实 HTTP 发送与重试边界定向通过 |
-| 4 | 请求日志与异步计费验证 | 待修复 |
+| 4 | 请求日志与异步计费验证 | 已完成：10 项日志/计费定向测试通过，含唯一资金流水关联及双方余额 |
 | 5 | 错误码和故障转移约定 | 待修复 |
 | 6 | 路由限制与普通回退边界 | 待修复 |
 | 7 | Go 全量构建、静态检查、测试 | 待验证 |
@@ -102,7 +102,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 已完成：拒绝与成功记录分离，免费调用仍验证退款、历史账单和账户/令牌用量；定向通过 |
 | TestP3TaskLifecycle | 已完成：提交观察与结算分别校验，资金消费流水仅一条且关联同一预扣/账单，预扣已完成；重复轮询测试通过 |
 | TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 已完成：捕获价格的 80000 扣费与唯一消费流水/已完成预扣一致，非仅修改日志数量；定向通过 |
-| TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 待修复 |
+| TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 已完成：逐一验证上游生命周期次数、唯一消费流水、取消状态、实际用量、账户与令牌精确余额；定向通过 |
 | TestBILL002FullFailureRefund | 待修复 |
 | TestP5Observability | 待修复 |
 | TestFailedRelayModelAttribution | 待修复 |
