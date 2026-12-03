@@ -1337,8 +1337,11 @@ func TestP2ConcurrentPreConsumeNoOverdraft(t *testing.T) {
 		t.Fatalf("used quota after concurrency: user %d token %d, want %d",
 			common.QuotaMoney(user.UsedQuota, user.UsedQuotaRemainderNano).Int64(), common.QuotaMoney(token.UsedQuota, token.UsedQuotaRemainderNano).Int64(), 2*actual)
 	}
-	if _, total, _ := model.ListLogs(env.rootID, 1, 10, "gpt-4o-mini"); total != 2 {
-		t.Fatalf("both successes must be logged, got %d rows", total)
+	logs := assertObservedRequestLogs(t, env.rootID, "gpt-4o-mini", 2, 2)
+	for _, entry := range logs {
+		if common.QuotaMoney(entry.Quota, entry.QuotaRemainderNano).Int64() != actual {
+			t.Fatalf("successful request charge = %+v, want %d nano-USD", entry, actual)
+		}
 	}
 }
 
