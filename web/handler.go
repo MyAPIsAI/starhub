@@ -27,7 +27,11 @@ func serveConsole(api http.Handler, root fs.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(p, "/")
-		if name == "" || !fs.ValidPath(name) || strings.HasSuffix(name, ".map") || path.Clean(p) != p {
+		if strings.HasSuffix(name, ".map") && !strings.HasPrefix(p, "/models/") {
+			http.NotFound(w, r)
+			return
+		}
+		if name == "" || !fs.ValidPath(name) || path.Clean(p) != p {
 			// Root or invalid paths fall back to the SPA entry.
 			name = "index.html"
 		}

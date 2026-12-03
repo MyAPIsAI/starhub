@@ -31,9 +31,25 @@ func TestConsoleForwardsNativeProtocolPaths(t *testing.T) {
 	}
 }
 
+func TestConsoleSourceMapsNeverFallBackToHTML(t *testing.T) {
+	handler := serveConsole(http.NotFoundHandler(), fstest.MapFS{
+		"index.html":        {Data: []byte("SPA")},
+		"assets/app.js.map": {Data: []byte(`{"sourcesContent":["private source"]}`)},
+	})
+	for _, target := range []string{"/assets/app.js.map", "/assets/missing.js.map", "/missing.map"} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(method, target, nil))
+			if w.Code != http.StatusNotFound || w.Header().Get("Cache-Control") != "" || w.Header().Get("Content-Type") == "text/html; charset=utf-8" {
+				t.Fatalf("source map %s %s: status=%d headers=%v", method, target, w.Code, w.Header())
+			}
+		}
+	}
+}
+
 func TestConsoleModelDeepLinksKeepAssetErrors(t *testing.T) {
 	handler := serveConsole(http.NotFoundHandler(), fstest.MapFS{"index.html": {Data: []byte("SPA")}})
-	for _, target := range []string{"/models/glm-5.3", "/models/glm-5.2", "/models/vendor%2Fmodel.v1"} {
+	for _, target := range []string{"/models/glm-5.3", "/models/glm-5.2", "/models/vendor%2Fmodel.v1", "/models/vendor.map"} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, httptest.NewRequest(method, target, nil))
