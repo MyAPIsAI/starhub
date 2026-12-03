@@ -99,7 +99,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestNativeProtocolsUseRegisteredAuthRateAndBillingChain | 已完成：原生协议成功结算与限流拒绝分开验证，拒绝零发送/零扣费；全部协议子用例通过 |
 | TestGroupAccountPolicyControlsRealRelayAndPublicCatalog | 已完成：4 种协议的分组拒绝均有记录且零扣费/零发送，权限撤销与恢复测试通过 |
 | TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable | 已完成：禁用分组的拒绝记录保留，确认零扣费/零发送并保留配置审计断言；定向通过 |
-| TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 待修复 |
+| TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 已完成：拒绝与成功记录分离，免费调用仍验证退款、历史账单和账户/令牌用量；定向通过 |
 | TestP3TaskLifecycle | 待修复 |
 | TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 待修复 |
 | TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 待修复 |

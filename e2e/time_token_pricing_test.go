@@ -166,9 +166,9 @@ func TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs(t *testin
 	if result := doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, payload); result.Status != 200 {
 		t.Fatalf("six classes: %d %s", result.Status, result.Body)
 	}
-	logs, total, err := model.ListLogs(env.rootID, 1, 10, "")
-	if err != nil || total != 1 || logs[0].Quota != 1050 || logs[0].PromptTokens != 400 || logs[0].CompletionTokens != 200 {
-		t.Fatalf("six class settlement: %+v %d %v", logs, total, err)
+	logs := assertObservedRequestLogs(t, env.rootID, "", 1, 1)
+	if logs[0].Quota != 1050 || logs[0].PromptTokens != 400 || logs[0].CompletionTokens != 200 {
+		t.Fatalf("six class settlement: %+v", logs)
 	}
 	free := string(independentHTTPRules("gpt-4o"))
 	for _, price := range []string{"1", "2", "3", "4", "5", "6"} {
@@ -178,8 +178,8 @@ func TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs(t *testin
 	if result := doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, payload); result.Status != 200 {
 		t.Fatalf("free classes: %d %s", result.Status, result.Body)
 	}
-	logs, total, err = model.ListLogs(env.rootID, 1, 10, "")
-	if err != nil || total != 2 || logs[0].Quota != 0 || logs[1].Quota != 1050 || calls.Load() != 2 {
+	logs = assertObservedRequestLogs(t, env.rootID, "", 2, 1)
+	if logs[0].Quota != 0 || logs[1].Quota != 1050 || calls.Load() != 2 {
 		t.Fatal("free tariff changed old bills or forwarded twice")
 	}
 	owner, err := model.GetUserByID(env.rootID)
