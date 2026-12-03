@@ -145,10 +145,7 @@ func TestBILL007RechargeThenConsume(t *testing.T) {
 	}
 
 	// 9. Verify exactly one successful log entry.
-	logs, total, err := model.ListLogs(env.rootID, 1, 10, "gpt-bill-007")
-	if err != nil || total != 1 || len(logs) != 1 {
-		t.Fatalf("expected 1 success log, got total=%d len=%d err=%v", total, len(logs), err)
-	}
+	logs := assertObservedRequestLogs(t, env.rootID, "gpt-bill-007", 1, 1)
 	if logs[0].Status != 1 {
 		t.Fatalf("log status = %d, want 1 (success)", logs[0].Status)
 	}
