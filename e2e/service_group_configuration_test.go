@@ -67,10 +67,7 @@ func TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable(t *t
 	if err != nil || before.Quota != after.Quota {
 		t.Fatal("configuration changed user quota")
 	}
-	var logs int64
-	if err := model.DB.Model(&model.Log{}).Count(&logs).Error; err != nil || logs != 0 {
-		t.Fatal("disabled request produced a usage log")
-	}
+	assertObservedRequestLogs(t, env.rootID, "", 0, 1)
 	var audits int64
 	if err := model.DB.Model(&model.AuditLog{}).Where("path = ? AND method = ? AND status = 200", "/api/service-group", "PUT").Count(&audits).Error; err != nil || audits != 4 {
 		t.Fatalf("group audit: %d %v", audits, err)
