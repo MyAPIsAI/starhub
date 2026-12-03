@@ -133,7 +133,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | 顶层测试 | 1602 项通过，0 项失败，4 项按既有条件跳过 |
 | 原始 31 项历史失败 | 全部执行并通过，相关子用例无跳过，剩余失败 0 |
 
-全量测试运行时间：2026-12-03 10:32:45 至 10:39:51（UTC+08:00）。除顶层 4 项外，网络数据库测试也按既有条件跳过部分 MySQL/PostgreSQL 子用例；共 32 条测试/子用例跳过事件。原因分别为未提供一次性数据库 DSN、仅供 Playwright 使用的服务夹具，以及未显式启用性能专项。此次没有将这些环境测试改成通过，也没有隐藏失败。
+全量测试运行时间：2026-12-03 10:32:45 至 10:39:51（UTC+08:00）。除顶层 4 项外，网络数据库测试也按既有条件跳过部分 MySQL/PostgreSQL 子用例；共 30 条测试/子用例跳过事件。原因分别为未提供一次性数据库 DSN、仅供 Playwright 使用的服务夹具，以及未显式启用性能专项。此次没有将这些环境测试改成通过，也没有隐藏失败。
 
 验证明细：[go-historical-failures-repair-verification.json](go-historical-failures-repair-verification.json)。完整本地日志：`tmp/go-historical-failures-repair-go-test.jsonl`（保留在本地，未纳入版本库）。
 
