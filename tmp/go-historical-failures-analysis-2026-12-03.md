@@ -110,7 +110,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestP1RelayFailoverRefundAndTrace | 已完成：受控错误分类断言替代旧原始错误文本，退款/轨迹/400 不重试均通过 |
 | TestP1BackgroundChannelTestRecovers | 已完成：验证供应商认证失败为 502 且凭证独立隔离；显式构造旧自动禁用状态测试后台恢复，手动禁用保持；定向通过 |
 | TestP1MultiKeyChannelKeyIsolation | 已完成：坏凭证独立保护、配置状态不变、后续好凭证可用且只扣成功费用，管理响应不暴露密钥；定向通过 |
-| TestP0EndToEndRelayFlow | 待修复 |
+| TestP0EndToEndRelayFlow | 已完成：隔离认证失败与健康回退场景；验证凭证保护、含拒绝的用户/全局统计、手动探测证据持久化且不改健康；完整端到端通过 |
 | TestScoredRoutingConstraintsSurviveStaleSnapshot | 待修复 |
 | TestLocalCircuitHalfOpenAndLateSuccessFence | 待修复 |
 

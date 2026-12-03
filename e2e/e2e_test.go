@@ -337,7 +337,7 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 		t.Fatalf("insufficient token quota should 403, got %d %s", res.Status, res.Body)
 	}
 
-	// 12. upstream auth failure -> passthrough + auto disable
+	// 12. Isolate upstream authentication failures without blaming the caller.
 	res = doRequest(base, "POST", "/api/channel/", session, map[string]any{
 		"name":     "broken-upstream",
 		"type":     1,
@@ -357,20 +357,28 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(res.Body), &brokenResp)
 
-	res = doRequest(base, "POST", "/v1/chat/completions", apiKey, chatBody)
-	if res.Status != 401 || !strings.Contains(res.Body, "Incorrect API key provided") {
-		t.Fatalf("upstream 401 should pass through, got %d %s", res.Status, res.Body)
+	// Keep this failure case independent of the healthy-channel fallback case.
+	if err := model.UpdateChannelStatus(channelID, common.ChannelStatusManuallyDisabled); err != nil {
+		t.Fatal(err)
 	}
+	res = doRequest(base, "POST", "/v1/chat/completions", apiKey, chatBody)
+	if res.Status != 502 || !strings.Contains(res.Body, "upstream_credential_rejected") {
+		t.Fatalf("provider authentication failure should return 502, got %d %s", res.Status, res.Body)
+	}
+	assertCredentialIsolated(t, brokenResp.Data.ID, "sk-wrong-upstream-key")
 	broken, _ := model.GetChannelByID(brokenResp.Data.ID)
-	if broken.Status != common.ChannelStatusAutoDisabled {
-		t.Fatalf("broken channel should be auto-disabled, got status %d", broken.Status)
+	if broken.Status != common.ChannelStatusEnabled {
+		t.Fatalf("credential isolation changed configured channel status: %d", broken.Status)
 	}
 	tokenAfter, _ = model.GetTokenByID(tokenID)
 	if common.QuotaMoney(tokenAfter.RemainQuota, tokenAfter.RemainQuotaRemainderNano).Int64() != (common.DefaultTokenQuota*common.NanoPerLegacyQuota)-2*expected {
 		t.Fatalf("refunded request should keep quota at %d, got %d", (common.DefaultTokenQuota*common.NanoPerLegacyQuota)-2*expected, common.QuotaMoney(tokenAfter.RemainQuota, tokenAfter.RemainQuotaRemainderNano).Int64())
 	}
 
-	// 13. traffic falls back to the healthy channel
+	// 13. Traffic skips the protected credential when a healthy channel is restored.
+	if err := model.UpdateChannelStatus(channelID, common.ChannelStatusEnabled); err != nil {
+		t.Fatal(err)
+	}
 	res = doRequest(base, "POST", "/v1/chat/completions", apiKey, chatBody)
 	if res.Status != 200 || !strings.Contains(res.Body, "hello world") {
 		t.Fatalf("should route to healthy channel after auto-disable, got %d %s", res.Status, res.Body)
@@ -527,19 +535,23 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 		t.Fatalf("root usage failed: %d %s", res.Status, res.Body)
 	}
 	rootItems := parseUsage(res.Body)
-	if len(rootItems) != 1 || rootItems[0].Requests != 4 || rootItems[0].SuccessCount != 3 || rootItems[0].FailedCount != 1 || rootItems[0].QuotaNano != fmt.Sprint(3*expected) {
-		t.Fatalf("root usage wrong (want 3 successes, 1 failure, quota %d): %+v", 3*expected, rootItems)
+	// Include unknown-model, insufficient-quota, provider and disabled-token failures.
+	if len(rootItems) != 1 || rootItems[0].Requests != 7 || rootItems[0].SuccessCount != 3 || rootItems[0].FailedCount != 4 || rootItems[0].QuotaNano != fmt.Sprint(3*expected) {
+		t.Fatalf("root usage wrong (want 3 successes, 4 failures, quota %d): %+v", 3*expected, rootItems)
 	}
 	res = doRequest(base, "GET", "/api/user/usage?days=7&user_id=0", session, nil)
 	if res.Status != 200 {
 		t.Fatalf("global usage failed: %d %s", res.Status, res.Body)
 	}
 	globalItems := parseUsage(res.Body)
-	if len(globalItems) != 1 || globalItems[0].Requests != 5 || globalItems[0].SuccessCount != 4 || globalItems[0].FailedCount != 1 || globalItems[0].QuotaNano != fmt.Sprint(4*expected) {
-		t.Fatalf("global usage wrong (want 4 successes, 1 failure, quota %d): %+v", 4*expected, globalItems)
+	// The unknown credential also contributes a global, unattributed denial.
+	if len(globalItems) != 1 || globalItems[0].Requests != 9 || globalItems[0].SuccessCount != 4 || globalItems[0].FailedCount != 5 || globalItems[0].QuotaNano != fmt.Sprint(4*expected) {
+		t.Fatalf("global usage wrong (want 4 successes, 5 failures, quota %d): %+v", 4*expected, globalItems)
 	}
 
-	// 22. channel test button writes response_time (B7)
+	// 22. Manual diagnostics persist protocol evidence without changing health.
+	channel, _ = model.GetChannelByID(channelID)
+	previousResponseTime := channel.ResponseTime
 	res = doRequest(base, "POST", "/api/channel/test/"+fmt.Sprint(channelID), session, nil)
 	if res.Status != 200 {
 		t.Fatalf("channel test failed: %d %s", res.Status, res.Body)
@@ -559,22 +571,23 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 		t.Fatalf("channel test result wrong: %s", res.Body)
 	}
 	channel, _ = model.GetChannelByID(channelID)
-	if channel.ResponseTime != channelTestResp.Data.ElapsedMs {
-		t.Fatalf("channel response_time = %d, want %d", channel.ResponseTime, channelTestResp.Data.ElapsedMs)
+	probe, found := channel.ProtocolProbes["OpenAI|gpt-4o-mini"]
+	if channel.ResponseTime != previousResponseTime || !found || !probe.OK || probe.ElapsedMS != channelTestResp.Data.ElapsedMs {
+		t.Fatalf("manual probe evidence or health changed: probe=%+v response_time=%d", probe, channel.ResponseTime)
 	}
 	res = doRequest(base, "POST", "/api/channel/test/"+fmt.Sprint(channelID)+"?model=gpt-4o", session, nil)
 	if res.Status != 400 {
 		t.Fatalf("testing a model outside the channel should be 400, got %d", res.Status)
 	}
 
-	// 23. fixing the key and re-testing re-enables the channel (B7)
+	// 23. A repaired credential can be diagnosed without changing channel status.
 	res = doRequest(base, "PUT", "/api/channel/", session, map[string]any{"id": brokenResp.Data.ID, "key": upstreamKey})
 	if res.Status != 200 {
 		t.Fatalf("fix broken channel failed: %d %s", res.Status, res.Body)
 	}
 	broken, _ = model.GetChannelByID(brokenResp.Data.ID)
-	if broken.Status != common.ChannelStatusAutoDisabled {
-		t.Fatalf("channel should stay disabled until a test passes, got status %d", broken.Status)
+	if broken.Status != common.ChannelStatusEnabled {
+		t.Fatalf("credential repair changed configured channel status: %d", broken.Status)
 	}
 	res = doRequest(base, "POST", "/api/channel/test/"+fmt.Sprint(brokenResp.Data.ID), session, nil)
 	if res.Status != 200 || !strings.Contains(res.Body, `"ok":true`) {
