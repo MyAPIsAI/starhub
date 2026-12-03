@@ -1150,12 +1150,9 @@ func TestP3TaskLifecycle(t *testing.T) {
 		t.Fatalf("completed task billing = %d, want %d", got, common.DefaultTokenQuota-taskCost)
 	}
 	// the consumption log carries the task model
-	logs, total, err := model.ListLogs(env.rootID, 1, 10, "sora-2")
-	if err != nil || total != 1 {
-		t.Fatalf("task log missing: total=%d err=%v", total, err)
-	}
-	if logs[0].Quota != taskCost {
-		t.Fatalf("task log quota = %d, want %d", logs[0].Quota, taskCost)
+	bill := assertSingleAsyncSettlement(t, env.rootID, "sora-2")
+	if bill.Quota != taskCost {
+		t.Fatalf("task log quota = %d, want %d", bill.Quota, taskCost)
 	}
 }
 
