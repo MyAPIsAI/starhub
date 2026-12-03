@@ -219,9 +219,9 @@ func TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts(t *testing.T) {
 	if result.Status != 200 || !strings.Contains(result.Body, `"status":"succeeded"`) {
 		t.Fatalf("poll: %d %s", result.Status, result.Body)
 	}
-	logs, count, err := model.ListLogs(env.rootID, 1, 10, "sora-2")
-	if err != nil || count != 1 || logs[0].Quota != 80000 {
-		t.Fatalf("pending task was repriced: %+v %v", logs, err)
+	bill := assertSingleAsyncSettlement(t, env.rootID, "sora-2")
+	if bill.Quota != 80000 {
+		t.Fatalf("pending task was repriced: %+v", bill)
 	}
 	user, err := model.GetUserByID(env.rootID)
 	if err != nil || user.Quota != 100_000_000-80000 {

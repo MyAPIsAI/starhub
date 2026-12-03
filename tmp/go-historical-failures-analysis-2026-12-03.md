@@ -101,7 +101,7 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestGroupConfigurationRoutesKeepUnrelatedPricesAndApplyExplicitDisable | 已完成：禁用分组的拒绝记录保留，确认零扣费/零发送并保留配置审计断言；定向通过 |
 | TestIndependentTokenHTTPReservesHighestClassAndRefundsFreeTariffs | 已完成：拒绝与成功记录分离，免费调用仍验证退款、历史账单和账户/令牌用量；定向通过 |
 | TestP3TaskLifecycle | 已完成：提交观察与结算分别校验，资金消费流水仅一条且关联同一预扣/账单，预扣已完成；重复轮询测试通过 |
-| TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 待修复 |
+| TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 已完成：捕获价格的 80000 扣费与唯一消费流水/已完成预扣一致，非仅修改日志数量；定向通过 |
 | TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 待修复 |
 | TestBILL002FullFailureRefund | 待修复 |
 | TestP5Observability | 待修复 |
