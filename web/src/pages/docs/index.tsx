@@ -488,7 +488,7 @@ function DocsContent() {
       cursorTroubleshooting,
     ].join(" "),
     errors:
-      "401 invalid_api_key token_disabled token_expired 403 insufficient_quota token_quota_exhausted auto_group_empty group_not_available 400 invalid_request_body invalid_json invalid_multipart model_required 429 rate_limit_exceeded 502 upstream_unavailable retry_budget_exhausted upstream_result_uncertain 503 no_available_channel 500 pre_consume_failed channel_selection_failed Authorization Bearer JSON multipart",
+      "401 invalid_api_key token_disabled token_expired 402 insufficient_balance 403 token_quota_exhausted auto_group_empty group_not_available 400 invalid_request_body invalid_json invalid_multipart model_required 429 rate_limit_exceeded 502 upstream_unavailable upstream_credential_rejected upstream_quota_exhausted upstream_model_unavailable upstream_rate_limited upstream_request_rejected upstream_response_incomplete api_error UNAVAILABLE retry_budget_exhausted upstream_result_uncertain 503 no_available_channel 500 pre_consume_failed channel_selection_failed Authorization Bearer JSON multipart SSE",
     billing:
       policy.wallet +
       " balance precision usage totals request logs export details account balance 2 4 6 9 display reconciliation",
@@ -1141,21 +1141,21 @@ function DocsContent() {
                     ),
                   ],
                   [
-                    "403",
-                    "insufficient_quota",
+                    "402",
+                    "insufficient_balance",
                     text(
-                      "密钥或账户额度不足以完成本次调用。失败请求不扣费。请充值或调整密钥限额后重试。",
-                      "The key or account quota is insufficient for this request. Failed requests are not charged. Top up or adjust the key limit, then retry.",
-                      "حصة المفتاح أو الحساب غير كافية لهذا الطلب. الطلبات الفاشلة مجانية. أضف رصيدًا أو عدّل حد المفتاح ثم أعد المحاولة.",
+                      "账户可用余额不足以完成预扣。请核对 API 可用余额与本次预算；发送上游之前被拒绝的请求不产生模型费用。",
+                      "The account's available balance cannot cover the reservation. Check API funds and the request budget. A request rejected before an upstream call incurs no model usage charge.",
+                      "رصيد الحساب المتاح لا يغطي الحجز. تحقق من رصيد API وميزانية الطلب. لا تُحتسب تكلفة نموذج لطلب رُفض قبل إرساله إلى المنبع.",
                     ),
                   ],
                   [
                     "403",
                     "token_quota_exhausted",
                     text(
-                      "密钥剩余额度已用尽。检查 remain_quota 与 unlimited_quota；当前不会按日/月自动重置，账户 API 配额也须足够。",
-                      "The key quota is exhausted. Check remain_quota and unlimited_quota; quotas do not reset daily or monthly, and account API quota must also be sufficient.",
-                      "نفدت حصة المفتاح. تحقق من remain_quota وunlimited_quota؛ لا تتجدد الحصة يوميًا أو شهريًا، ويجب توفر حصة الحساب أيضًا.",
+                      "密钥额度不足。检查剩余额度、已配置的周期限额及 unlimited_quota；无限额密钥仍受账户余额、授权范围和限流约束。",
+                      "The key quota is insufficient. Check remaining quota, configured period limits and unlimited_quota. Unlimited keys still require account funds, authorization and rate-limit eligibility.",
+                      "حصة المفتاح غير كافية. تحقق من الحصة المتبقية وحدود الفترة المضبوطة وunlimited_quota. تظل المفاتيح غير المحدودة خاضعة لرصيد الحساب والصلاحيات وحدود المعدل.",
                     ),
                   ],
                   [

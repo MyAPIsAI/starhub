@@ -1,0 +1,67 @@
+{
+  "go_revision": "f0696eb90c988f8ae27a7b22c9f3171cebd603c4",
+  "package_pass": 30,
+  "top_level_pass": 1616,
+  "top_level_skip": 4,
+  "skip_events": 40,
+  "failures": [],
+  "go_build": true,
+  "go_vet": true,
+  "go_build_frontend": true,
+  "frontend_production_build": true,
+  "remote_deployed": false,
+  "remote_modified": false,
+  "browser_checks": [
+    {
+      "language": "zh",
+      "width": 1440,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    },
+    {
+      "language": "zh",
+      "width": 390,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    },
+    {
+      "language": "en",
+      "width": 1440,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    },
+    {
+      "language": "en",
+      "width": 390,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    },
+    {
+      "language": "ar",
+      "width": 1440,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    },
+    {
+      "language": "ar",
+      "width": 390,
+      "overflow": false,
+      "searchFound": true,
+      "errors": []
+    }
+  ],
+  "package_skip": 10,
+  "test_skip_events": 30,
+  "historical_failures_passed": 31,
+  "historical_not_passed": [],
+  "frontend_artifact": {
+    "quality_contract_heading": true,
+    "removed_operations_notes": true,
+    "removed_operations_diagnostics": true
+  }
+}
