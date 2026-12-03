@@ -103,9 +103,13 @@ OpenAI、Gemini 的部分模拟流没有正常结束原因；Claude 的早期 EO
 | TestP3TaskLifecycle | 已完成：提交观察与结算分别校验，资金消费流水仅一条且关联同一预扣/账单，预扣已完成；重复轮询测试通过 |
 | TestVideoSubmitKeepsCapturedPricesWhileUpstreamAccepts | 已完成：捕获价格的 80000 扣费与唯一消费流水/已完成预扣一致，非仅修改日志数量；定向通过 |
 | TestNativeResponseLifecycleActualRouterRetainsOriginalAccount | 已完成：逐一验证上游生命周期次数、唯一消费流水、取消状态、实际用量、账户与令牌精确余额；定向通过 |
-| TestBILL002FullFailureRefund | 待修复 |
+| TestBILL002FullFailureRefund | 已完成：生产终止映射将供应商 500 转为网关 502，完整退款/失败日志/零使用量测试通过 |
 | TestP5Observability | 待修复 |
-| TestFailedRelayModelAttribution | 待修复 |
+| TestFailedRelayModelAttribution | 已完成：同一错误映射修复后，OpenAI/Claude 重试耗尽、请求模型归属、退款全部子用例通过 |
+
+### 错误映射约定
+
+沿用已有端到端约定：供应商内部 500 在最终失败时返回网关 502，供应商 401/403 继续转换为 502；429、503、504 及 Retry-After 保留。新增状态码矩阵测试，避免将客户参数错误或上游冷却提示误改为通用错误。错误详情继续使用受控分类，不恢复供应商原始错误文本。
 | TestP1RelayFailoverRefundAndTrace | 待修复 |
 | TestP1BackgroundChannelTestRecovers | 待修复 |
 | TestP1MultiKeyChannelKeyIsolation | 待修复 |

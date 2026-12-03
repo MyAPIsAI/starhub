@@ -120,7 +120,9 @@ func (f *relayFlow) upstreamTerminal() bool {
 		return false
 	}
 	status := f.lastUpstream.status
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+	// Provider-internal failures are gateway failures; retain retryable service
+	// availability and timeout statuses, along with their Retry-After hints.
+	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusInternalServerError {
 		status = http.StatusBadGateway
 	}
 	if delay := f.lastUpstream.verdict.Delay; delay > 0 {
