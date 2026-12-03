@@ -116,6 +116,9 @@ func mergeRequestObservation(bill, observation *Log) {
 	bill.RoutingEvidence = observation.RoutingEvidence
 	bill.UpstreamRequestID = observation.UpstreamRequestID
 	bill.RoutingFallback = bill.RoutingFallback || observation.RoutingFallback
+	if bill.DurationMs == 0 {
+		bill.DurationMs = observation.DurationMs
+	}
 	bill.RequestObserved = true
 	bill.AdmissionRejected = observation.AdmissionRejected
 	bill.UpstreamAttempts, bill.HTTPStatus = observation.UpstreamAttempts, observation.HTTPStatus
@@ -153,6 +156,7 @@ func persistSettlementLog(tx *gorm.DB, entry *Log) error {
 	}
 	mergeRequestObservation(entry, &existing)
 	entry.ID = existing.ID
+	entry.CreatedAt = existing.CreatedAt
 	return tx.Save(entry).Error
 }
 

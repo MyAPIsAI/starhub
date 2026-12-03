@@ -19,6 +19,7 @@ var ErrTaskNotFound = errors.New("task not found")
 // pre-charge reserved at submit; the terminal poll settles the difference.
 // n2 admission IDs store nano-USD; earlier IDs retain legacy quota ticks.
 type Task struct {
+	RequestID          string `gorm:"size:128;not null;default:'';index" json:"-"`
 	QuotaReservationID string `gorm:"size:64;not null;default:''" json:"-"`
 	ID                 int64  `gorm:"primaryKey;autoIncrement" json:"id"`
 	TaskPluginID       int64  `gorm:"not null;default:0;index" json:"task_plugin_id"`
@@ -177,6 +178,10 @@ func SettleTaskQuota(task *Task, entry *Log) (bool, error) {
 		return false, errors.New("task has no settlement intent")
 	}
 	entry.QuotaReservationID = task.QuotaReservationID
+	if task.RequestID != "" {
+		entry.RequestID = task.RequestID
+		entry.CreatedAt = task.SubmitTime
+	}
 	err := settleQuota(task.UserID, task.TokenID, task.TokenUnlimited,
 		task.PendingQuota-task.Quota, task.PendingQuota, entry, func(tx *gorm.DB) error {
 			res := tx.Model(&Task{}).Where("id = ? AND pending_status = ? AND pending_quota = ? AND status NOT IN ?",

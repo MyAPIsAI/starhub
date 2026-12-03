@@ -39,24 +39,12 @@ func assertObservedRequestLogs(t *testing.T, userID int64, name string, successe
 func assertSingleAsyncSettlement(t *testing.T, userID int64, name string) model.Log {
 	t.Helper()
 	logs, total, err := model.ListLogs(userID, 1, 100, name)
-	if err != nil || total != 2 || len(logs) != 2 {
-		t.Fatalf("async submission and settlement logs: total=%d logs=%+v err=%v", total, logs, err)
+	if err != nil || total != 1 || len(logs) != 1 {
+		t.Fatalf("async submission and settlement must share one log: total=%d logs=%+v err=%v", total, logs, err)
 	}
-	var settlement model.Log
-	observations, settlements := 0, 0
-	for _, entry := range logs {
-		if entry.RequestObserved {
-			if entry.Status != 1 || entry.AdmissionRejected || entry.RequestID == "" || entry.Quota != 0 || entry.QuotaRemainderNano != 0 || entry.QuotaReservationID != "" {
-				t.Fatalf("async submission was charged: %+v", entry)
-			}
-			observations++
-		} else {
-			settlement = entry
-			settlements++
-		}
-	}
-	if observations != 1 || settlements != 1 || settlement.QuotaReservationID == "" {
-		t.Fatalf("async record roles: observations=%d settlements=%d bill=%+v", observations, settlements, settlement)
+	settlement := logs[0]
+	if !settlement.RequestObserved || settlement.RequestID == "" || settlement.AdmissionRejected || settlement.QuotaReservationID == "" {
+		t.Fatalf("async observation or settlement identity lost: %+v", settlement)
 	}
 	var entries []model.MoneyEntry
 	if err := model.DB.Where("user_id = ? AND kind = ?", userID, "consumption").Find(&entries).Error; err != nil || len(entries) != 1 {

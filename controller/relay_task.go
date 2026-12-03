@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 
+	"starhub/middleware"
 	"starhub/model"
 	"starhub/relay"
 	"starhub/relay/channel"
@@ -135,6 +136,7 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 	// key index lets the terminal poll reuse the same upstream account.
 	requestMeta, _ := json.Marshal(taskReq)
 	task := &model.Task{QuotaReservationID: flow.req.quotaReservationID,
+		RequestID:      middleware.CtxRequestIDValue(flow.ctx),
 		TaskID:         "",
 		Platform:       platform,
 		Action:         taskReq.Action,
