@@ -75,7 +75,7 @@ func TestProductionQuarantineIsolatesBadItemAndPreservesEvidence(t *testing.T) {
 }
 
 func TestProductionQuarantineBoundsDiagnosticRequestsAndKeepsGlobalErrorsRetryable(t *testing.T) {
-	for _, body := range []string{`{"code":"invalid_metadata","field":"attempts[0].outcome"}`, `{"code":"unsupported_schema","field":"schema"}`} {
+	for _, body := range []string{`{"code":"invalid_metadata","field":"attempts[0].outcome"}`, `{"code":"unsupported_schema","field":"schema"}`, ``} {
 		t.Run(body, func(t *testing.T) {
 			resourceTestDB(t)
 			for i := range 64 {
@@ -103,6 +103,9 @@ func TestProductionQuarantineBoundsDiagnosticRequestsAndKeepsGlobalErrorsRetryab
 			}
 			if strings.Contains(body, "unsupported_schema") && (quarantined != 0 || calls != 1) {
 				t.Fatal("global schema rejection quarantined valid items")
+			}
+			if body == "" && quarantined != 0 {
+				t.Fatal("opaque global failure quarantined all rows")
 			}
 		})
 	}

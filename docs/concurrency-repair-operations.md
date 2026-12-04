@@ -61,7 +61,7 @@ schema 1 回传使用允许字段投影，`routing_trace` 留在网关本地调�
 
 ### 元数据隔离与恢复
 
-元数据本地 JSON 损坏、单条超过字节预算时隔离；接收端明确给出 `attempts[index].field` 的 400/422 时最多 15 次、10 秒 HTTP 预算二分定位。无条目诊断的 400、全局 schema/source 配置错误、网络及 5xx 继续退避，避免把全局故障误判为所有条目损坏。接收端不提供机器字段时需要先查结构化诊断，不能自动猜测。
+元数据本地 JSON 损坏、单条超过字节预算时隔离；400/422 定位最多使用 15 次、10 秒 HTTP 预算。明确的 `attempts[index].field` 允许隔离单项；旧接收器无字段 400 会有界二分，但必须在同轮有健康子批次获得精确确认后，才隔离已缩为单项的拒绝候选。全部拒绝、无法证明条目错误时继续退避；明确的全局 schema/source 配置错误、网络及 5xx 也继续退避，避免把全局故障误判为所有条目损坏。
 
 根管理员 `GET /api/production/quarantine` 查看最多 64 条隔离元信息，`POST /api/production/quarantine/requeue` 提交 `{"attempt_ids":["..."]}` 重新入队（带管理端会话及原有 CSRF 校验）。选择必须全部仍处于隔离，否则事务整体回滚。重新入队不改 ID、原始 payload 或确认状态；应先修复投影/接收契约原因，不能用它改写已确认的历史数据。
 
@@ -70,6 +70,8 @@ schema 1 回传使用允许字段投影，`routing_trace` 留在网关本地调�
 ### 部署身份与实际容器预检
 
 构建前将 `STARHUB_BUILD_REVISION` 设置为本次干净工作区的完整 Git 提交、`STARHUB_BUILD_DATE` 设置为 UTC RFC3339 时间。Compose 将其作为构建参数写入 OCI revision/created 标签及 Go 二进制，`GET /api/health` 的 `build` 投影可与镜像核对；未传入且无 Go VCS 信息时明确为 unknown。标签为构建声明，不等于源码、构建上下文和镜像内容的密码学认证；应同时记录构建时工作区状态及镜像 digest。
+
+资源项目 Dockerfile 沿用既有 `GIT_COMMIT`/`BUILD_TIME` 构建参数，同时写入运行镜像 OCI 标签；构建资源镜像时传该项目自己的完整提交及 UTC 时间，不应误填 StarHub 提交。现有 Compose 的资源服务使用预构建 `RESOURCE_IMAGE`，需要先构建对应资源项目镜像再选择其不可变标签/digest；修改网关构建参数不会自动更新资源镜像。
 
 在实际 Docker 主机运行 `python scripts/preflight_resource_pair.py --gateway starhub-starhub-1 --receiver starhub-resource-1`。该命令只调用 `docker inspect`，核对实际运行状态、目标容器网络别名、发送/检测开关、来源、节点名单、契约和观察窗口，两端 revision 分别要求可识别但不要求跨项目提交相同。只输出检查结果及允许的版本字段，不打印原始环境变量。也可用 `--fixture inspect.json` 离线验证两容器快照；原始 inspect 文件含环境秘密，不应提交。
 

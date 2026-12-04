@@ -91,14 +91,35 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 	budget := 15
 	diagnostic, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	n, err := deliverProductionSelection(diagnostic, rows, items, &budget)
+	selection := productionSelection{}
+	n, err := deliverProductionSelection(diagnostic, rows, items, &budget, &selection)
+	for _, rejected := range selection.Rejected {
+		receipt, cancelReceipt := context.WithTimeout(context.WithoutCancel(ctx), model.ProductionDatabaseTimeout())
+		if rejected.Certain || selection.Healthy {
+			err = errors.Join(err, model.QuarantineProductionAttempts(receipt, []model.ProductionAttemptRecord{rejected.Row}, rejected.Reason, time.Now()), model.ErrProductionQuarantine)
+		} else {
+			err = errors.Join(err, model.CompleteProductionDeliveryContext(receipt, []model.ProductionAttemptRecord{rejected.Row}, rejected.Reason, time.Now()), errors.New("unattributed receiver rejection retained for retry"))
+		}
+		cancelReceipt()
+	}
 	if quarantined > 0 {
 		err = errors.Join(err, model.ErrProductionQuarantine)
 	}
 	return n + quarantined, err
 }
 
-func deliverProductionSelection(ctx context.Context, rows []model.ProductionAttemptRecord, items []json.RawMessage, budget *int) (int, error) {
+type productionRejectedItem struct {
+	Row     model.ProductionAttemptRecord
+	Reason  string
+	Certain bool
+}
+
+type productionSelection struct {
+	Healthy  bool
+	Rejected []productionRejectedItem
+}
+
+func deliverProductionSelection(ctx context.Context, rows []model.ProductionAttemptRecord, items []json.RawMessage, budget *int, selection *productionSelection) (int, error) {
 	payload := map[string]any{"schema": 1, "source": resourceTelemetrySource(), "instance_id": os.Getenv("NODE_NAME"), "attempts": items}
 	var ack struct {
 		AcceptedIDs []string `json:"accepted_ids"`
@@ -113,19 +134,16 @@ func deliverProductionSelection(ctx context.Context, rows []model.ProductionAtte
 	var status resourceHTTPError
 	var diagnostic *resourceDiagnosticError
 	itemFailure := errors.As(err, &diagnostic) && strings.HasPrefix(diagnostic.Field, "attempts[")
-	if errors.As(err, &status) && (status == 400 || status == 422) && itemFailure {
+	opaqueFailure := diagnostic != nil && diagnostic.Field == "" && (diagnostic.Code == "" || diagnostic.Code == "invalid_metadata" || diagnostic.Code == "validation_failed" || diagnostic.Code == "invalid_request")
+	if errors.As(err, &status) && (status == 400 || status == 422) && (itemFailure || opaqueFailure) {
 		if len(rows) > 1 {
 			middle := len(rows) / 2
-			left, leftErr := deliverProductionSelection(ctx, rows[:middle], items[:middle], budget)
-			right, rightErr := deliverProductionSelection(ctx, rows[middle:], items[middle:], budget)
+			left, leftErr := deliverProductionSelection(ctx, rows[:middle], items[:middle], budget, selection)
+			right, rightErr := deliverProductionSelection(ctx, rows[middle:], items[middle:], budget, selection)
 			return left + right, errors.Join(leftErr, rightErr)
 		}
-		receipt, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.ProductionDatabaseTimeout())
-		defer cancel()
-		if e := model.QuarantineProductionAttempts(receipt, rows, err.Error(), time.Now()); e != nil {
-			return 0, e
-		}
-		return len(rows), model.ErrProductionQuarantine
+		selection.Rejected = append(selection.Rejected, productionRejectedItem{Row: rows[0], Reason: err.Error(), Certain: itemFailure})
+		return len(rows), nil
 	}
 	if err == nil {
 		if len(ack.AcceptedIDs) != len(rows) {
@@ -149,6 +167,7 @@ func deliverProductionSelection(ctx context.Context, rows []model.ProductionAtte
 		return 0, e
 	}
 	if err == nil {
+		selection.Healthy = true
 		productionDeliveryConfirmed.Add(int64(len(rows)))
 	} else {
 		productionDeliveryRetried.Add(int64(len(rows)))
