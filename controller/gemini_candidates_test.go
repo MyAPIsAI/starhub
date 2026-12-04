@@ -22,4 +22,10 @@ func TestGeminiCandidateValidationAndFallback(t *testing.T) {
 	if n := geminiFallbackOutput(response); n != 4 {
 		t.Fatalf("candidate output lost: %d", n)
 	}
+	if err := json.Unmarshal([]byte(`{"candidates":[{"finishReason":"STOP"},{"finishReason":""}]}`), &response); err != nil {
+		t.Fatal(err)
+	}
+	if _, terminal := response.outcome(); terminal {
+		t.Fatal("unfinished candidate accepted as success")
+	}
 }

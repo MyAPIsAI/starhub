@@ -133,6 +133,7 @@ func geminiConvertedAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.
 
 type geminiAccounting struct {
 	Candidates []struct {
+		Index        int             `json:"index"`
 		Content      json.RawMessage `json:"content"`
 		FinishReason string          `json:"finishReason"`
 	} `json:"candidates"`
@@ -146,15 +147,20 @@ func (result geminiAccounting) outcome() (int, bool) {
 	if (len(result.Error) > 0 && string(result.Error) != "null") || (result.PromptFeedback.BlockReason != "" && result.PromptFeedback.BlockReason != "BLOCK_REASON_UNSPECIFIED") {
 		return 2, true
 	}
-	if len(result.Candidates) == 0 || result.Candidates[0].FinishReason == "" || result.Candidates[0].FinishReason == "FINISH_REASON_UNSPECIFIED" {
+	if len(result.Candidates) == 0 {
 		return 2, false
 	}
-	switch result.Candidates[0].FinishReason {
-	case "STOP", "MAX_TOKENS":
-		return 1, true
-	default:
-		return 2, true
+	status := 1
+	for _, candidate := range result.Candidates {
+		switch candidate.FinishReason {
+		case "", "FINISH_REASON_UNSPECIFIED":
+			return 2, false
+		case "STOP", "MAX_TOKENS":
+		default:
+			status = 2
+		}
 	}
+	return status, true
 }
 
 func geminiFallbackOutput(result geminiAccounting) int64 {
@@ -185,6 +191,9 @@ func relayGeminiJSON(flow *relayFlow, ch *model.Channel, resp *http.Response, re
 		return attemptResult{outcome: attemptUncertain, cause: errors.New("invalid native Gemini response")}
 	}
 	status, terminal := result.outcome()
+	if req.GenerationConfig.CandidateCount != nil && status == 1 && int64(len(result.Candidates)) != *req.GenerationConfig.CandidateCount {
+		terminal = false
+	}
 	if !terminal {
 		return attemptResult{outcome: attemptUncertain, cause: errors.New("upstream returned a nonterminal Gemini response")}
 	}
@@ -212,6 +221,7 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 	var usage *relay.Usage
 	var output int64
 	status, terminal := 2, false
+	finishedCandidates := map[int]bool{}
 	var streamErr error
 	for {
 		frame, err := reader.Next()
@@ -263,6 +273,14 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 				status = outcome
 			}
 			terminal = true
+		}
+		if req.GenerationConfig.CandidateCount != nil && *req.GenerationConfig.CandidateCount > 1 && len(chunk.Candidates) > 0 {
+			for _, candidate := range chunk.Candidates {
+				if candidate.FinishReason != "" && candidate.FinishReason != "FINISH_REASON_UNSPECIFIED" {
+					finishedCandidates[candidate.Index] = true
+				}
+			}
+			terminal = int64(len(finishedCandidates)) == *req.GenerationConfig.CandidateCount
 		}
 	}
 	if !errors.Is(streamErr, io.EOF) || !terminal {
