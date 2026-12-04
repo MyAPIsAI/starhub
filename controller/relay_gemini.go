@@ -163,6 +163,43 @@ func (result geminiAccounting) outcome() (int, bool) {
 	return status, true
 }
 
+// geminiCandidateCompletion tracks terminal evidence across interleaved candidates.
+type geminiCandidateCompletion struct {
+	expected int64
+	finished map[int]bool
+	failed   bool
+	blocked  bool
+}
+
+func (c *geminiCandidateCompletion) observe(chunk geminiAccounting) (int, bool) {
+	if c.finished == nil {
+		c.finished = map[int]bool{}
+	}
+	if (len(chunk.Error) > 0 && string(chunk.Error) != "null") || (chunk.PromptFeedback.BlockReason != "" && chunk.PromptFeedback.BlockReason != "BLOCK_REASON_UNSPECIFIED") {
+		c.blocked = true
+		c.failed = true
+	}
+	for _, candidate := range chunk.Candidates {
+		if candidate.Index < 0 || int64(candidate.Index) >= c.expected {
+			c.failed = true
+			continue
+		}
+		switch candidate.FinishReason {
+		case "", "FINISH_REASON_UNSPECIFIED":
+			continue
+		case "STOP", "MAX_TOKENS":
+		default:
+			c.failed = true
+		}
+		c.finished[candidate.Index] = true
+	}
+	status := 1
+	if c.failed {
+		status = 2
+	}
+	return status, c.blocked || int64(len(c.finished)) == c.expected
+}
+
 func geminiFallbackOutput(result geminiAccounting) int64 {
 	// Reuse native part accounting so function arguments and opaque thought
 	// signatures are counted while inline image bytes remain excluded.
@@ -221,7 +258,11 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 	var usage *relay.Usage
 	var output int64
 	status, terminal := 2, false
-	finishedCandidates := map[int]bool{}
+	expected := int64(1)
+	if req.GenerationConfig.CandidateCount != nil {
+		expected = *req.GenerationConfig.CandidateCount
+	}
+	completion := geminiCandidateCompletion{expected: expected}
 	var streamErr error
 	for {
 		frame, err := reader.Next()
@@ -268,20 +309,7 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 		if parsed, err := dto.ParseGeminiUsage(frame.Data); err == nil && parsed != nil {
 			usage = parsed
 		}
-		if outcome, end := chunk.outcome(); end {
-			if !terminal || status == 1 {
-				status = outcome
-			}
-			terminal = true
-		}
-		if req.GenerationConfig.CandidateCount != nil && *req.GenerationConfig.CandidateCount > 1 && len(chunk.Candidates) > 0 {
-			for _, candidate := range chunk.Candidates {
-				if candidate.FinishReason != "" && candidate.FinishReason != "FINISH_REASON_UNSPECIFIED" {
-					finishedCandidates[candidate.Index] = true
-				}
-			}
-			terminal = int64(len(finishedCandidates)) == *req.GenerationConfig.CandidateCount
-		}
+		status, terminal = completion.observe(chunk)
 	}
 	if !errors.Is(streamErr, io.EOF) || !terminal {
 		status = 2

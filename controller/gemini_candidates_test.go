@@ -29,3 +29,17 @@ func TestGeminiCandidateValidationAndFallback(t *testing.T) {
 		t.Fatal("unfinished candidate accepted as success")
 	}
 }
+
+func TestGeminiInterleavedCandidateCompletion(t *testing.T) {
+	completion := geminiCandidateCompletion{expected: 2}
+	for i, raw := range []string{`{"candidates":[{"index":0,"finishReason":"SAFETY"},{"index":1}]}`, `{"candidates":[{"index":1,"finishReason":"STOP"}]}`, `{"usageMetadata":{}}`} {
+		var chunk geminiAccounting
+		if err := json.Unmarshal([]byte(raw), &chunk); err != nil {
+			t.Fatal(err)
+		}
+		status, terminal := completion.observe(chunk)
+		if status != 2 || terminal != (i > 0) {
+			t.Fatalf("completion evidence lost at %d: %d %v", i, status, terminal)
+		}
+	}
+}
