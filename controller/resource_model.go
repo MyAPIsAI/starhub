@@ -7,6 +7,7 @@ import (
 
 	"starhub/middleware"
 	"starhub/model"
+	"starhub/relay/channel"
 )
 
 // Rewrite only the reviewed route's provider model. Public authorization,
@@ -20,13 +21,30 @@ func resourceUpstreamCall(ch *model.Channel, public string, call upstreamCall) (
 		call.body = body
 		return call, err
 	}
-	if ch.Type == 25 {
+	if ch.Type == channel.ChannelTypeGemini || ch.Type == channel.ChannelTypeVertex {
 		// Gemini model names are validated as path components by its parser.
 		old := "/models/" + public + ":"
-		if !strings.Contains(call.url, old) {
+		mapped := "/models/" + ch.RuntimeModel + ":"
+		if !strings.Contains(call.url, old) && !strings.Contains(call.url, mapped) {
 			return call, fmt.Errorf("reviewed Gemini model path is unavailable")
 		}
-		call.url = strings.Replace(call.url, old, "/models/"+ch.RuntimeModel+":", 1)
+		call.url = strings.Replace(call.url, old, mapped, 1)
+		if strings.Contains(call.url, ":batchEmbedContents") {
+			var body map[string]json.RawMessage
+			if err := json.Unmarshal(call.body, &body); err != nil {
+				return call, err
+			}
+			var requests []map[string]json.RawMessage
+			if err := json.Unmarshal(body["requests"], &requests); err != nil {
+				return call, err
+			}
+			name, _ := json.Marshal("models/" + ch.RuntimeModel)
+			for _, request := range requests {
+				request["model"] = name
+			}
+			body["requests"], _ = json.Marshal(requests)
+			call.body, _ = json.Marshal(body)
+		}
 		return call, nil
 	}
 	var body map[string]json.RawMessage

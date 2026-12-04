@@ -331,10 +331,14 @@ func runPassthroughMode(w http.ResponseWriter, r *http.Request, req relayRequest
 			if conv, ok = adaptor.(channel.ModeConverter); !ok {
 				return attemptResult{outcome: attemptUnsupported, cause: err}
 			}
-			if url, err = conv.ModeURLForModel(ch.BaseURL, req.modelName, mode); err != nil {
+			upstreamModel := req.modelName
+			if ch.RuntimeModel != "" {
+				upstreamModel = ch.RuntimeModel
+			}
+			if url, err = conv.ModeURLForModel(ch.BaseURL, upstreamModel, mode); err != nil {
 				return attemptResult{outcome: attemptUnsupported, cause: err}
 			}
-			if outBody, err = conv.ConvertModeRequest(mode, req.modelName, req.body); err != nil {
+			if outBody, err = conv.ConvertModeRequest(mode, upstreamModel, req.body); err != nil {
 				return attemptResult{outcome: attemptUnsupported, cause: err}
 			}
 			outContentType = "application/json"
