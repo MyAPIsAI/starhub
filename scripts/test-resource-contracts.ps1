@@ -15,6 +15,7 @@ $variables = @{
     STARHUB_CATALOG_FIXTURE = (Join-Path $OutputDirectory 'catalog.json')
     STARHUB_SPEED_FIXTURE = (Join-Path $OutputDirectory 'speed.json')
     STARHUB_PRODUCTION_FIXTURE = (Join-Path $OutputDirectory 'production.json')
+    STARHUB_ATTEMPT_FIXTURE = (Join-Path $OutputDirectory 'attempt-metadata.json')
     GOMAXPROCS = '2'
 }
 $previous = @{}
@@ -25,13 +26,16 @@ try {
     }
     Push-Location $starHubPath
     try {
-        & go test -p 1 ./model ./service -run 'TestEffectiveCatalogSyncFixture|TestProductionSpeedScopeProjection|TestProductionTelemetryDurableRetryAndMissingIntervals' -count=1
+        & go test -p 1 ./model ./service -run 'TestEffectiveCatalogSyncFixture|TestProductionSpeedScopeProjection|TestProductionTelemetryDurableRetryAndMissingIntervals|TestProductionDeliveryProjectsStrictReceiverSchemaAndPreservesLocalTrace' -count=1
         if ($LASTEXITCODE -ne 0) { throw 'StarHub contract fixture generation failed.' }
     } finally { Pop-Location }
     Push-Location $ResourcePath
     try {
         & go test -p 1 ./metric ./service -run '^TestStarHub' -count=1
         if ($LASTEXITCODE -ne 0) { throw 'Resource contract replay failed.' }
+        $env:STARHUB_PRODUCTION_FIXTURE = $env:STARHUB_ATTEMPT_FIXTURE
+        & go test -p 1 ./controller -run '^TestGatewayAttemptReceiverRejectsBodyContentAndConflictingRetries$' -count=1
+        if ($LASTEXITCODE -ne 0) { throw 'Resource attempt metadata receiver rejected the gateway fixture.' }
     } finally { Pop-Location }
     Write-Output ('Contract fixtures: ' + $OutputDirectory)
 } finally {

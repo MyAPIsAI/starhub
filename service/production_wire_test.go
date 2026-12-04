@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -16,6 +18,8 @@ import (
 
 func TestProductionDeliveryProjectsStrictReceiverSchemaAndPreservesLocalTrace(t *testing.T) {
 	resourceTestDB(t)
+	t.Setenv("NODE_NAME", "fixture-node")
+	t.Setenv("ROUTING_PROTECTION_SOURCE", "talen")
 	now := time.Now()
 	id := uuid.NewString()
 	local := metric.ProductionAttempt{ID: id, AttemptMetadata: metric.AttemptMetadata{RoutingTrace: json.RawMessage(`{"schema":"routing_trace_v1"}`), ResourceKey: "resource", Generation: "generation", Affinity: "disabled", RequestedCapabilities: []string{"gemini", "vision"}}, ChannelID: 1, Model: "test-model", StartedAt: now.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: "success", Status: 200}
@@ -25,13 +29,25 @@ func TestProductionDeliveryProjectsStrictReceiverSchemaAndPreservesLocalTrace(t 
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(400)
+			return
+		}
+		if path := os.Getenv("STARHUB_ATTEMPT_FIXTURE"); path != "" {
+			fixture, _ := json.Marshal(map[string]any{"attempt_batch": json.RawMessage(raw)})
+			if err := os.WriteFile(path, fixture, 0600); err != nil {
+				t.Error(err)
+			}
+		}
 		var batch struct {
 			Schema   int               `json:"schema"`
 			Source   string            `json:"source"`
 			Node     string            `json:"instance_id"`
 			Attempts []json.RawMessage `json:"attempts"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&batch); err != nil || len(batch.Attempts) != 1 {
+		if err := json.Unmarshal(raw, &batch); err != nil || len(batch.Attempts) != 1 {
 			t.Error(err)
 			w.WriteHeader(400)
 			return
