@@ -127,10 +127,15 @@ func projectAttemptMetadataV1(payload string) (json.RawMessage, error) {
 			return nil, err
 		}
 		features := []string{}
+		seen := map[string]bool{}
 		for _, capability := range capabilities {
+			if seen[capability] {
+				continue
+			}
 			switch capability {
 			case "text", "code", "vision", "reasoning", "image", "video", "audio", "embedding", "embeddings", "rerank", "function_call", "responses", "tts", "stt":
 				features = append(features, capability)
+				seen[capability] = true
 			}
 		}
 		projected["requested_capabilities"], _ = json.Marshal(features)

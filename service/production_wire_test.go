@@ -22,7 +22,7 @@ func TestProductionDeliveryProjectsStrictReceiverSchemaAndPreservesLocalTrace(t 
 	t.Setenv("ROUTING_PROTECTION_SOURCE", "talen")
 	now := time.Now()
 	id := uuid.NewString()
-	local := metric.ProductionAttempt{ID: id, AttemptMetadata: metric.AttemptMetadata{RoutingTrace: json.RawMessage(`{"schema":"routing_trace_v1"}`), ResourceKey: "resource", Generation: "generation", Affinity: "disabled", RequestedCapabilities: []string{"gemini", "vision"}}, ChannelID: 1, Model: "test-model", StartedAt: now.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: "success", Status: 200}
+	local := metric.ProductionAttempt{ID: id, AttemptMetadata: metric.AttemptMetadata{RoutingTrace: json.RawMessage(`{"schema":"routing_trace_v1"}`), ResourceKey: "resource", Generation: "generation", Affinity: "disabled", RequestedCapabilities: []string{"gemini", "vision", "vision"}}, ChannelID: 1, Model: "test-model", StartedAt: now.UnixMilli(), EndedAt: now.UnixMilli(), Outcome: "success", Status: 200}
 	raw, _ := json.Marshal(local)
 	row := model.ProductionAttemptRecord{ID: id, Minute: now.Unix() / 60 * 60, Payload: string(raw)}
 	if err := model.DB.Create(&row).Error; err != nil {
