@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1785,12 +1786,31 @@ func ListModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	group, _ := r.Context().Value(common.CtxUsingGroup).(string)
-	models, err := model.ListModelsByGroup(group)
-	if err != nil {
-		common.RelayError(w, http.StatusInternalServerError,
-			"server_error", "list_models_failed", err.Error())
-		return
+	groups := []string{group}
+	if group == common.AutoGroup {
+		groups, _ = r.Context().Value(common.CtxAutoGroups).([]string)
 	}
+	limits, _ := r.Context().Value(common.CtxTokenModelLimits).(string)
+	allowedModels := model.SplitList(limits)
+	available := make(map[string]struct{})
+	for _, candidateGroup := range groups {
+		models, err := model.ListModelsByGroup(candidateGroup)
+		if err != nil {
+			common.RelayError(w, http.StatusInternalServerError,
+				"server_error", "list_models_failed", err.Error())
+			return
+		}
+		for _, name := range models {
+			if limits == "" || slices.Contains(allowedModels, name) {
+				available[name] = struct{}{}
+			}
+		}
+	}
+	models := make([]string, 0, len(available))
+	for name := range available {
+		models = append(models, name)
+	}
+	slices.Sort(models)
 	data := make([]map[string]any, 0, len(models))
 	for _, m := range models {
 		allowed, err := region.CheckModel(m)
