@@ -63,9 +63,17 @@ func TestResponsesProductionTerminalResults(t *testing.T) {
 				if rec.Code != 200 || rec.Body.String() != wire || calls.Load() != 1 {
 					t.Fatalf("delivery or retry changed: %d calls=%d %s", rec.Code, calls.Load(), rec.Body)
 				}
-				batches := metric.ClosedProductionMinutes(now.Add(time.Minute))
-				b := batches[len(batches)-1]
-				if len(b.Attempts) != 1 || b.Attempts[0].Status != 200 {
+				// Setup can cross a minute boundary; seal through actual completion.
+				batches := metric.ClosedProductionMinutes(time.Now().Add(time.Minute))
+				var b metric.ProductionMinute
+				attempts := 0
+				for _, frame := range batches {
+					attempts += len(frame.Attempts)
+					if len(frame.Attempts) > 0 {
+						b = frame
+					}
+				}
+				if attempts != 1 || len(b.Attempts) != 1 || b.Attempts[0].Status != 200 {
 					t.Fatalf("incorrect journal: %+v", b.Attempts)
 				}
 				if tc.want.N == 0 {
