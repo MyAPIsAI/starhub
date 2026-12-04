@@ -21,6 +21,8 @@ const keys = [
   "user_rate_limit",
   "token_rate_limit",
   "model_rate_limit",
+  "account_concurrency_limit",
+  "global_concurrency_limit",
 ] as const;
 type LimitKey = (typeof keys)[number];
 type Values = Record<LimitKey, string>;
@@ -86,12 +88,24 @@ export function GatewayLimits() {
     !!draft && keys.some((key) => draft.values[key] !== draft.original[key]);
   const conflict = !!draft && !!data && draft.version !== data.version;
   const labels: Record<LimitKey, string> = {
+    account_concurrency_limit: text("每账号最大并发请求数", "Concurrent requests per account", "الطلبات المتزامنة لكل حساب"),
+    global_concurrency_limit: text("当前网关副本最大并发请求数", "Concurrent requests per gateway replica", "الطلبات المتزامنة لكل نسخة بوابة"),
     ip_rate_limit: text("每个 IP", "Per IP address", "لكل عنوان IP"),
     user_rate_limit: text("每个用户", "Per user", "لكل مستخدم"),
     token_rate_limit: text("每个 API 密钥", "Per API key", "لكل مفتاح API"),
     model_rate_limit: text("每个模型", "Per model", "لكل نموذج"),
   };
   const descriptions: Record<LimitKey, string> = {
+    account_concurrency_limit: text(
+      "当前副本内，同一账号的全部密钥、模型与协议共享。流式请求完成或中断后释放槽位；0 表示不限制。",
+      "All keys, models and protocols for one account share this replica's limit. Slots release when streaming requests finish or stop; 0 means unlimited.",
+      "تشترك مفاتيح الحساب ونماذجه وبروتوكولاته في حد هذه النسخة. تتحرر الفتحات عند انتهاء البث أو توقفه؛ 0 بلا حدود.",
+    ),
+    global_concurrency_limit: text(
+      "当前网关进程内所有账号合计；不跨副本共享计数。0 表示不限制。",
+      "Total requests across all accounts in this gateway process. Counts are not shared across replicas; 0 means unlimited.",
+      "إجمالي الطلبات لكل الحسابات في عملية البوابة الحالية. لا تُشارك العدادات بين النسخ؛ 0 بلا حدود.",
+    ),
     ip_rate_limit: text(
       "同一来源 IP 的请求共享限额。",
       "Requests from the same IP share this limit.",
@@ -132,9 +146,9 @@ export function GatewayLimits() {
       setNotice(
         result.applied
           ? text(
-              "配置已保存并加载，当前分钟的累计请求数保持不变。",
-              "Settings saved and loaded. This minute’s request counts are unchanged.",
-              "حُفظت الإعدادات وحُمّلت. لم تتغير أعداد طلبات الدقيقة الحالية.",
+              "配置已保存并加载；本分钟累计请求数和已有并发槽位均保留，新请求按新配置判断。",
+              "Settings saved and loaded. Minute counts and existing concurrency slots are retained; new requests use the new policy.",
+              "حُفظت الإعدادات وحُمّلت. تبقى عدادات الدقيقة والفتحات الحالية؛ تستخدم الطلبات الجديدة السياسة الجديدة.",
             )
           : text(
               "配置已保存，当前进程尚未成功加载。请查看配置同步详情。",
@@ -281,20 +295,19 @@ export function GatewayLimits() {
                 "تطبق الحدود على كل نسخة بوابة بشكل مستقل. تتزامن الإعدادات ولا تتشارك أعداد الطلبات.",
               )}
             </p>
-            <fieldset
+            {[
+              { keys: keys.slice(0, 4), title: text("每分钟请求数", "Requests per minute", "الطلبات في الدقيقة") },
+              { keys: keys.slice(4), title: text("同时处理请求数", "Concurrent requests", "الطلبات المتزامنة") },
+            ].map((section, index) => <fieldset key={index}
               disabled={save.isPending || query.isError}
               className="gateway-fields"
             >
-              <legend className="sr-only">
-                {text(
-                  "每分钟请求限额",
-                  "Requests per minute",
-                  "الطلبات في الدقيقة",
-                )}
+              <legend className="gateway-limit-legend">
+                {section.title}
               </legend>
-              {keys.map((key) => {
+              {section.keys.map((key) => {
                 const canDisable =
-                  key === "token_rate_limit" || key === "model_rate_limit";
+                  key !== "ip_rate_limit" && key !== "user_rate_limit";
                 const unlimited = canDisable && values[key] === "0";
                 const invalid = !validValue(key, values[key]);
                 return (
@@ -350,7 +363,9 @@ export function GatewayLimits() {
                         onChange={(event) => edit(key, event.target.value)}
                       />
                       <span>
-                        {text("次 / 分钟", "req / min", "طلب / دقيقة")}
+                        {key.endsWith("concurrency_limit")
+                          ? text("个请求", "requests", "طلبات")
+                          : text("次 / 分钟", "req / min", "طلب / دقيقة")}
                       </span>
                     </div>
                     <p id={`gateway-${key}-help`}>{descriptions[key]}</p>
@@ -369,7 +384,12 @@ export function GatewayLimits() {
                   </div>
                 );
               })}
-            </fieldset>
+            </fieldset>)}
+            <p className="gateway-rule">{text(
+              "降低并发上限不会取消已有请求；在途数量降到新上限以下后才放行新请求。内部重试不重复占用槽位，异步任务提交结束后释放 HTTP 槽位。",
+              "Reducing concurrency does not cancel existing requests. New requests enter after in-flight work falls below the new limit. Internal retries reuse a slot; asynchronous submissions release the HTTP slot when submission ends.",
+              "خفض التزامن لا يلغي الطلبات الحالية؛ تُقبل طلبات جديدة بعد انخفاض العمل الجاري دون الحد الجديد. تعيد المحاولات استخدام الفتحة، وتحرر المهام غير المتزامنة فتحة HTTP عند انتهاء الإرسال.",
+            )}</p>
             <p className="gateway-rule">
               {text(
                 "按整分钟重新计数，请求需依次通过各层限制。保存不会清空本分钟的累计请求数。",

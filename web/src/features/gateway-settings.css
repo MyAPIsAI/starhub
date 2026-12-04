@@ -227,3 +227,8 @@
 
 .gateway-shortcuts { display:flex; flex-wrap:wrap; gap:20px; color:var(--brand); font-size:13px; }
 .gateway-history pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:650px; }
+.gateway-limit-legend {
+  padding: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}

@@ -74,6 +74,8 @@ try {
             "user_rate_limit",
             "token_rate_limit",
             "model_rate_limit",
+            "account_concurrency_limit",
+            "global_concurrency_limit",
           ].map((key) => ({ key, value: "100" })),
           history: [],
         };
