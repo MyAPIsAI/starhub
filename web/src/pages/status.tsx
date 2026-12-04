@@ -195,9 +195,9 @@ export default function StatusPage() {
               </h2>
               <p>
                 {text(
-                  "近 24 小时请求与当前资源 · 每分钟更新",
+                  "近十五分钟状态 · 二十四小时表现 · 每分钟更新",
                   "24h requests and current resources · Updated every minute",
-                  "طلبات 24 ساعة والموارد الحالية · تحديث كل دقيقة",
+                  "حالة 15 دقيقة · سجل 24 ساعة · تحديث كل دقيقة",
                 )}
               </p>
             </div>
@@ -240,9 +240,9 @@ export default function StatusPage() {
             </p>
             <p>
               {text(
-                "状态使用近 24 小时的成功/失败请求和当前资源可用性；无请求样本不判为正常。每日色条按 UTC 划分，期间成功率按请求总量加权，今天的数据可能尚未完整。可展开查看十五分钟统计、成功流式首词 P95 和小时请求趋势。",
-                "Status uses 24h request outcomes and current resources. No samples never means healthy. Daily bars use UTC; period rates are weighted by requests and today may be incomplete. Expand a model for 15-minute statistics, observed streaming first-content P95 and hourly trends.",
-                "تعتمد الحالة على نتائج طلبات 24 ساعة والموارد الحالية؛ غياب العينات لا يعني السلامة. الأيام بتوقيت UTC والنجاح موزون بعدد الطلبات وقد لا يكتمل اليوم. وسّع النموذج لإحصاءات 15 دقيقة وP95 لأول محتوى مرصود واتجاهات ساعية.",
+                "当前状态使用近十五分钟的模型响应及当前资源；窗口内任一响应失败标为异常，无样本不判正常。入口限流与内部结算故障不作为模型响应失败；缺少响应完成证据的历史结算故障不纳入。二十四小时表现和 UTC 每日历史独立保留。",
+                "Current status uses 15-minute model responses and current resources. Any response failure affects that window; no samples never means healthy. Admission limits and settlement errors are separate. Historical settlement errors without completion evidence are excluded. The 24h performance and UTC daily history remain separate.",
+                "تعتمد الحالة الحالية على استجابات 15 دقيقة والموارد الحالية؛ أي فشل يؤثر في النافذة وغياب العينات لا يعني السلامة. تُفصل قيود القبول وأخطاء التسوية، وتُستبعد أخطاء التسوية التاريخية دون دليل اكتمال. يبقى أداء 24 ساعة والسجل اليومي UTC مستقلين.",
               )}
             </p>
           </details>

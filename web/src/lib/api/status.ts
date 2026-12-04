@@ -5,6 +5,7 @@ import { validatePublicStatusObservations } from "../public-status";
 export type PublicServiceState =
   "operational" | "degraded" | "unavailable" | "unknown";
 export interface PublicStatusMetric {
+  timing_scope?: "unknown" | "legacy" | "mixed" | "request_v1";
   total_requests: number;
   success_count: number;
   failed_count: number;
@@ -26,6 +27,7 @@ export interface PublicStatusModel {
   days: Array<PublicStatusMetric & { date: string }>;
 }
 export interface PublicStatusOverview {
+  state_window_seconds?: number;
   generated_at: number;
   window_start: number;
   window_end: number;

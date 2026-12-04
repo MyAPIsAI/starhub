@@ -13,19 +13,30 @@ type publicStatusCounts struct {
 	Total, Success, DurationSum, DurationCount                         int64
 	RecentTotal, RecentSuccess, RecentDurationSum, RecentDurationCount int64
 	Hour                                                               float64
+	ModernDurationCount, RecentModernDurationCount                     int64
 }
 
-const publicStatusCountSQL = `COUNT(*) AS total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success,
-	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN ` + LogResponseDurationSQL + ` ELSE 0 END) AS duration_sum,
-	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN 1 ELSE 0 END) AS duration_count`
+const publicStatusSuccessSQL = "(status = 1 OR response_completed = TRUE)"
 
-func statusMetric(total, success, durationSum, durationCount int64) PublicStatusMetric {
-	metric := PublicStatusMetric{TotalRequests: total, SuccessCount: success, FailedCount: total - success}
+const publicStatusCountSQL = `COUNT(*) AS total, SUM(CASE WHEN ` + publicStatusSuccessSQL + ` THEN 1 ELSE 0 END) AS success,
+	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN ` + LogResponseDurationSQL + ` ELSE 0 END) AS duration_sum,
+	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN 1 ELSE 0 END) AS duration_count,
+	SUM(CASE WHEN timing_version > 0 AND response_duration_ms > 0 THEN 1 ELSE 0 END) AS modern_duration_count`
+
+func statusMetric(total, success, durationSum, durationCount int64, modern ...int64) PublicStatusMetric {
+	metric := PublicStatusMetric{TotalRequests: total, SuccessCount: success, FailedCount: total - success, TimingScope: "unknown"}
 	if total > 0 {
 		rate := float64(success) / float64(total)
 		metric.SuccessRate = &rate
 	}
 	if durationCount > 0 {
+		metric.TimingScope = "legacy"
+		if len(modern) > 0 && modern[0] > 0 {
+			metric.TimingScope = "mixed"
+			if modern[0] == durationCount {
+				metric.TimingScope = "request_v1"
+			}
+		}
 		average := durationSum / durationCount
 		metric.AvgDurationMS = &average
 	}
@@ -62,13 +73,14 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		sort.Strings(names)
 		filter = filter.Or("channel_id = ? AND model IN ?", id, names)
 	}
-	base := DB.WithContext(ctx).Model(&Log{}).Where("created_at >= ? AND created_at < ? AND status IN ?", start.Unix(), view.WindowEnd, []int{1, 2}).Where("request_observed = FALSE OR upstream_attempts > 0").Where(filter).Session(&gorm.Session{})
+	base := DB.WithContext(ctx).Model(&Log{}).Where("created_at >= ? AND created_at < ? AND status IN ?", start.Unix(), view.WindowEnd, []int{1, 2}).Where("request_observed = FALSE OR upstream_attempts > 0").Where("failure_stage <> 'billing' OR response_completed = TRUE").Where(filter).Session(&gorm.Session{})
 	var totals []publicStatusCounts
 	err = base.Select("model, "+publicStatusCountSQL+`,
 		SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS recent_total,
-		SUM(CASE WHEN created_at >= ? AND status = 1 THEN 1 ELSE 0 END) AS recent_success,
+		SUM(CASE WHEN created_at >= ? AND `+publicStatusSuccessSQL+` THEN 1 ELSE 0 END) AS recent_success,
 		SUM(CASE WHEN created_at >= ? AND `+LogResponseDurationSQL+` > 0 THEN `+LogResponseDurationSQL+` ELSE 0 END) AS recent_duration_sum,
-		SUM(CASE WHEN created_at >= ? AND `+LogResponseDurationSQL+` > 0 THEN 1 ELSE 0 END) AS recent_duration_count`, view.WindowStart, view.WindowStart, view.WindowStart, view.WindowStart).
+		SUM(CASE WHEN created_at >= ? AND `+LogResponseDurationSQL+` > 0 THEN 1 ELSE 0 END) AS recent_duration_count,
+		SUM(CASE WHEN created_at >= ? AND timing_version > 0 AND response_duration_ms > 0 THEN 1 ELSE 0 END) AS recent_modern_duration_count`, view.WindowStart, view.WindowStart, view.WindowStart, view.WindowStart, view.WindowStart).
 		Group("model").Scan(&totals).Error
 	if err != nil {
 		return err
@@ -91,20 +103,20 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		P95, Samples int64
 	}
 	var percentiles []percentile
-	samples := base.Where("created_at >= ? AND status = 1 AND request_mode = ? AND first_content_ms > 0", view.WindowStart, "stream").Select("model, first_content_ms, ROW_NUMBER() OVER (PARTITION BY model ORDER BY first_content_ms) AS sample_rank, COUNT(*) OVER (PARTITION BY model) AS sample_total")
+	samples := base.Where("created_at >= ? AND "+publicStatusSuccessSQL+" AND request_mode = ? AND first_content_ms > 0", view.WindowStart, "stream").Select("model, first_content_ms, ROW_NUMBER() OVER (PARTITION BY model ORDER BY first_content_ms) AS sample_rank, COUNT(*) OVER (PARTITION BY model) AS sample_total")
 	if err := DB.WithContext(ctx).Table("(?) AS samples", samples).Select("model, MIN(first_content_ms) AS p95, MAX(sample_total) AS samples").Where("sample_rank * 100 >= sample_total * 95").Group("model").Scan(&percentiles).Error; err != nil {
 		return err
 	}
 	byQuarter := map[string]PublicStatusMetric{}
 	byHour := map[string]map[int64]PublicStatusMetric{}
 	for _, row := range quarters {
-		byQuarter[row.Model] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+		byQuarter[row.Model] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount, row.ModernDurationCount)
 	}
 	for _, row := range hours {
 		if byHour[row.Model] == nil {
 			byHour[row.Model] = map[int64]PublicStatusMetric{}
 		}
-		byHour[row.Model][int64(row.Hour)] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+		byHour[row.Model][int64(row.Hour)] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount, row.ModernDurationCount)
 	}
 	byPercentile := map[string]percentile{}
 	for _, row := range percentiles {
@@ -119,13 +131,13 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		if byDay[row.Model] == nil {
 			byDay[row.Model] = map[string]PublicStatusMetric{}
 		}
-		byDay[row.Model][row.Date] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+		byDay[row.Model][row.Date] = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount, row.ModernDurationCount)
 	}
 	unknown, affected, unavailable := false, false, 0
 	for i := range view.Models {
 		m := &view.Models[i]
 		row := byModel[m.ID]
-		m.Recent = statusMetric(row.RecentTotal, row.RecentSuccess, row.RecentDurationSum, row.RecentDurationCount)
+		m.Recent = statusMetric(row.RecentTotal, row.RecentSuccess, row.RecentDurationSum, row.RecentDurationCount, row.RecentModernDurationCount)
 		m.Recent15 = byQuarter[m.ID]
 		if p, ok := byPercentile[m.ID]; ok {
 			value := p.P95
@@ -136,7 +148,7 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 		for at := view.WindowStart / 3600 * 3600; at < view.WindowEnd; at += 3600 {
 			m.Hours = append(m.Hours, PublicStatusHour{From: max(at, view.WindowStart), Until: min(at+3600, view.WindowEnd), PublicStatusMetric: byHour[m.ID][at]})
 		}
-		m.History = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount)
+		m.History = statusMetric(row.Total, row.Success, row.DurationSum, row.DurationCount, row.ModernDurationCount)
 		for date := start; date.Unix() < view.WindowEnd; date = date.AddDate(0, 0, 1) {
 			label := date.Format("2006-01-02")
 			m.Days = append(m.Days, PublicStatusDay{Date: label, PublicStatusMetric: byDay[m.ID][label]})
@@ -146,10 +158,10 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 			m.State = "unavailable"
 			affected = true
 			unavailable++
-		case m.Recent.TotalRequests == 0:
+		case m.Recent15.TotalRequests == 0:
 			m.State = "unknown"
 			unknown = true
-		case m.Recent.FailedCount > 0:
+		case m.Recent15.FailedCount > 0:
 			m.State = "degraded"
 			affected = true
 		default:

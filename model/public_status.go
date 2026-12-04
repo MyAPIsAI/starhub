@@ -9,6 +9,7 @@ import (
 
 // PublicStatusMetric deliberately omits customer, channel and billing fields.
 type PublicStatusMetric struct {
+	TimingScope         string   `json:"timing_scope"`
 	TotalRequests       int64    `json:"total_requests"`
 	SuccessCount        int64    `json:"success_count"`
 	FailedCount         int64    `json:"failed_count"`
@@ -43,14 +44,15 @@ type PublicStatusModel struct {
 }
 
 type PublicStatusOverview struct {
-	GeneratedAt   int64               `json:"generated_at"`
-	WindowStart   int64               `json:"window_start"`
-	WindowEnd     int64               `json:"window_end"`
-	Window15Start int64               `json:"window_15m_start"`
-	HistoryStart  string              `json:"history_start"`
-	Timezone      string              `json:"timezone"`
-	State         string              `json:"state"`
-	Models        []PublicStatusModel `json:"models"`
+	StateWindowSeconds int64               `json:"state_window_seconds"`
+	GeneratedAt        int64               `json:"generated_at"`
+	WindowStart        int64               `json:"window_start"`
+	WindowEnd          int64               `json:"window_end"`
+	Window15Start      int64               `json:"window_15m_start"`
+	HistoryStart       string              `json:"history_start"`
+	Timezone           string              `json:"timezone"`
+	State              string              `json:"state"`
+	Models             []PublicStatusModel `json:"models"`
 }
 
 type publicStatusScope struct {
@@ -73,7 +75,7 @@ func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusO
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	view := &PublicStatusOverview{GeneratedAt: now.Unix(), WindowStart: now.Add(-24 * time.Hour).Unix(), WindowEnd: now.Unix() + 1,
 		Window15Start: now.Unix() + 1 - 900,
-		HistoryStart:  today.AddDate(0, 0, -89).Format("2006-01-02"), Timezone: "UTC", State: "unknown", Models: []PublicStatusModel{}}
+		HistoryStart:  today.AddDate(0, 0, -89).Format("2006-01-02"), Timezone: "UTC", State: "unknown", StateWindowSeconds: 900, Models: []PublicStatusModel{}}
 	var rows []publicStatusScope
 	err := DB.WithContext(ctx).Table("abilities AS a").
 		Select(`a.channel_id, a.model, a."group", CASE WHEN a.enabled = TRUE AND c.status = 1 AND ` + resourceGatewayAbilityCondition("a") + ` THEN 1 ELSE 0 END AS available`).

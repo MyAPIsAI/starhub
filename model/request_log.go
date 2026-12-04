@@ -102,6 +102,15 @@ func finalizeRequestLogTx(tx *gorm.DB, entry *Log) error {
 		return err
 	}
 	mergeRequestObservation(&existing, entry)
+	if existing.ErrorCode == "settlement_failed" && existing.QuotaReservationID != "" {
+		var settled []QuotaSettlement
+		if err := tx.Select("completed_at").Where("reservation_id = ? AND completed_at > 0", existing.QuotaReservationID).Limit(1).Find(&settled).Error; err != nil {
+			return err
+		}
+		if len(settled) == 1 {
+			existing.BillingRecoveredAt = settled[0].CompletedAt
+		}
+	}
 	return tx.Save(&existing).Error
 }
 

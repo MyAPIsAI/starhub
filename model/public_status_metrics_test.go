@@ -116,7 +116,7 @@ func TestPublicStatusMetricsWindowBoundaryAndReadFailure(t *testing.T) {
 	if err := populatePublicStatusMetrics(t.Context(), view, scope); err != nil {
 		t.Fatal(err)
 	}
-	if view.Models[0].Recent.TotalRequests != 1 || view.Models[0].History.TotalRequests != 2 || view.Models[0].Days[89].Date != "2026-11-18" || view.State != "operational" {
+	if view.Models[0].Recent.TotalRequests != 1 || view.Models[0].History.TotalRequests != 2 || view.Models[0].Days[89].Date != "2026-11-18" || view.State != "unknown" {
 		t.Fatal(view)
 	}
 	if err := DB.Migrator().DropTable(&Log{}); err != nil {

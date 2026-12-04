@@ -50,6 +50,13 @@ export function PublicStatusObservations({
           </dd>
         </div>
       </dl>
+      {(model.recent.timing_scope === "legacy" || model.recent.timing_scope === "mixed") && (
+        <p>{text(
+          "耗时包含历史计时口径；不能直接与新口径的端到端耗时比较。",
+          "Timing includes legacy measurements and is not directly comparable to new end-to-end timing.",
+          "تتضمن المدة قياسات تاريخية لا تقارن مباشرة بالتوقيت الجديد من البداية إلى النهاية.",
+        )}</p>
+      )}
       <p>
         {text(
           "首词仅使用成功流式请求的实际观测；不以总耗时代替。小时桶按 UTC，首尾桶可能不足一小时，无样本不判为正常。",
