@@ -18,13 +18,38 @@ def inspect_pair(gateway, receiver):
     def check(name, passed):
         checks.append({"check": name, "passed": bool(passed)})
 
-    enabled = lambda value: str(value).lower() in ("1", "true")
+    enabled = lambda value: value == "1"
     check("gateway_running", gateway.get("State", {}).get("Running"))
     check("receiver_running", receiver.get("State", {}).get("Running"))
-    check("sender_enabled", enabled(sender.get("ROUTING_HARD_FAILURE_STREAM_ENABLED")))
-    check("receiver_detector_enabled", enabled(target.get("ROUTING_HARD_FAILURE_DETECT_ENABLED")))
-    check("receiver_contract", target.get("ROUTING_HARD_FAILURE_CONTRACT") == "attempt-http-v1")
-    check("receiver_window", target.get("ROUTING_HARD_FAILURE_WINDOW_SECONDS") == "1800")
+    mode = sender.get("ROUTING_HARD_FAILURE_REPORT_MODE") or ("stream" if enabled(sender.get("ROUTING_HARD_FAILURE_STREAM_ENABLED")) else "off")
+    check("sender_enabled", mode in ("stream", "threshold"))
+    if mode == "threshold":
+        check("receiver_mode", target.get("ROUTING_HARD_FAILURE_REPORT_MODE") == "threshold")
+        check("receiver_alert_enabled", enabled(target.get("ROUTING_HARD_FAILURE_ALERT_ENABLED")))
+
+        def rule(env):
+            try:
+                raw = [env.get("ROUTING_HARD_FAILURE_THRESHOLD", "5"), env.get("ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS", "1800")]
+                raw = [value or default for value, default in zip(raw, ("5", "1800"))]
+                if any(not re.fullmatch(r"[+-]?[0-9]+", value) for value in raw):
+                    return None
+                count, window = map(int, raw)
+                return (count, window) if 2 <= count <= 100 and 1 <= window <= 86400 else None
+            except (ValueError, TypeError):
+                return None
+
+        check("threshold_rule_matches", rule(sender) is not None and rule(sender) == rule(target))
+        token = lambda env: str(env.get("METRIC_AUTHORIZATION", "")).strip().removeprefix("Bearer ").strip()
+        check("service_credential_matches", bool(token(sender)) and token(sender) == token(target))
+    else:
+        check("receiver_detector_enabled", enabled(target.get("ROUTING_HARD_FAILURE_DETECT_ENABLED")) and target.get("ROUTING_HARD_FAILURE_REPORT_MODE") not in ("off", "threshold"))
+        check("receiver_contract", target.get("ROUTING_HARD_FAILURE_CONTRACT") == "attempt-http-v1")
+        check("receiver_window", target.get("ROUTING_HARD_FAILURE_WINDOW_SECONDS") == "1800")
+        try:
+            lateness = int(target.get("ROUTING_HARD_FAILURE_LATENESS_SECONDS", "0"))
+        except (ValueError, TypeError):
+            lateness = 0
+        check("receiver_lateness", 1 <= lateness <= 300)
     check("observation_only", not enabled(target.get("ROUTING_HARD_FAILURE_EXECUTE_ENABLED")))
     check("source_matches", bool(sender.get("ROUTING_PROTECTION_SOURCE")) and sender.get("ROUTING_PROTECTION_SOURCE") == target.get("ROUTING_PROTECTION_SOURCE"))
     check("observation_v2_paired", enabled(sender.get("ROUTING_OBSERVATION_V2_ENABLED")) and enabled(target.get("ROUTING_OBSERVATION_V2_ENABLED")))
@@ -50,7 +75,7 @@ def inspect_pair(gateway, receiver):
         valid = bool(re.fullmatch(r"[a-fA-F0-9]{40,64}", revision))
         check(name + "_revision_known", valid)
         revisions.append({"component": name, "revision": revision if valid else "unknown"})
-    return {"schema": 1, "read_only": True, "ready": all(item["passed"] for item in checks), "checks": checks, "revisions": revisions, "acceptance": "Configuration inspection does not prove receiver acknowledgements or queue recovery."}
+    return {"schema": 1, "read_only": True, "mode": mode, "ready": all(item["passed"] for item in checks), "checks": checks, "revisions": revisions, "acceptance": "Configuration inspection does not prove receiver acknowledgements or queue recovery."}
 
 
 def main():
