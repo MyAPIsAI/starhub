@@ -1258,7 +1258,7 @@ loop:
 		if traceStatus == 0 {
 			traceStatus = res.statusCode
 		}
-		f.captureRoutingTrace(ch, f.protection.sent, map[attemptOutcome]string{attemptSuccess: "success", attemptClientError: "client_error", attemptUpstreamError: "upstream_error", attemptUnsupported: "unsupported", attemptUncertain: "uncertain"}[res.outcome], traceStatus)
+		f.finalizeResourceObservation(ch, res, traceStatus)
 		f.span.EndAttempt(f.attempt, attemptOutcomeToMetric(res.outcome), res.statusCode)
 		f.attempt = nil
 		f.sw.firstContent = nil
@@ -1538,7 +1538,7 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 	if passthrough {
 		usage, content, herr := adaptor.HandlePassthroughResponse(flow.w, resp, flow.req.stream)
 		if errors.Is(herr, dto.ErrInvalidChatResponse) {
-			flow.attempt.RecordResourceResult(metric.ResourceFailure)
+			flow.recordProviderReadFailure(herr)
 			flow.protection.unsafe = true
 			return attemptResult{outcome: attemptUpstreamError, statusCode: resp.StatusCode, cause: herr}
 		}
@@ -1558,7 +1558,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	if !flow.req.stream || common.AssertJSONContentType(resp.Header.Get("Content-Type")) {
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
-			flow.attempt.RecordResourceResult(metric.ResourceFailure)
+			flow.recordProviderReadFailure(err)
 			return attemptResult{outcome: attemptUpstreamError, statusCode: resp.StatusCode, cause: err}
 		}
 		if chatResp.Model == "" || ch.RuntimeModel != "" && ch.RuntimeModel != flow.req.modelName {

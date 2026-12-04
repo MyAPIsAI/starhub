@@ -56,6 +56,10 @@ var platformMetrics = struct {
 }{rows: map[platformMetricKey]*PlatformMetric{}, minutes: map[int64]map[platformMetricKey]*PlatformMetric{}}
 
 func recordPlatformAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
+	result := a.ResourceResult()
+	if result == ResourceCancelled || result == ResourceUnknown || result == ResourceLocalError || result == ResourceCustomerError {
+		return
+	}
 	if a.outcome == AttemptUnsupported || (a.outcome == AttemptClientError && a.statusCode != 429 && a.statusCode != 401 && a.statusCode != 403 && a.statusCode != 404) {
 		return
 	}
@@ -93,7 +97,8 @@ func recordPlatformAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	row.OutputTokens += a.outputTokens
 	row.DurationSumMS += a.endedAt.Sub(a.start).Milliseconds()
 	row.TotalCount++
-	if a.outcome == AttemptSuccess {
+	success := result == ResourceSuccess || result != ResourceFailure && a.outcome == AttemptSuccess
+	if success {
 		row.SuccessCount++
 	} else {
 		row.FailedCount++
@@ -117,7 +122,7 @@ func recordPlatformAttempt(meta RequestMeta, a *AttemptSpan, retry bool) {
 	// The platform's schema 2 admits successful, reported inputs up to 2K.
 	// Unknown or estimated input sizes never become ranking evidence.
 	row.TTFTSchema = 2
-	if a.hasFirstToken && a.inputTokens > 0 && a.inputTokens <= 2000 && a.outcome == AttemptSuccess {
+	if a.hasFirstToken && a.inputTokens > 0 && a.inputTokens <= 2000 && success {
 		ms := max(int64(1), a.ttft.Milliseconds())
 		row.TTFTCount++
 		row.TTFTSum += ms
