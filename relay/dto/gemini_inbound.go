@@ -42,13 +42,13 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 	}
 	if raw := topLevel["generationConfig"]; len(raw) > 0 && string(raw) != "null" {
 		if normalized, err := canonicalGeminiFields(raw, map[string]string{
-			"max_output_tokens": "maxOutputTokens",
-			"stop_sequences":    "stopSequences",
-			"thinking_config":   "thinkingConfig",
-			"top_p":             "topP",
-			"top_k":             "topK",
+			"max_output_tokens":  "maxOutputTokens",
+			"stop_sequences":     "stopSequences",
+			"thinking_config":    "thinkingConfig",
+			"top_p":              "topP",
+			"top_k":              "topK",
 			"response_mime_type": "responseMimeType",
-			"response_schema":   "responseSchema",
+			"response_schema":    "responseSchema",
 		}); err == nil {
 			topLevel["generationConfig"] = normalized
 			if remarshaled, err := json.Marshal(topLevel); err == nil {
@@ -61,7 +61,7 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		SystemInstruction *geminiRequestContent  `json:"systemInstruction"`
 		Tools             []json.RawMessage      `json:"tools"`
 		ToolConfig        json.RawMessage        `json:"toolConfig"`
-		GenerationConfig struct {
+		GenerationConfig  struct {
 			MaxOutputTokens  *int64          `json:"maxOutputTokens"`
 			Temperature      *float64        `json:"temperature"`
 			TopP             *float64        `json:"topP"`
@@ -108,12 +108,12 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		}
 	}
 	ir := &ChatRequest{
-		MaxTokens:       0,
-		Temperature:     req.GenerationConfig.Temperature,
-		TopP:            req.GenerationConfig.TopP,
-		TopK:            req.GenerationConfig.TopK,
-		Seed:            req.GenerationConfig.Seed,
-		Stop:            req.GenerationConfig.StopSequences,
+		MaxTokens:   0,
+		Temperature: req.GenerationConfig.Temperature,
+		TopP:        req.GenerationConfig.TopP,
+		TopK:        req.GenerationConfig.TopK,
+		Seed:        req.GenerationConfig.Seed,
+		Stop:        req.GenerationConfig.StopSequences,
 	}
 	if req.GenerationConfig.MaxOutputTokens != nil {
 		ir.MaxTokens = *req.GenerationConfig.MaxOutputTokens
@@ -222,67 +222,67 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 					text.WriteString(textPart)
 					text.WriteByte(' ')
 				}
-		case len(fields["inlineData"]) > 0:
-			var media struct {
-				MimeType      string `json:"mimeType"`
-				SnakeMimeType string `json:"mime_type"`
-				Data          string `json:"data"`
-			}
-			if json.Unmarshal(fields["inlineData"], &media) == nil && media.Data != "" {
-				if media.MimeType == "" {
-					media.MimeType = media.SnakeMimeType
+			case len(fields["inlineData"]) > 0:
+				var media struct {
+					MimeType      string `json:"mimeType"`
+					SnakeMimeType string `json:"mime_type"`
+					Data          string `json:"data"`
 				}
-				images = append(images, ImageInput{Base64: media.Data, MediaType: media.MimeType})
-			}
-		case len(fields["fileData"]) > 0:
-			var media struct {
-				MimeType      string `json:"mimeType"`
-				SnakeMimeType string `json:"mime_type"`
-				FileURI       string `json:"fileUri"`
-				SnakeFileURI  string `json:"file_uri"`
-			}
-			if json.Unmarshal(fields["fileData"], &media) == nil {
-				if media.MimeType == "" {
-					media.MimeType = media.SnakeMimeType
+				if json.Unmarshal(fields["inlineData"], &media) == nil && media.Data != "" {
+					if media.MimeType == "" {
+						media.MimeType = media.SnakeMimeType
+					}
+					images = append(images, ImageInput{Base64: media.Data, MediaType: media.MimeType})
 				}
-				if media.FileURI == "" {
-					media.FileURI = media.SnakeFileURI
+			case len(fields["fileData"]) > 0:
+				var media struct {
+					MimeType      string `json:"mimeType"`
+					SnakeMimeType string `json:"mime_type"`
+					FileURI       string `json:"fileUri"`
+					SnakeFileURI  string `json:"file_uri"`
 				}
-				if strings.HasPrefix(media.FileURI, "http://") || strings.HasPrefix(media.FileURI, "https://") {
-					images = append(images, ImageInput{URL: media.FileURI, MediaType: media.MimeType})
+				if json.Unmarshal(fields["fileData"], &media) == nil {
+					if media.MimeType == "" {
+						media.MimeType = media.SnakeMimeType
+					}
+					if media.FileURI == "" {
+						media.FileURI = media.SnakeFileURI
+					}
+					if strings.HasPrefix(media.FileURI, "http://") || strings.HasPrefix(media.FileURI, "https://") {
+						images = append(images, ImageInput{URL: media.FileURI, MediaType: media.MimeType})
+					}
+				}
+			case len(fields["functionCall"]) > 0:
+				var call struct {
+					ID   string          `json:"id"`
+					Name string          `json:"name"`
+					Args json.RawMessage `json:"args"`
+				}
+				if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
+					calls = append(calls, ToolCall{
+						ID:        nextGeminiCallID(call.Name, call.ID),
+						Name:      call.Name,
+						Arguments: geminiArguments(call.Args),
+					})
+				}
+			case len(fields["functionResponse"]) > 0:
+				var resp struct {
+					ID       string          `json:"id"`
+					Name     string          `json:"name"`
+					Response json.RawMessage `json:"response"`
+				}
+				if json.Unmarshal(fields["functionResponse"], &resp) == nil && resp.Name != "" {
+					payload := string(resp.Response)
+					if payload == "" || payload == "null" {
+						payload = "{}"
+					}
+					responses = append(responses, ChatMessage{
+						Role: "tool", ToolName: resp.Name,
+						ToolCallID: pairGeminiCallID(resp.Name, resp.ID),
+						Text:       payload,
+					})
 				}
 			}
-		case len(fields["functionCall"]) > 0:
-			var call struct {
-				ID   string          `json:"id"`
-				Name string          `json:"name"`
-				Args json.RawMessage `json:"args"`
-			}
-			if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
-				calls = append(calls, ToolCall{
-					ID:        nextGeminiCallID(call.Name, call.ID),
-					Name:      call.Name,
-					Arguments: geminiArguments(call.Args),
-				})
-			}
-		case len(fields["functionResponse"]) > 0:
-			var resp struct {
-				ID       string          `json:"id"`
-				Name     string          `json:"name"`
-				Response json.RawMessage `json:"response"`
-			}
-			if json.Unmarshal(fields["functionResponse"], &resp) == nil && resp.Name != "" {
-				payload := string(resp.Response)
-				if payload == "" || payload == "null" {
-					payload = "{}"
-				}
-				responses = append(responses, ChatMessage{
-					Role: "tool", ToolName: resp.Name,
-					ToolCallID: pairGeminiCallID(resp.Name, resp.ID),
-					Text:       payload,
-				})
-			}
-		}
 		}
 		body := strings.TrimSpace(text.String())
 		if len(responses) > 0 {
@@ -374,13 +374,15 @@ func BuildGeminiChatResponse(resp *ChatResponse) ([]byte, error) {
 		parts = append(parts, map[string]any{"text": resp.Text})
 	}
 	for _, tc := range resp.ToolCalls {
-		args := "{}"
-		if strings.TrimSpace(tc.Arguments) != "" {
-			args = tc.Arguments
+		args, err := GeminiToolArguments(tc.Name, tc.Arguments)
+		if err != nil {
+			return nil, err
 		}
-		parts = append(parts, map[string]any{"functionCall": map[string]any{
-			"name": tc.Name, "args": json.RawMessage(args),
-		}})
+		call := map[string]any{"name": tc.Name, "args": args}
+		if tc.ID != "" {
+			call["id"] = tc.ID
+		}
+		parts = append(parts, map[string]any{"functionCall": call})
 	}
 	if len(parts) == 0 {
 		parts = append(parts, map[string]any{"text": ""})
@@ -471,9 +473,9 @@ func BuildGeminiStreamChunk(delta string, finish string, usage *Usage) ([]byte, 
 // as a native streamGenerateContent SSE payload (Gemini delivers a
 // functionCall part in one piece; the gateway accumulates the fragments).
 func BuildGeminiToolCallStreamChunk(name, args string, finish string, usage *Usage) ([]byte, error) {
-	arguments := json.RawMessage(args)
-	if strings.TrimSpace(args) == "" || !json.Valid([]byte(args)) {
-		arguments = json.RawMessage(`{}`)
+	arguments, err := GeminiToolArguments(name, args)
+	if err != nil {
+		return nil, err
 	}
 	part := map[string]any{"functionCall": map[string]any{"name": name, "args": arguments}}
 	candidate := map[string]any{"content": map[string]any{"role": "model", "parts": []map[string]any{part}}, "index": 0}
@@ -485,4 +487,19 @@ func BuildGeminiToolCallStreamChunk(name, args string, finish string, usage *Usa
 		body["usageMetadata"] = GeminiUsageMetadata(usage)
 	}
 	return json.Marshal(body)
+}
+
+// GeminiToolArguments validates a complete call without rewriting numeric data.
+func GeminiToolArguments(name, args string) (json.RawMessage, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("tool call has no function name")
+	}
+	if strings.TrimSpace(args) == "" {
+		args = "{}"
+	}
+	trimmed := bytes.TrimSpace([]byte(args))
+	if !json.Valid(trimmed) || len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, errors.New("tool call arguments must be a complete JSON object")
+	}
+	return json.RawMessage(trimmed), nil
 }

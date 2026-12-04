@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
-	"strings"
 
 	"starhub/relay/dto"
 )
@@ -198,31 +197,30 @@ func (e *openAIStreamEmitter) Finish(usage *Usage, finishReason string) error {
 
 // geminiStreamEmitter re-serializes IR stream events as native Gemini
 // streamGenerateContent SSE payloads (data-only frames, no [DONE]). A tool
-// call's fragments accumulate per index and flush as one functionCall part
-// when the next call starts or the stream finishes.
+// call's fragments accumulate independently and flush only after every call
+// has been validated at the end of the stream.
 type geminiStreamEmitter struct {
-	w        http.ResponseWriter
-	current  *dto.ToolCallDelta
-	fragment strings.Builder
+	w     http.ResponseWriter
+	calls map[int]*dto.ToolCallDelta
 }
 
 func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	for _, call := range ev.ToolCalls {
-		if e.current != nil && e.current.Index != call.Index {
-			if err := e.flushCurrent("", nil); err != nil {
-				return err
-			}
+		if e.calls == nil {
+			e.calls = map[int]*dto.ToolCallDelta{}
 		}
-		if e.current == nil {
-			e.current = &dto.ToolCallDelta{Index: call.Index, ID: call.ID, Name: call.Name}
+		current := e.calls[call.Index]
+		if current == nil {
+			current = &dto.ToolCallDelta{Index: call.Index}
+			e.calls[call.Index] = current
 		}
 		if call.ID != "" {
-			e.current.ID = call.ID
+			current.ID = call.ID
 		}
 		if call.Name != "" {
-			e.current.Name = call.Name
+			current.Name = call.Name
 		}
-		e.fragment.WriteString(call.Fragment)
+		current.Fragment += call.Fragment
 	}
 	if ev.TextDelta == "" {
 		return nil // finish-only events carry no client-visible delta
@@ -234,28 +232,26 @@ func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	return writeSSE(e.w, "data: "+string(chunk))
 }
 
-func (e *geminiStreamEmitter) flushCurrent(finish string, usage *Usage) error {
-	if e.current == nil {
-		return nil
-	}
-	args := e.fragment.String()
-	name := e.current.Name
-	e.current, e.fragment = nil, strings.Builder{}
-	chunk, err := dto.BuildGeminiToolCallStreamChunk(name, args, finish, usage)
-	if err != nil {
-		return err
-	}
-	return writeSSE(e.w, "data: "+string(chunk))
-}
-
 func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	if finishReason == "" {
 		finishReason = "stop"
 	}
-	if e.current != nil {
-		// The pending tool call's frame is the terminal one: it carries
-		// the finish reason and the usage snapshot.
-		return e.flushCurrent(finishReason, usage)
+	if len(e.calls) > 0 {
+		indices := make([]int, 0, len(e.calls))
+		for index := range e.calls {
+			indices = append(indices, index)
+		}
+		sort.Ints(indices)
+		calls := make([]dto.ToolCall, 0, len(indices))
+		for _, index := range indices {
+			call := e.calls[index]
+			calls = append(calls, dto.ToolCall{ID: call.ID, Name: call.Name, Arguments: call.Fragment})
+		}
+		chunk, err := dto.BuildGeminiChatResponse(&dto.ChatResponse{ToolCalls: calls, FinishReason: finishReason, Usage: usage})
+		if err != nil {
+			return err
+		}
+		return writeSSE(e.w, "data: "+string(chunk))
 	}
 	chunk, err := dto.BuildGeminiStreamChunk("", finishReason, usage)
 	if err != nil {
@@ -269,11 +265,12 @@ func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
 // blocks (the text block closes first — Claude requires sequential
 // blocks) and stream their arguments as input_json_delta fragments.
 type claudeStreamEmitter struct {
-	w        http.ResponseWriter
-	model    string
-	usage    *Usage
-	started  bool
-	textOpen bool
+	w         http.ResponseWriter
+	model     string
+	usage     *Usage
+	started   bool
+	textOpen  bool
+	textBlock int
 	// nextBlock is the next content block index; toolBlocks maps the IR
 	// tool index onto the opened tool_use block.
 	nextBlock  int
@@ -302,7 +299,7 @@ func (e *claudeStreamEmitter) closeTextBlock() error {
 	}
 	e.textOpen = false
 	return writeSSE(e.w, "event: content_block_stop\ndata: "+mustMarshalString(map[string]any{
-		"type": "content_block_stop", "index": 0,
+		"type": "content_block_stop", "index": e.textBlock,
 	}))
 }
 
@@ -357,18 +354,17 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	}
 	if !e.textOpen {
 		e.textOpen = true
-		if e.nextBlock == 0 {
-			e.nextBlock = 1 // the text block is index 0
-		}
+		e.textBlock = e.nextBlock
+		e.nextBlock++
 		if err := writeSSE(e.w, "event: content_block_start\ndata: "+mustMarshalString(map[string]any{
-			"type": "content_block_start", "index": 0,
+			"type": "content_block_start", "index": e.textBlock,
 			"content_block": map[string]any{"type": "text", "text": ""},
 		})); err != nil {
 			return err
 		}
 	}
 	return writeSSE(e.w, "event: content_block_delta\ndata: "+mustMarshalString(map[string]any{
-		"type": "content_block_delta", "index": 0,
+		"type": "content_block_delta", "index": e.textBlock,
 		"delta": map[string]any{"type": "text_delta", "text": ev.TextDelta},
 	}))
 }

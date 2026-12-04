@@ -54,7 +54,7 @@ func TestGeminiStreamEmitterToolCalls(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	// A second call flushes the first one as one complete functionCall.
+	// Calls remain buffered until their arguments are complete.
 	if err := emitter.Emit(&dto.ChatStreamEvent{ToolCalls: []dto.ToolCallDelta{
 		{Index: 1, Name: "weather", Fragment: `{"city":"Paris"}`},
 	}}); err != nil {
@@ -64,7 +64,7 @@ func TestGeminiStreamEmitterToolCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"functionCall":{"args":{"q":"cat"},"name":"lookup"}`) {
+	if !strings.Contains(body, `"functionCall":{"args":{"q":"cat"},"id":"call_1","name":"lookup"}`) {
 		t.Fatalf("first call not flushed complete: %s", body)
 	}
 	if !strings.Contains(body, `"functionCall":{"args":{"city":"Paris"},"name":"weather"}`) {
