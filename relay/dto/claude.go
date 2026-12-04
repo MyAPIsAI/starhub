@@ -205,6 +205,9 @@ func claudeSystemText(raw json.RawMessage) string {
 
 // BuildClaudeChatRequest serializes IR into a Claude /v1/messages body.
 func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
+	if ir.Seed != nil {
+		return nil, fmt.Errorf("%w: claude seed", ErrUnsupportedConversion)
+	}
 	// Claude has no structured-output control: fail closed instead of
 	// silently dropping the JSON contract.
 	if HasResponseFormat(ir.ResponseFormat) {
@@ -217,6 +220,7 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 		MaxTokens     int64            `json:"max_tokens"`
 		Temperature   *float64         `json:"temperature,omitempty"`
 		TopP          *float64         `json:"top_p,omitempty"`
+		TopK          *int64           `json:"top_k,omitempty"`
 		StopSequences []string         `json:"stop_sequences,omitempty"`
 		Stream        bool             `json:"stream,omitempty"`
 		Tools         []claudeWireTool `json:"tools,omitempty"`
@@ -240,6 +244,7 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 	}
 	out.Temperature = ir.Temperature
 	out.TopP = ir.TopP
+	out.TopK = ir.TopK
 	out.StopSequences = ir.Stop
 	out.Stream = ir.Stream
 	for _, m := range ir.Messages {
@@ -470,9 +475,9 @@ func ParseClaudeStreamEvent(payload []byte) (*ClaudeStreamEvent, error) {
 			Usage *ClaudeUsageFields `json:"usage"`
 		} `json:"message"`
 		ContentBlock *struct {
-			Type  string `json:"type"`
-			ID    string `json:"id"`
-			Name  string `json:"name"`
+			Type string `json:"type"`
+			ID   string `json:"id"`
+			Name string `json:"name"`
 		} `json:"content_block"`
 		Delta *struct {
 			Type        string `json:"type"`

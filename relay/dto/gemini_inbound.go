@@ -25,6 +25,8 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		"system_instruction": "systemInstruction",
 		"generation_config":  "generationConfig",
 		"tool_config":        "toolConfig",
+		"safety_settings":    "safetySettings",
+		"cached_content":     "cachedContent",
 	})
 	if err != nil {
 		return nil, err
@@ -34,6 +36,9 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 	if err := json.Unmarshal(canonical, &topLevel); err != nil {
 		return nil, err
 	}
+	if raw := topLevel["cachedContent"]; len(raw) > 0 && string(raw) != `""` && string(raw) != "null" {
+		return nil, fmt.Errorf("%w: provider-owned cached content", ErrUnsupportedConversion)
+	}
 	// safetySettings have no IR representation and are silently lost by a
 	// conversion: fail closed so such requests stay on gemini-native
 	// channels (the passthrough forwards them byte-faithfully).
@@ -42,18 +47,22 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 	}
 	if raw := topLevel["generationConfig"]; len(raw) > 0 && string(raw) != "null" {
 		if normalized, err := canonicalGeminiFields(raw, map[string]string{
-			"max_output_tokens":  "maxOutputTokens",
-			"stop_sequences":     "stopSequences",
-			"thinking_config":    "thinkingConfig",
-			"top_p":              "topP",
-			"top_k":              "topK",
-			"response_mime_type": "responseMimeType",
-			"response_schema":    "responseSchema",
+			"max_output_tokens":    "maxOutputTokens",
+			"stop_sequences":       "stopSequences",
+			"thinking_config":      "thinkingConfig",
+			"top_p":                "topP",
+			"top_k":                "topK",
+			"response_mime_type":   "responseMimeType",
+			"response_schema":      "responseSchema",
+			"response_json_schema": "responseJsonSchema",
+			"candidate_count":      "candidateCount",
 		}); err == nil {
 			topLevel["generationConfig"] = normalized
 			if remarshaled, err := json.Marshal(topLevel); err == nil {
 				canonical = remarshaled
 			}
+		} else {
+			return nil, err
 		}
 	}
 	var req struct {
@@ -62,19 +71,30 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		Tools             []json.RawMessage      `json:"tools"`
 		ToolConfig        json.RawMessage        `json:"toolConfig"`
 		GenerationConfig  struct {
-			MaxOutputTokens  *int64          `json:"maxOutputTokens"`
-			Temperature      *float64        `json:"temperature"`
-			TopP             *float64        `json:"topP"`
-			TopK             *int64          `json:"topK"`
-			Seed             *int64          `json:"seed"`
-			StopSequences    []string        `json:"stopSequences"`
-			ThinkingConfig   json.RawMessage `json:"thinkingConfig"`
-			ResponseMimeType string          `json:"responseMimeType"`
-			ResponseSchema   json.RawMessage `json:"responseSchema"`
+			MaxOutputTokens    *int64          `json:"maxOutputTokens"`
+			Temperature        *float64        `json:"temperature"`
+			TopP               *float64        `json:"topP"`
+			TopK               *int64          `json:"topK"`
+			Seed               *int64          `json:"seed"`
+			StopSequences      []string        `json:"stopSequences"`
+			ThinkingConfig     json.RawMessage `json:"thinkingConfig"`
+			ResponseMimeType   string          `json:"responseMimeType"`
+			ResponseSchema     json.RawMessage `json:"responseSchema"`
+			ResponseJSONSchema json.RawMessage `json:"responseJsonSchema"`
+			CandidateCount     *int64          `json:"candidateCount"`
 		} `json:"generationConfig"`
 	}
 	if err := json.Unmarshal(canonical, &req); err != nil {
 		return nil, err
+	}
+	if req.GenerationConfig.CandidateCount != nil && *req.GenerationConfig.CandidateCount != 1 {
+		return nil, fmt.Errorf("%w: multiple candidates", ErrUnsupportedConversion)
+	}
+	if len(req.GenerationConfig.ResponseJSONSchema) > 0 && string(req.GenerationConfig.ResponseJSONSchema) != "null" {
+		if len(req.GenerationConfig.ResponseSchema) > 0 && string(req.GenerationConfig.ResponseSchema) != "null" {
+			return nil, ErrUnsupportedConversion
+		}
+		req.GenerationConfig.ResponseSchema = req.GenerationConfig.ResponseJSONSchema
 	}
 	var toolConfig *struct {
 		FunctionCallingConfig *struct {

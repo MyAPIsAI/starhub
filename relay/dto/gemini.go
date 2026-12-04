@@ -156,7 +156,11 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 	if thinking, ok := GeminiThinkingConfigForModel(ir.Model, ir.ReasoningEffort); ok {
 		cfg["thinkingConfig"] = thinking
 	}
-	if mimeType, schema, structured, err := IRResponseFormatToGemini(ir.ResponseFormat); err == nil && structured {
+	mimeType, schema, structured, err := IRResponseFormatToGemini(ir.ResponseFormat)
+	if err != nil {
+		return nil, fmt.Errorf("%w: response format", ErrUnsupportedConversion)
+	}
+	if structured {
 		cfg["responseMimeType"] = mimeType
 		if schema != nil {
 			cfg["responseSchema"] = schema

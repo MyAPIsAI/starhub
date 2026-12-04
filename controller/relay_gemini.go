@@ -158,18 +158,21 @@ func (result geminiAccounting) outcome() (int, bool) {
 }
 
 func geminiFallbackOutput(result geminiAccounting) int64 {
-	if len(result.Candidates) == 0 || len(result.Candidates[0].Content) == 0 {
-		return 0
-	}
 	// Reuse native part accounting so function arguments and opaque thought
 	// signatures are counted while inline image bytes remain excluded.
-	body, _ := json.Marshal(struct {
-		Contents []json.RawMessage `json:"contents"`
-	}{[]json.RawMessage{result.Candidates[0].Content}})
-	if parsed, err := dto.ParseGeminiRequest(body); err == nil {
-		return parsed.InputTokens
+	var total int64
+	for _, candidate := range result.Candidates {
+		if len(candidate.Content) == 0 {
+			continue
+		}
+		body, _ := json.Marshal(struct {
+			Contents []json.RawMessage `json:"contents"`
+		}{[]json.RawMessage{candidate.Content}})
+		if parsed, err := dto.ParseGeminiRequest(body); err == nil {
+			total += parsed.InputTokens
+		}
 	}
-	return 0
+	return total
 }
 
 func relayGeminiJSON(flow *relayFlow, ch *model.Channel, resp *http.Response, req *dto.GeminiRequest) attemptResult {

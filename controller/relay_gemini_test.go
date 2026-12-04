@@ -339,7 +339,7 @@ func TestGeminiCrossProtocolStreamedToolCalls(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("stream relay failed: %d %s", rec.Code, out)
 	}
-	if !strings.Contains(out, `"functionCall":{"args":{"q":"cat"},"name":"lookup"}`) {
+	if !strings.Contains(out, `"functionCall":{"args":{"q":"cat"},"id":"call_1","name":"lookup"}`) {
 		t.Fatalf("streamed tool call lost: %s", out)
 	}
 	if !strings.Contains(out, `"finishReason":"STOP"`) || strings.Contains(out, "[DONE]") {
@@ -380,7 +380,7 @@ func TestOpenAIInboundStreamedToolCallsFromGemini(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("stream relay failed: %d %s", rec.Code, out)
 	}
-	if !strings.Contains(out, `"tool_calls":[{"function":{"arguments":"{\"q\":\"cat\"}","name":"lookup"},"index":0`) {
+	if !strings.Contains(out, `"tool_calls":[{"function":{"arguments":"{\"q\":\"cat\"}","name":"lookup"},"id":"call_starhub_gemini_0","index":0`) {
 		t.Fatalf("tool_call deltas lost: %s", out)
 	}
 	if !strings.Contains(out, `"finish_reason":"tool_calls"`) || !strings.Contains(out, "data: [DONE]") {

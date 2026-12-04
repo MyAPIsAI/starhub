@@ -90,6 +90,10 @@ func TestGeminiInboundResponseFormatParsed(t *testing.T) {
 		t.Fatalf("structured output lost on the gemini outbound: %s", body)
 	}
 	// The OpenAI outbound replays the response_format verbatim.
+	if _, err := BuildOpenAIChatRequest(ir); !errors.Is(err, ErrUnsupportedConversion) {
+		t.Fatalf("OpenAI cannot preserve topK: %v", err)
+	}
+	ir.TopK = nil
 	openAIBody, err := BuildOpenAIChatRequest(ir)
 	if err != nil {
 		t.Fatal(err)

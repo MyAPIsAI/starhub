@@ -192,6 +192,9 @@ func ParseDataURLImage(url string) ImageInput {
 
 // BuildOpenAIChatRequest serializes IR into an OpenAI chat completion body.
 func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
+	if ir.TopK != nil {
+		return nil, ErrUnsupportedConversion
+	}
 	var out struct {
 		Model           string           `json:"model"`
 		Messages        []map[string]any `json:"messages"`
