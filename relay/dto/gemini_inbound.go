@@ -432,9 +432,8 @@ func GeminiUsageMetadata(usage *Usage) map[string]any {
 	var reasoning int64
 	if usage.CompletionTokensDetails != nil {
 		reasoning = usage.CompletionTokensDetails.ReasoningTokens
-		if reasoning > 0 && candidates > reasoning {
-			candidates -= reasoning
-		}
+		reasoning = max(0, min(reasoning, candidates))
+		candidates -= reasoning
 	}
 	metadata := map[string]any{
 		"promptTokenCount":     usage.PromptTokens,
