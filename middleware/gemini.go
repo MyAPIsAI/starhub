@@ -20,7 +20,10 @@ func writeRelayRequestError(w http.ResponseWriter, r *http.Request, status int, 
 		return
 	}
 	if r.URL.Path == "/v1/messages" {
-		dto.WriteRelayError(w, status, dto.InboundClaude, errType, code, message)
+		// Retain the existing machine code as an extension of Claude's envelope.
+		common.WriteJSON(w, status, map[string]any{"type": "error", "error": map[string]any{
+			"type": errType, "code": code, "message": message,
+		}})
 		return
 	}
 	common.RelayError(w, status, errType, code, message)
