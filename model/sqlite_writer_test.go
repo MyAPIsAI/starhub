@@ -70,3 +70,48 @@ func TestSQLiteWriterWaitCancelsAndReleasesAfterPanic(t *testing.T) {
 		t.Fatal("writer slot leaked", err)
 	}
 }
+
+func TestSQLiteReadSnapshotDoesNotWaitForWriter(t *testing.T) {
+	newTestDB(t)
+	if err := DB.Exec("CREATE TABLE snapshot_counter (value INTEGER)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.Exec("INSERT INTO snapshot_counter VALUES (1)").Error; err != nil {
+		t.Fatal(err)
+	}
+	writer := DB.Begin()
+	if writer.Error != nil {
+		t.Fatal(writer.Error)
+	}
+	defer writer.Rollback()
+	if err := writer.Exec("UPDATE snapshot_counter SET value=2").Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
+		var before, after int
+		if err := tx.Raw("SELECT value FROM snapshot_counter").Scan(&before).Error; err != nil {
+			return err
+		}
+		if before != 1 {
+			t.Fatalf("read uncommitted value: %d", before)
+		}
+		if err := writer.Commit().Error; err != nil {
+			return err
+		}
+		if err := tx.Raw("SELECT value FROM snapshot_counter").Scan(&after).Error; err != nil {
+			return err
+		}
+		if after != before {
+			t.Fatalf("snapshot changed after concurrent commit: %d -> %d", before, after)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var current int
+	if err := DB.Raw("SELECT value FROM snapshot_counter").Scan(&current).Error; err != nil || current != 2 {
+		t.Fatal(current, err)
+	}
+}

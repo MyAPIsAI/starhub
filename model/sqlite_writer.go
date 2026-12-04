@@ -10,7 +10,7 @@ import (
 )
 
 // sqliteWriterPool queues writers before they acquire SQLite connections. Reads
-// outside transactions retain WAL concurrency; transaction bodies use their tx.
+// outside transactions and explicit read snapshots retain WAL concurrency.
 type sqliteWriterPool struct {
 	*sql.DB
 	writer           chan struct{}
@@ -40,6 +40,9 @@ func (p *sqliteWriterPool) ExecContext(ctx context.Context, query string, args .
 }
 
 func (p *sqliteWriterPool) BeginTx(ctx context.Context, opts *sql.TxOptions) (gorm.ConnPool, error) {
+	if opts != nil && opts.ReadOnly {
+		return p.DB.BeginTx(ctx, opts)
+	}
 	release, err := p.acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -60,6 +63,12 @@ func (p *sqliteWriterPool) BeginTx(ctx context.Context, opts *sql.TxOptions) (go
 		}()
 	}
 	return wrapped, nil
+}
+
+// readSnapshot avoids reserving the SQLite writer while reading one snapshot.
+// Callers must keep the entire callback free of writes.
+func readSnapshot(db *gorm.DB, fn func(*gorm.DB) error) error {
+	return db.Transaction(fn, &sql.TxOptions{ReadOnly: true})
 }
 
 type sqliteWriterTx struct {

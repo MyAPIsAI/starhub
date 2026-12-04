@@ -219,7 +219,7 @@ func CountLogs(userID int64) (int64, error) {
 
 func SummarizeLogsByDay(userID int64, since int64) ([]DailyUsage, error) {
 	rows := []DailyUsage{}
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB, func(tx *gorm.DB) error {
 		query := func() *gorm.DB {
 			q := tx.Model(&Log{}).Where(admissionTimeColumn+" >= ?", since)
 			if userID > 0 {
@@ -265,7 +265,7 @@ type ModelDailyUsage struct {
 // SummarizeLogsByModel returns daily usage broken down by model.
 func SummarizeLogsByModel(userID int64, since int64) ([]ModelDailyUsage, error) {
 	rows := []ModelDailyUsage{}
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB, func(tx *gorm.DB) error {
 		query := func() *gorm.DB {
 			q := tx.Model(&Log{}).Where(admissionTimeColumn+" >= ?", since)
 			if userID > 0 {
@@ -312,7 +312,7 @@ type TokenDailyUsage struct {
 // token id for stable display.
 func SummarizeLogsByToken(userID int64, tokenID int64, since int64) ([]TokenDailyUsage, error) {
 	rows := []TokenDailyUsage{}
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB, func(tx *gorm.DB) error {
 		query := func() *gorm.DB {
 			q := tx.Model(&Log{}).Where(admissionTimeColumn+" >= ?", since)
 			if userID > 0 {

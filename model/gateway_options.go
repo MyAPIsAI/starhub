@@ -20,7 +20,7 @@ type GatewayOptions struct {
 
 func ReadGatewayOptions(ctx context.Context) (*GatewayOptions, error) {
 	result := &GatewayOptions{History: []OptionChange{}}
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
 		var revision OptionRevision
 		if err := tx.First(&revision, 1).Error; err != nil {
 			return err

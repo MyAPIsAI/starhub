@@ -47,7 +47,7 @@ func ReadBillingOverview(ctx context.Context, userID int64) (*BillingOverview, e
 
 func readBillingOverview(ctx context.Context, userID int64, clock func() time.Time) (*BillingOverview, error) {
 	var result *BillingOverview
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
 		var account MoneyAccount
 		if err := tx.First(&account, "user_id = ?", userID).Error; err != nil {
 			return err

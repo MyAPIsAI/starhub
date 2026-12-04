@@ -44,7 +44,7 @@ type AccountDeactivationState struct {
 // creating wallets, expiring orders, changing funds or granting a close action.
 func ReadAccountDeactivationState(owner int64) (*AccountDeactivationState, error) {
 	var state *AccountDeactivationState
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB, func(tx *gorm.DB) error {
 		var err error
 		state, err = readAccountDeactivationState(tx, owner)
 		return err

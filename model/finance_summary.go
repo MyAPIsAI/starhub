@@ -57,7 +57,7 @@ func ReadFinanceSummary(ctx context.Context, since, until int64) (*FinanceSummar
 	}
 	result := &FinanceSummary{Since: since, Until: until}
 	var wallet, paid, credits, debits, collected, unfunded, operand, apiAvailable, apiReserved, apiSpent big.Int
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
 		if err := readFinanceRows(tx.Model(&Wallet{}).Select("balance"), func(rows *sql.Rows) error {
 			var amount int64
 			if err := rows.Scan(&amount); err != nil {
