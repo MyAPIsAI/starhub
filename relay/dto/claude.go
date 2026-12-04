@@ -280,10 +280,11 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 		})
 	}
 	if len(ir.ToolChoice) > 0 {
-		out.ToolChoice = convertToolChoiceToClaude(ir.ToolChoice)
-		if string(ir.ToolChoice) != "null" && len(out.ToolChoice) == 0 {
-			return nil, ErrUnsupportedConversion
+		choice, err := PortableToolChoice(ir.ToolChoice)
+		if err != nil {
+			return nil, err
 		}
+		out.ToolChoice = convertToolChoiceToClaude(choice)
 	}
 	return json.Marshal(out)
 }

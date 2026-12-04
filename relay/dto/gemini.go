@@ -138,7 +138,11 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 		}
 		out.Tools = append(out.Tools, map[string]any{"function_declarations": decs})
 	}
-	if raw := ir.ToolChoice; len(raw) > 0 && strings.TrimSpace(string(raw)) != "null" {
+	choiceRaw, err := PortableToolChoice(ir.ToolChoice)
+	if err != nil {
+		return nil, err
+	}
+	if raw := choiceRaw; len(raw) > 0 {
 		var mode string
 		var selected string
 		if json.Unmarshal(raw, &mode) == nil {

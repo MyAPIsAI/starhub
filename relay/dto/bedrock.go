@@ -113,6 +113,33 @@ func BuildBedrockChatRequest(ir *ChatRequest) ([]byte, error) {
 		}
 		out.ToolConfig = map[string]any{"tools": specs}
 	}
+	choice, err := PortableToolChoice(ir.ToolChoice)
+	if err != nil {
+		return nil, err
+	}
+	if len(choice) > 0 {
+		var mode string
+		if json.Unmarshal(choice, &mode) == nil && mode == "none" {
+			out.ToolConfig = nil
+		} else {
+			if out.ToolConfig == nil {
+				return nil, ErrUnsupportedConversion
+			}
+			selection := map[string]any{"auto": map[string]any{}}
+			if mode == "required" {
+				selection = map[string]any{"any": map[string]any{}}
+			} else if mode == "" {
+				var selected struct {
+					Function struct {
+						Name string `json:"name"`
+					} `json:"function"`
+				}
+				_ = json.Unmarshal(choice, &selected)
+				selection = map[string]any{"tool": map[string]any{"name": selected.Function.Name}}
+			}
+			out.ToolConfig["toolChoice"] = selection
+		}
+	}
 	return json.Marshal(out)
 }
 

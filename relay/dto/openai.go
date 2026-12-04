@@ -213,7 +213,11 @@ func BuildOpenAIChatRequest(ir *ChatRequest) ([]byte, error) {
 	out.Temperature = ir.Temperature
 	out.TopP = ir.TopP
 	out.Stream = ir.Stream
-	out.ToolChoice = ir.ToolChoice
+	choice, err := PortableToolChoice(ir.ToolChoice)
+	if err != nil {
+		return nil, err
+	}
+	out.ToolChoice = choice
 	out.ReasoningEffort = normalizeReasoningEffort(ir.ReasoningEffort)
 	out.ResponseFormat = ir.ResponseFormat
 	out.Seed = ir.Seed
