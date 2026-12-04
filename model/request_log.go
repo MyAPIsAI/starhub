@@ -101,7 +101,10 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 			}
 			summary.UnloggedRequests = &missing
 		}
-		return query().Order("id DESC").Limit(int(pageSize)).Offset(int((page - 1) * pageSize)).Find(&rows).Error
+		if err := query().Order("id DESC").Limit(int(pageSize)).Offset(int((page - 1) * pageSize)).Find(&rows).Error; err != nil {
+			return err
+		}
+		return projectBillingRecovery(tx, rows)
 	})
 	return rows, total, summary, err
 }
