@@ -52,7 +52,7 @@ func postResource(ctx context.Context, path string, payload any, result any) err
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return resourceHTTPError(response.StatusCode)
+		return resourceResponseError(response)
 	}
 	if result != nil {
 		return json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(result)
