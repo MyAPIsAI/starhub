@@ -36,6 +36,10 @@ func TestSQLiteWriterBoundsWaitingPopulationWithoutLeakingSlots(t *testing.T) {
 	if !errors.Is(blocked.Error, ErrSQLiteWriterOverloaded) {
 		t.Fatal("waiting cap ignored", blocked.Error)
 	}
+	entry := &Log{RequestID: "writer-capacity-receipt", Status: 2, HTTPStatus: 429, RequestObserved: true, AdmissionRejected: true, ErrorCode: "account_concurrency_exceeded", CreatedAt: time.Now().Unix()}
+	if err := PersistRequestObservation(entry, 0); err != nil {
+		t.Fatal("overloaded final observation was not journaled", err)
+	}
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
@@ -49,10 +53,17 @@ func TestSQLiteWriterBoundsWaitingPopulationWithoutLeakingSlots(t *testing.T) {
 	}
 	_ = next.Rollback()
 	health := SQLiteWriterStatus()
-	if health.Waiting != 0 || health.Peak != 1 || health.Rejected != 1 || health.Cancelled != 1 || health.Limit != 1 {
+	if health.Waiting != 0 || health.Peak != 1 || health.Rejected != 2 || health.Cancelled != 1 || health.Limit != 1 {
 		t.Fatalf("unexpected health %+v", health)
 	}
 	if DatabaseErrorKind(blocked.Error) != "capacity" {
 		t.Fatal("capacity rejection misclassified")
+	}
+	if n, err := ReplayRequestObservations(t.Context(), 64); err != nil || n != 1 {
+		t.Fatal("overload receipt did not recover", n, err)
+	}
+	var stored Log
+	if err := DB.Where("request_id=?", entry.RequestID).First(&stored).Error; err != nil || stored.HTTPStatus != 429 || !stored.AdmissionRejected {
+		t.Fatal("overload changed final request evidence", stored, err)
 	}
 }
