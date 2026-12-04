@@ -72,6 +72,8 @@ type fileConfig struct {
 		UserRateLimit            *int64  `yaml:"user_rate_limit"`
 		TokenRateLimit           *int64  `yaml:"token_rate_limit"`
 		ModelRateLimit           *int64  `yaml:"model_rate_limit"`
+		AccountConcurrencyLimit  *int64  `yaml:"account_concurrency_limit"`
+		GlobalConcurrencyLimit   *int64  `yaml:"global_concurrency_limit"`
 	} `yaml:"initial_options"`
 }
 
@@ -176,6 +178,8 @@ func LoadStartup(args []string, getenv func(string) string) (Startup, error) {
 		addInt(OptionUserRateLimit, cfg.InitialOptions.UserRateLimit)
 		addInt(OptionTokenRateLimit, cfg.InitialOptions.TokenRateLimit)
 		addInt(OptionModelRateLimit, cfg.InitialOptions.ModelRateLimit)
+		addInt(OptionAccountConcurrencyLimit, cfg.InitialOptions.AccountConcurrencyLimit)
+		addInt(OptionGlobalConcurrencyLimit, cfg.InitialOptions.GlobalConcurrencyLimit)
 		if cfg.InitialOptions.UpstreamProtection != nil {
 			result.InitialOptions[upstream.OptionKey] = *cfg.InitialOptions.UpstreamProtection
 		}
@@ -300,9 +304,15 @@ func ApplyStartup(startup Startup) error {
 		normalized[key] = value
 	}
 	for key, value := range normalized {
+		if IsConcurrencyOption(key) {
+			continue
+		}
 		if err := ApplyOption(key, value); err != nil {
 			return err
 		}
+	}
+	if err := ApplyConcurrencyOptions(normalized); err != nil {
+		return err
 	}
 	forceSecureCookie.Store(startup.Bootstrap.ForceSecureCookie)
 	return nil

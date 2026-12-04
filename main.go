@@ -108,7 +108,6 @@ func main() {
 	run(func(ctx context.Context) { model.WatchOptions(ctx, time.Second) })
 	middleware.SetTrustedProxies(os.Getenv("STARHUB_TRUSTED_PROXIES"))
 	middleware.SetAdminIPWhitelist(os.Getenv("STARHUB_ADMIN_IP_WHITELIST"))
-	middleware.ConfigureConcurrency(50, 0)
 	run(startChannelTestTask)
 	run(startTaskPollTask)
 	run(func(ctx context.Context) {

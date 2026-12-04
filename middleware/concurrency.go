@@ -2,35 +2,33 @@ package middleware
 
 import (
 	"net/http"
+	"strconv"
 	"sync"
 	"sync/atomic"
 
 	"starhub/common"
+	"starhub/config"
 )
 
 // ConcurrencyLimiter reserves account and replica slots under one admission lock.
 // Default is 50 concurrent requests per account; 0 means unlimited.
 var (
 	concurrencyMu      sync.RWMutex
-	maxConcurrent      int64    = 50
 	concurrentCounters sync.Map // userID (int64) -> *atomic.Int64
 	globalInFlight     atomic.Int64
-	maxGlobal          int64 = 0 // 0 = unlimited
 )
 
 // ConfigureConcurrency sets the per-account and global concurrency limits.
 func ConfigureConcurrency(perAccount, global int64) {
-	concurrencyMu.Lock()
-	defer concurrencyMu.Unlock()
-	maxConcurrent = max(0, perAccount)
-	maxGlobal = max(0, global)
+	_ = config.ApplyConcurrencyOptions(map[string]string{
+		config.OptionAccountConcurrencyLimit: strconv.FormatInt(min(1_000_000, max(0, perAccount)), 10),
+		config.OptionGlobalConcurrencyLimit:  strconv.FormatInt(min(1_000_000, max(0, global)), 10),
+	})
 }
 
 // GetMaxConcurrent returns the current per-account limit.
 func GetMaxConcurrent() int64 {
-	concurrencyMu.RLock()
-	defer concurrencyMu.RUnlock()
-	return maxConcurrent
+	return config.Current().AccountConcurrencyLimit
 }
 
 // ConcurrencyLimit middleware enforces per-account and global in-flight
@@ -41,6 +39,8 @@ func ConcurrencyLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		userID, _ := r.Context().Value(common.CtxUserID).(int64)
 		concurrencyMu.Lock()
+		policy := config.Current()
+		maxConcurrent, maxGlobal := policy.AccountConcurrencyLimit, policy.GlobalConcurrencyLimit
 		if maxGlobal > 0 && globalInFlight.Load() >= maxGlobal {
 			concurrencyMu.Unlock()
 			SetRequestFailure(r.Context(), "concurrency", "platform_concurrency_exceeded", "Platform concurrency limit exceeded.")

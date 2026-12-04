@@ -120,6 +120,9 @@ func applyVersionedOptions(values map[string]string, version int64, stored bool)
 		return err
 	}
 	for key, value := range values {
+		if config.IsConcurrencyOption(key) {
+			continue
+		}
 		if stored && key == OptionKeyModelPriceExpr {
 			expressions, err := parseStoredModelPriceExpr(value)
 			if err != nil {
@@ -133,6 +136,9 @@ func applyVersionedOptions(values map[string]string, version int64, stored bool)
 		if err := updateOption(key, value); err != nil {
 			return err
 		}
+	}
+	if err := config.ApplyConcurrencyOptions(values); err != nil {
+		return err
 	}
 	pricingVersion = version
 	return nil

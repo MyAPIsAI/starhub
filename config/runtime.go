@@ -13,39 +13,43 @@ import (
 )
 
 type Runtime struct {
-	ChannelTestInterval time.Duration
-	TaskPollInterval    time.Duration
-	CookieSecure        bool
-	IPLimitPerMinute    int64
-	UserLimitPerMinute  int64
-	TokenLimitPerMinute int64
-	ModelLimitPerMinute int64
+	ChannelTestInterval     time.Duration
+	TaskPollInterval        time.Duration
+	CookieSecure            bool
+	IPLimitPerMinute        int64
+	UserLimitPerMinute      int64
+	TokenLimitPerMinute     int64
+	ModelLimitPerMinute     int64
+	AccountConcurrencyLimit int64
+	GlobalConcurrencyLimit  int64
 }
 
 const (
-	OptionChannelTestInterval = "channel_test_interval"
-	OptionTaskPollInterval    = "task_poll_interval"
-	OptionCookieSecure        = "cookie_secure"
-	OptionIPRateLimit         = "ip_rate_limit"
-	OptionUserRateLimit       = "user_rate_limit"
-	OptionTokenRateLimit      = "token_rate_limit"
-	OptionModelRateLimit      = "model_rate_limit"
+	OptionChannelTestInterval     = "channel_test_interval"
+	OptionTaskPollInterval        = "task_poll_interval"
+	OptionCookieSecure            = "cookie_secure"
+	OptionIPRateLimit             = "ip_rate_limit"
+	OptionUserRateLimit           = "user_rate_limit"
+	OptionTokenRateLimit          = "token_rate_limit"
+	OptionModelRateLimit          = "model_rate_limit"
+	OptionAccountConcurrencyLimit = "account_concurrency_limit"
+	OptionGlobalConcurrencyLimit  = "global_concurrency_limit"
 )
 
 var (
 	mu        sync.Mutex
-	current   = Runtime{ChannelTestInterval: 30 * time.Minute, TaskPollInterval: time.Minute, IPLimitPerMinute: 240, UserLimitPerMinute: 120, TokenLimitPerMinute: 60, ModelLimitPerMinute: 200}
+	current   = Runtime{ChannelTestInterval: 30 * time.Minute, TaskPollInterval: time.Minute, IPLimitPerMinute: 240, UserLimitPerMinute: 120, TokenLimitPerMinute: 60, ModelLimitPerMinute: 200, AccountConcurrencyLimit: 50}
 	changed   = make(chan struct{})
 	listeners []func(Runtime)
 )
 
 func OptionKeys() []string {
 	return []string{OptionChannelTestInterval, OptionTaskPollInterval, OptionCookieSecure,
-		OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, upstream.OptionKey, traffic.OptionKey}
+		OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit, upstream.OptionKey, traffic.OptionKey}
 }
 
 func GatewayOptionKeys() []string {
-	return []string{OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit}
+	return []string{OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit}
 }
 
 func IsGatewayOption(key string) bool {
@@ -138,6 +142,10 @@ func SnapshotOption(key string) (string, error) {
 		return strconv.FormatInt(c.TokenLimitPerMinute, 10), nil
 	case OptionModelRateLimit:
 		return strconv.FormatInt(c.ModelLimitPerMinute, 10), nil
+	case OptionAccountConcurrencyLimit:
+		return strconv.FormatInt(c.AccountConcurrencyLimit, 10), nil
+	case OptionGlobalConcurrencyLimit:
+		return strconv.FormatInt(c.GlobalConcurrencyLimit, 10), nil
 	default:
 		return "", fmt.Errorf("unknown runtime option key: %s", key)
 	}
@@ -176,6 +184,9 @@ func NormalizeOption(key, value string) (string, error) {
 }
 
 func ApplyOption(key, value string) error {
+	if IsConcurrencyOption(key) {
+		return ApplyConcurrencyOptions(map[string]string{key: value})
+	}
 	if key == traffic.OptionKey {
 		return traffic.Apply(value)
 	}

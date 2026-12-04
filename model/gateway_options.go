@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"gorm.io/gorm"
 	"starhub/config"
@@ -32,8 +33,17 @@ func ReadGatewayOptions(ctx context.Context) (*GatewayOptions, error) {
 		if err := tx.Where(productionQuote(tx, "key")+" IN ?", keys).Find(&result.Options).Error; err != nil {
 			return err
 		}
-		if len(result.Options) != len(keys) {
-			return fmt.Errorf("gateway settings are incomplete")
+		for _, key := range keys {
+			found := slices.ContainsFunc(result.Options, func(option Option) bool { return option.Key == key })
+			if !found && config.IsConcurrencyOption(key) {
+				value := "0"
+				if key == config.OptionAccountConcurrencyLimit {
+					value = "50"
+				}
+				result.Options = append(result.Options, Option{Key: key, Value: value})
+			} else if !found {
+				return fmt.Errorf("gateway settings are incomplete")
+			}
 		}
 		for _, option := range result.Options {
 			if _, err := config.NormalizeOption(option.Key, option.Value); err != nil {
@@ -54,14 +64,18 @@ func ReadGatewayOptions(ctx context.Context) (*GatewayOptions, error) {
 	return result, err
 }
 
-// Keep the existing per-key history while committing all four limits together.
+// Legacy four-field clients preserve concurrency limits they do not submit.
 func SaveGatewayOptions(ctx context.Context, options []Option, actorID, expected int64) (int64, error) {
-	if len(options) != len(config.GatewayOptionKeys()) || expected < 0 || expected > (1<<53-1)-4 {
+	keys := config.GatewayOptionKeys()
+	if len(options) == 4 {
+		keys = keys[:4]
+	}
+	if len(options) != len(keys) || expected < 0 || expected > (1<<53-1)-int64(len(keys)) {
 		return 0, ErrInvalidGatewayOptions
 	}
 	values := make(map[string]string, len(options))
 	for _, option := range options {
-		if !config.IsGatewayOption(option.Key) {
+		if !slices.Contains(keys, option.Key) {
 			return 0, ErrInvalidGatewayOptions
 		}
 		if _, found := values[option.Key]; found {
@@ -75,7 +89,7 @@ func SaveGatewayOptions(ctx context.Context, options []Option, actorID, expected
 	}
 	version := expected
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, key := range config.GatewayOptionKeys() {
+		for _, key := range keys {
 			var err error
 			version, err = saveOptionTx(tx, key, values[key], actorID, version)
 			if err != nil {
