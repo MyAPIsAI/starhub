@@ -81,6 +81,27 @@ func TestThresholdCollectorHealthyInterruptionAndRecovery(t *testing.T) {
 	_ = old
 }
 
+func TestThresholdCollectorRetainsWindowSuffix(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 3, WindowSeconds: 60}, "talen", "node", nil)
+	at := time.Now().Add(-90 * time.Second).UnixMilli()
+	for i, seconds := range []int64{0, 50, 70, 80} {
+		x := sampleAlert(t, c, "1:m", true, false, at+seconds*1000)
+		c.process(context.Background(), c.shard(x.Identity.Key()), x)
+		if i < 3 && alertCount(t) != 0 {
+			t.Fatal("expired failure contributed to threshold")
+		}
+	}
+	var row model.HardFailureAlertOutbox
+	if err := model.DB.First(&row).Error; err != nil {
+		t.Fatal("valid consecutive suffix was discarded", err)
+	}
+	a, err := decodeHardFailureAlert(row.Payload)
+	if err != nil || a.FirstFailureAt != at+50000 || a.RaisedAt != at+80000 {
+		t.Fatal("incorrect sliding window evidence", a, err)
+	}
+}
+
 func TestThresholdCollectorQueueLossInvalidatesPartialStreak(t *testing.T) {
 	resourceTestDB(t)
 	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)

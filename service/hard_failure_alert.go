@@ -222,9 +222,14 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 		return
 	}
 	if len(state.proofs) > 0 {
-		first, last := state.proofs[0], state.proofs[len(state.proofs)-1]
-		if sample.Proof.EndedAt < last.EndedAt || sample.Proof.EndedAt-first.EndedAt > int64(c.rule.WindowSeconds)*1000 {
+		last := state.proofs[len(state.proofs)-1]
+		if sample.Proof.EndedAt < last.EndedAt {
 			state.proofs = nil
+		} else {
+			cutoff := sample.Proof.EndedAt - int64(c.rule.WindowSeconds)*1000
+			for len(state.proofs) > 0 && state.proofs[0].EndedAt < cutoff {
+				state.proofs = state.proofs[1:]
+			}
 		}
 		for _, p := range state.proofs {
 			if p.AttemptID == sample.Proof.AttemptID {

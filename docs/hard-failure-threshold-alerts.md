@@ -49,6 +49,8 @@ endings are not counted as hard failures. Unsent skips are not attempts.
 A valid current resource identity is required, including endpoint generation,
 recovery epoch and policy fingerprint. Ordinary local routing resolves this from
 the current catalog snapshot too. Missing identity is counted, not invented.
+It conservatively invalidates partial continuity across shards; persistent
+identity gaps can suppress alerts for other resources until catalog pairing is repaired.
 Asynchronous task/plugin completion paths are not claimed as covered by the
 common synchronous relay hook.
 
