@@ -141,9 +141,26 @@ func BuildGeminiImagePredictRequest(req *ImageRequest) ([]byte, error) {
 	if req == nil || req.Prompt == "" {
 		return nil, fmt.Errorf("the \"prompt\" field is required")
 	}
+	if req.ResponseFormat != "" && req.ResponseFormat != "b64_json" {
+		return nil, fmt.Errorf("Imagen supports b64_json response_format only")
+	}
+	if req.Style != "" || len(req.Extra) > 0 {
+		return nil, fmt.Errorf("%w: Imagen extension controls", ErrUnsupportedConversion)
+	}
+	if err := req.ValidateN(); err != nil {
+		return nil, err
+	}
+	if ImagenSampleCount(req) > 4 {
+		return nil, fmt.Errorf("Imagen sample count must be between 1 and 4")
+	}
 	parameters := map[string]any{"sampleCount": int(ImagenSampleCount(req))}
-	if aspect := imagenAspectRatio(req.Size); aspect != "" {
-		parameters["aspectRatio"] = aspect
+	aspect := imagenAspectRatio(req.Size)
+	if aspect == "" {
+		return nil, fmt.Errorf("unsupported Imagen size %q", req.Size)
+	}
+	parameters["aspectRatio"] = aspect
+	if req.Watermark != nil {
+		parameters["addWatermark"] = *req.Watermark
 	}
 	if size := imagenImageSize(req.Quality); size != "" {
 		parameters["imageSize"] = size
@@ -158,12 +175,18 @@ func BuildGeminiImagePredictRequest(req *ImageRequest) ([]byte, error) {
 // absent or "auto" size is made explicit as Imagen's 1:1 default.
 func imagenAspectRatio(size string) string {
 	switch strings.TrimSpace(strings.ToLower(size)) {
+	case "", "auto", "1024x1024":
+		return "1:1"
+	case "768x1024":
+		return "3:4"
+	case "1024x768":
+		return "4:3"
 	case "1024x1792", "768x1344":
 		return "9:16"
 	case "1792x1024", "1344x768":
 		return "16:9"
 	}
-	return "1:1"
+	return ""
 }
 
 // imagenImageSize maps the OpenAI quality knob onto Imagen imageSize
@@ -197,7 +220,20 @@ func ParseGeminiImagePredictResponse(body []byte) ([]byte, error) {
 	}
 	data := make([]map[string]any, 0, len(resp.Predictions))
 	for i, prediction := range resp.Predictions {
+		if strings.TrimSpace(prediction.BytesBase64Encoded) == "" {
+			continue
+		}
+		decoded, err := base64.StdEncoding.DecodeString(prediction.BytesBase64Encoded)
+		if err != nil {
+			decoded, err = base64.RawStdEncoding.DecodeString(prediction.BytesBase64Encoded)
+		}
+		if err != nil || len(decoded) == 0 {
+			return nil, errors.New("Imagen prediction contains invalid image encoding")
+		}
 		data = append(data, map[string]any{"b64_json": prediction.BytesBase64Encoded, "index": i})
+	}
+	if len(data) == 0 {
+		return nil, errors.New("Imagen response carries no usable images")
 	}
 	return json.Marshal(map[string]any{"created": 0, "data": data})
 }
