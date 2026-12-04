@@ -8,7 +8,7 @@ import (
 	"starhub/common"
 )
 
-// ConcurrencyLimiter tracks in-flight requests per user using atomic counters.
+// ConcurrencyLimiter reserves account and replica slots under one admission lock.
 // Default is 50 concurrent requests per account; 0 means unlimited.
 var (
 	concurrencyMu      sync.RWMutex
@@ -22,8 +22,8 @@ var (
 func ConfigureConcurrency(perAccount, global int64) {
 	concurrencyMu.Lock()
 	defer concurrencyMu.Unlock()
-	maxConcurrent = perAccount
-	maxGlobal = global
+	maxConcurrent = max(0, perAccount)
+	maxGlobal = max(0, global)
 }
 
 // GetMaxConcurrent returns the current per-account limit.
@@ -39,43 +39,46 @@ func GetMaxConcurrent() int64 {
 // completions and cancellations reliably release the slot.
 func ConcurrencyLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		concurrencyMu.RLock()
-		perAccount := maxConcurrent
-		global := maxGlobal
-		concurrencyMu.RUnlock()
-
-		// Global check.
-		if global > 0 && globalInFlight.Load() >= global {
+		userID, _ := r.Context().Value(common.CtxUserID).(int64)
+		concurrencyMu.Lock()
+		if maxGlobal > 0 && globalInFlight.Load() >= maxGlobal {
+			concurrencyMu.Unlock()
 			SetRequestFailure(r.Context(), "concurrency", "platform_concurrency_exceeded", "Platform concurrency limit exceeded.")
 			common.ApiError(w, http.StatusTooManyRequests, "platform is at maximum concurrency; retry later")
 			return
 		}
 
-		// Per-account check.
-		if perAccount > 0 {
-			userID, _ := r.Context().Value(common.CtxUserID).(int64)
-			if userID > 0 {
-				val, _ := concurrentCounters.LoadOrStore(userID, &atomic.Int64{})
-				counter := val.(*atomic.Int64)
-				if counter.Load() >= perAccount {
-					SetRequestFailure(r.Context(), "concurrency", "account_concurrency_exceeded", "Account concurrency limit exceeded.")
-					common.ApiError(w, http.StatusTooManyRequests, "account concurrency limit exceeded")
-					return
-				}
-				counter.Add(1)
-				globalInFlight.Add(1)
-				defer func() {
-					counter.Add(-1)
-					globalInFlight.Add(-1)
-				}()
+		var counter *atomic.Int64
+		if userID > 0 {
+			val, _ := concurrentCounters.LoadOrStore(userID, &atomic.Int64{})
+			counter = val.(*atomic.Int64)
+			if maxConcurrent > 0 && counter.Load() >= maxConcurrent {
+				concurrencyMu.Unlock()
+				SetRequestFailure(r.Context(), "concurrency", "account_concurrency_exceeded", "Account concurrency limit exceeded.")
+				common.ApiError(w, http.StatusTooManyRequests, "account concurrency limit exceeded")
+				return
 			}
+			counter.Add(1)
 		}
+		// Unlimited policies still track live work so later reductions are exact.
+		globalInFlight.Add(1)
+		concurrencyMu.Unlock()
+		defer func() {
+			concurrencyMu.Lock()
+			defer concurrencyMu.Unlock()
+			if counter != nil {
+				counter.Add(-1)
+			}
+			globalInFlight.Add(-1)
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
 
 // ResetConcurrency clears all counters (used by tests).
 func ResetConcurrency() {
+	concurrencyMu.Lock()
+	defer concurrencyMu.Unlock()
 	concurrentCounters.Range(func(key, val any) bool {
 		concurrentCounters.Delete(key)
 		return true
