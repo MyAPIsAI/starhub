@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"starhub/internal/hardfailure"
 )
 
 type ResourceFailureStream struct {
@@ -35,7 +36,8 @@ type pendingRoutingFailure struct {
 
 // Require explicit opt-in after the receiver's detection contract is configured.
 func RoutingFailureStreamEnabled() bool {
-	return os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" && os.Getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED") == "1"
+	mode, err := hardfailure.Mode(os.Getenv)
+	return err == nil && os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" && mode == "stream"
 }
 
 func BeginRoutingAttempt(attempt *RoutingAttempt) {

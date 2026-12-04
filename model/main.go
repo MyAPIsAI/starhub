@@ -202,7 +202,7 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&RoutingSnapshotRecord{}, &RoutingInstanceHeartbeat{}, &ResourceCredential{}, &PlatformCatalogRecord{}, &RoutingGroupPolicy{}, &LocalRoutingState{}, &ResourceEventOutbox{}, &ResourceObservationWork{}); err != nil {
 		return fmt.Errorf("migrate resource platform state: %w", err)
 	}
-	if err := migrate(&ResourceFailureStream{}); err != nil {
+	if err := migrate(&ResourceFailureStream{}, &HardFailureAlertState{}, &HardFailureAlertOutbox{}); err != nil {
 		return fmt.Errorf("migrate resource failure stream: %w", err)
 	}
 	if err := initRoutingWriter(db); err != nil {
