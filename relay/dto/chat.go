@@ -115,6 +115,28 @@ type ChatResponse struct {
 	Usage        *Usage
 }
 
+// OutputText includes tool output in fallback accounting without JSON decoding.
+func (r *ChatResponse) OutputText() string {
+	var b strings.Builder
+	b.WriteString(r.Text)
+	for _, call := range r.ToolCalls {
+		b.WriteString(call.Name)
+		b.WriteString(call.Arguments)
+	}
+	return b.String()
+}
+
+// OutputText accounts for every streamed function name and argument fragment.
+func (e *ChatStreamEvent) OutputText() string {
+	var b strings.Builder
+	b.WriteString(e.TextDelta)
+	for _, call := range e.ToolCalls {
+		b.WriteString(call.Name)
+		b.WriteString(call.Fragment)
+	}
+	return b.String()
+}
+
 // ToolCallDelta is one streamed tool invocation. OpenAI slices the
 // arguments into fragments (Index + fragment); Gemini, Claude and Bedrock
 // deliver one complete call per part. The inbound emitter reshapes the

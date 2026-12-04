@@ -76,7 +76,7 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 		if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 			observer.RecordResponseComplete()
 		}
-		return ir.Usage, ir.Text, nil
+		return ir.Usage, ir.OutputText(), nil
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -121,6 +121,8 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 			return accounting.Snapshot(), content.String(), err
 		}
 		switch ev.Type {
+		case "content_block_start":
+			content.WriteString(ev.ToolName)
 		case "error":
 			if observer, ok := w.(interface{ RecordResponseError() }); ok {
 				observer.RecordResponseError()
@@ -138,6 +140,7 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 				}
 			}
 			content.WriteString(ev.TextDelta)
+			content.WriteString(ev.JSONFragment)
 		}
 	}
 }

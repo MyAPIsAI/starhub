@@ -1542,7 +1542,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if writeErr == nil {
 			flow.sw.RecordResponseComplete()
 		}
-		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, writeErr)
+		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), writeErr)
 	}
 
 	// Streamed conversion. Some upstreams answer a stream request with a
@@ -1567,7 +1567,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				flow.attempt.RecordFirstToken()
 			}
 			if err := emitter.Emit(&dto.ChatStreamEvent{TextDelta: chatResp.Text}); err != nil {
-				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, err)
+				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), err)
 			}
 		}
 		if len(chatResp.ToolCalls) > 0 {
@@ -1579,14 +1579,14 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				deltas = append(deltas, dto.ToolCallDelta{Index: i, ID: call.ID, Name: call.Name, Fragment: call.Arguments})
 			}
 			if err := emitter.Emit(&dto.ChatStreamEvent{ToolCalls: deltas}); err != nil {
-				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, err)
+				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), err)
 			}
 		}
 		finishErr := emitter.Finish(chatResp.Usage, chatResp.FinishReason)
 		if finishErr == nil {
 			flow.sw.RecordResponseComplete()
 		}
-		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.Text, finishErr)
+		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), finishErr)
 	}
 
 	reader, err := adaptor.StreamChatEvents(resp)
@@ -1619,6 +1619,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 			finishReason = ev.FinishReason
 		}
 		if ev.TextDelta != "" || len(ev.ToolCalls) > 0 {
+			content.WriteString(ev.OutputText())
 			if flow.attempt != nil {
 				flow.attempt.RecordFirstToken()
 			}
@@ -1630,9 +1631,6 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				// usage report still settles the bill.
 				clientGone = true
 				continue
-			}
-			if ev.TextDelta != "" {
-				content.WriteString(ev.TextDelta)
 			}
 		}
 	}

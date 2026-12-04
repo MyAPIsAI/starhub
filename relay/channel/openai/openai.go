@@ -132,7 +132,7 @@ func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, st
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
-	return ir.Usage, ir.Text, nil
+	return ir.Usage, ir.OutputText(), nil
 }
 
 func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, string, error) {
@@ -174,10 +174,11 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			}
 			return usage, content.String(), fmt.Errorf("upstream sent a stream error")
 		}
-		textDelta, chunkUsage, finishReason, perr := dto.ParseOpenAIStreamPayload([]byte(payload))
+		event, perr := dto.ParseOpenAIStreamEvent([]byte(payload))
 		if perr != nil {
 			return usage, content.String(), fmt.Errorf("invalid upstream stream frame")
 		}
+		textDelta, chunkUsage, finishReason := event.TextDelta, event.Usage, event.FinishReason
 		if finishReason != "" {
 			terminal = true
 		}
@@ -190,7 +191,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			if chunkUsage != nil && chunkUsage.TotalTokens() > 0 {
 				usage = chunkUsage
 			}
-			content.WriteString(textDelta)
+			content.WriteString(event.OutputText())
 		}
 		// Re-emit the frame byte-faithfully (one data: line per event).
 		if _, werr := fmt.Fprintf(w, "data: %s\n\n", payload); werr != nil {

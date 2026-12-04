@@ -82,7 +82,7 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
-	return ir.Usage, ir.Text, nil
+	return ir.Usage, ir.OutputText(), nil
 }
 
 // ParseChatResponse reads a non-stream Gemini response into IR.
