@@ -333,7 +333,9 @@ export default function RequestInspector({
           </div>
           <div className="request-charge">
             <span>
-              {BigInt(record.cost_nano) > 0n
+              {record.source === "api" && record.error_code === "settlement_failed"
+                ? text("原记录金额", "Original recorded amount", "المبلغ المسجل أصلاً")
+                : BigInt(record.cost_nano) > 0n
                 ? text("已计费", "Charged", "تمت المحاسبة")
                 : record.status === "success"
                   ? text(

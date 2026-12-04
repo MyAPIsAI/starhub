@@ -48,6 +48,7 @@ try {
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
     assert.ok((await page.getByRole('dialog').innerText()).includes('settlement_failed'));
     assert.ok((await page.getByRole('dialog').innerText()).includes('500'));
+    assert.equal(await page.locator('.request-charge span').innerText(), {zh:'原记录金额',en:'Original recorded amount',ar:'المبلغ المسجل أصلاً'}[language]);
     assert.equal(await recovery.locator('time').count(), state === 'recovered' ? 1 : 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: `test-results/billing-recovery/${language}-${width}-${state}.png`, fullPage: true });
