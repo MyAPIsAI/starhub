@@ -136,6 +136,6 @@ func runConcurrentRelayTier(t *testing.T, load, limit int) {
 		latencies = append(latencies, duration)
 	}
 	sort.Float64s(latencies)
-	t.Logf("isolated fixture load=%d account_limit=%d rpm_limits=1000 success=%d rejected=%d duration=%s requests_per_second=%.2f latency_ms_p50=%.2f p95=%.2f p99=%.2f money_ledger=verified logs=complete", load, limit, successes, limits, elapsed, float64(load)/elapsed.Seconds(), latencies[(load-1)*50/100], latencies[(load-1)*95/100], latencies[(load-1)*99/100])
+	t.Logf("isolated fixture load=%d account_limit=%d rpm_limits=1000 success=%d rejected=%d duration=%s requests_per_second=%.2f latency_ms_p50=%.2f p95=%.2f p99=%.2f money_ledger=verified logs=complete", load, limit, successes, limits, elapsed, float64(load)/elapsed.Seconds(), latencies[(load*50+99)/100-1], latencies[(load*95+99)/100-1], latencies[(load*99+99)/100-1])
 
 }
