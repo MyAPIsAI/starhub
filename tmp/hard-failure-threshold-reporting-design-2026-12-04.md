@@ -96,7 +96,7 @@ threshold 是“同一节点、同一资源、同一端点代次及策略身份�
 | T03 | 有界采集器、连续性中断、统一尝试收尾钩子、重启恢复 | 无业务权限变更 | 已实现，普通本地选路及并发／丢失边界测试通过 |
 | T04 | 独立后台发送、重试、ACK 核对、状态指标与旧流隔离 | 带服务凭据的新接收路由及只读查询 | 已实现，真实跨项目 HTTP 及 ACK 丢失重试验证通过 |
 | T05 | Compose／环境示例／运维说明，保持默认兼容 | 配对配置和告警可观测性 | 已实现；预检测试通过，未部署 |
-| T06 | 真实发送契约、并发／取消／过载／重启／顺序测试；Go build/vet/test | 对应接收器、乱序／幂等／冲突及身份隔离测试；Go build/vet/test | 定向验证完成；最终全量回归进行中，见下方记录 |
+| T06 | 真实发送契约、并发／取消／过载／重启／顺序测试；Go build/vet/test | 对应接收器、乱序／幂等／冲突及身份隔离测试；Go build/vet/test | 本地实现及验证完成；两项目 build／vet／全量 test、定向用例和跨项目 HTTP 联调通过；远程验收未进行 |
 
 每个可独立核验的小任务完成后更新状态并本地提交。两个项目分别保存提交；不部署、不重启远程，不改写旧队列或已确认的历史数据。
 
@@ -153,7 +153,7 @@ resource 新增 `POST /internal/routing/hard-failure-alerts`，校验服务凭�
 - StarHub：`65e892e` 修复滑动窗口有效后缀；`3015634` 补充保留期闭环说明。resource：`863a627` 验证显式模式及历史规则 HTTP 恢复；`57d69fe` 修复保留轮次的迟到恢复。
 - 第一轮全量回归发现既有测试夹具问题：StarHub 响应指标测试在准备阶段取分钟导致跨分钟偶发失败（`80eb1dc`）；resource 权限列表漏列现有创建权限（`81dac08`），旧通道代理测试没有初始化已有实现依赖的资源数据库（`244d302`）。均修正测试夹具，保留业务结果断言，没有改变生产权限或通道代理实现。
 - 定向测试：健康零事件、非硬故障中断、并发只触发一次、丢失及身份缺口、最新失败与恢复屏障、重启恢复、状态／outbox 回滚、重试不变载荷、旧流不发送、鉴权／节点隔离、请求大小、未知字段、幂等／冲突／乱序和历史重放通过。
-- 已完成一次真正跨项目本地 HTTP 联调，使用实际发送器和接收控制器，包含发送端 ACK 写入故障注入。最终全量命令及最终容量修复结果继续补录；条件式外部数据库／外部服务测试的跳过不能视为这些环境已验收。
+- 已完成真正跨项目本地 HTTP 联调并复核，使用实际发送器和接收控制器，包含发送端 ACK 写入故障注入。最终容量、迟到恢复及窗口后缀修复后的全量命令全部通过；条件式外部数据库／外部服务测试的跳过不能视为这些环境已验收。
 
 ### 3.5 可复核的本地验证证据
 
@@ -162,9 +162,10 @@ resource 新增 `POST /internal/routing/hard-failure-alerts`，校验服务凭�
 | 验证 | 证据文件（StarHub 的 tmp 下） | 当前结果 |
 |---|---|---|
 | StarHub 全量回归（窗口后缀修复前） | `threshold-starhub-go-test-final.jsonl` | 31 个测试包通过，3163 条 pass、31 条条件跳过，无失败 |
-| 窗口修复后 controller／service 完整回归 | `threshold-starhub-affected-final.jsonl` | service 已通过，controller 进行中 |
+| 窗口修复后 controller／service 完整回归 | `threshold-starhub-affected-final.jsonl` | 两个测试包通过，1229 条 pass、4 条条件跳过，无失败 |
+| StarHub 最终源码全量回归 | `threshold-starhub-go-test-verified.jsonl` | 31 个测试包通过，3164 条 pass、31 条条件跳过，无失败；包含端到端重跑 |
 | 新增检测器及发送器定向测试 | `threshold-collector-final.log` | 通过，包含有效窗口后缀及缺口恢复屏障 |
-| resource 全量回归（最新迟到恢复修复后） | `threshold-resource-go-test-complete.jsonl` | 进行中 |
+| resource 全量回归（最新迟到恢复修复后） | `threshold-resource-go-test-complete.jsonl` | 12 个测试包通过，1227 条 pass、142 条条件跳过，无失败 |
 | resource 容量与迟到恢复定向测试 | `threshold-resource-retention-final.log` | 通过 |
 | 实际跨项目 HTTP 联调 | `threshold-starhub-live-final.log`、`threshold-resource-live-final.log` | 两端通过，验证 ACK 落库失败重试及一个已恢复轮次／两条收据 |
 | StarHub build／vet | `threshold-starhub-build-verified.log`、`threshold-starhub-vet-verified.log` | `go build ./...`、`go vet ./...` 均通过 |
@@ -174,3 +175,5 @@ resource 新增 `POST /internal/routing/hard-failure-alerts`，校验服务凭�
 全量测试使用 `GOMAXPROCS=2 go test -json -p 2 -timeout 20m ./...`。条件跳过涉及未配置的 MySQL／PostgreSQL／外部 Redis／外部契约及专用性能或浏览器测试环境；它们未被本次本地 SQLite 回归替代。真实 HTTP 联调条件用例已另外显式启用执行，不能只依赖默认全量测试中的 skip。
 
 原文核对：第一节与 `b3f6858` 保存内容一致；上一轮远程分析文档的 `46028c9` 内容前缀保持不变。本次结论来自源码及本地隔离测试，不更新此前远程生产验收状态为“已完成”。
+
+最终收尾：两项目所有实现改动已分项提交到本地。实现任务 T01–T06 完成本地验证，尚未执行的远程部署、远程并发／长稳验收、外部数据库矩阵以及旧队列补送／归档仍按第 3.3 节保留；这些项目不因本地回归通过而自动变为完成。
