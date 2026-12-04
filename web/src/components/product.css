@@ -1501,6 +1501,13 @@
   color: var(--muted);
   white-space: nowrap;
 }
+.product-detail-list > [data-billing-recovery] {
+  display: block;
+}
+.product-detail-list [data-billing-recovery] dd {
+  text-align: start;
+  margin-block-start: var(--space-2);
+}
 .product-detail-list dd {
   text-align: end;
   margin: 0;

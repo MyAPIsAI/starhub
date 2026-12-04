@@ -73,6 +73,8 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+	billing_recovery_status?: "recovered" | "pending" | "unknown";
+	billing_recovery_completed_at?: number;
   request_group?: string;
   actual_vendor?: string;
   actual_model?: string;
@@ -263,6 +265,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     request_id: log.request_id || undefined,
     http_status: log.http_status || undefined,
     failure_stage: log.failure_stage || undefined,
+		billing_recovery_status: log.billing_recovery_status,
+		billing_recovery_completed_at: log.billing_recovery_completed_at,
     upstream_attempts: log.request_observed ? log.upstream_attempts : undefined,
     time: new Date(log.created_at * 1000).toISOString(),
     model: log.model,
@@ -306,6 +310,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+	billing_recovery_status?: "recovered" | "pending" | "unknown";
+	billing_recovery_completed_at?: number;
   routing_trace?: RoutingTrace;
   owner_id?: number;
   billing_details?: BillingDetails;

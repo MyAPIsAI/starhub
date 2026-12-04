@@ -385,6 +385,22 @@ export default function RequestInspector({
                       text("未记录", "Not recorded", "غير مسجل")}
                   </dd>
                 </div>
+                {isOps && record.error_code === "settlement_failed" && (
+                  <div data-billing-recovery={record.billing_recovery_status || "unknown"}>
+                    <dt>{text("账务恢复", "Billing recovery", "استعادة التسوية")}</dt>
+                    <dd>
+                      <strong>{record.billing_recovery_status === "recovered"
+                        ? text("已恢复", "Recovered", "تمت الاستعادة")
+                        : record.billing_recovery_status === "pending"
+                          ? text("待补偿", "Pending settlement", "بانتظار التسوية")
+                          : text("证据不足", "Insufficient evidence", "أدلة غير كافية")}</strong>
+                      {record.billing_recovery_status === "recovered" && !!record.billing_recovery_completed_at && (
+                        <p><time dateTime={new Date(record.billing_recovery_completed_at * 1000).toISOString()}>{new Date(record.billing_recovery_completed_at * 1000).toLocaleString(i18n.language)}</time></p>
+                      )}
+                      <p>{text("恢复仅表示结算证据已核验；原始失败及响应完成状态保留。", "Recovery confirms settlement evidence. The original failure and response completion facts are preserved.", "تؤكد الاستعادة أدلة التسوية. تبقى معلومات الفشل الأصلي واكتمال الاستجابة محفوظة.")}</p>
+                    </dd>
+                  </div>
+                )}
                 {failed && (
                   <>
                     <div>
