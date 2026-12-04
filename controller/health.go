@@ -54,6 +54,7 @@ func HealthCheck(w http.ResponseWriter, r *http.Request) {
 	common.ApiSuccess(w, map[string]any{
 		"status":   "ok",
 		"version":  common.Version,
+		"build":    common.BuildIdentity(),
 		"database": "connected",
 	})
 }

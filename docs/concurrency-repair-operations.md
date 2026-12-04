@@ -67,6 +67,14 @@ schema 1 回传使用允许字段投影，`routing_trace` 留在网关本地调�
 
 健康指标 `quarantined_attempts` 单独显示数量，同时仍计入未确认积压。隔离记录及对应分钟清单不参与自动过期删除；原有全局行数/字节上限继续生效，长期无人处理会产生可见背压，需要及时审查。该功能只适用于无序元数据，不用于有序硬故障流。
 
+### 部署身份与实际容器预检
+
+构建前将 `STARHUB_BUILD_REVISION` 设置为本次干净工作区的完整 Git 提交、`STARHUB_BUILD_DATE` 设置为 UTC RFC3339 时间。Compose 将其作为构建参数写入 OCI revision/created 标签及 Go 二进制，`GET /api/health` 的 `build` 投影可与镜像核对；未传入且无 Go VCS 信息时明确为 unknown。标签为构建声明，不等于源码、构建上下文和镜像内容的密码学认证；应同时记录构建时工作区状态及镜像 digest。
+
+在实际 Docker 主机运行 `python scripts/preflight_resource_pair.py --gateway starhub-starhub-1 --receiver starhub-resource-1`。该命令只调用 `docker inspect`，核对实际运行状态、目标容器网络别名、发送/检测开关、来源、节点名单、契约和观察窗口，两端 revision 分别要求可识别但不要求跨项目提交相同。只输出检查结果及允许的版本字段，不打印原始环境变量。也可用 `--fixture inspect.json` 离线验证两容器快照；原始 inspect 文件含环境秘密，不应提交。
+
+预检通过仅表示配置配对。旧容器、新镜像未重建、只改网关、实际目标仍指向旧资源服务等情形需要先修正实际部署，再用原 stream 的连续回执和队列数据验收。此处工具不会启用开关、重启服务或发送历史故障。
+
 公开模型当前状态按十五分钟响应窗口判定：窗口内有响应失败即受影响；没有样本保持待确认；资源不可用单独判定。二十四小时和每日历史继续保留，不再把一天前的失败解释为当前故障。计费失败只有具备响应成功完成证据时才计入模型成功；缺乏完成证据的历史计费故障不纳入模型响应统计。原始故障及恢复时间仍保留在管理日志。
 
 新增 `timing_version=1`、`response_duration_ms`、`request_duration_ms` 和 `response_completed`。首内容和响应耗时共享请求进入时刻；响应耗时在协议成功完成时停止，内部结算收尾只进入请求处理耗时。原 `duration_ms` 留存原始计费记录的耗时，日志 API 的兼容展示字段投影为新响应耗时，并通过 `recorded_duration_ms` 保留旧值。旧数据版本为零；公开平均耗时用 `timing_scope` 标明新、旧或混合，历史值不伪造重算。

@@ -8,6 +8,8 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
+        VCS_REF: ${STARHUB_BUILD_REVISION:-unknown}
+        BUILD_DATE: ${STARHUB_BUILD_DATE:-unknown}
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
     restart: unless-stopped
     stop_grace_period: 55s

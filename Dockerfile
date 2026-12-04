@@ -10,15 +10,20 @@ RUN npm run typecheck && npm run build
 
 FROM golang:1.26-bookworm AS backend
 WORKDIR /src
+ARG VCS_REF=unknown
+ARG BUILD_DATE=unknown
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV CGO_ENABLED=0 GOPROXY=${GOPROXY}
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=console /src/web/dist ./web/dist
-RUN go build -trimpath -tags frontend -o /out/starhub .
+RUN go build -trimpath -tags frontend -ldflags "-X starhub/common.BuildRevision=${VCS_REF} -X starhub/common.BuildTime=${BUILD_DATE}" -o /out/starhub .
 
 FROM debian:bookworm-slim
+ARG VCS_REF=unknown
+ARG BUILD_DATE=unknown
+LABEL org.opencontainers.image.revision=$VCS_REF org.opencontainers.image.created=$BUILD_DATE
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tzdata && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 starhub && mkdir /data && chown starhub /data
 COPY --from=backend /out/starhub /usr/local/bin/starhub
