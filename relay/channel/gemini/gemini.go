@@ -105,12 +105,16 @@ type streamReader struct {
 	closer   io.Closer
 	nextTool int
 	usedIDs  map[string]bool
+	terminal bool
 }
 
 func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 	for {
 		line, err := s.reader.Next()
 		if err != nil {
+			if err == io.EOF && !s.terminal {
+				err = io.ErrUnexpectedEOF
+			}
 			return nil, err
 		}
 		if line.Data == "" {
@@ -119,6 +123,9 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		ev, perr := dto.ParseGeminiStreamPayload([]byte(line.Data))
 		if perr != nil {
 			return nil, perr
+		}
+		if ev.FinishReason != "" {
+			s.terminal = true
 		}
 		if s.usedIDs == nil {
 			s.usedIDs = map[string]bool{}

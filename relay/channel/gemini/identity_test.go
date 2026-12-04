@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"starhub/relay/dto"
@@ -29,5 +30,19 @@ func TestStreamCallIdentityAcrossFrames(t *testing.T) {
 	}})
 	if err != nil || strings.Count(string(out), `"id":"native"`) != 2 || !strings.Contains(string(out), "9007199254740993") {
 		t.Fatalf("identity or precision lost: %s %v", out, err)
+	}
+}
+
+func TestStreamRequiresTerminalFrame(t *testing.T) {
+	for _, body := range []string{"data: {broken}\n\n", "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"name\":\"foo\",\"args\":{}}}]}}]}\n\n"} {
+		r, _ := New().StreamChatEvents(&http.Response{Body: io.NopCloser(strings.NewReader(body))})
+		var err error
+		for err == nil {
+			_, err = r.Next()
+		}
+		_ = r.Close()
+		if errors.Is(err, io.EOF) {
+			t.Fatalf("truncated or malformed stream accepted: %s", body)
+		}
 	}
 }

@@ -1639,7 +1639,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	// Gemini ends a tool-carrying stream with a plain STOP; every client
 	// protocol spells a tool-call finish explicitly (OpenAI tool_calls,
 	// Claude tool_use), so the terminal reason is normalized here.
-	if sawToolCalls && (finishReason == "" || finishReason == "stop") {
+	if sawToolCalls && finishReason == "stop" {
 		finishReason = "tool_calls"
 	}
 	if streamError == nil && finishReason == "" {
