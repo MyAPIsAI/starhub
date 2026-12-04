@@ -51,6 +51,7 @@ func TestClaudeTextToolTextBlockIndices(t *testing.T) {
 	_ = e.Emit(&dto.ChatStreamEvent{TextDelta: "after"})
 	_ = e.Finish(nil, "tool_calls")
 	next := 0
+	open := -1
 	for _, line := range strings.Split(w.Body.String(), "\n") {
 		if !strings.HasPrefix(line, "data: ") {
 			continue
@@ -61,13 +62,45 @@ func TestClaudeTextToolTextBlockIndices(t *testing.T) {
 		}
 		_ = json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event)
 		if event.Type == "content_block_start" {
+			if open != -1 {
+				t.Fatalf("overlapping block %d: %s", open, line)
+			}
+			open = event.Index
 			if event.Index != next {
 				t.Fatalf("expected %d: %s", next, line)
 			}
 			next++
 		}
+		if event.Type == "content_block_stop" {
+			if open != event.Index {
+				t.Fatal("closing wrong block")
+			}
+			open = -1
+		}
 	}
 	if next != 3 {
 		t.Fatalf("got %d blocks", next)
+	}
+	if open != -1 {
+		t.Fatal("block left open")
+	}
+}
+
+func TestClaudeInterleavedCallsBecomeSequentialBlocks(t *testing.T) {
+	w := httptest.NewRecorder()
+	e := NewChatStreamEmitter(w, dto.InboundClaude, "m")
+	for _, call := range []dto.ToolCallDelta{{Index: 0, Name: "foo", Fragment: `{"a":`}, {Index: 1, Name: "bar", Fragment: `{"b":`}, {Index: 0, Fragment: `1}`}, {Index: 1, Fragment: `2}`}} {
+		_ = e.Emit(&dto.ChatStreamEvent{ToolCalls: []dto.ToolCallDelta{call}})
+	}
+	if err := e.Finish(nil, "tool_calls"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(w.Body.String(), `"type":"tool_use"`) != 2 {
+		t.Fatal(w.Body.String())
+	}
+	firstStop := strings.Index(w.Body.String(), "event: content_block_stop")
+	secondStart := strings.LastIndex(w.Body.String(), "event: content_block_start")
+	if firstStop < 0 || firstStop > secondStart {
+		t.Fatal("parallel tools overlapped on Claude wire")
 	}
 }

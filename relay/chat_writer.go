@@ -260,21 +260,24 @@ func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	return writeSSE(e.w, "data: "+string(chunk))
 }
 
-// claudeStreamEmitter re-serializes IR stream events as Claude SSE frames.
-// Text rides the classic text content block; tool calls open tool_use
-// blocks (the text block closes first — Claude requires sequential
-// blocks) and stream their arguments as input_json_delta fragments.
+// claudeStreamEmitter buffers tools and subsequent text so interleaved
+// calls become sequential complete Claude content blocks.
 type claudeStreamEmitter struct {
-	w         http.ResponseWriter
-	model     string
-	usage     *Usage
-	started   bool
-	textOpen  bool
-	textBlock int
-	// nextBlock is the next content block index; toolBlocks maps the IR
-	// tool index onto the opened tool_use block.
-	nextBlock  int
-	toolBlocks map[int]int
+	w            http.ResponseWriter
+	model        string
+	usage        *Usage
+	started      bool
+	textOpen     bool
+	textBlock    int
+	buffered     []*claudeBufferedBlock
+	pendingTools map[int]*claudeBufferedBlock
+	nextBlock    int
+}
+
+type claudeBufferedBlock struct {
+	text      string
+	call      *dto.ToolCallDelta
+	fragments []string
 }
 
 func (e *claudeStreamEmitter) start() error {
@@ -313,43 +316,38 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 		}
 	}
 	for _, call := range ev.ToolCalls {
-		block, open := e.toolBlocks[call.Index]
-		if !open {
-			if err := e.closeTextBlock(); err != nil {
-				return err
-			}
-			block = e.nextBlock
-			e.nextBlock++
-			if e.toolBlocks == nil {
-				e.toolBlocks = map[int]int{}
-			}
-			e.toolBlocks[call.Index] = block
-			id := call.ID
-			if id == "" {
-				id = fmt.Sprintf("toolu_starhub_%d", block)
-			}
-			name := call.Name
-			if name == "" {
-				name = "tool"
-			}
-			if err := writeSSE(e.w, "event: content_block_start\ndata: "+mustMarshalString(map[string]any{
-				"type": "content_block_start", "index": block,
-				"content_block": map[string]any{"type": "tool_use", "id": id, "name": name, "input": map[string]any{}},
-			})); err != nil {
-				return err
-			}
-		}
-		if call.Fragment == "" {
-			continue
-		}
-		if err := writeSSE(e.w, "event: content_block_delta\ndata: "+mustMarshalString(map[string]any{
-			"type": "content_block_delta", "index": block,
-			"delta": map[string]any{"type": "input_json_delta", "partial_json": call.Fragment},
-		})); err != nil {
+		if err := e.closeTextBlock(); err != nil {
 			return err
+		}
+		if e.pendingTools == nil {
+			e.pendingTools = map[int]*claudeBufferedBlock{}
+		}
+		block := e.pendingTools[call.Index]
+		if block == nil {
+			block = &claudeBufferedBlock{call: &dto.ToolCallDelta{Index: call.Index}}
+			e.pendingTools[call.Index] = block
+			e.buffered = append(e.buffered, block)
+		}
+		if call.ID != "" {
+			block.call.ID = call.ID
+		}
+		if call.Name != "" {
+			block.call.Name = call.Name
+		}
+		block.call.Fragment += call.Fragment
+		if call.Fragment != "" {
+			block.fragments = append(block.fragments, call.Fragment)
 		}
 	}
 	if ev.TextDelta == "" {
+		return nil
+	}
+	if len(e.buffered) > 0 {
+		if last := e.buffered[len(e.buffered)-1]; last.call == nil {
+			last.text += ev.TextDelta
+		} else {
+			e.buffered = append(e.buffered, &claudeBufferedBlock{text: ev.TextDelta})
+		}
 		return nil
 	}
 	if !e.textOpen {
@@ -382,16 +380,42 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	if err := e.closeTextBlock(); err != nil {
 		return err
 	}
-	// Close every open tool_use block (in block order).
-	blocks := make([]int, 0, len(e.toolBlocks))
-	for _, block := range e.toolBlocks {
-		blocks = append(blocks, block)
+	// Validate every buffered call before emitting executable tool content.
+	for _, block := range e.buffered {
+		if block.call != nil {
+			if _, err := dto.GeminiToolArguments(block.call.Name, block.call.Fragment); err != nil {
+				return err
+			}
+		}
 	}
-	sort.Ints(blocks)
-	for _, block := range blocks {
-		if err := writeSSE(e.w, "event: content_block_stop\ndata: "+mustMarshalString(map[string]any{
-			"type": "content_block_stop", "index": block,
-		})); err != nil {
+	for _, buffered := range e.buffered {
+		index := e.nextBlock
+		e.nextBlock++
+		content := map[string]any{"type": "text", "text": ""}
+		if call := buffered.call; call != nil {
+			id := call.ID
+			if id == "" {
+				id = fmt.Sprintf("toolu_starhub_%d", index)
+			}
+			content = map[string]any{"type": "tool_use", "id": id, "name": call.Name, "input": map[string]any{}}
+		}
+		if err := writeSSE(e.w, "event: content_block_start\ndata: "+mustMarshalString(map[string]any{"type": "content_block_start", "index": index, "content_block": content})); err != nil {
+			return err
+		}
+		fragments := buffered.fragments
+		if buffered.call == nil {
+			fragments = []string{buffered.text}
+		}
+		for _, fragment := range fragments {
+			delta := map[string]any{"type": "text_delta", "text": fragment}
+			if buffered.call != nil {
+				delta = map[string]any{"type": "input_json_delta", "partial_json": fragment}
+			}
+			if err := writeSSE(e.w, "event: content_block_delta\ndata: "+mustMarshalString(map[string]any{"type": "content_block_delta", "index": index, "delta": delta})); err != nil {
+				return err
+			}
+		}
+		if err := writeSSE(e.w, "event: content_block_stop\ndata: "+mustMarshalString(map[string]any{"type": "content_block_stop", "index": index})); err != nil {
 			return err
 		}
 	}
