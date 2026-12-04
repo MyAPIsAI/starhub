@@ -159,6 +159,17 @@ try {
         },
       );
       const row = (id) => page.locator(`[data-key-id="${id}"]`);
+      const expectDisabledStatus = async (id) => {
+        const badge = row(id).locator(".key-status-pill.is-disabled");
+        await expect(badge).toBeVisible();
+        await expect(badge).toHaveCSS(
+          "color",
+          width === 390 ? "rgb(148, 163, 184)" : "rgb(94, 107, 127)",
+        );
+        assert.ok((await badge.innerText()).trim().length > 0);
+        await expect(badge.locator("svg")).toBeVisible();
+        await expect(action(id, "debug")).toBeDisabled();
+      };
       const action = (id, name) =>
         row(id).locator(`[data-key-action="${name}"]`);
       const close = async () => {
@@ -183,6 +194,7 @@ try {
       );
       assert.ok(await action(2, "debug").isDisabled());
       assert.ok(await action(3, "debug").isDisabled());
+      await expectDisabledStatus(3);
       assert.equal(await row(2).locator(".is-expired").count(), 1);
       assert.equal(await row(2).locator('[role="progressbar"]').count(), 0);
       const grid = await page.locator(".key-card-grid").boundingBox(),
@@ -319,8 +331,10 @@ try {
       assert.deepEqual(writes, []);
       await choose(1, "toggle");
       await expect(action(1, "debug")).toBeDisabled();
+      await expectDisabledStatus(1);
       await choose(1, "toggle");
       await expect(action(1, "debug")).toBeEnabled();
+      await expect(row(1).locator(".key-status-pill.is-enabled")).toBeVisible();
       assert.deepEqual(
         writes.map((body) => body.payload.status),
         [2, 1],
@@ -341,7 +355,7 @@ try {
       assert.match(await page.locator(".key-count").innerText(), /0 \/ 200/);
       assert.deepEqual(errors, []);
       console.log(
-        `PASS key cards ${language} ${width}: layout, filters, keyboard, guarded secrets, actions, errors and ownership`,
+        `PASS key cards ${language} ${width}: layout, neutral disabled status, filters, keyboard, guarded secrets, actions, errors and ownership`,
       );
       await context.close();
     }
