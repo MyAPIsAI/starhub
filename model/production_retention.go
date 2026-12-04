@@ -39,7 +39,7 @@ func PruneProductionTelemetryContext(ctx context.Context, now time.Time) (int, e
 	}
 	cutoff := now.Add(-24*time.Hour).Unix() / 60 * 60
 	var minutes []int64
-	if err := db.Model(&ProductionTelemetryMinute{}).Where("minute < ?", cutoff).Order("minute").Limit(64).Pluck("minute", &minutes).Error; err != nil {
+	if err := db.Model(&ProductionTelemetryMinute{}).Where("minute < ?", cutoff).Where("NOT EXISTS (SELECT 1 FROM production_attempt_records p WHERE p.minute=production_telemetry_minutes.minute AND p.quarantined_at>0 AND p.delivered_at=0)").Order("minute").Limit(64).Pluck("minute", &minutes).Error; err != nil {
 		return total, err
 	}
 	if len(minutes) > 0 {
@@ -71,7 +71,7 @@ func pruneProductionChunkDB(db *gorm.DB, now time.Time) (int, error) {
 	}
 	cutoff := now.Add(-24*time.Hour).Unix() / 60 * 60
 	var earliest ProductionAttemptRecord
-	if err := db.Select("minute").Order("minute").Limit(1).Find(&earliest).Error; err != nil {
+	if err := db.Select("minute").Where("quarantined_at=0").Order("minute").Limit(1).Find(&earliest).Error; err != nil {
 		return 0, err
 	}
 	if earliest.Minute >= cutoff && state.Rows <= max(1, state.MaxRows*9/10) && state.Bytes <= max(1, state.MaxBytes*9/10) {
@@ -88,7 +88,7 @@ func pruneProductionChunkDB(db *gorm.DB, now time.Time) (int, error) {
 		}
 		expired := earliest.Minute < cutoff
 		columns := "id,minute,batch_id,delivered_at,request_id,sent," + productionPayloadLength(tx, "payload") + " AS payload_bytes"
-		query := tx.Select(columns).Order("minute,id").Limit(512)
+		query := tx.Select(columns).Where("quarantined_at=0").Order("minute,id").Limit(512)
 		if expired {
 			query = query.Where("minute < ?", cutoff)
 		} else {
@@ -99,7 +99,7 @@ func pruneProductionChunkDB(db *gorm.DB, now time.Time) (int, error) {
 			return err
 		}
 		if len(rows) == 0 && !expired {
-			if err := tx.Select(columns).Order("minute,id").Limit(512).Find(&rows).Error; err != nil {
+			if err := tx.Select(columns).Where("quarantined_at=0").Order("minute,id").Limit(512).Find(&rows).Error; err != nil {
 				return err
 			}
 		}

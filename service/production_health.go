@@ -67,6 +67,7 @@ type ProductionPoolHealth struct {
 }
 
 type ProductionDurableHealth struct {
+	Quarantined         int64                        `json:"quarantined_attempts"`
 	Backend             string                       `json:"backend"`
 	ErrorKind           string                       `json:"error_kind"`
 	QueryDurationMS     float64                      `json:"query_duration_ms"`
@@ -112,6 +113,9 @@ func durableProductionHealth(now time.Time) ProductionDurableHealth {
 			var pending struct{ Pending, OldestPending int64 }
 			err = db.Raw(`SELECT COUNT(*) AS pending, COALESCE(MIN(minute),0) AS oldest_pending FROM production_attempt_records WHERE delivered_at=0`).Scan(&pending).Error
 			h.Pending, h.OldestPending = pending.Pending, pending.OldestPending
+		}
+		if err == nil {
+			err = db.Model(&model.ProductionAttemptRecord{}).Where("delivered_at=0 AND quarantined_at>0").Count(&h.Quarantined).Error
 		}
 		if err == nil {
 			err = db.Model(&model.ProductionAttemptRecord{}).Where("batch_id != '' AND NOT EXISTS (SELECT 1 FROM production_telemetry_minutes AS published WHERE published.minute=production_attempt_records.minute AND published.batch_id=production_attempt_records.batch_id)").Count(&h.Staged).Error

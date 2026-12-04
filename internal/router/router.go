@@ -193,6 +193,8 @@ func New() http.Handler {
 	mux.Handle("GET /api/option/", middleware.AdminAuth(http.HandlerFunc(controller.ListOptions)))
 	mux.Handle("GET /api/option/status", middleware.AdminAuth(http.HandlerFunc(controller.OptionStatus)))
 	mux.Handle("GET /api/option/gateway", middleware.AdminAuth(http.HandlerFunc(controller.GetGatewayOptions)))
+	mux.Handle("GET /api/production/quarantine", middleware.AdminAuth(http.HandlerFunc(controller.GetProductionQuarantine)))
+	mux.Handle("POST /api/production/quarantine/requeue", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.RequeueProductionQuarantine))))
 	mux.Handle("GET /api/option/channel-traffic", middleware.AdminAuth(http.HandlerFunc(controller.GetChannelTraffic)))
 	mux.Handle("PUT /api/option/channel-traffic", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateChannelTraffic))))
 	mux.Handle("PUT /api/option/gateway", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateGatewayOptions))))

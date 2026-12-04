@@ -23,17 +23,19 @@ type ProductionTelemetryMinute struct {
 }
 
 type ProductionAttemptRecord struct {
-	Sent          bool   `gorm:"not null;default:false" json:"-"`
-	RequestID     string `gorm:"size:64;index;not null;default:''" json:"-"`
-	BatchID       string `gorm:"size:64;not null;default:''" json:"-"`
-	PayloadBytes  int64  `gorm:"not null;default:0" json:"-"`
-	Attempts      int    `json:"delivery_attempts"`
-	DeliveredAt   int64  `json:"delivered_at"`
-	NextAttemptAt int64  `json:"next_attempt_at"`
-	LastError     string `gorm:"size:160" json:"last_error"`
-	ID            string `gorm:"primaryKey;size:64" json:"attempt_id"`
-	Minute        int64  `json:"minute"`
-	Payload       string `gorm:"not null" json:"-"`
+	QuarantinedAt    int64  `gorm:"not null;default:0" json:"quarantined_at"`
+	QuarantineReason string `gorm:"size:160;not null;default:''" json:"quarantine_reason"`
+	Sent             bool   `gorm:"not null;default:false" json:"-"`
+	RequestID        string `gorm:"size:64;index;not null;default:''" json:"-"`
+	BatchID          string `gorm:"size:64;not null;default:''" json:"-"`
+	PayloadBytes     int64  `gorm:"not null;default:0" json:"-"`
+	Attempts         int    `json:"delivery_attempts"`
+	DeliveredAt      int64  `json:"delivered_at"`
+	NextAttemptAt    int64  `json:"next_attempt_at"`
+	LastError        string `gorm:"size:160" json:"last_error"`
+	ID               string `gorm:"primaryKey;size:64" json:"attempt_id"`
+	Minute           int64  `json:"minute"`
+	Payload          string `gorm:"not null" json:"-"`
 }
 
 // SaveProductionTelemetry stages bounded chunks before publishing manifests.

@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"errors"
 	"gorm.io/gorm"
 	"time"
 )
@@ -13,14 +12,17 @@ func DueProductionAttempts(ctx context.Context, now time.Time) ([]ProductionAtte
 	db := DB.WithContext(ctx)
 	var candidates []ProductionAttemptRecord
 	columns := "id,minute,next_attempt_at," + productionPayloadLength(db, "payload") + " AS payload_bytes"
-	if err := PublishedProductionAttempts(db).Select(columns).Where("delivered_at = 0 AND next_attempt_at <= ?", now.Unix()).Order("next_attempt_at,minute,id").Limit(64).Find(&candidates).Error; err != nil {
+	if err := PublishedProductionAttempts(db).Select(columns).Where("delivered_at = 0 AND quarantined_at = 0 AND next_attempt_at <= ?", now.Unix()).Order("next_attempt_at,minute,id").Limit(64).Find(&candidates).Error; err != nil {
 		return nil, err
 	}
 	ids := []string{}
 	bytes := int64(0)
 	for _, row := range candidates {
 		if row.PayloadBytes > 128<<10 {
-			return nil, errors.Join(ErrProductionEvidence, errors.New("attempt payload exceeds delivery budget"))
+			if err := QuarantineProductionAttempts(ctx, []ProductionAttemptRecord{row}, "attempt payload exceeds delivery budget", now); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if bytes+row.PayloadBytes+1024 > 1<<20 {
 			break
@@ -32,7 +34,7 @@ func DueProductionAttempts(ctx context.Context, now time.Time) ([]ProductionAtte
 		return nil, nil
 	}
 	var rows []ProductionAttemptRecord
-	err := PublishedProductionAttempts(db).Where("id IN ? AND delivered_at = 0", ids).Order("next_attempt_at,minute,id").Find(&rows).Error
+	err := PublishedProductionAttempts(db).Where("id IN ? AND delivered_at = 0 AND quarantined_at = 0", ids).Order("next_attempt_at,minute,id").Find(&rows).Error
 	return rows, err
 }
 

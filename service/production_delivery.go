@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -56,14 +57,23 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 	items := []json.RawMessage{}
 	selected := rows[:0]
 	bytes := 1024
+	quarantined := 0
 	for _, row := range rows {
 		payload, err := projectAttemptMetadataV1(row.Payload)
 		if err != nil {
-			return 0, err
+			if e := model.QuarantineProductionAttempts(ctx, []model.ProductionAttemptRecord{row}, "invalid metadata JSON", time.Now()); e != nil {
+				return 0, e
+			}
+			quarantined++
+			continue
 		}
 		if bytes+len(payload)+1 > 128<<10 {
 			if len(selected) == 0 {
-				return 0, errors.New("attempt metadata exceeds receiver byte budget")
+				if e := model.QuarantineProductionAttempts(ctx, []model.ProductionAttemptRecord{row}, "attempt metadata exceeds receiver byte budget", time.Now()); e != nil {
+					return 0, e
+				}
+				quarantined++
+				continue
 			}
 			break
 		}
@@ -72,13 +82,51 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 		selected = append(selected, row)
 	}
 	rows = selected
+	if len(rows) == 0 {
+		if quarantined > 0 {
+			return quarantined, model.ErrProductionQuarantine
+		}
+		return 0, nil
+	}
+	budget := 15
+	diagnostic, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	n, err := deliverProductionSelection(diagnostic, rows, items, &budget)
+	if quarantined > 0 {
+		err = errors.Join(err, model.ErrProductionQuarantine)
+	}
+	return n + quarantined, err
+}
+
+func deliverProductionSelection(ctx context.Context, rows []model.ProductionAttemptRecord, items []json.RawMessage, budget *int) (int, error) {
 	payload := map[string]any{"schema": 1, "source": resourceTelemetrySource(), "instance_id": os.Getenv("NODE_NAME"), "attempts": items}
 	var ack struct {
 		AcceptedIDs []string `json:"accepted_ids"`
 	}
-	network, cancel := context.WithTimeout(ctx, 10*time.Second)
-	err = postResource(network, "/internal/routing/attempt-metadata", payload, &ack)
-	cancel()
+	var err error
+	if *budget <= 0 || ctx.Err() != nil {
+		err = errors.New("attempt metadata diagnostic budget exhausted")
+	} else {
+		(*budget)--
+		err = postResource(ctx, "/internal/routing/attempt-metadata", payload, &ack)
+	}
+	var status resourceHTTPError
+	var diagnostic *resourceDiagnosticError
+	itemFailure := errors.As(err, &diagnostic) && strings.HasPrefix(diagnostic.Field, "attempts[")
+	if errors.As(err, &status) && (status == 400 || status == 422) && itemFailure {
+		if len(rows) > 1 {
+			middle := len(rows) / 2
+			left, leftErr := deliverProductionSelection(ctx, rows[:middle], items[:middle], budget)
+			right, rightErr := deliverProductionSelection(ctx, rows[middle:], items[middle:], budget)
+			return left + right, errors.Join(leftErr, rightErr)
+		}
+		receipt, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.ProductionDatabaseTimeout())
+		defer cancel()
+		if e := model.QuarantineProductionAttempts(receipt, rows, err.Error(), time.Now()); e != nil {
+			return 0, e
+		}
+		return len(rows), model.ErrProductionQuarantine
+	}
 	if err == nil {
 		if len(ack.AcceptedIDs) != len(rows) {
 			err = errors.New("attempt acknowledgement mismatch")
