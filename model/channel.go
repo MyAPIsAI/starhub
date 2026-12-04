@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -295,6 +296,40 @@ func SplitList(s string) []string {
 // Keys returns the upstream keys of the channel; multi-key channels separate
 // them with newlines.
 func (c *Channel) Keys() []string {
+	if c.Type == channel.ChannelTypeVertex {
+		trimmed := strings.TrimSpace(c.Key)
+		if strings.HasPrefix(trimmed, "{") && json.Valid([]byte(trimmed)) {
+			return []string{trimmed}
+		}
+		if strings.HasPrefix(trimmed, "[") {
+			var accounts []json.RawMessage
+			if json.Unmarshal([]byte(trimmed), &accounts) == nil {
+				keys := make([]string, 0, len(accounts))
+				for _, account := range accounts {
+					value := strings.TrimSpace(string(account))
+					if !strings.HasPrefix(value, "{") {
+						return []string{trimmed}
+					}
+					keys = append(keys, value)
+				}
+				return keys
+			}
+		}
+		// A malformed multiline document is one invalid credential, never a key pool.
+		if strings.HasPrefix(trimmed, "{") {
+			completeLines := true
+			for _, line := range strings.Split(trimmed, "\n") {
+				line = strings.TrimSpace(line)
+				if line != "" && (!strings.HasPrefix(line, "{") || !json.Valid([]byte(line))) {
+					completeLines = false
+					break
+				}
+			}
+			if !completeLines {
+				return []string{trimmed}
+			}
+		}
+	}
 	parts := strings.Split(strings.ReplaceAll(c.Key, "\r\n", "\n"), "\n")
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {
