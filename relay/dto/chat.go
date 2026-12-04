@@ -138,8 +138,8 @@ func (e *ChatStreamEvent) OutputText() string {
 }
 
 // ToolCallDelta is one streamed tool invocation. OpenAI slices the
-// arguments into fragments (Index + fragment); Gemini, Claude and Bedrock
-// deliver one complete call per part. The inbound emitter reshapes the
+// arguments into fragments (Index + fragment); Gemini delivers complete calls,
+// while Claude and Bedrock also send argument fragments. The emitter reshapes the
 // fragments onto the client's wire and groups them by Index.
 type ToolCallDelta struct {
 	Index    int    // OpenAI tool_calls[].index; upstream parsers normalize to a tool ordinal

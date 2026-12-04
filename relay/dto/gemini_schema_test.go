@@ -106,9 +106,13 @@ func TestGeminiInboundResponseFormatParsed(t *testing.T) {
 	if json.Unmarshal(openAIBody, &openAIOut) != nil || openAIOut.ResponseFormat == nil || openAIOut.ResponseFormat.Type != "json_schema" {
 		t.Fatalf("response format lost on the openai outbound: %s", openAIBody)
 	}
-	// Claude and Bedrock cannot express the contract: both fail closed.
+	// Claude cannot preserve seed; Bedrock cannot preserve this response format.
 	if _, err := BuildClaudeChatRequest(ir); !errors.Is(err, ErrUnsupportedConversion) {
-		t.Fatalf("claude must fail closed: %v", err)
+		t.Fatalf("claude seed must fail closed: %v", err)
+	}
+	ir.Seed = nil
+	if _, err := BuildClaudeChatRequest(ir); err != nil {
+		t.Fatalf("Claude structured output mapping failed: %v", err)
 	}
 	if _, err := BuildBedrockChatRequest(ir); !errors.Is(err, ErrUnsupportedConversion) {
 		t.Fatalf("bedrock must fail closed: %v", err)

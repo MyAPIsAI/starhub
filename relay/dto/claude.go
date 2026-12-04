@@ -264,6 +264,11 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 	out.StopSequences = ir.Stop
 	out.Stream = ir.Stream
 	for _, m := range ir.Messages {
+		for _, call := range m.ToolCalls {
+			if _, err := GeminiToolArguments(call.Name, call.Arguments); err != nil {
+				return nil, ErrUnsupportedConversion
+			}
+		}
 		if m.Role == "system" {
 			if len(out.System) == 0 && m.Text != "" {
 				out.System = mustJSON(m.Text)
@@ -389,11 +394,8 @@ func buildClaudeMessage(m ChatMessage) claudeWireMsg {
 	if m.Role == "assistant" {
 		for _, tc := range m.ToolCalls {
 			var input any = map[string]any{}
-			if tc.Arguments != "" {
-				var parsed any
-				if json.Unmarshal([]byte(tc.Arguments), &parsed) == nil {
-					input = parsed
-				}
+			if json.Valid([]byte(tc.Arguments)) {
+				input = json.RawMessage(tc.Arguments)
 			}
 			blocks = append(blocks, map[string]any{
 				"type":  "tool_use",

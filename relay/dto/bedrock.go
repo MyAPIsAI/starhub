@@ -59,12 +59,9 @@ func BuildBedrockChatRequest(ir *ChatRequest) ([]byte, error) {
 			blocks = append(blocks, bedrockContentBlock{Text: m.Text})
 		}
 		for _, tc := range m.ToolCalls {
-			input := json.RawMessage(`{}`)
-			if tc.Arguments != "" {
-				var parsed any
-				if json.Unmarshal([]byte(tc.Arguments), &parsed) == nil {
-					input = mustJSON(parsed)
-				}
+			input, err := GeminiToolArguments(tc.Name, tc.Arguments)
+			if err != nil {
+				return nil, ErrUnsupportedConversion
 			}
 			blocks = append(blocks, bedrockContentBlock{
 				ToolUse: &bedrockToolUse{ToolUseID: tc.ID, Name: tc.Name, Input: input},
