@@ -30,6 +30,7 @@ type RequestLogObservation struct {
 	ClientDisconnected  bool
 	ResponseCompleted   bool
 	ResponseCompletedAt time.Time
+	ResponseEndedAt     time.Time
 }
 
 // MarkResponseCompleted is called only after a valid protocol response was
@@ -149,8 +150,12 @@ func RequestLog(next http.Handler) http.Handler {
 			entry.TimingVersion = 1
 			entry.ResponseCompleted = observation.ResponseCompleted
 			entry.RequestDurationMS = entry.DurationMs
-			if !observation.ResponseCompletedAt.IsZero() {
-				duration := max(int64(0), observation.ResponseCompletedAt.Sub(started).Milliseconds())
+			responseEnd := observation.ResponseCompletedAt
+			if responseEnd.IsZero() {
+				responseEnd = observation.ResponseEndedAt
+			}
+			if !responseEnd.IsZero() {
+				duration := max(int64(0), responseEnd.Sub(started).Milliseconds())
 				entry.ResponseDurationMS = &duration
 			}
 			entry.CreatedAt = time.Now().Unix()
@@ -224,6 +229,7 @@ func (w *requestLogWriter) Write(data []byte) (int, error) {
 		_, _ = w.body.Write(data[:min(len(data), 4096-w.body.Len())])
 	}
 	n, err := w.ResponseWriter.Write(data)
+	w.observation.ResponseEndedAt = time.Now()
 	if err == nil && n != len(data) {
 		err = io.ErrShortWrite
 	}

@@ -36,3 +36,26 @@ func TestRequestTimingSeparatesResponseCompletionFromSettlement(t *testing.T) {
 		t.Fatalf("response and settlement clocks are conflated: %+v", entry)
 	}
 }
+
+func TestRequestTimingRetainsAdmissionAndNonChatResponseDurations(t *testing.T) {
+	if err := model.InitDB(filepath.Join(t.TempDir(), "timing.db")); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = model.CloseDB() })
+	for _, status := range []int{200, 429} {
+		handler := RequestLog(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(5 * time.Millisecond)
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"result":"fixture"}`))
+			time.Sleep(35 * time.Millisecond)
+		}))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/embeddings", nil))
+		var row model.Log
+		if err := model.DB.Where("http_status = ?", status).First(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		if row.ResponseDurationMS == nil || *row.ResponseDurationMS < 1 || row.RequestDurationMS < *row.ResponseDurationMS+25 || row.ResponseCompleted {
+			t.Fatal("unobserved timing or fabricated completion", row)
+		}
+	}
+}
