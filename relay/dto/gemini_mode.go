@@ -144,6 +144,11 @@ func BuildGeminiImagePredictRequest(req *ImageRequest) ([]byte, error) {
 	if req.ResponseFormat != "" && req.ResponseFormat != "b64_json" {
 		return nil, fmt.Errorf("Imagen supports b64_json response_format only")
 	}
+	switch strings.ToLower(strings.TrimSpace(req.Quality)) {
+	case "", "standard", "hd", "high", "1k", "2k":
+	default:
+		return nil, fmt.Errorf("unsupported Imagen quality %q", req.Quality)
+	}
 	if req.Style != "" || len(req.Extra) > 0 {
 		return nil, fmt.Errorf("%w: Imagen extension controls", ErrUnsupportedConversion)
 	}

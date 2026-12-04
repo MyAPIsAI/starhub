@@ -175,7 +175,18 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 			if url, err = conv.ModeURLForModel(ch.BaseURL, upstreamModel, mode); err != nil {
 				return attemptResult{outcome: attemptUnsupported, cause: err}
 			}
-			if attemptBody, err = conv.ConvertModeRequest(mode, upstreamModel, outBody); err != nil {
+			modeBody := outBody
+			if mode == channel.RelayModeImageGeneration && imgReq.N == nil {
+				// Make the reserved count explicit when a public alias hides the provider family.
+				copy := *imgReq
+				n := uint(bill.Count)
+				copy.N = &n
+				modeBody, err = json.Marshal(&copy)
+				if err != nil {
+					return attemptResult{outcome: attemptUnsupported, cause: err}
+				}
+			}
+			if attemptBody, err = conv.ConvertModeRequest(mode, upstreamModel, modeBody); err != nil {
 				return attemptResult{outcome: attemptUnsupported, cause: err}
 			}
 			attemptContentType = "application/json"

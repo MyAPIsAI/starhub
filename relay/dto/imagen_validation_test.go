@@ -6,7 +6,7 @@ import (
 )
 
 func TestImagenRejectsLossyRequestAndEmptyImages(t *testing.T) {
-	for _, extra := range []string{`,"size":"1536x1024"`, `,"response_format":"url"`, `,"n":5`} {
+	for _, extra := range []string{`,"size":"1536x1024"`, `,"response_format":"url"`, `,"n":5`, `,"quality":"unknown"`} {
 		req, err := ParseImageRequest([]byte(`{"model":"imagen-4","prompt":"cat"` + extra + `}`))
 		if err != nil {
 			t.Fatal(err)
