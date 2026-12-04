@@ -207,7 +207,7 @@ func claudeSystemText(raw json.RawMessage) string {
 func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 	// Claude has no structured-output control: fail closed instead of
 	// silently dropping the JSON contract.
-	if len(ir.ResponseFormat) > 0 {
+	if HasResponseFormat(ir.ResponseFormat) {
 		return nil, fmt.Errorf("%w: claude has no response format mapping", ErrUnsupportedConversion)
 	}
 	var out struct {

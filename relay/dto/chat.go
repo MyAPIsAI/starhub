@@ -17,6 +17,18 @@ import (
 // losing the constraint.
 var ErrUnsupportedConversion = errors.New("request cannot be converted without losing its contract")
 
+// HasResponseFormat ignores JSON null and an explicit plain-text format.
+func HasResponseFormat(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return false
+	}
+	var format struct {
+		Type string `json:"type"`
+	}
+	return json.Unmarshal(trimmed, &format) != nil || format.Type != "text"
+}
+
 // InboundFormat identifies the protocol the client speaks. The chat relay
 // parses any inbound format into the IR below and re-serializes responses
 // (and error envelopes) back into the same format.

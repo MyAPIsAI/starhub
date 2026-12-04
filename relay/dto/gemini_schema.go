@@ -139,7 +139,7 @@ func GeminiResponseFormatToIR(mimeType string, schema json.RawMessage) (json.Raw
 // IRResponseFormatToGemini maps the IR response format back onto the native
 // generationConfig fields.
 func IRResponseFormatToGemini(responseFormat json.RawMessage) (mimeType string, schema json.RawMessage, ok bool, err error) {
-	if len(responseFormat) == 0 {
+	if !HasResponseFormat(responseFormat) {
 		return "", nil, false, nil
 	}
 	var format struct {

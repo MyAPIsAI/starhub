@@ -30,7 +30,7 @@ type bedrockToolUse struct {
 func BuildBedrockChatRequest(ir *ChatRequest) ([]byte, error) {
 	// The converse API has no structured-output control: fail closed
 	// instead of silently dropping the JSON contract.
-	if len(ir.ResponseFormat) > 0 {
+	if HasResponseFormat(ir.ResponseFormat) {
 		return nil, fmt.Errorf("%w: bedrock converse has no response format mapping", ErrUnsupportedConversion)
 	}
 	var out struct {
