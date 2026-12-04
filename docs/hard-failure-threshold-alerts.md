@@ -110,7 +110,9 @@ receipt slots per incident so new raises cannot starve existing recoveries.
 They follow the existing history
 retention schedule. Closed, stale or mismatched episodes can retire, while active
 incidents remain. A monotonic retirement fence rejects old replay as `expired`
-without reopening deleted incidents. Silence is not a heartbeat and does not prove
+without reopening deleted incidents. Delayed recovery of a retained episode
+remains accepted even when its event predates that fence.
+Silence is not a heartbeat and does not prove
 that all gateway replicas are operating or that there are no faults elsewhere.
 
 ## Legacy backlog and rollout verification
