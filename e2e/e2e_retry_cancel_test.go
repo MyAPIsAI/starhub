@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/internal/router"
 	"starhub/model"
 )
 
@@ -54,6 +55,13 @@ func Test6xxClientCancellation(t *testing.T) {
 	t.Cleanup(backupUpstream.Close)
 
 	env := setupRelayApp(t)
+	finished := make(chan struct{})
+	handler := router.New()
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(finished)
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(gateway.Close)
 
 	// 1. Set user quota to a known value.
 	userBefore, _ := model.GetUserByID(env.rootID)
@@ -61,7 +69,7 @@ func Test6xxClientCancellation(t *testing.T) {
 		"id":             env.rootID,
 		"quota":          10000000,
 		"expected_quota": userBefore.Quota,
-	"reason": "test setup",
+		"reason":         "test setup",
 	})
 	if res.Status != 200 {
 		t.Fatalf("set user quota failed: %d %s", res.Status, res.Body)
@@ -90,7 +98,7 @@ func Test6xxClientCancellation(t *testing.T) {
 		"model":    "gpt-cancel-test",
 		"messages": []map[string]string{{"role": "user", "content": "hi"}},
 	})
-	req, _ := http.NewRequest("POST", env.base+"/v1/chat/completions", strings.NewReader(string(chatBody)))
+	req, _ := http.NewRequest("POST", gateway.URL+"/v1/chat/completions", strings.NewReader(string(chatBody)))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+env.apiKey)
 
@@ -116,6 +124,12 @@ func Test6xxClientCancellation(t *testing.T) {
 
 	// 6. Wait for the goroutine to finish.
 	wg.Wait()
+	// Client cancellation returns before server-side refunds and final auditing.
+	select {
+	case <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatal("cancelled relay did not finish its refund and audit")
+	}
 
 	// 7. Assert: the upstream was started exactly once.
 	if hits := atomic.LoadInt32(&upstreamStarted); hits != 1 {
@@ -123,8 +137,6 @@ func Test6xxClientCancellation(t *testing.T) {
 	}
 
 	// 8. Assert: the upstream observed the cancellation.
-	// Give the upstream handler a moment to observe context.Done.
-	time.Sleep(100 * time.Millisecond)
 	if atomic.LoadInt32(&upstreamSawCancel) == 0 {
 		// The upstream may not have observed the cancel if the relay
 		// returned before the upstream read r.Context().Done(). That's
