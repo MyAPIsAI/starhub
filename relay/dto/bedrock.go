@@ -31,7 +31,7 @@ func BuildBedrockChatRequest(ir *ChatRequest) ([]byte, error) {
 	if ir.Seed != nil || ir.TopK != nil {
 		return nil, fmt.Errorf("%w: bedrock sampling controls", ErrUnsupportedConversion)
 	}
-	// The converse API has no structured-output control: fail closed
+	// No portable converse structured-output mapping is implemented: fail closed
 	// instead of silently dropping the JSON contract.
 	if HasResponseFormat(ir.ResponseFormat) {
 		return nil, fmt.Errorf("%w: bedrock converse has no response format mapping", ErrUnsupportedConversion)

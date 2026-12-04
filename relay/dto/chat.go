@@ -203,7 +203,7 @@ func (r *ChatRequest) FullInputText() string {
 // resolveToolNames fills ToolName of tool-result messages by looking up the
 // matching assistant tool call (the OpenAI tool_call_id and Claude
 // tool_use_id reference the call, while Gemini function responses carry the
-// function name itself).
+// function name and optional matching ID).
 func resolveToolNames(messages []ChatMessage) {
 	for i := range messages {
 		if messages[i].Role != "tool" || messages[i].ToolCallID == "" || messages[i].ToolName != "" {
