@@ -128,11 +128,47 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 				dec["description"] = t.Description
 			}
 			if len(t.Parameters) > 0 {
-				dec["parameters"] = t.Parameters
+				converted, err := SchemaFromJSONSchema(t.Parameters)
+				if err != nil {
+					return nil, ErrUnsupportedConversion
+				}
+				dec["parameters"] = json.RawMessage(converted)
 			}
 			decs = append(decs, dec)
 		}
 		out.Tools = append(out.Tools, map[string]any{"function_declarations": decs})
+	}
+	if raw := ir.ToolChoice; len(raw) > 0 && strings.TrimSpace(string(raw)) != "null" {
+		var mode string
+		var selected string
+		if json.Unmarshal(raw, &mode) == nil {
+			switch mode {
+			case "none":
+				mode = "NONE"
+			case "auto":
+				mode = "AUTO"
+			case "required":
+				mode = "ANY"
+			default:
+				return nil, ErrUnsupportedConversion
+			}
+		} else {
+			var choice struct {
+				Type     string `json:"type"`
+				Function struct {
+					Name string `json:"name"`
+				} `json:"function"`
+			}
+			if json.Unmarshal(raw, &choice) != nil || choice.Type != "function" || choice.Function.Name == "" {
+				return nil, ErrUnsupportedConversion
+			}
+			mode, selected = "ANY", choice.Function.Name
+		}
+		config := map[string]any{"mode": mode}
+		if selected != "" {
+			config["allowedFunctionNames"] = []string{selected}
+		}
+		out.ToolConfig = map[string]any{"functionCallingConfig": config}
 	}
 	cfg := map[string]any{}
 	if ir.MaxTokens > 0 {

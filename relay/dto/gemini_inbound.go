@@ -158,10 +158,39 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 			} else {
 				ir.ToolChoice = json.RawMessage(`"required"`)
 			}
+		case "", "AUTO":
+			if len(config.AllowedFunctionNames) > 0 {
+				return nil, ErrUnsupportedConversion
+			}
+		case "VALIDATED":
+			return nil, ErrUnsupportedConversion
+		default:
+			return nil, ErrUnsupportedConversion
 		}
 	}
 	for _, raw := range req.Tools {
-		ir.Tools = append(ir.Tools, parseGeminiToolDeclarations(raw)...)
+		tools, err := parseGeminiToolDeclarations(raw)
+		if err != nil {
+			return nil, err
+		}
+		ir.Tools = append(ir.Tools, tools...)
+	}
+	if toolConfig != nil && toolConfig.FunctionCallingConfig != nil && toolConfig.FunctionCallingConfig.Mode == "ANY" && len(toolConfig.FunctionCallingConfig.AllowedFunctionNames) > 0 {
+		allowed := map[string]bool{}
+		for _, name := range toolConfig.FunctionCallingConfig.AllowedFunctionNames {
+			allowed[name] = true
+		}
+		var filtered []Tool
+		for _, tool := range ir.Tools {
+			if allowed[tool.Name] {
+				filtered = append(filtered, tool)
+				delete(allowed, tool.Name)
+			}
+		}
+		if len(allowed) > 0 || len(filtered) == 0 {
+			return nil, ErrUnsupportedConversion
+		}
+		ir.Tools = filtered
 	}
 	if req.SystemInstruction != nil {
 		if text := geminiContentText(req.SystemInstruction.Parts); text != "" {
@@ -331,33 +360,55 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 
 // parseGeminiToolDeclarations reads one tools[] entry. Server-side tools
 // (googleSearch and friends) have no IR representation and are skipped.
-func parseGeminiToolDeclarations(raw json.RawMessage) []Tool {
+func parseGeminiToolDeclarations(raw json.RawMessage) ([]Tool, error) {
 	var entry map[string]json.RawMessage
 	if json.Unmarshal(raw, &entry) != nil {
-		return nil
+		return nil, ErrUnsupportedConversion
 	}
 	declarations := entry["functionDeclarations"]
 	if declarations == nil {
 		declarations = entry["function_declarations"]
 	}
 	if len(declarations) == 0 {
-		return nil
+		return nil, ErrUnsupportedConversion
 	}
 	var decs []struct {
-		Name        string          `json:"name"`
-		Description string          `json:"description"`
-		Parameters  json.RawMessage `json:"parameters"`
+		Name                      string          `json:"name"`
+		Description               string          `json:"description"`
+		Parameters                json.RawMessage `json:"parameters"`
+		ParametersJSONSchema      json.RawMessage `json:"parametersJsonSchema"`
+		SnakeParametersJSONSchema json.RawMessage `json:"parameters_json_schema"`
 	}
 	if json.Unmarshal(declarations, &decs) != nil {
-		return nil
+		return nil, ErrUnsupportedConversion
 	}
 	tools := make([]Tool, 0, len(decs))
 	for _, dec := range decs {
 		if dec.Name != "" {
-			tools = append(tools, Tool{Name: dec.Name, Description: dec.Description, Parameters: dec.Parameters})
+			params := dec.Parameters
+			jsonParams := dec.ParametersJSONSchema
+			if len(dec.SnakeParametersJSONSchema) > 0 {
+				if len(jsonParams) > 0 {
+					return nil, ErrUnsupportedConversion
+				}
+				jsonParams = dec.SnakeParametersJSONSchema
+			}
+			if len(jsonParams) > 0 && string(jsonParams) != "null" {
+				if len(params) > 0 && string(params) != "null" {
+					return nil, ErrUnsupportedConversion
+				}
+				params = jsonParams
+			} else if len(params) > 0 && string(params) != "null" {
+				converted, err := SchemaToJSONSchema(params)
+				if err != nil {
+					return nil, ErrUnsupportedConversion
+				}
+				params = converted
+			}
+			tools = append(tools, Tool{Name: dec.Name, Description: dec.Description, Parameters: params})
 		}
 	}
-	return tools
+	return tools, nil
 }
 
 func geminiContentText(parts []json.RawMessage) string {
