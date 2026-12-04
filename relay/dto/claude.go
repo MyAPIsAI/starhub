@@ -24,12 +24,16 @@ type claudeWireBlock struct {
 // ParseClaudeChatRequest parses a Claude /v1/messages body into IR.
 func ParseClaudeChatRequest(body []byte) (*ChatRequest, error) {
 	var req struct {
-		Model         string           `json:"model"`
-		Messages      []claudeWireMsg  `json:"messages"`
-		System        json.RawMessage  `json:"system"`
-		MaxTokens     *int64           `json:"max_tokens"`
-		Temperature   *float64         `json:"temperature"`
-		TopP          *float64         `json:"top_p"`
+		Model        string          `json:"model"`
+		Messages     []claudeWireMsg `json:"messages"`
+		System       json.RawMessage `json:"system"`
+		MaxTokens    *int64          `json:"max_tokens"`
+		Temperature  *float64        `json:"temperature"`
+		TopP         *float64        `json:"top_p"`
+		TopK         *int64          `json:"top_k"`
+		OutputConfig *struct {
+			Format json.RawMessage `json:"format"`
+		} `json:"output_config"`
 		StopSequences []string         `json:"stop_sequences"`
 		Stream        bool             `json:"stream"`
 		Tools         []claudeWireTool `json:"tools"`
@@ -47,9 +51,20 @@ func ParseClaudeChatRequest(body []byte) (*ChatRequest, error) {
 		MaxTokens:   deref(req.MaxTokens),
 		Temperature: req.Temperature,
 		TopP:        req.TopP,
+		TopK:        req.TopK,
 		Stop:        req.StopSequences,
 		Stream:      req.Stream,
 		ToolChoice:  req.ToolChoice,
+	}
+	if req.OutputConfig != nil && HasResponseFormat(req.OutputConfig.Format) {
+		var format struct {
+			Type   string          `json:"type"`
+			Schema json.RawMessage `json:"schema"`
+		}
+		if json.Unmarshal(req.OutputConfig.Format, &format) != nil || format.Type != "json_schema" || len(format.Schema) == 0 {
+			return nil, ErrUnsupportedConversion
+		}
+		ir.ResponseFormat = mustJSON(map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "response", "schema": format.Schema}})
 	}
 	if req.Thinking != nil && req.Thinking.Type == "enabled" {
 		ir.ReasoningEffort = ReasoningEffortFromBudget(req.Thinking.BudgetTokens)
@@ -208,10 +223,9 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 	if ir.Seed != nil {
 		return nil, fmt.Errorf("%w: claude seed", ErrUnsupportedConversion)
 	}
-	// Claude has no structured-output control: fail closed instead of
-	// silently dropping the JSON contract.
-	if HasResponseFormat(ir.ResponseFormat) {
-		return nil, fmt.Errorf("%w: claude has no response format mapping", ErrUnsupportedConversion)
+	outputConfig, err := claudeOutputConfig(ir.ResponseFormat)
+	if err != nil {
+		return nil, err
 	}
 	var out struct {
 		Model         string           `json:"model"`
@@ -225,12 +239,14 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 		Stream        bool             `json:"stream,omitempty"`
 		Tools         []claudeWireTool `json:"tools,omitempty"`
 		ToolChoice    json.RawMessage  `json:"tool_choice,omitempty"`
+		OutputConfig  json.RawMessage  `json:"output_config,omitempty"`
 		Thinking      *struct {
 			Type         string `json:"type"`
 			BudgetTokens int64  `json:"budget_tokens"`
 		} `json:"thinking,omitempty"`
 	}
 	out.Model = ir.Model
+	out.OutputConfig = outputConfig
 	out.MaxTokens = ir.MaxTokens
 	if out.MaxTokens <= 0 {
 		// Claude requires max_tokens; mirror the conservative budget.
@@ -265,8 +281,44 @@ func BuildClaudeChatRequest(ir *ChatRequest) ([]byte, error) {
 	}
 	if len(ir.ToolChoice) > 0 {
 		out.ToolChoice = convertToolChoiceToClaude(ir.ToolChoice)
+		if string(ir.ToolChoice) != "null" && len(out.ToolChoice) == 0 {
+			return nil, ErrUnsupportedConversion
+		}
 	}
 	return json.Marshal(out)
+}
+
+// claudeOutputConfig preserves the portable structured-output contract.
+func claudeOutputConfig(raw json.RawMessage) (json.RawMessage, error) {
+	if !HasResponseFormat(raw) {
+		return nil, nil
+	}
+	var format struct {
+		Type       string `json:"type"`
+		JSONSchema *struct {
+			Schema json.RawMessage `json:"schema"`
+		} `json:"json_schema"`
+	}
+	if json.Unmarshal(raw, &format) != nil {
+		return nil, ErrUnsupportedConversion
+	}
+	var schema json.RawMessage
+	switch format.Type {
+	case "json_object":
+		schema = json.RawMessage(`{"type":"object"}`)
+	case "json_schema":
+		if format.JSONSchema == nil {
+			return nil, ErrUnsupportedConversion
+		}
+		schema = format.JSONSchema.Schema
+	default:
+		return nil, ErrUnsupportedConversion
+	}
+	trimmed := strings.TrimSpace(string(schema))
+	if !json.Valid(schema) || !strings.HasPrefix(trimmed, "{") {
+		return nil, ErrUnsupportedConversion
+	}
+	return mustJSON(map[string]any{"format": map[string]any{"type": "json_schema", "schema": schema}}), nil
 }
 
 // ClaudeThinkingBudget maps the portable reasoning effort onto a Claude
