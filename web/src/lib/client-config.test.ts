@@ -220,6 +220,7 @@ describe("client configuration respects model and credential boundaries", () => 
       const config = buildClientConfiguration({
         target: "claude-code",
         model,
+        apiBase: "https://client-config.example.test/v1",
         secret: "sk-demo-test123",
       })!;
       const actual = execFileSync(
@@ -231,7 +232,7 @@ describe("client configuration respects model and credential boundaries", () => 
       expect(
         Object.values(config.mapping).every((value) => value === model),
       ).toBe(true);
-      expect(config.baseUrl).toBe("https://api.myapis.example");
+      expect(config.baseUrl).toBe("https://client-config.example.test");
     },
   );
   it("returns no substituted detail for unknown model IDs", () => {
