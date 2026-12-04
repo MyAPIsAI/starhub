@@ -44,15 +44,18 @@ func ListLogs(w http.ResponseWriter, r *http.Request) {
 	type logProjection model.Log
 	type logView struct {
 		logProjection
-		QuotaNano         string               `json:"quota_nano"`
-		UnfundedQuotaNano string               `json:"unfunded_quota_nano"`
-		BillingDetails    relay.BillingDisplay `json:"billing_details"`
-		RoutingTrace      json.RawMessage      `json:"routing_trace,omitempty"`
-		ActualModel       string               `json:"actual_model"`
+		DurationMS         int64                `json:"duration_ms"`
+		RecordedDurationMS int64                `json:"recorded_duration_ms"`
+		QuotaNano          string               `json:"quota_nano"`
+		UnfundedQuotaNano  string               `json:"unfunded_quota_nano"`
+		BillingDetails     relay.BillingDisplay `json:"billing_details"`
+		RoutingTrace       json.RawMessage      `json:"routing_trace,omitempty"`
+		ActualModel        string               `json:"actual_model"`
 	}
 	items := make([]logView, 0, len(logs))
 	for _, entry := range logs {
 		view := logView{logProjection: logProjection(entry), QuotaNano: common.QuotaMoney(entry.Quota, entry.QuotaRemainderNano).String(), UnfundedQuotaNano: common.QuotaMoney(entry.UnfundedQuota, entry.UnfundedQuotaRemainderNano).String(), BillingDetails: relay.DescribeBilling(&entry)}
+		view.DurationMS, view.RecordedDurationMS = entry.ResponseDuration(), entry.DurationMs
 		if entry.ChannelID > 0 {
 			view.ActualModel = entry.Model
 		}

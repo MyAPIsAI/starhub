@@ -103,7 +103,7 @@ func summarizeServiceQuality(userID int64, windowHours int, start, end int64, mo
 		Select("model AS model, COUNT(*) AS total, "+
 			"SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success, "+
 			"SUM(CASE WHEN status IN (2, 3) THEN 1 ELSE 0 END) AS failed, "+
-			"COALESCE(AVG(duration_ms), 0) AS avg_duration").
+			"COALESCE(AVG("+LogResponseDurationSQL+"), 0) AS avg_duration").
 		Where(baseWhere, args...).
 		Group("model").
 		Order("total DESC").
@@ -177,7 +177,7 @@ func summarizeServiceQuality(userID int64, windowHours int, start, end int64, mo
 				"COUNT(*) AS total, "+
 				"SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success, "+
 				"SUM(CASE WHEN status IN (2, 3) THEN 1 ELSE 0 END) AS failed, "+
-				"COALESCE(AVG(duration_ms), 0) AS avg_dur",
+				"COALESCE(AVG("+LogResponseDurationSQL+"), 0) AS avg_dur",
 			dayExpr)).
 		Where(baseWhere, args...).
 		Group(dayExpr).
@@ -224,9 +224,9 @@ func serviceQualityP95(where string, args ...any) (serviceQualityPercentiles, er
 		DurationMs int64
 	}
 	err := DB.Raw(`WITH samples AS (
-		SELECT model, duration_ms,
+		SELECT model, `+LogResponseDurationSQL+` AS duration_ms,
 			`+DateFromUnix("created_at")+` AS day
-		FROM logs WHERE `+where+` AND duration_ms > 0
+		FROM logs WHERE `+where+` AND `+LogResponseDurationSQL+` > 0
 	), expanded AS (
 		SELECT 0 AS scope, model AS metric_key, duration_ms FROM samples
 		UNION ALL

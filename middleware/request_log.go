@@ -21,21 +21,25 @@ type requestLogKey struct{}
 // RequestLogObservation is shared by the synchronous middleware and relay chain.
 // It never retains credentials, prompts, response content, or provider errors.
 type RequestLogObservation struct {
-	StartedAt          time.Time
-	RoutingAttempts    []model.RoutingTraceAttempt
-	DecisionCount      int64
-	Entry              model.Log
-	Stage              string
-	Outcome            int
-	ClientDisconnected bool
-	ResponseCompleted  bool
+	StartedAt           time.Time
+	RoutingAttempts     []model.RoutingTraceAttempt
+	DecisionCount       int64
+	Entry               model.Log
+	Stage               string
+	Outcome             int
+	ClientDisconnected  bool
+	ResponseCompleted   bool
+	ResponseCompletedAt time.Time
 }
 
 // MarkResponseCompleted is called only after a valid protocol response was
 // written successfully. A subsequent context cancellation is not an interruption.
 func MarkResponseCompleted(ctx context.Context) {
 	if value := RequestObservation(ctx); value != nil && !value.ClientDisconnected {
-		value.ResponseCompleted = true
+		if !value.ResponseCompleted {
+			value.ResponseCompleted = true
+			value.ResponseCompletedAt = time.Now()
+		}
 	}
 }
 
@@ -142,6 +146,13 @@ func RequestLog(next http.Handler) http.Handler {
 			}
 			entry.AdmissionRejected = entry.Status != 1 && entry.UpstreamAttempts == 0
 			entry.DurationMs = time.Since(started).Milliseconds()
+			entry.TimingVersion = 1
+			entry.ResponseCompleted = observation.ResponseCompleted
+			entry.RequestDurationMS = entry.DurationMs
+			if !observation.ResponseCompletedAt.IsZero() {
+				duration := max(int64(0), observation.ResponseCompletedAt.Sub(started).Milliseconds())
+				entry.ResponseDurationMS = &duration
+			}
 			entry.CreatedAt = time.Now().Unix()
 			entry.RoutingEvidence = model.EncodeRoutingTrace(observation.RoutingAttempts)
 			if model.DB != nil {

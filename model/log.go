@@ -32,6 +32,20 @@ func dailyUsageMoneyKey(date, dimension string) string {
 
 const admissionTimeColumn = "CASE WHEN admitted_at > 0 THEN admitted_at ELSE created_at END"
 
+// Modern response timing excludes admission-independent billing timestamps and
+// post-response settlement. Legacy values retain their explicit version zero.
+const LogResponseDurationSQL = "(CASE WHEN timing_version > 0 THEN response_duration_ms ELSE duration_ms END)"
+
+func (l Log) ResponseDuration() int64 {
+	if l.TimingVersion > 0 {
+		if l.ResponseDurationMS != nil {
+			return *l.ResponseDurationMS
+		}
+		return 0
+	}
+	return l.DurationMs
+}
+
 // utcMidnight returns the Unix timestamp of the current UTC midnight.
 func utcMidnight() int64 {
 	now := time.Now().UTC()
@@ -39,11 +53,16 @@ func utcMidnight() int64 {
 }
 
 type Log struct {
-	FirstContentMS  *int64 `json:"first_content_ms"`
-	RequestGroup    string `gorm:"size:64;not null;default:''" json:"request_group"`
-	CallType        string `gorm:"size:32;not null;default:''" json:"call_type"`
-	RequestMode     string `gorm:"size:16;not null;default:''" json:"request_mode"`
-	RoutingEvidence string `gorm:"type:text;not null;default:''" json:"-"`
+	TimingVersion      int    `gorm:"not null;default:0" json:"timing_version"`
+	ResponseCompleted  bool   `gorm:"not null;default:false" json:"response_completed"`
+	ResponseDurationMS *int64 `json:"response_duration_ms"`
+	RequestDurationMS  int64  `gorm:"not null;default:0" json:"request_duration_ms"`
+	BillingRecoveredAt int64  `gorm:"not null;default:0" json:"billing_recovered_at"`
+	FirstContentMS     *int64 `json:"first_content_ms"`
+	RequestGroup       string `gorm:"size:64;not null;default:''" json:"request_group"`
+	CallType           string `gorm:"size:32;not null;default:''" json:"call_type"`
+	RequestMode        string `gorm:"size:16;not null;default:''" json:"request_mode"`
+	RoutingEvidence    string `gorm:"type:text;not null;default:''" json:"-"`
 	BusinessDaySnapshot
 	RequestObserved            bool   `gorm:"not null;default:false" json:"request_observed"`
 	AdmissionRejected          bool   `gorm:"not null;default:false" json:"admission_rejected"`

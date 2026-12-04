@@ -56,7 +56,7 @@ func ReadQualityReport(ctx context.Context, filters LogFilters) (*QualityReport,
 	result := &QualityReport{From: filters.From, Until: filters.Until, MinimumSamples: 20, Rows: []*QualityReportRow{}}
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var logs []Log
-		if err := filteredLogQuery(tx, filters).Select("request_group, model, request_observed, upstream_attempts, status, duration_ms, request_mode, first_content_ms, prompt_tokens, usage_source").Limit(MaxExportRows + 1).Find(&logs).Error; err != nil {
+		if err := filteredLogQuery(tx, filters).Select("request_group, model, request_observed, upstream_attempts, status, " + LogResponseDurationSQL + " AS duration_ms, request_mode, first_content_ms, prompt_tokens, usage_source").Limit(MaxExportRows + 1).Find(&logs).Error; err != nil {
 			return err
 		}
 		if len(logs) > MaxExportRows {

@@ -16,8 +16,8 @@ type publicStatusCounts struct {
 }
 
 const publicStatusCountSQL = `COUNT(*) AS total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS success,
-	SUM(CASE WHEN duration_ms > 0 THEN duration_ms ELSE 0 END) AS duration_sum,
-	SUM(CASE WHEN duration_ms > 0 THEN 1 ELSE 0 END) AS duration_count`
+	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN ` + LogResponseDurationSQL + ` ELSE 0 END) AS duration_sum,
+	SUM(CASE WHEN ` + LogResponseDurationSQL + ` > 0 THEN 1 ELSE 0 END) AS duration_count`
 
 func statusMetric(total, success, durationSum, durationCount int64) PublicStatusMetric {
 	metric := PublicStatusMetric{TotalRequests: total, SuccessCount: success, FailedCount: total - success}
@@ -67,8 +67,8 @@ func populatePublicStatusMetrics(ctx context.Context, view *PublicStatusOverview
 	err = base.Select("model, "+publicStatusCountSQL+`,
 		SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS recent_total,
 		SUM(CASE WHEN created_at >= ? AND status = 1 THEN 1 ELSE 0 END) AS recent_success,
-		SUM(CASE WHEN created_at >= ? AND duration_ms > 0 THEN duration_ms ELSE 0 END) AS recent_duration_sum,
-		SUM(CASE WHEN created_at >= ? AND duration_ms > 0 THEN 1 ELSE 0 END) AS recent_duration_count`, view.WindowStart, view.WindowStart, view.WindowStart, view.WindowStart).
+		SUM(CASE WHEN created_at >= ? AND `+LogResponseDurationSQL+` > 0 THEN `+LogResponseDurationSQL+` ELSE 0 END) AS recent_duration_sum,
+		SUM(CASE WHEN created_at >= ? AND `+LogResponseDurationSQL+` > 0 THEN 1 ELSE 0 END) AS recent_duration_count`, view.WindowStart, view.WindowStart, view.WindowStart, view.WindowStart).
 		Group("model").Scan(&totals).Error
 	if err != nil {
 		return err

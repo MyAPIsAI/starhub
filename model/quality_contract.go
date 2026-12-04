@@ -119,7 +119,7 @@ func ReadQualityContracts(ctx context.Context, owner, from, until int64) (*Quali
 		}
 		var logs []Log
 		if len(contracts) > 0 {
-			if err := tx.Where("user_id = ? AND created_at >= ? AND created_at < ?", owner, from, until).Select("created_at,request_group,model,request_mode,request_observed,upstream_attempts,status,duration_ms").Limit(MaxExportRows + 1).Find(&logs).Error; err != nil {
+			if err := tx.Where("user_id = ? AND created_at >= ? AND created_at < ?", owner, from, until).Select("created_at,request_group,model,request_mode,request_observed,upstream_attempts,status," + LogResponseDurationSQL + " AS duration_ms").Limit(MaxExportRows + 1).Find(&logs).Error; err != nil {
 				return err
 			}
 			if len(logs) > MaxExportRows {

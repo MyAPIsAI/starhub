@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -129,6 +130,12 @@ func mergeRequestObservation(bill, observation *Log) {
 	bill.RequestPath = observation.RequestPath
 	bill.RequestGroup, bill.CallType, bill.RequestMode = observation.RequestGroup, observation.CallType, observation.RequestMode
 	bill.FirstContentMS = observation.FirstContentMS
+	if observation.TimingVersion > 0 {
+		bill.TimingVersion = observation.TimingVersion
+		bill.ResponseCompleted = observation.ResponseCompleted
+		bill.ResponseDurationMS = observation.ResponseDurationMS
+		bill.RequestDurationMS = observation.RequestDurationMS
+	}
 	if observation.UsageSource != "" && (bill.UsageSource == "" || observation.UsageSource != "unknown") {
 		bill.UsageSource = observation.UsageSource
 	}
@@ -159,6 +166,9 @@ func persistSettlementLog(tx *gorm.DB, entry *Log) error {
 		return ErrMoneyConflict
 	}
 	mergeRequestObservation(entry, &existing)
+	if existing.ErrorCode == "settlement_failed" {
+		entry.BillingRecoveredAt = time.Now().Unix()
+	}
 	entry.ID = existing.ID
 	entry.CreatedAt = existing.CreatedAt
 	return tx.Save(entry).Error
