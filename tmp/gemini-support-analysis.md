@@ -598,3 +598,60 @@ Grounding、服务端工具、多模态输出在最新文档中已经明确延�
 4. 再处理工具输出估算、多候选及 Vertex/Embedding/Imagen 遗留项。
 
 验证结果：`go build ./...`、`go test ./relay/...`、controller 的 Gemini/跨协议定向测试通过；**测试通过并未覆盖上述缺陷**。`go vet ./...` 被 `tmp/qa-recheck-20261203-210938/overlay` 下已有测试副本的未定义符号错误阻断。本次未执行完整测试，也未连接真实上游。
+
+---
+
+# 本轮逐项修复记录（2026-12-04）
+
+上节保留原始分析，不回写历史结论。本节记录对应修复；每项经过定向验证后提交到本地，未推送远端。
+
+| 任务 | 处理结果 | 本地提交 |
+|---|---|---|
+| 原样保存分析 | 独立新增完整章节；原有内容保留 | `4945869` |
+| Claude 工具参数增量 | 使用内容块索引关联后续参数片段，块结束时清理映射 | `e7be5db` |
+| reasoning 等值计数 | 可见输出扣除经过范围校验的 reasoning，包含等值及越界边界 | `8a14dff` |
+| response_format 空值 | null、空白 null、显式 text 不再误判为结构化约束 | `745330b` |
+| Gemini 并行工具输出 | 按索引独立缓存，在终帧前统一校验并输出完整调用；非法参数明确报错 | `2ea35d4` |
+| Gemini ID 与稳定索引 | 保留请求、响应、工具结果的 ID；流索引跨帧递增，无 ID 时生成唯一值 | `dde49c9` |
+| 截断流与解析失败 | 缺少终止帧返回 unexpected EOF，错误帧不再跳过；不再通过合成结束原因冒充完成 | `ebca8a0` |
+| Schema 语义与精度 | UseNumber 保留精度，转换 anyOf、联合类型和 nullable，仅遍历 Schema 节点；不能等价转换时拒绝 | `c84e3f5` |
+| 请求契约检查 | 解析 responseJsonSchema 和 snake_case 安全配置；传播转换错误；TopK、Seed 按目标能力映射或拒绝 | `b4f4799` |
+| 工具声明与选择策略 | 解析 parametersJsonSchema，转换参数 Schema；保留允许函数集合及 OpenAI→Gemini toolConfig | `a1459bf` |
+| Claude 结构化输出 | 使用 output_config.format 双向映射 JSON 输出契约 | `b806ad4` |
+| 工具输出兜底计费 | 非流式、JSON-as-SSE、跨协议流和原生 OpenAI/Claude 路径纳入工具名称及参数；断连前已收到的输出同样累计 | `2d74f02` |
+| Vertex 多行凭据 | 完整 JSON 作为单个凭据；支持 JSON 数组凭据池及逐行完整 JSON；普通 API Key 池保持原行为 | `287b236` |
+| Google 模型别名 | Vertex/Gemini URL 和嵌入批次内模型统一使用真实上游模型；授权、计价及响应模型仍使用公开模型 | `af7903d` |
+| Embedding 编码与校验 | 响应转换获得原请求上下文，支持 float/base64，补 model；验证条数、维度和空向量 | `d100c94` |
+| Imagen 请求及图片校验 | 拒绝无法映射的尺寸和 url 格式；检查样本数和图片编码，过滤空预测，全部为空时明确失败 | `c38d9e9` |
+| Claude 工具块生命周期 | 工具及后续文本按出现顺序缓存，先完整校验再输出顺序块，避免重叠及索引重用 | `6e40f92` |
+| 通用工具策略 | 统一 OpenAI/Claude 工具策略表示，补 Bedrock 映射；不能保留的策略明确拒绝 | `bb90133` |
+| 多候选完成及计费 | 校验 candidateCount，预扣乘候选数，兜底统计全部候选；逐候选追踪完成及失败，后续帧不能覆盖失败证据 | `b4f4799`、`64e79f3`、`608ccb7`, `9dc8ab2` |
+| 临时文件隔离 | tmp/go.mod 隔离历史临时 Go 测试副本，保留全部原文件，避免根模块验证误扫描 | `84ae7ce` |
+| 工具参数数值保真 | Claude、Bedrock 请求保留原始 JSON 参数，避免 float64 改变大整数 | `587430b` |
+| Imagen 别名默认数量 | 把已预留数量显式写入转换请求，避免别名隐藏模型家族后默认数量不一致；拒绝未知质量选项 | `b55d217` |
+| 结算集成回归 | 覆盖缺少上游 usage 的纯工具输出，验证非流式及流式实际落账均计入工具参数 | `7874d6d` |
+
+## 当前明确的转换边界
+
+- cachedContent 仍可通过 Gemini 原生渠道调用；跨协议转换明确限制，避免丢失缓存上下文。
+- candidateCount 不为 1 的请求限制到原生渠道；原生路径已补齐数量校验、预扣、全部候选兜底统计和完成证据。
+- OpenAI 无法表达 TopK；Claude 无法表达 Seed；当前 Bedrock 映射无法表达这些采样控制和结构化输出时，返回可识别的 unsupported conversion，由路由选择可保留契约的渠道。
+- 复杂 Schema 无法等价转换到旧 Gemini Schema 方言时明确拒绝，不静默删除约束。
+- Gemini、Claude 的跨协议工具输出在发出可执行调用前缓存并校验完整参数，因此工具调用可能在上游结束时才到达客户端；普通文本在首个工具事件前仍可实时输出。
+- Grounding、googleSearch/codeExecution 和非 TEXT 多模态输出仍属于此前明确延期的能力扩展，本轮没有将其误标为已支持。
+- 本轮未连接真实 Google/Claude 上游，协议兼容性结论来自源码检查、本地协议探针及回归测试。
+
+## 最终验证结果
+
+- `go build ./...`：通过。
+- `go vet ./...`：通过。
+- `go test ./... -count=1 -p 1 -timeout=10m`：全量通过，退出码 0。controller 283.193 秒、e2e 83.513 秒、middleware 57.538 秒、model 184.124 秒，其余包同样通过。
+- 最终代码的 Gemini、Claude、Bedrock、跨协议转换、工具、输出格式、Embedding、Imagen、模型别名及计费定向回归：通过。
+- 原分析隔离探针重跑：交错调用输出两个完整函数调用；原生 ID 保留且跨帧索引递增；Claude 内容块为 0/1/2；responseJsonSchema 保留；snake_case 安全配置、缓存引用和多候选转换明确限制；null 不再误拒绝；大整数与 anyOf 正确转换；reasoning 等值时可见输出为 0；三种工具选择策略均生成 toolConfig。
+- 补充结算回归：无上游 usage 的纯工具非流式及流式输出均实际计入完成 token；多候选请求预扣随输出预算增加。
+- `gofmt -l` 检查本轮全部修改 Go 文件：无输出；`git diff --check`：通过。
+- 首次短时全量检查的两分钟超时未作为业务缺陷归因；提高超时并串行运行后全量通过。历史 tmp 测试副本的误扫描通过独立模块隔离修复，没有删除原文件。
+
+完整全量日志：`tmp/gemini-repair-full-tests-20261204.log`；最终定向回归日志：`tmp/gemini-repair-regression-tests-20261204.log`。
+
+本轮分析列出的缺陷均已按上述策略处理并本地提交；不支持的转换明确返回错误或限制到原生渠道。此前明确延期的能力扩展继续保持未支持。本轮没有推送远端，也没有纳入用户原有的无关测试报告修改。
