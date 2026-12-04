@@ -45,6 +45,18 @@ func openConfiguredDatabase(cfg DatabaseConfig) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	if cfg.Driver == "sqlite" {
+		if err := coordinateSQLiteWriters(db); err != nil {
+			return nil, err
+		}
+		pool, _ := db.DB()
+		if cfg.MaxOpenConns > 0 {
+			pool.SetMaxOpenConns(cfg.MaxOpenConns)
+		}
+		if cfg.MaxIdleConns > 0 {
+			pool.SetMaxIdleConns(cfg.MaxIdleConns)
+		}
+	}
 	if cfg.Driver == "mysql" {
 		var packet int64
 		if err := db.Raw("SELECT @@max_allowed_packet").Scan(&packet).Error; err != nil || packet < 65<<20 {
