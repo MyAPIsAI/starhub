@@ -1,6 +1,8 @@
 package relay
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -124,5 +126,90 @@ func TestClaudeStreamEmitterToolCalls(t *testing.T) {
 		!(textStop < toolStart && toolStart < toolStop && toolStop < stopReason) {
 		t.Fatalf("claude block ordering wrong (textStop=%d toolStart=%d toolStop=%d stop=%d): %s",
 			textStop, toolStart, toolStop, stopReason, body)
+	}
+}
+
+func TestSignedParallelToolRoundTrip(t *testing.T) {
+	payload := []byte(`{"candidates":[{"content":{"parts":[{"functionCall":{"id":"a","name":"one","args":{}},"thoughtSignature":"opaque+/="},{"functionCall":{"id":"b","name":"two","args":{}}}]},"finishReason":"STOP"}]}`)
+	response, err := dto.ParseGeminiChatResponse(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := WriteChatResponse(rec, dto.InboundOpenAI, response); err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Choices []struct {
+			Message json.RawMessage `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil || len(wire.Choices) != 1 {
+		t.Fatalf("%s %v", rec.Body, err)
+	}
+	request := `{"model":"gemini-3-pro","messages":[{"role":"user","content":"check"},` + string(wire.Choices[0].Message) + `,{"role":"tool","tool_call_id":"b","content":"ok"},{"role":"tool","tool_call_id":"a","content":"ok"}]}`
+	ir, err := dto.ParseOpenAIChatRequest([]byte(request))
+	if err != nil || !dto.CanReplayGeminiTools(ir, dto.InboundOpenAI) || dto.CanReplayGeminiTools(ir, dto.InboundClaude) {
+		t.Fatalf("route %v", err)
+	}
+	body, err := dto.BuildGeminiChatRequest(ir)
+	var out struct {
+		Contents []struct {
+			Parts []struct {
+				Signature string              `json:"thoughtSignature"`
+				Call      struct{ ID string } `json:"functionCall"`
+				Response  struct{ ID string } `json:"functionResponse"`
+			} `json:"parts"`
+		} `json:"contents"`
+	}
+	if err != nil || json.Unmarshal(body, &out) != nil || len(out.Contents) != 3 || len(out.Contents[1].Parts) != 2 || len(out.Contents[2].Parts) != 2 {
+		t.Fatalf("history %s %v", body, err)
+	}
+	parts := out.Contents[1].Parts
+	if parts[0].Signature != "opaque+/=" || parts[1].Signature != "" || parts[0].Call.ID != "a" || parts[1].Call.ID != "b" || out.Contents[2].Parts[1].Response.ID != "b" {
+		t.Fatal(string(body))
+	}
+	ir.Messages[1].ToolCalls[0].ThoughtSignature = ""
+	if dto.CanReplayGeminiTools(ir, dto.InboundOpenAI) {
+		t.Fatal("missing current-turn signature allowed")
+	}
+	event, err := dto.ParseGeminiStreamPayload(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []dto.InboundFormat{dto.InboundOpenAI, dto.InboundGemini} {
+		rec := httptest.NewRecorder()
+		e := NewChatStreamEmitter(rec, format, "public")
+		if err := e.Emit(event); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Finish(nil, "tool_calls"); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(rec.Body.String(), "opaque+/=") != 1 {
+			t.Fatal(rec.Body)
+		}
+	}
+}
+
+func BenchmarkFragmentedToolArguments(b *testing.B) {
+	for _, format := range []dto.InboundFormat{dto.InboundGemini, dto.InboundClaude} {
+		for _, count := range []int{128, 1024} {
+			b.Run(fmt.Sprintf("%s/%d", format, count), func(b *testing.B) {
+				fragment := &dto.ChatStreamEvent{ToolCalls: []dto.ToolCallDelta{{Fragment: strings.Repeat("a", 32)}}}
+				b.ReportAllocs()
+				for b.Loop() {
+					emitter := NewChatStreamEmitter(httptest.NewRecorder(), format, "model")
+					_ = emitter.Emit(&dto.ChatStreamEvent{ToolCalls: []dto.ToolCallDelta{{Name: "tool", Fragment: `{"arg":"`}}})
+					for range count {
+						_ = emitter.Emit(fragment)
+					}
+					_ = emitter.Emit(&dto.ChatStreamEvent{ToolCalls: []dto.ToolCallDelta{{Fragment: `"}`}}})
+					if err := emitter.Finish(nil, "tool_calls"); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
 	}
 }

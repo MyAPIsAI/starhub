@@ -308,20 +308,11 @@ func claudeOutputConfig(raw json.RawMessage) (json.RawMessage, error) {
 	if json.Unmarshal(raw, &format) != nil {
 		return nil, ErrUnsupportedConversion
 	}
-	var schema json.RawMessage
-	switch format.Type {
-	case "json_object":
-		schema = json.RawMessage(`{"type":"object"}`)
-	case "json_schema":
-		if format.JSONSchema == nil {
-			return nil, ErrUnsupportedConversion
-		}
-		schema = format.JSONSchema.Schema
-	default:
+	if format.Type != "json_schema" || format.JSONSchema == nil {
 		return nil, ErrUnsupportedConversion
 	}
-	trimmed := strings.TrimSpace(string(schema))
-	if !json.Valid(schema) || !strings.HasPrefix(trimmed, "{") {
+	schema := format.JSONSchema.Schema
+	if !claudeSchemaSupported(schema) {
 		return nil, ErrUnsupportedConversion
 	}
 	return mustJSON(map[string]any{"format": map[string]any{"type": "json_schema", "schema": schema}}), nil
@@ -605,12 +596,9 @@ func BuildClaudeChatResponse(ir *ChatResponse) ([]byte, error) {
 		out.Content = append(out.Content, map[string]any{"type": "text", "text": ir.Text})
 	}
 	for _, tc := range ir.ToolCalls {
-		var input any = map[string]any{}
-		if tc.Arguments != "" {
-			var parsed any
-			if json.Unmarshal([]byte(tc.Arguments), &parsed) == nil {
-				input = parsed
-			}
+		input, err := GeminiToolArguments(tc.Name, tc.Arguments)
+		if err != nil {
+			return nil, err
 		}
 		out.Content = append(out.Content, map[string]any{
 			"type":  "tool_use",
@@ -637,6 +625,8 @@ func claudeStopReason(finish string) string {
 		return "end_turn"
 	case "length":
 		return "max_tokens"
+	case "content_filter":
+		return "refusal"
 	case "tool_calls":
 		return "tool_use"
 	}

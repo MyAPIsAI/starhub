@@ -1,10 +1,13 @@
 package controller
 
 import (
-	"starhub/model"
-	"starhub/relay/channel"
 	"strings"
 	"testing"
+
+	"starhub/model"
+	"starhub/relay"
+	"starhub/relay/channel"
+	"starhub/relay/dto"
 )
 
 func TestGoogleResourceModelAliases(t *testing.T) {
@@ -17,6 +20,21 @@ func TestGoogleResourceModelAliases(t *testing.T) {
 		call, err = resourceUpstreamCall(c, "public", upstreamCall{url: "https://host/models/real:batchEmbedContents", body: []byte(`{"requests":[{"model":"models/public","content":{}}]}`)})
 		if err != nil || !strings.Contains(string(call.body), `"model":"models/real"`) {
 			t.Fatalf("wrong embedding alias: %+v %v", call, err)
+		}
+	}
+}
+
+func TestGoogleAliasUsesProviderThinkingBudget(t *testing.T) {
+	ir := &dto.ChatRequest{Model: "public-chat", ReasoningEffort: "high", Messages: []dto.ChatMessage{{Role: "user", Text: "hi"}}}
+	for _, kind := range []int{channel.ChannelTypeGemini, channel.ChannelTypeVertex} {
+		ch := &model.Channel{Type: kind, RuntimeModel: "gemini-2.5-flash"}
+		adaptor, err := relay.GetChatAdaptor(kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := convertChatRequest(adaptor, ch, ir, dto.InboundOpenAI, ir.Model)
+		if err != nil || !strings.Contains(string(body), `"thinkingBudget":24576`) || ir.Model != "public-chat" {
+			t.Fatalf("body=%s model=%s err=%v", body, ir.Model, err)
 		}
 	}
 }

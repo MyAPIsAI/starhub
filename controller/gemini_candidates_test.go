@@ -2,9 +2,10 @@ package controller
 
 import (
 	"encoding/json"
+	"testing"
+
 	"starhub/relay"
 	"starhub/relay/dto"
-	"testing"
 )
 
 func TestGeminiCandidateValidationAndFallback(t *testing.T) {
@@ -15,7 +16,7 @@ func TestGeminiCandidateValidationAndFallback(t *testing.T) {
 			t.Fatalf("accepted candidateCount=%d", n)
 		}
 	}
-	var response geminiAccounting
+	var response dto.GeminiResult
 	if err := json.Unmarshal([]byte(`{"candidates":[{"content":{"parts":[{"text":"abcd"}]}},{"content":{"parts":[{"text":"abcdefghijkl"}]}}]}`), &response); err != nil {
 		t.Fatal(err)
 	}
@@ -25,21 +26,22 @@ func TestGeminiCandidateValidationAndFallback(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"candidates":[{"finishReason":"STOP"},{"finishReason":""}]}`), &response); err != nil {
 		t.Fatal(err)
 	}
-	if _, terminal := response.outcome(); terminal {
+	state := dto.GeminiCompletion{Expected: 2}
+	if err := state.Observe(response); err == nil && state.Complete() {
 		t.Fatal("unfinished candidate accepted as success")
 	}
 }
 
 func TestGeminiInterleavedCandidateCompletion(t *testing.T) {
-	completion := geminiCandidateCompletion{expected: 2}
+	completion := dto.GeminiCompletion{Expected: 2}
 	for i, raw := range []string{`{"candidates":[{"index":0,"finishReason":"SAFETY"},{"index":1}]}`, `{"candidates":[{"index":1,"finishReason":"STOP"}]}`, `{"usageMetadata":{}}`} {
-		var chunk geminiAccounting
+		var chunk dto.GeminiResult
 		if err := json.Unmarshal([]byte(raw), &chunk); err != nil {
 			t.Fatal(err)
 		}
-		status, terminal := completion.observe(chunk)
-		if status != 2 || terminal != (i > 0) {
-			t.Fatalf("completion evidence lost at %d: %d %v", i, status, terminal)
+		err := completion.Observe(chunk)
+		if err != nil || !completion.Blocked || completion.Complete() != (i > 0) {
+			t.Fatalf("completion evidence lost at %d: %+v %v", i, completion, err)
 		}
 	}
 }

@@ -11,7 +11,7 @@ func TestGeminiUsageCountsDistinctCategories(t *testing.T) {
 	if err != nil || u == nil || u.PromptTokens != 23 || u.CompletionTokens != 12 || u.TotalTokens() != 35 || u.CachedTokens() != 8 || u.CompletionTokensDetails.ReasoningTokens != 5 {
 		t.Fatalf("usage = %+v, %v", u, err)
 	}
-	chat, err := ParseGeminiChatResponse(body)
+	chat, err := ParseGeminiChatResponse(append([]byte(`{"candidates":[{"finishReason":"STOP"}],`), body[1:]...))
 	if err != nil || chat.Usage == nil || chat.Usage.TotalTokens() != 35 || chat.Usage.CachedTokens() != 8 {
 		t.Fatalf("chat dropped normalized usage: %+v %v", chat, err)
 	}

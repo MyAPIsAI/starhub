@@ -62,7 +62,14 @@ func (Adaptor) ConvertChatRequest(ir *dto.ChatRequest) ([]byte, error) {
 
 // HandlePassthroughResponse retains the native JSON envelope.
 func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Response, _ bool) (*dto.Usage, string, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(body) > maxResponseBytes {
+		return nil, "", dto.ErrInvalidChatResponse
+	}
+	ir, err := dto.ParseGeminiChatResponse(body)
 	if err != nil {
 		return nil, "", err
 	}
@@ -75,10 +82,6 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 	if _, err := w.Write(body); err != nil {
 		return nil, "", err
 	}
-	ir, err := dto.ParseGeminiChatResponse(body)
-	if err != nil {
-		return nil, "", err
-	}
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
@@ -87,9 +90,9 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 
 // ParseChatResponse reads a non-stream Gemini response into IR.
 func (Adaptor) ParseChatResponse(resp *http.Response) (*dto.ChatResponse, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return nil, err
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+	if err != nil || len(body) > maxResponseBytes {
+		return nil, dto.ErrInvalidChatResponse
 	}
 	return dto.ParseGeminiChatResponse(body)
 }
@@ -101,18 +104,18 @@ func (Adaptor) StreamChatEvents(resp *http.Response) (channel.ChatStreamReader, 
 }
 
 type streamReader struct {
-	reader   *channel.SSEReader
-	closer   io.Closer
-	nextTool int
-	usedIDs  map[string]bool
-	terminal bool
+	reader     *channel.SSEReader
+	closer     io.Closer
+	nextTool   int
+	usedIDs    map[string]bool
+	completion dto.GeminiCompletion
 }
 
 func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 	for {
 		line, err := s.reader.Next()
 		if err != nil {
-			if err == io.EOF && !s.terminal {
+			if err == io.EOF && !s.completion.Complete() {
 				err = io.ErrUnexpectedEOF
 			}
 			return nil, err
@@ -120,12 +123,9 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		if line.Data == "" {
 			continue
 		}
-		ev, perr := dto.ParseGeminiStreamPayload([]byte(line.Data))
+		ev, perr := s.completion.ParseStreamPayload([]byte(line.Data))
 		if perr != nil {
 			return nil, perr
-		}
-		if ev.FinishReason != "" {
-			s.terminal = true
 		}
 		if s.usedIDs == nil {
 			s.usedIDs = map[string]bool{}

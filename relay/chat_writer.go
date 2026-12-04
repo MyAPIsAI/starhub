@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 
 	"starhub/relay/dto"
 )
@@ -13,7 +14,6 @@ import (
 // client's inbound format (P3.2 matrix: any inbound x any channel).
 func WriteChatResponse(w http.ResponseWriter, inbound dto.InboundFormat, resp *dto.ChatResponse) error {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
 	if inbound == dto.InboundClaude {
 		body, err := dto.BuildClaudeChatResponse(resp)
 		if err != nil {
@@ -42,14 +42,16 @@ func WriteChatResponse(w http.ResponseWriter, inbound dto.InboundFormat, resp *d
 	if len(resp.ToolCalls) > 0 {
 		calls := make([]map[string]any, 0, len(resp.ToolCalls))
 		for _, tc := range resp.ToolCalls {
-			calls = append(calls, map[string]any{
+			entry := map[string]any{
 				"id":   tc.ID,
 				"type": "function",
 				"function": map[string]any{
 					"name":      tc.Name,
 					"arguments": tc.Arguments,
 				},
-			})
+			}
+			dto.OpenAIExtraContent(entry, tc.ThoughtSignature)
+			calls = append(calls, entry)
 		}
 		message["tool_calls"] = calls
 		if finish == "stop" {
@@ -91,7 +93,6 @@ type ChatStreamEmitter interface {
 func NewChatStreamEmitter(w http.ResponseWriter, inbound dto.InboundFormat, model string) ChatStreamEmitter {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
 	if inbound == dto.InboundClaude {
 		return &claudeStreamEmitter{w: w, model: model, usage: &Usage{}}
 	}
@@ -149,6 +150,7 @@ func (e *openAIStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 			if call.Fragment != "" {
 				function["arguments"] = call.Fragment
 			}
+			dto.OpenAIExtraContent(entry, call.ThoughtSignature)
 			entry["function"] = function
 			calls = append(calls, entry)
 		}
@@ -201,17 +203,22 @@ func (e *openAIStreamEmitter) Finish(usage *Usage, finishReason string) error {
 // has been validated at the end of the stream.
 type geminiStreamEmitter struct {
 	w     http.ResponseWriter
-	calls map[int]*dto.ToolCallDelta
+	calls map[int]*geminiBufferedCall
+}
+
+type geminiBufferedCall struct {
+	dto.ToolCall
+	args strings.Builder
 }
 
 func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	for _, call := range ev.ToolCalls {
 		if e.calls == nil {
-			e.calls = map[int]*dto.ToolCallDelta{}
+			e.calls = map[int]*geminiBufferedCall{}
 		}
 		current := e.calls[call.Index]
 		if current == nil {
-			current = &dto.ToolCallDelta{Index: call.Index}
+			current = &geminiBufferedCall{}
 			e.calls[call.Index] = current
 		}
 		if call.ID != "" {
@@ -220,7 +227,10 @@ func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 		if call.Name != "" {
 			current.Name = call.Name
 		}
-		current.Fragment += call.Fragment
+		if call.ThoughtSignature != "" {
+			current.ThoughtSignature = call.ThoughtSignature
+		}
+		current.args.WriteString(call.Fragment)
 	}
 	if ev.TextDelta == "" {
 		return nil // finish-only events carry no client-visible delta
@@ -236,7 +246,7 @@ func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	if finishReason == "" {
 		finishReason = "stop"
 	}
-	if len(e.calls) > 0 {
+	if len(e.calls) > 0 && finishReason != "content_filter" {
 		indices := make([]int, 0, len(e.calls))
 		for index := range e.calls {
 			indices = append(indices, index)
@@ -245,7 +255,8 @@ func (e *geminiStreamEmitter) Finish(usage *Usage, finishReason string) error {
 		calls := make([]dto.ToolCall, 0, len(indices))
 		for _, index := range indices {
 			call := e.calls[index]
-			calls = append(calls, dto.ToolCall{ID: call.ID, Name: call.Name, Arguments: call.Fragment})
+			call.Arguments = call.args.String()
+			calls = append(calls, call.ToolCall)
 		}
 		chunk, err := dto.BuildGeminiChatResponse(&dto.ChatResponse{ToolCalls: calls, FinishReason: finishReason, Usage: usage})
 		if err != nil {
@@ -275,7 +286,7 @@ type claudeStreamEmitter struct {
 }
 
 type claudeBufferedBlock struct {
-	text      string
+	text      strings.Builder
 	call      *dto.ToolCallDelta
 	fragments []string
 }
@@ -310,11 +321,6 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	if ev.Usage != nil {
 		e.usage = ev.Usage.Clone()
 	}
-	if !e.started {
-		if err := e.start(); err != nil {
-			return err
-		}
-	}
 	for _, call := range ev.ToolCalls {
 		if err := e.closeTextBlock(); err != nil {
 			return err
@@ -334,7 +340,6 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 		if call.Name != "" {
 			block.call.Name = call.Name
 		}
-		block.call.Fragment += call.Fragment
 		if call.Fragment != "" {
 			block.fragments = append(block.fragments, call.Fragment)
 		}
@@ -343,12 +348,16 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 		return nil
 	}
 	if len(e.buffered) > 0 {
-		if last := e.buffered[len(e.buffered)-1]; last.call == nil {
-			last.text += ev.TextDelta
-		} else {
-			e.buffered = append(e.buffered, &claudeBufferedBlock{text: ev.TextDelta})
+		if e.buffered[len(e.buffered)-1].call != nil {
+			e.buffered = append(e.buffered, &claudeBufferedBlock{})
 		}
+		e.buffered[len(e.buffered)-1].text.WriteString(ev.TextDelta)
 		return nil
+	}
+	if !e.started {
+		if err := e.start(); err != nil {
+			return err
+		}
 	}
 	if !e.textOpen {
 		e.textOpen = true
@@ -371,6 +380,17 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	if usage != nil {
 		e.usage = usage.Clone()
 	}
+	if finishReason == "content_filter" {
+		e.buffered = nil
+	}
+	// Validate every buffered call before emitting executable tool content.
+	for _, block := range e.buffered {
+		if block.call != nil {
+			if _, err := dto.GeminiToolArguments(block.call.Name, strings.Join(block.fragments, "")); err != nil {
+				return err
+			}
+		}
+	}
 	if !e.started {
 		// Empty upstream stream: still emit a well-formed (empty) message.
 		if err := e.start(); err != nil {
@@ -379,14 +399,6 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 	}
 	if err := e.closeTextBlock(); err != nil {
 		return err
-	}
-	// Validate every buffered call before emitting executable tool content.
-	for _, block := range e.buffered {
-		if block.call != nil {
-			if _, err := dto.GeminiToolArguments(block.call.Name, block.call.Fragment); err != nil {
-				return err
-			}
-		}
 	}
 	for _, buffered := range e.buffered {
 		index := e.nextBlock
@@ -404,7 +416,7 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 		}
 		fragments := buffered.fragments
 		if buffered.call == nil {
-			fragments = []string{buffered.text}
+			fragments = []string{buffered.text.String()}
 		}
 		for _, fragment := range fragments {
 			delta := map[string]any{"type": "text_delta", "text": fragment}
@@ -438,6 +450,8 @@ func claudeStopReason(finish string) string {
 		return "end_turn"
 	case "length":
 		return "max_tokens"
+	case "content_filter":
+		return "refusal"
 	case "tool_calls":
 		return "tool_use"
 	}

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"starhub/metric"
 	"starhub/model"
 	"starhub/relay"
 	"starhub/relay/channel"
@@ -106,8 +108,7 @@ func relayGeminiNative(flow *relayFlow, ch *model.Channel, adaptor channel.ChatA
 // non-gemini channel: the IR built from the native body is serialized into
 // the channel protocol and the response is re-serialized as Gemini.
 func geminiConvertedAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.ChatAdaptor, ir *dto.ChatRequest) attemptResult {
-	ir.Model = flow.req.modelName
-	outBody, err := adaptor.ConvertChatRequest(ir)
+	outBody, err := convertChatRequest(adaptor, ch, ir, dto.InboundGemini, flow.req.modelName)
 	if err != nil {
 		if errors.Is(err, dto.ErrUnsupportedConversion) {
 			return attemptResult{outcome: attemptUnsupported, cause: err}
@@ -131,76 +132,15 @@ func geminiConvertedAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.
 	return convertedChatAttempt(flow, ch, adaptor, ir, dto.InboundGemini, resp)
 }
 
-type geminiAccounting struct {
-	Candidates []struct {
-		Index        int             `json:"index"`
-		Content      json.RawMessage `json:"content"`
-		FinishReason string          `json:"finishReason"`
-	} `json:"candidates"`
-	PromptFeedback struct {
-		BlockReason string `json:"blockReason"`
-	} `json:"promptFeedback"`
-	Error json.RawMessage `json:"error"`
+func geminiCompletion(req *dto.GeminiRequest) dto.GeminiCompletion {
+	state := dto.GeminiCompletion{Expected: 1}
+	if req.GenerationConfig.CandidateCount != nil {
+		state.Expected = *req.GenerationConfig.CandidateCount
+	}
+	return state
 }
 
-func (result geminiAccounting) outcome() (int, bool) {
-	if (len(result.Error) > 0 && string(result.Error) != "null") || (result.PromptFeedback.BlockReason != "" && result.PromptFeedback.BlockReason != "BLOCK_REASON_UNSPECIFIED") {
-		return 2, true
-	}
-	if len(result.Candidates) == 0 {
-		return 2, false
-	}
-	status := 1
-	for _, candidate := range result.Candidates {
-		switch candidate.FinishReason {
-		case "", "FINISH_REASON_UNSPECIFIED":
-			return 2, false
-		case "STOP", "MAX_TOKENS":
-		default:
-			status = 2
-		}
-	}
-	return status, true
-}
-
-// geminiCandidateCompletion tracks terminal evidence across interleaved candidates.
-type geminiCandidateCompletion struct {
-	expected int64
-	finished map[int]bool
-	failed   bool
-	blocked  bool
-}
-
-func (c *geminiCandidateCompletion) observe(chunk geminiAccounting) (int, bool) {
-	if c.finished == nil {
-		c.finished = map[int]bool{}
-	}
-	if (len(chunk.Error) > 0 && string(chunk.Error) != "null") || (chunk.PromptFeedback.BlockReason != "" && chunk.PromptFeedback.BlockReason != "BLOCK_REASON_UNSPECIFIED") {
-		c.blocked = true
-		c.failed = true
-	}
-	for _, candidate := range chunk.Candidates {
-		if candidate.Index < 0 || int64(candidate.Index) >= c.expected {
-			c.failed = true
-			continue
-		}
-		switch candidate.FinishReason {
-		case "", "FINISH_REASON_UNSPECIFIED":
-			continue
-		case "STOP", "MAX_TOKENS":
-		default:
-			c.failed = true
-		}
-		c.finished[candidate.Index] = true
-	}
-	status := 1
-	if c.failed {
-		status = 2
-	}
-	return status, c.blocked || int64(len(c.finished)) == c.expected
-}
-
-func geminiFallbackOutput(result geminiAccounting) int64 {
+func geminiFallbackOutput(result dto.GeminiResult) int64 {
 	// Reuse native part accounting so function arguments and opaque thought
 	// signatures are counted while inline image bytes remain excluded.
 	var total int64
@@ -223,23 +163,37 @@ func relayGeminiJSON(flow *relayFlow, ch *model.Channel, resp *http.Response, re
 	if err != nil || len(body) > maxModeResponseBytes {
 		return attemptResult{outcome: attemptUncertain, cause: errors.New("Gemini body could not be read within the response limit")}
 	}
-	var result geminiAccounting
+	var result dto.GeminiResult
 	if err := json.Unmarshal(body, &result); err != nil {
 		return attemptResult{outcome: attemptUncertain, cause: errors.New("invalid native Gemini response")}
 	}
-	status, terminal := result.outcome()
-	if req.GenerationConfig.CandidateCount != nil && status == 1 && int64(len(result.Candidates)) != *req.GenerationConfig.CandidateCount {
-		terminal = false
+	completion := geminiCompletion(req)
+	if err := completion.Observe(result); err != nil || !completion.Complete() {
+		return attemptResult{outcome: attemptUncertain, cause: dto.ErrInvalidChatResponse}
 	}
-	if !terminal {
-		return attemptResult{outcome: attemptUncertain, cause: errors.New("upstream returned a nonterminal Gemini response")}
+	status := 1
+	if completion.Blocked {
+		status = 2
+		flow.attempt.RecordResourceResult(metric.ResourceCustomerError)
 	}
 	usage, err := dto.ParseGeminiUsage(body)
-	if err != nil || usage == nil {
-		usage = &relay.Usage{PromptTokens: req.InputTokens, CompletionTokens: geminiFallbackOutput(result)}
+	if err != nil {
+		return attemptResult{outcome: attemptUncertain, cause: dto.ErrInvalidChatResponse}
+	}
+	if usage != nil {
+		flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+	} else {
+		usage = &relay.Usage{UsageSource: "estimated", PromptTokens: req.InputTokens, CompletionTokens: geminiFallbackOutput(result)}
 	}
 	writePassthroughBody(flow.w, resp, body)
-	settleNativeUsage(flow, ch, usage, status)
+	if flow.sw.writeError != nil {
+		status = 3
+	} else {
+		flow.sw.RecordResponseComplete()
+	}
+	if status == 1 || usage.UsageSource != "estimated" || usage.CompletionTokens > 0 {
+		settleNativeUsage(flow, ch, usage, status)
+	}
 	outcome := attemptSuccess
 	if status != 1 {
 		outcome = attemptClientError
@@ -256,71 +210,97 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 	flow.w.Header().Set("X-Accel-Buffering", "no")
 	reader := channel.NewRawSSEReader(resp.Body, maxModeResponseBytes, maxModeResponseBytes)
 	var usage *relay.Usage
-	var output int64
-	status, terminal := 2, false
-	expected := int64(1)
-	if req.GenerationConfig.CandidateCount != nil {
-		expected = *req.GenerationConfig.CandidateCount
-	}
-	completion := geminiCandidateCompletion{expected: expected}
+	var output, pendingOutput int64
+	completion := geminiCompletion(req)
+	// Preserve wire fidelity on success while withholding the terminal frame
+	// until EOF verifies that no provider error follows it.
+	var pending bytes.Buffer
+	writer := nativeStreamForwarder{flow.w}
 	var streamErr error
 	for {
 		frame, err := reader.Next()
-		receivedAt := time.Now()
-		var chunk geminiAccounting
-		parsed := err == nil && json.Unmarshal(frame.Data, &chunk) == nil
-		if parsed && len(chunk.Candidates) > 0 {
-			var content struct {
-				Parts []struct {
-					Text         string          `json:"text"`
-					FunctionCall json.RawMessage `json:"functionCall"`
-				} `json:"parts"`
-			}
-			if json.Unmarshal(chunk.Candidates[0].Content, &content) == nil {
-				for _, part := range content.Parts {
-					if part.Text != "" || len(part.FunctionCall) > 0 && string(part.FunctionCall) != "null" {
-						flow.attempt.RecordFirstContentAt(receivedAt)
-						break
-					}
-				}
-			}
-		}
-		if len(frame.Raw) > 0 {
-			_, writeErr := (nativeStreamForwarder{flow.w}).Write(frame.Raw)
-			if writeErr == nil {
-				writeErr = flow.sw.writeError
-			}
-			if writeErr != nil {
-				streamErr = writeErr
-				break
-			}
-		}
 		if err != nil {
 			streamErr = err
 			break
 		}
-		if !parsed {
+		if frame.Data == nil && !flow.sw.wrote {
+			pending.Write(frame.Raw)
 			continue
 		}
-		if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
-			flow.sw.RecordResponseError()
+		receivedAt := time.Now()
+		var chunk dto.GeminiResult
+		if frame.Data != nil {
+			if json.Unmarshal(frame.Data, &chunk) != nil || bytes.Equal(bytes.TrimSpace(frame.Data), []byte("null")) {
+				streamErr = dto.ErrInvalidChatResponse
+				break
+			}
+			if err := completion.Observe(chunk); err != nil {
+				streamErr = err
+				break
+			}
 		}
-		output += geminiFallbackOutput(chunk)
-		if parsed, err := dto.ParseGeminiUsage(frame.Data); err == nil && parsed != nil {
-			usage = parsed
+		chunkOutput := geminiFallbackOutput(chunk)
+		if chunkOutput > 0 {
+			flow.attempt.RecordFirstContentAt(receivedAt)
 		}
-		status, terminal = completion.observe(chunk)
+		if frame.Data != nil {
+			parsed, err := dto.ParseGeminiUsage(frame.Data)
+			if err != nil {
+				streamErr = dto.ErrInvalidChatResponse
+				break
+			}
+			if parsed != nil {
+				usage = parsed
+				flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+			}
+		}
+		if completion.Complete() || !flow.sw.wrote && chunkOutput == 0 {
+			pendingOutput += chunkOutput
+			pending.Write(frame.Raw)
+			continue
+		}
+		if pending.Len() > 0 {
+			pending.Write(frame.Raw)
+			frame.Raw = pending.Bytes()
+		}
+		_, streamErr = writer.Write(frame.Raw)
+		pending.Reset()
+		if streamErr == nil {
+			streamErr = flow.sw.writeError
+		}
+		if streamErr != nil {
+			break
+		}
+		output += chunkOutput + pendingOutput
+		pendingOutput = 0
 	}
-	if !errors.Is(streamErr, io.EOF) || !terminal {
+	if errors.Is(streamErr, io.EOF) && completion.Complete() && pending.Len() > 0 {
+		if _, err := writer.Write(pending.Bytes()); err != nil {
+			streamErr = err
+		} else if flow.sw.writeError != nil {
+			streamErr = flow.sw.writeError
+		} else {
+			output += pendingOutput
+		}
+	}
+	complete := errors.Is(streamErr, io.EOF) && completion.Complete()
+	status := 1
+	if !complete || completion.Blocked {
 		status = 2
 	}
-	if usage == nil {
-		usage = &relay.Usage{PromptTokens: req.InputTokens, CompletionTokens: output}
+	if complete && completion.Blocked {
+		flow.attempt.RecordResourceResult(metric.ResourceCustomerError)
 	}
-	settleNativeUsage(flow, ch, usage, status)
-	if !terminal || !errors.Is(streamErr, io.EOF) {
-		return attemptResult{outcome: attemptUncertain, cause: fmt.Errorf("Gemini stream ended without a complete terminal response: %w", streamErr), usage: usage}
+	if usage == nil && (status == 1 || output > 0) {
+		usage = &relay.Usage{UsageSource: "estimated", PromptTokens: req.InputTokens, CompletionTokens: output}
 	}
+	if usage != nil && (complete || flow.sw.wrote) {
+		settleNativeUsage(flow, ch, usage, status)
+	}
+	if !complete {
+		return attemptResult{outcome: attemptUncertain, cause: fmt.Errorf("incomplete Gemini stream: %w", streamErr), usage: usage}
+	}
+	flow.sw.RecordResponseComplete()
 	outcome := attemptSuccess
 	if status != 1 {
 		outcome = attemptClientError

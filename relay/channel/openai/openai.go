@@ -116,7 +116,8 @@ func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, st
 	if err != nil {
 		return nil, "", err
 	}
-	ir, err := dto.ParseOpenAIChatResponse(body)
+	counts := dto.OpenAIChoiceUsage{}
+	ir, err := counts.ParseResponse(body)
 	if err != nil {
 		return nil, "", err
 	}
@@ -132,7 +133,7 @@ func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, st
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
-	return ir.Usage, ir.OutputText(), nil
+	return counts.WithFallback(ir.Usage), ir.OutputText(), nil
 }
 
 func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, string, error) {
@@ -142,6 +143,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 	flusher, canFlush := w.(http.Flusher)
 
 	reader := channel.NewSSEReader(resp.Body)
+	counts := dto.OpenAIChoiceUsage{}
 	var usage *dto.Usage
 	var content strings.Builder
 	terminal := false
@@ -150,11 +152,11 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 		if err != nil {
 			if err == io.EOF {
 				if !terminal {
-					return usage, content.String(), io.ErrUnexpectedEOF
+					return counts.WithFallback(usage), content.String(), io.ErrUnexpectedEOF
 				}
 				break
 			}
-			return usage, content.String(), err
+			return counts.WithFallback(usage), content.String(), err
 		}
 		payload := line.Data
 		if payload == "[DONE]" {
@@ -172,30 +174,28 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			if observer, ok := w.(interface{ RecordResponseError() }); ok {
 				observer.RecordResponseError()
 			}
-			return usage, content.String(), fmt.Errorf("upstream sent a stream error")
+			return counts.WithFallback(usage), content.String(), fmt.Errorf("upstream sent a stream error")
 		}
-		event, perr := dto.ParseOpenAIStreamEvent([]byte(payload))
+		event, perr := counts.ParseStreamEvent([]byte(payload))
 		if perr != nil {
-			return usage, content.String(), fmt.Errorf("invalid upstream stream frame")
+			return counts.WithFallback(usage), content.String(), fmt.Errorf("invalid upstream stream frame")
 		}
 		textDelta, chunkUsage, finishReason := event.TextDelta, event.Usage, event.FinishReason
 		if finishReason != "" {
 			terminal = true
 		}
-		if perr == nil {
-			if textDelta != "" {
-				if observer, ok := w.(interface{ RecordFirstContent() }); ok {
-					observer.RecordFirstContent()
-				}
+		if textDelta != "" {
+			if observer, ok := w.(interface{ RecordFirstContent() }); ok {
+				observer.RecordFirstContent()
 			}
-			if chunkUsage != nil && chunkUsage.TotalTokens() > 0 {
-				usage = chunkUsage
-			}
-			content.WriteString(event.OutputText())
 		}
+		if chunkUsage != nil {
+			usage = chunkUsage
+		}
+		content.WriteString(event.OutputText())
 		// Re-emit the frame byte-faithfully (one data: line per event).
 		if _, werr := fmt.Fprintf(w, "data: %s\n\n", payload); werr != nil {
-			return usage, content.String(), werr
+			return counts.WithFallback(usage), content.String(), werr
 		}
 		if canFlush {
 			flusher.Flush()
@@ -203,7 +203,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	if _, err := fmt.Fprint(w, "data: [DONE]\n\n"); err != nil {
-		return usage, content.String(), err
+		return counts.WithFallback(usage), content.String(), err
 	}
 	if canFlush {
 		flusher.Flush()
@@ -211,7 +211,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
-	return usage, content.String(), nil
+	return counts.WithFallback(usage), content.String(), nil
 }
 
 // ParseChatResponse reads a non-stream OpenAI response into IR.

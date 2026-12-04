@@ -51,9 +51,10 @@ type ImageInput struct {
 // ToolCall is one assistant tool invocation. Arguments stays a JSON string
 // (the OpenAI wire format) so round-trips never reserialize user data.
 type ToolCall struct {
-	ID        string
-	Name      string
-	Arguments string
+	ThoughtSignature string
+	ID               string
+	Name             string
+	Arguments        string
 }
 
 // Tool is a function/tool definition (converted to each provider's shape).
@@ -142,10 +143,11 @@ func (e *ChatStreamEvent) OutputText() string {
 // while Claude and Bedrock also send argument fragments. The emitter reshapes the
 // fragments onto the client's wire and groups them by Index.
 type ToolCallDelta struct {
-	Index    int    // OpenAI tool_calls[].index; upstream parsers normalize to a tool ordinal
-	ID       string // set on the first fragment, empty on continuations
-	Name     string // set on the first fragment, empty on continuations
-	Fragment string // partial JSON (OpenAI) or the complete arguments
+	ThoughtSignature string
+	Index            int    // OpenAI tool_calls[].index; upstream parsers normalize to a tool ordinal
+	ID               string // set on the first fragment, empty on continuations
+	Name             string // set on the first fragment, empty on continuations
+	Fragment         string // partial JSON (OpenAI) or the complete arguments
 }
 
 // ChatStreamEvent is one IR streaming event pulled from an upstream SSE
@@ -229,11 +231,12 @@ func resolveToolNames(messages []ChatMessage) {
 // EstimateTokens is the char-based tokenizer approximation used by the
 // pre-charge (roughly 4 chars per token).
 func EstimateTokens(text string) int64 {
-	n := utf8.RuneCountInString(text)
-	if n == 0 {
-		return 0
-	}
-	return int64((n + 3) / 4)
+	return EstimateRuneTokens(int64(utf8.RuneCountInString(text)))
+}
+
+// EstimateRuneTokens applies the same rounding to incrementally observed text.
+func EstimateRuneTokens(n int64) int64 {
+	return (n + 3) / 4
 }
 
 // ValidateChatJSON rejects ambiguous JSON before routing or passthrough

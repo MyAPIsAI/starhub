@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // openAIWireMessage mirrors the OpenAI message shape (content is either a
@@ -19,15 +20,23 @@ type openAIWireMessage struct {
 
 type openAIUsage struct {
 	Usage
+	Prompt               *int64 `json:"prompt_tokens"`
+	Completion           *int64 `json:"completion_tokens"`
 	PromptCacheHitTokens *int64 `json:"prompt_cache_hit_tokens"`
 }
 
 // normalized preserves standard details and supports legacy DeepSeek reports.
 func (u *openAIUsage) normalized() *Usage {
-	if u == nil {
+	if u == nil || u.Prompt == nil && u.Completion == nil {
 		return nil
 	}
 	result := u.Usage
+	if u.Prompt != nil {
+		result.PromptTokens = *u.Prompt
+	}
+	if u.Completion != nil {
+		result.CompletionTokens = *u.Completion
+	}
 	result.UsageSource = "upstream"
 	if result.PromptTokensDetails == nil && u.PromptCacheHitTokens != nil {
 		result.PromptTokensDetails = &PromptTokensDetails{
@@ -38,12 +47,26 @@ func (u *openAIUsage) normalized() *Usage {
 }
 
 type openAIWireToolCall struct {
-	ID       string `json:"id,omitempty"`
-	Type     string `json:"type,omitempty"`
-	Function struct {
+	ExtraContent googleToolExtra `json:"extra_content,omitempty"`
+	ID           string          `json:"id,omitempty"`
+	Type         string          `json:"type,omitempty"`
+	Function     struct {
 		Name      string `json:"name,omitempty"`
 		Arguments string `json:"arguments,omitempty"`
 	} `json:"function"`
+}
+
+type googleToolExtra struct {
+	Google struct {
+		ThoughtSignature string `json:"thought_signature"`
+	} `json:"google"`
+}
+
+// OpenAIExtraContent preserves the signed tool part in Google's OpenAI extension.
+func OpenAIExtraContent(call map[string]any, signature string) {
+	if signature != "" {
+		call["extra_content"] = map[string]any{"google": map[string]string{"thought_signature": signature}}
+	}
 }
 
 // openAIWireTool is the OpenAI tool definition shape.
@@ -117,7 +140,7 @@ func parseOpenAIMessage(m openAIWireMessage) (ChatMessage, error) {
 	msg := ChatMessage{Role: m.Role, ToolCallID: m.ToolCallID}
 	for _, tc := range m.ToolCalls {
 		msg.ToolCalls = append(msg.ToolCalls, ToolCall{
-			ID: tc.ID, Name: tc.Function.Name, Arguments: tc.Function.Arguments,
+			ThoughtSignature: tc.ExtraContent.Google.ThoughtSignature, ID: tc.ID, Name: tc.Function.Name, Arguments: tc.Function.Arguments,
 		})
 	}
 	if len(m.Content) == 0 {
@@ -264,14 +287,16 @@ func buildOpenAIMessage(m ChatMessage) map[string]any {
 	if len(m.ToolCalls) > 0 {
 		calls := make([]map[string]any, 0, len(m.ToolCalls))
 		for _, tc := range m.ToolCalls {
-			calls = append(calls, map[string]any{
+			entry := map[string]any{
 				"id":   tc.ID,
 				"type": "function",
 				"function": map[string]any{
 					"name":      tc.Name,
 					"arguments": tc.Arguments,
 				},
-			})
+			}
+			OpenAIExtraContent(entry, tc.ThoughtSignature)
+			calls = append(calls, entry)
 		}
 		out["tool_calls"] = calls
 	}
@@ -291,9 +316,27 @@ func openAIImageURL(img ImageInput) string {
 	return "data:image/png;base64," + img.Base64
 }
 
+// OpenAIChoiceUsage totals text and tool fragments by choice before token rounding.
+type OpenAIChoiceUsage map[int]int64
+
+func (c OpenAIChoiceUsage) WithFallback(usage *Usage) *Usage {
+	if usage != nil || len(c) == 0 {
+		return usage
+	}
+	result := &Usage{UsageSource: "estimated"}
+	for _, count := range c {
+		result.CompletionTokens += EstimateRuneTokens(count)
+	}
+	return result
+}
+
 // ParseOpenAIChatResponse parses an upstream OpenAI chat completion JSON
 // into IR (first choice only; n>1 passthrough is served by the native path).
 func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
+	return OpenAIChoiceUsage(nil).ParseResponse(body)
+}
+
+func (counts OpenAIChoiceUsage) ParseResponse(body []byte) (*ChatResponse, error) {
 	var resp struct {
 		Error   json.RawMessage `json:"error"`
 		ID      string          `json:"id"`
@@ -311,7 +354,8 @@ func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
 	if len(resp.Choices) == 0 || len(resp.Error) > 0 && strings.TrimSpace(string(resp.Error)) != "null" {
 		return nil, fmt.Errorf("%w: missing choices or upstream error", ErrInvalidChatResponse)
 	}
-	for _, choice := range resp.Choices {
+	ir := &ChatResponse{ID: resp.ID, Model: resp.Model, Usage: resp.Usage.normalized()}
+	for i, choice := range resp.Choices {
 		message := choice.Message
 		if message == nil {
 			message = choice.Delta
@@ -323,27 +367,24 @@ func ParseOpenAIChatResponse(body []byte) (*ChatResponse, error) {
 		if err := validateOpenAIResponseMessage(message, finish); err != nil {
 			return nil, err
 		}
-	}
-	ir := &ChatResponse{ID: resp.ID, Model: resp.Model, Usage: resp.Usage.normalized()}
-	if len(resp.Choices) > 0 {
-		c := resp.Choices[0]
-		if c.Finish != nil {
-			ir.FinishReason = *c.Finish
+		if i > 0 && (counts == nil || ir.Usage != nil) {
+			continue
 		}
-		src := c.Message
-		if src == nil {
-			src = c.Delta
+		msg, err := parseOpenAIMessage(*message)
+		if err != nil {
+			return nil, ErrInvalidChatResponse
 		}
-		if src != nil {
-			msg, err := parseOpenAIMessage(*src)
-			if err != nil {
-				return nil, err
+		if msg.Text == "" && message.Refusal != nil {
+			msg.Text = *message.Refusal
+		}
+		if i == 0 {
+			ir.Text, ir.ToolCalls, ir.FinishReason = msg.Text, msg.ToolCalls, finish
+		}
+		if counts != nil && ir.Usage == nil {
+			counts[i] = int64(utf8.RuneCountInString(msg.Text))
+			for _, call := range msg.ToolCalls {
+				counts[i] += int64(utf8.RuneCountInString(call.Name) + utf8.RuneCountInString(call.Arguments))
 			}
-			ir.Text = msg.Text
-			if ir.Text == "" && src.Refusal != nil {
-				ir.Text = *src.Refusal
-			}
-			ir.ToolCalls = msg.ToolCalls
 		}
 	}
 	if ir.FinishReason == "" && len(ir.ToolCalls) > 0 {
@@ -384,9 +425,15 @@ func ParseOpenAIStreamPayload(payload []byte) (textDelta string, usage *Usage, f
 // stream event, including tool_call deltas (the arguments arrive as
 // fragments; the first fragment carries id and name).
 func ParseOpenAIStreamEvent(payload []byte) (*ChatStreamEvent, error) {
+	return OpenAIChoiceUsage(nil).ParseStreamEvent(payload)
+}
+
+func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 	var chunk struct {
 		Choices []struct {
+			Index int `json:"index"`
 			Delta struct {
+				Refusal   string                 `json:"refusal"`
 				Content   json.RawMessage        `json:"content"`
 				ToolCalls []openAIWireStreamTool `json:"tool_calls"`
 			} `json:"delta"`
@@ -397,6 +444,15 @@ func ParseOpenAIStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 	}
 	if err := json.Unmarshal(payload, &chunk); err != nil {
 		return nil, err
+	}
+	if counts != nil {
+		for _, c := range chunk.Choices {
+			delta := c.Delta
+			counts[c.Index] += int64(utf8.RuneCountInString(ContentText(delta.Content)) + utf8.RuneCountInString(delta.Refusal))
+			for _, tc := range delta.ToolCalls {
+				counts[c.Index] += int64(utf8.RuneCountInString(tc.Function.Name) + utf8.RuneCountInString(tc.Function.Arguments))
+			}
+		}
 	}
 	out := &ChatStreamEvent{}
 	if len(chunk.Choices) > 0 {
@@ -410,7 +466,7 @@ func ParseOpenAIStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 		}
 		for _, call := range choice.Delta.ToolCalls {
 			out.ToolCalls = append(out.ToolCalls, ToolCallDelta{
-				Index:    call.Index,
+				ThoughtSignature: call.ExtraContent.Google.ThoughtSignature, Index: call.Index,
 				ID:       call.ID,
 				Name:     call.Function.Name,
 				Fragment: call.Function.Arguments,
@@ -424,10 +480,11 @@ func ParseOpenAIStreamEvent(payload []byte) (*ChatStreamEvent, error) {
 // openAIWireStreamTool is the delta form of a streamed tool call: the
 // index groups the fragments, id/name ride the first fragment only.
 type openAIWireStreamTool struct {
-	Index    int    `json:"index"`
-	ID       string `json:"id,omitempty"`
-	Type     string `json:"type,omitempty"`
-	Function struct {
+	ExtraContent googleToolExtra `json:"extra_content,omitempty"`
+	Index        int             `json:"index"`
+	ID           string          `json:"id,omitempty"`
+	Type         string          `json:"type,omitempty"`
+	Function     struct {
 		Name      string `json:"name,omitempty"`
 		Arguments string `json:"arguments,omitempty"`
 	} `json:"function"`

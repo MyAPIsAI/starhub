@@ -111,8 +111,8 @@ func TestGeminiInboundResponseFormatParsed(t *testing.T) {
 		t.Fatalf("claude seed must fail closed: %v", err)
 	}
 	ir.Seed = nil
-	if _, err := BuildClaudeChatRequest(ir); err != nil {
-		t.Fatalf("Claude structured output mapping failed: %v", err)
+	if _, err := BuildClaudeChatRequest(ir); !errors.Is(err, ErrUnsupportedConversion) {
+		t.Fatalf("Claude accepted an open object schema: %v", err)
 	}
 	if _, err := BuildBedrockChatRequest(ir); !errors.Is(err, ErrUnsupportedConversion) {
 		t.Fatalf("bedrock must fail closed: %v", err)

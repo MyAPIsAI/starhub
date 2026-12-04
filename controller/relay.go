@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"starhub/common"
 	"starhub/internal/traffic"
@@ -1465,11 +1466,36 @@ func writePreConsumeError(w http.ResponseWriter, inbound dto.InboundFormat, err 
 		"server_error", "pre_consume_failed", err.Error())
 }
 
+// convertChatRequest resolves the provider model only for the current attempt.
+func convertChatRequest(adaptor channel.ChatAdaptor, ch *model.Channel, ir *dto.ChatRequest, inbound dto.InboundFormat, public string) ([]byte, error) {
+	request := *ir
+	request.Model = public
+	switch adaptor.NativeInboundFormat() {
+	case dto.InboundGemini:
+		if ch.RuntimeModel != "" {
+			request.Model = ch.RuntimeModel
+		}
+		if !dto.CanReplayGeminiTools(&request, inbound) {
+			return nil, dto.ErrUnsupportedConversion
+		}
+	case dto.InboundOpenAI:
+		// The OpenAI tool-call extension carries Google signatures.
+	default:
+		for _, msg := range request.Messages {
+			for _, call := range msg.ToolCalls {
+				if call.ThoughtSignature != "" {
+					return nil, dto.ErrUnsupportedConversion
+				}
+			}
+		}
+	}
+	return adaptor.ConvertChatRequest(&request)
+}
+
 // chatAttempt relays one chat attempt through one channel. When the
 // channel speaks the client's protocol natively the bodies pass through
 // byte-faithfully; otherwise the IR conversion path applies (P3.2 matrix).
 func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inbound dto.InboundFormat) attemptResult {
-	ir.Model = flow.req.modelName
 	adaptor, err := relay.GetChatAdaptor(ch.Type)
 	if err != nil {
 		return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("channel %d: %v", ch.ID, err)}
@@ -1482,7 +1508,7 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 	if passthrough {
 		outBody, err = adaptor.PreparePassthroughBody(flow.req.body, flow.req.stream)
 	} else {
-		outBody, err = adaptor.ConvertChatRequest(ir)
+		outBody, err = convertChatRequest(adaptor, ch, ir, inbound, flow.req.modelName)
 	}
 	if err != nil {
 		if errors.Is(err, dto.ErrUnsupportedConversion) {
@@ -1527,39 +1553,32 @@ func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inboun
 func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.ChatAdaptor,
 	ir *dto.ChatRequest, inbound dto.InboundFormat, resp *http.Response) attemptResult {
 
-	if !flow.req.stream {
+	// A successful transport can still carry a failed generation. Never replay it.
+	flow.protection.unsafe = true
+	if !flow.req.stream || common.AssertJSONContentType(resp.Header.Get("Content-Type")) {
 		chatResp, err := adaptor.ParseChatResponse(resp)
 		if err != nil {
-			if errors.Is(err, dto.ErrInvalidChatResponse) {
-				flow.attempt.RecordResourceResult(metric.ResourceFailure)
-				flow.protection.unsafe = true
-			}
-			return attemptResult{outcome: attemptUpstreamError,
-				statusCode: resp.StatusCode,
-				cause:      fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
+			flow.attempt.RecordResourceResult(metric.ResourceFailure)
+			return attemptResult{outcome: attemptUpstreamError, statusCode: resp.StatusCode, cause: err}
 		}
-		writeErr := relay.WriteChatResponse(flow.w, inbound, chatResp)
-		if writeErr == nil {
-			flow.sw.RecordResponseComplete()
+		if chatResp.Model == "" || ch.RuntimeModel != "" && ch.RuntimeModel != flow.req.modelName {
+			chatResp.Model = flow.req.modelName
 		}
-		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), writeErr)
-	}
-
-	// Streamed conversion. Some upstreams answer a stream request with a
-	// plain JSON body: wrap it into the client's SSE format instead of
-	// producing an empty stream (the P3.1 "JSON as SSE" pattern). Any
-	// other content type (SSE, the AWS binary event stream) flows through
-	// the adaptor's stream parser.
-	if common.AssertJSONContentType(resp.Header.Get("Content-Type")) {
-		chatResp, err := adaptor.ParseChatResponse(resp)
-		if err != nil {
-			if errors.Is(err, dto.ErrInvalidChatResponse) {
-				flow.attempt.RecordResourceResult(metric.ResourceFailure)
-				flow.protection.unsafe = true
+		if inbound == dto.InboundClaude || inbound == dto.InboundGemini {
+			for _, call := range chatResp.ToolCalls {
+				if _, err := dto.GeminiToolArguments(call.Name, call.Arguments); err != nil {
+					return undeliverableChat(flow, chatResp.Usage, err)
+				}
 			}
-			return attemptResult{outcome: attemptUpstreamError,
-				statusCode: resp.StatusCode,
-				cause:      fmt.Errorf("channel %d: parse response: %v", ch.ID, err)}
+		}
+		if !flow.req.stream {
+			err := relay.WriteChatResponse(flow.w, inbound, chatResp)
+			if err == nil {
+				flow.sw.RecordResponseComplete()
+			} else if !flow.sw.wrote {
+				return undeliverableChat(flow, chatResp.Usage, err)
+			}
+			return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), chatDeliveryError(chatResp.FinishReason, err))
 		}
 		emitter := relay.NewChatStreamEmitter(flow.w, inbound, flow.req.modelName)
 		if chatResp.Text != "" {
@@ -1576,7 +1595,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 			}
 			deltas := make([]dto.ToolCallDelta, 0, len(chatResp.ToolCalls))
 			for i, call := range chatResp.ToolCalls {
-				deltas = append(deltas, dto.ToolCallDelta{Index: i, ID: call.ID, Name: call.Name, Fragment: call.Arguments})
+				deltas = append(deltas, dto.ToolCallDelta{Index: i, ID: call.ID, Name: call.Name, ThoughtSignature: call.ThoughtSignature, Fragment: call.Arguments})
 			}
 			if err := emitter.Emit(&dto.ChatStreamEvent{ToolCalls: deltas}); err != nil {
 				return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), err)
@@ -1586,7 +1605,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if finishErr == nil {
 			flow.sw.RecordResponseComplete()
 		}
-		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), finishErr)
+		return settleChatAttempt(flow, ch, ir, chatResp.Usage, chatResp.OutputText(), chatDeliveryError(chatResp.FinishReason, finishErr))
 	}
 
 	reader, err := adaptor.StreamChatEvents(resp)
@@ -1598,7 +1617,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 
 	emitter := relay.NewChatStreamEmitter(flow.w, inbound, flow.req.modelName)
 	var lastUsage *relay.Usage
-	var content strings.Builder
+	var receivedRunes, visibleRunes int64
 	var finishReason string
 	sawToolCalls := false
 	clientGone := false
@@ -1612,14 +1631,18 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 			}
 			break
 		}
-		if ev.Usage != nil && ev.Usage.TotalTokens() > 0 {
+		if ev.Usage != nil && (ev.Usage.TotalTokens() > 0 || ev.Usage.UsageSource == "upstream_adapted") {
 			lastUsage = ev.Usage
 		}
 		if ev.FinishReason != "" {
 			finishReason = ev.FinishReason
 		}
 		if ev.TextDelta != "" || len(ev.ToolCalls) > 0 {
-			content.WriteString(ev.OutputText())
+			textRunes := int64(utf8.RuneCountInString(ev.TextDelta))
+			receivedRunes += textRunes
+			for _, call := range ev.ToolCalls {
+				receivedRunes += int64(utf8.RuneCountInString(call.Name) + utf8.RuneCountInString(call.Fragment))
+			}
 			if flow.attempt != nil {
 				flow.attempt.RecordFirstToken()
 			}
@@ -1632,6 +1655,14 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 				clientGone = true
 				continue
 			}
+			// Google and Claude buffer tool calls until Finish. Claude also
+			// buffers subsequent text to preserve its content block ordering.
+			if inbound == dto.InboundOpenAI {
+				visibleRunes = receivedRunes
+			} else if inbound == dto.InboundGemini || !sawToolCalls {
+				visibleRunes += textRunes
+			}
+
 		}
 	}
 	// Gemini ends a tool-carrying stream with a plain STOP; every client
@@ -1655,7 +1686,35 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 			streamError = context.Canceled
 		}
 	}
-	return settleChatAttempt(flow, ch, ir, lastUsage, content.String(), streamError)
+	if streamError != nil && !clientGone && !flow.sw.wrote && flow.ctx.Err() == nil {
+		return undeliverableChat(flow, lastUsage, streamError)
+	}
+	if streamError == nil && finishReason != "content_filter" || clientGone {
+		visibleRunes = receivedRunes
+	}
+	if lastUsage == nil && visibleRunes > 0 {
+		lastUsage = &relay.Usage{UsageSource: "estimated", CompletionTokens: dto.EstimateRuneTokens(visibleRunes)}
+	}
+	return settleChatAttempt(flow, ch, ir, lastUsage, "", chatDeliveryError(finishReason, streamError))
+}
+
+var errChatFiltered = errors.New("response blocked by the provider content policy")
+
+// A completed policy refusal is a client-visible result with separate health attribution.
+func chatDeliveryError(finish string, err error) error {
+	if err == nil && finish == "content_filter" {
+		return errChatFiltered
+	}
+	return err
+}
+
+// Undelivered provider output is observed for diagnostics but never charged to the client.
+func undeliverableChat(flow *relayFlow, usage *relay.Usage, err error) attemptResult {
+	if usage != nil {
+		flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+	}
+	flow.attempt.RecordResourceResult(metric.ResourceFailure)
+	return attemptResult{outcome: attemptUpstreamError, cause: err}
 }
 
 // settleChatAttempt balances the books of a successful attempt: missing
@@ -1676,24 +1735,38 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		}
 	}
 	status := middleware.RecordRelayOutcome(flow.ctx, responseErr, flow.sw.responseCompleted)
-	if flow.sw.responseCompleted {
+	filtered := errors.Is(responseErr, errChatFiltered)
+	if filtered {
+		flow.attempt.RecordResourceResult(metric.ResourceCustomerError)
+		middleware.SetRequestFailure(flow.ctx, "response", "content_filtered", "The provider blocked the response.")
+	} else if flow.sw.responseCompleted {
 		flow.attempt.RecordResourceResult(metric.ResourceSuccess)
 	}
-	if status != 1 && flow.req.stream {
+	if status != 1 && flow.req.stream && !filtered {
 		flow.span.MarkStreamInterrupted()
 	}
 	// An empty failed response has no confirmed usage to settle.
 	// The deferred refund releases the reservation exactly once.
 	if status != 1 && (usage == nil || usage.TotalTokens() == 0) && content == "" {
+		if filtered {
+			return attemptResult{outcome: attemptClientError, statusCode: http.StatusOK}
+		}
 		return attemptResult{outcome: attemptUpstreamError, cause: responseErr}
 	}
-	if usage != nil && flow.attempt != nil {
-		flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+	if flow.attempt != nil {
+		if usage != nil && usage.UsageSource != "estimated" {
+			flow.attempt.RecordUsage(usage.PromptTokens, usage.CompletionTokens)
+		}
 		if !flow.req.stream && content != "" {
 			flow.attempt.RecordFirstToken()
 		}
 	}
-	if usage == nil || usage.TotalTokens() == 0 {
+	switch {
+	case usage == nil:
+		usage = relay.EstimateIRUsage(ir, content)
+	case usage.UsageSource == "estimated":
+		usage.PromptTokens = relay.EstimateTokens(ir.FullInputText())
+	case usage.TotalTokens() == 0 && usage.UsageSource != "upstream" && usage.UsageSource != "upstream_adapted":
 		usage = relay.EstimateIRUsage(ir, content)
 	}
 	usage.RequestStatus = status
@@ -1717,6 +1790,9 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusOK, cause: err}
 	}
 	flow.settled = true
+	if filtered {
+		return attemptResult{outcome: attemptClientError, statusCode: http.StatusOK, usage: usage}
+	}
 	if status != 1 {
 		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusOK, cause: responseErr, usage: usage, content: content}
 	}

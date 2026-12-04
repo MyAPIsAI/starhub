@@ -1,11 +1,15 @@
 package dto
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"math"
 	"strings"
 )
@@ -210,6 +214,7 @@ func imagenImageSize(quality string) string {
 func ParseGeminiImagePredictResponse(body []byte) ([]byte, error) {
 	var resp struct {
 		Predictions []struct {
+			MimeType           string `json:"mimeType"`
 			BytesBase64Encoded string `json:"bytesBase64Encoded"`
 		} `json:"predictions"`
 		Error json.RawMessage `json:"error"`
@@ -232,8 +237,8 @@ func ParseGeminiImagePredictResponse(body []byte) ([]byte, error) {
 		if err != nil {
 			decoded, err = base64.RawStdEncoding.DecodeString(prediction.BytesBase64Encoded)
 		}
-		if err != nil || len(decoded) == 0 {
-			return nil, errors.New("Imagen prediction contains invalid image encoding")
+		if err != nil || !validImagenImage(decoded, prediction.MimeType) {
+			continue
 		}
 		data = append(data, map[string]any{"b64_json": prediction.BytesBase64Encoded, "index": i})
 	}
@@ -241,4 +246,15 @@ func ParseGeminiImagePredictResponse(body []byte) ([]byte, error) {
 		return nil, errors.New("Imagen response carries no usable images")
 	}
 	return json.Marshal(map[string]any{"created": 0, "data": data})
+}
+
+// Bound the decoded pixel allocation before verifying the complete image.
+func validImagenImage(data []byte, mime string) bool {
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	const maxPixels = 16 << 20
+	if err != nil || (format != "png" && format != "jpeg") || config.Width <= 0 || config.Height <= 0 || config.Width > maxPixels/config.Height || mime != "" && mime != "image/"+format {
+		return false
+	}
+	_, _, err = image.Decode(bytes.NewReader(data))
+	return err == nil
 }

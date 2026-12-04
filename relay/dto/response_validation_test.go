@@ -34,3 +34,24 @@ func TestOpenAIResponseValidity(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenAIChoiceFallbackRoundsAfterAllFragments(t *testing.T) {
+	counts := OpenAIChoiceUsage{}
+	for _, chunk := range []string{
+		`{"choices":[{"index":1,"delta":{"tool_calls":[{"function":{"name":"f","arguments":"{"}}]}},{"index":0,"delta":{"content":"x"}}]}`,
+		`{"choices":[{"index":1,"delta":{"tool_calls":[{"function":{"arguments":"}"}}]}}],"usage":{}}`,
+	} {
+		event, err := counts.ParseStreamEvent([]byte(chunk))
+		if err != nil || event.Usage != nil {
+			t.Fatalf("unexpected usage %v %v", event, err)
+		}
+	}
+	estimated := counts.WithFallback(nil)
+	if estimated.CompletionTokens != 2 || estimated.UsageSource != "estimated" {
+		t.Fatal(estimated)
+	}
+	event, err := counts.ParseStreamEvent([]byte(`{"choices":[],"usage":{"prompt_tokens":0,"completion_tokens":0}}`))
+	if err != nil || event.Usage == nil || counts.WithFallback(event.Usage) != event.Usage {
+		t.Fatalf("explicit zero usage lost: %+v %v", event, err)
+	}
+}

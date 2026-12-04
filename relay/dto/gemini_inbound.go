@@ -15,8 +15,7 @@ import (
 
 // ParseGeminiChatRequest parses a native Gemini generateContent body into
 // IR. It runs only after ParseGeminiRequest admitted the body, so it stays
-// lenient: parts it cannot represent (thought signatures, hosted execution)
-// are skipped instead of rejected.
+// compatible with native-only extensions by declining conversions that lose signed parts.
 func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 	if trimmed := bytes.TrimSpace(body); len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, errors.New("Gemini request must be a JSON object")
@@ -255,7 +254,7 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 		for _, raw := range content.Parts {
 			part, err := canonicalGeminiFields(raw, map[string]string{
 				"inline_data": "inlineData", "file_data": "fileData",
-				"function_call": "functionCall", "function_response": "functionResponse",
+				"function_call": "functionCall", "function_response": "functionResponse", "thought_signature": "thoughtSignature",
 			})
 			if err != nil {
 				continue
@@ -263,6 +262,12 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 			var fields map[string]json.RawMessage
 			if json.Unmarshal(part, &fields) != nil {
 				continue
+			}
+			var signature string
+			if raw := fields["thoughtSignature"]; raw != nil {
+				if fields["functionCall"] == nil || json.Unmarshal(raw, &signature) != nil {
+					return nil, ErrUnsupportedConversion
+				}
 			}
 			switch {
 			case len(fields["text"]) > 0:
@@ -309,7 +314,7 @@ func ParseGeminiChatRequest(body []byte) (*ChatRequest, error) {
 				}
 				if json.Unmarshal(fields["functionCall"], &call) == nil && call.Name != "" {
 					calls = append(calls, ToolCall{
-						ID:        nextGeminiCallID(call.Name, call.ID),
+						ThoughtSignature: signature, ID: nextGeminiCallID(call.Name, call.ID),
 						Name:      call.Name,
 						Arguments: geminiArguments(call.Args),
 					})
@@ -453,7 +458,11 @@ func BuildGeminiChatResponse(resp *ChatResponse) ([]byte, error) {
 		if tc.ID != "" {
 			call["id"] = tc.ID
 		}
-		parts = append(parts, map[string]any{"functionCall": call})
+		part := map[string]any{"functionCall": call}
+		if tc.ThoughtSignature != "" {
+			part["thoughtSignature"] = tc.ThoughtSignature
+		}
+		parts = append(parts, part)
 	}
 	if len(parts) == 0 {
 		parts = append(parts, map[string]any{"text": ""})

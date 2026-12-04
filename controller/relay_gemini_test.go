@@ -237,24 +237,28 @@ func TestGeminiEmbeddingsViaGeminiChannel(t *testing.T) {
 // /v1/images/generations body becomes an Imagen :predict call and the
 // predictions come back as b64_json entries (per-image billing intact).
 func TestImagenViaGeminiChannel(t *testing.T) {
+	const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
 	for _, tc := range []struct {
-		name        string
-		request     string
-		sampleCount int
-		predictions string
-		charge      int64
+		name, request string
+		sampleCount   int
+		images        []string
+		delivered     int
 	}{
-		{"explicit n", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2,
-			`{"predictions":[{"bytesBase64Encoded":"QUJD"},{"bytesBase64Encoded":"REVG"}]}`, 40000},
-		{"default count", `{"model":"imagen-4.0-generate-001","prompt":"a cat"}`, 4,
-			`{"predictions":[{"bytesBase64Encoded":"QQ"},{"bytesBase64Encoded":"Qg"},{"bytesBase64Encoded":"Qw"},{"bytesBase64Encoded":"RA"}]}`, 80000},
+		{"explicit n", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2, []string{png, png}, 2},
+		{"default count", `{"model":"imagen-4.0-generate-001","prompt":"a cat"}`, 4, []string{png, png, png, png}, 4},
+		{"mixed predictions", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2, []string{"QUJD", png}, 1},
+		{"no valid images", `{"model":"imagen-4.0-generate-001","prompt":"a cat","n":2}`, 2, []string{"QUJD", "!!!"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			newTestDB(t)
 			if err := setting.UpdatePricing(setting.OptionKeyModelPrice, `{"imagen-4.0-generate-001":0.04}`); err != nil {
 				t.Fatal(err)
 			}
-			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			previous := upstreamHTTPClient
+			t.Cleanup(func() { upstreamHTTPClient = previous })
+			sends := 0
+			upstreamHTTPClient = &http.Client{Transport: geminiTestTransport(func(r *http.Request) (*http.Response, error) {
+				sends++
 				if r.URL.Path != "/v1beta/models/imagen-4.0-generate-001:predict" {
 					t.Errorf("imagen path unexpected: %s", r.URL.Path)
 				}
@@ -272,12 +276,19 @@ func TestImagenViaGeminiChannel(t *testing.T) {
 					req.Instances[0].Prompt != "a cat" || req.Parameters.SampleCount != tc.sampleCount || req.Parameters.AspectRatio != "1:1" {
 					t.Errorf("converted imagen body wrong: %s", sent)
 				}
+				predictions := make([]map[string]string, 0, len(tc.images))
+				for _, image := range tc.images {
+					predictions = append(predictions, map[string]string{"bytesBase64Encoded": image})
+				}
+				w := httptest.NewRecorder()
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = io.WriteString(w, tc.predictions)
-			}))
-			defer upstream.Close()
+				if err := json.NewEncoder(w).Encode(map[string]any{"predictions": predictions}); err != nil {
+					return nil, err
+				}
+				return w.Result(), nil
+			})}
 			if err := model.InsertChannel(&model.Channel{Name: "imagen-cross", Type: channel.ChannelTypeGemini, Key: "supplier-key",
-				BaseURL: upstream.URL, Models: "imagen-4.0-generate-001", Group: "default", Status: common.ChannelStatusEnabled, Weight: 1}); err != nil {
+				BaseURL: "https://provider.invalid", Models: "imagen-4.0-generate-001", Group: "default", Status: common.ChannelStatusEnabled, Weight: 1}); err != nil {
 				t.Fatal(err)
 			}
 			if err := model.UpsertModelMeta(&model.ModelMeta{Model: "imagen-4.0-generate-001", Tags: "image"}); err != nil {
@@ -296,16 +307,23 @@ func TestImagenViaGeminiChannel(t *testing.T) {
 					B64 string `json:"b64_json"`
 				} `json:"data"`
 			}
-			if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || len(resp.Data) != tc.sampleCount || resp.Data[0].B64 == "" {
+			status := 1
+			if tc.delivered == 0 {
+				status = 2
+				if sends != 1 || rec.Code != 502 || !strings.Contains(rec.Body.String(), `"error"`) {
+					t.Fatalf("invalid predictions: %d %s sends=%d", rec.Code, rec.Body, sends)
+				}
+			} else if sends != 1 || rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || len(resp.Data) != tc.delivered || resp.Data[0].B64 != png {
 				t.Fatalf("imagen images lost: %d %s", rec.Code, rec.Body)
 			}
+			charge := int64(tc.delivered) * 20000
 			logs, count, err := model.ListLogs(user.ID, 1, 10, "imagen-4.0-generate-001")
-			if err != nil || count != 1 || logs[0].Quota != tc.charge || logs[0].Status != 1 {
+			if err != nil || count != 1 || logs[0].Quota != charge || logs[0].Status != status {
 				t.Fatalf("imagen billing lost: %d %+v %v", count, logs, err)
 			}
 			after, _ := model.GetUserByID(user.ID)
-			if after.Quota != user.Quota-tc.charge {
-				t.Fatalf("imagen charge wrong: after=%d want %d", after.Quota, user.Quota-tc.charge)
+			if after.Quota != user.Quota-charge {
+				t.Fatalf("imagen charge wrong: after=%d want %d", after.Quota, user.Quota-charge)
 			}
 		})
 	}

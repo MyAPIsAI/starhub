@@ -151,7 +151,7 @@ func TestBuildGeminiImagePredictRequestDefaults(t *testing.T) {
 }
 
 func TestParseGeminiImagePredictResponse(t *testing.T) {
-	body, err := ParseGeminiImagePredictResponse([]byte(`{"predictions":[{"bytesBase64Encoded":"QUJD","mimeType":"image/png"},{"bytesBase64Encoded":"REVG"}]}`))
+	body, err := ParseGeminiImagePredictResponse([]byte(`{"predictions":[{"bytesBase64Encoded":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC","mimeType":"image/png"},{"bytesBase64Encoded":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAEAAAFAAL1TUHOAAAAAElFTkSuQmCC"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestParseGeminiImagePredictResponse(t *testing.T) {
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatalf("unmarshal: %v (%s)", err, body)
 	}
-	if len(out.Data) != 2 || out.Data[0].B64 != "QUJD" || out.Data[1].B64 != "REVG" {
+	if len(out.Data) != 2 || out.Data[0].B64 != "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC" || out.Data[1].B64 != "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAEAAAFAAL1TUHOAAAAAElFTkSuQmCC" {
 		t.Fatalf("data wrong: %s", body)
 	}
 	if _, err := ParseGeminiImagePredictResponse([]byte(`{"error":{"code":429,"message":"quota"}}`)); err == nil {

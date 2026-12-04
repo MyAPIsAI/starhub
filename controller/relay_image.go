@@ -181,7 +181,7 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 				copy := *imgReq
 				n := uint(bill.Count)
 				copy.N = &n
-				modeBody, err = json.Marshal(&copy)
+				modeBody, err = copy.MarshalBody()
 				if err != nil {
 					return attemptResult{outcome: attemptUnsupported, cause: err}
 				}
@@ -263,6 +263,10 @@ func imageJSONAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, b
 // the SSE format (the gateway's protocol promise outranks the upstream's).
 func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, bill *relay.ImageBill, mode channel.RelayMode, conv channel.ModeConverter) attemptResult {
 	isSSE := strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream")
+	if conv != nil && isSSE {
+		resp.Body.Close()
+		return attemptResult{outcome: attemptUncertain, cause: errors.New("expected a JSON image prediction response")}
+	}
 	if !isSSE {
 		return imageJSONasSSEAttempt(flow, ch, resp, bill, mode, conv)
 	}
