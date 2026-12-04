@@ -34,6 +34,7 @@ type HardFailureAlertOutbox struct {
 	NextAttemptAt int64  `json:"next_attempt_at"`
 	DeliveredAt   int64  `gorm:"index" json:"delivered_at"`
 	LastError     string `json:"last_error"`
+	Disposition   string `json:"disposition"`
 }
 
 // The episode and its immutable delivery record commit together.
@@ -137,10 +138,15 @@ func HardFailureAlertIdentity(channel *Channel, name, source, node string) (hard
 	defer hardFailureIdentityCache.Unlock()
 	if hardFailureIdentityCache.snapshot != routingSnapshotState.snapshot {
 		items := make(map[string]RouteItem, len(routingSnapshotState.items))
+		ambiguous := map[string]bool{}
 		for _, item := range routingSnapshotState.items {
 			itemKey := item.ChannelID + "\x00" + item.ModelName
+			if ambiguous[itemKey] {
+				continue
+			}
 			if old, found := items[itemKey]; found && RoutingResourceKey(old) != RoutingResourceKey(item) {
 				item.Protection = nil
+				ambiguous[itemKey] = true
 			}
 			items[itemKey] = item
 		}

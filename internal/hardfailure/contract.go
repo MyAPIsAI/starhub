@@ -151,6 +151,7 @@ func (a Alert) Validate(now time.Time) error {
 		return invalid
 	}
 	seen := map[string]bool{}
+	previousEnd := int64(0)
 	for _, p := range a.Evidence {
 		if _, err := uuid.Parse(p.AttemptID); err != nil {
 			return invalid
@@ -159,6 +160,10 @@ func (a Alert) Validate(now time.Time) error {
 			return invalid
 		}
 		seen[p.AttemptID] = true
+		if p.EndedAt < previousEnd {
+			return invalid
+		}
+		previousEnd = p.EndedAt
 		if a.Kind == "raised" && (!IsHardStatus(p.Status) || p.EndedAt < a.FirstFailureAt || p.EndedAt > a.RaisedAt) {
 			return invalid
 		}
@@ -167,6 +172,9 @@ func (a Alert) Validate(now time.Time) error {
 		}
 	}
 	if a.Kind == "raised" && (a.Evidence[0].EndedAt != a.FirstFailureAt || a.Evidence[len(a.Evidence)-1].EndedAt != a.RaisedAt) {
+		return invalid
+	}
+	if a.Kind == "recovered" && a.Evidence[0].EndedAt != a.ObservedAt {
 		return invalid
 	}
 	return nil

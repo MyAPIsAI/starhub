@@ -144,6 +144,7 @@ func durableProductionHealth(now time.Time) ProductionDurableHealth {
 }
 
 type ProductionTelemetryStatus struct {
+	HardFailureAlerts       HardFailureAlertHealth             `json:"hard_failure_alerts"`
 	PersistenceBlocked      bool                               `json:"persistence_blocked"`
 	DatabaseRetries         int64                              `json:"database_retries_since_start"`
 	ConfirmedAttempts       int64                              `json:"confirmed_attempts_since_start"`
@@ -173,6 +174,7 @@ type ProductionTelemetryStatus struct {
 // repeated polling; observed_at lets clients identify the age of those counts.
 func ProductionTelemetryHealth(now time.Time) ProductionTelemetryStatus {
 	h := ProductionTelemetryStatus{Collector: metric.ProductionCollectorSnapshot(), Durable: durableProductionHealth(now), Stage: productionStageHealth.snapshot(), Flush: productionFlushHealth.snapshot(), Delivery: productionDeliveryHealth.snapshot(), Cleanup: productionCleanupHealth.snapshot(), DeliveryEnabled: os.Getenv("RESOURCE_CATALOG_NOTIFY_URL") != "", CacheHits: productionCacheHits.Load(), CacheMisses: productionCacheMisses.Load()}
+	h.HardFailureAlerts = HardFailureAlertsHealth()
 	_, age, ready := model.RoutingSnapshotStatus()
 	h.SnapshotReady = ready
 	h.SnapshotRequired = setting.IsCommercialMode()

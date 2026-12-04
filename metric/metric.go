@@ -118,6 +118,14 @@ func (a *AttemptSpan) ProviderRequestID() string {
 	return a.upstreamReqID
 }
 
+// SentAt is captured at the actual upstream send, before any terminal result.
+func (a *AttemptSpan) SentAt() time.Time {
+	if a == nil {
+		return time.Time{}
+	}
+	return a.sentAt
+}
+
 // FirstContentTime exposes observed content timing, never response headers.
 func (a *AttemptSpan) FirstContentTime() (time.Time, bool) {
 	if a == nil || !a.hasFirstToken || a.contentTimingUnknown || a.firstContentAt.IsZero() {

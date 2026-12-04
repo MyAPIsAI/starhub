@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"starhub/internal/hardfailure"
 	"starhub/setting"
 	"strconv"
 	"strings"
@@ -162,7 +163,12 @@ func RunResourcePlatform(ctx context.Context) {
 func DeliverResourceEventsOnce(ctx context.Context) error {
 	streamErr := deliverHardFailureBatch(ctx)
 	var rows []model.ResourceEventOutbox
-	if err := model.DB.Where("delivered_at = 0 AND stream_sequence = 0 AND next_attempt_at <= ?", time.Now().Unix()).Order("created_at, id").Limit(32).Find(&rows).Error; err != nil {
+	query := model.DB.Where("delivered_at = 0 AND stream_sequence = 0 AND next_attempt_at <= ?", time.Now().Unix())
+	mode, _ := hardfailure.Mode(os.Getenv)
+	if mode != "stream" {
+		query = query.Where("path <> ?", "/internal/routing/hard-failure-events")
+	}
+	if err := query.Order("created_at, id").Limit(32).Find(&rows).Error; err != nil {
 		return err
 	}
 	for _, row := range rows {

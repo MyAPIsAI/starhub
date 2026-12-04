@@ -1259,6 +1259,7 @@ loop:
 			traceStatus = res.statusCode
 		}
 		f.finalizeResourceObservation(ch, res, traceStatus)
+		service.ObserveHardFailureAttempt(ch, f.req.modelName, f.attempt.ID(), f.attempt.SentAt(), f.protection.sent, f.protection.verdict.Class, f.protection.status)
 		f.span.EndAttempt(f.attempt, attemptOutcomeToMetric(res.outcome), res.statusCode)
 		f.attempt = nil
 		f.sw.firstContent = nil

@@ -1,0 +1,367 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"starhub/internal/hardfailure"
+	"starhub/model"
+)
+
+func sampleAlert(t *testing.T, c *thresholdCollector, resource string, hard, success bool, at int64) hardFailureSample {
+	t.Helper()
+	status := 429
+	if hard {
+		status = 503
+	}
+	if success {
+		status = 200
+	}
+	return hardFailureSample{Identity: hardfailure.Identity{Source: c.source, Node: c.node, ResourceKey: resource, EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, Proof: hardfailure.Proof{AttemptID: uuid.NewString(), StartedAt: at - 1, EndedAt: at, Status: status}, Hard: hard, Success: success}
+}
+
+func alertCount(t *testing.T) int64 {
+	t.Helper()
+	var n int64
+	if err := model.DB.Model(&model.HardFailureAlertOutbox{}).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestThresholdCollectorHealthyInterruptionAndRecovery(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	ctx := context.Background()
+	at := time.Now().Add(-time.Second).UnixMilli()
+	feed := func(hard, success bool, when int64) hardFailureSample {
+		x := sampleAlert(t, c, "1:m", hard, success, when)
+		c.process(ctx, c.shard(x.Identity.Key()), x)
+		return x
+	}
+	for i := 0; i < 1000; i++ {
+		feed(false, true, at)
+	}
+	if alertCount(t) != 0 {
+		t.Fatal("healthy traffic wrote alert events")
+	}
+	feed(true, false, at)
+	feed(false, false, at+1)
+	feed(true, false, at+2)
+	if alertCount(t) != 0 {
+		t.Fatal("non-hard result did not break streak")
+	}
+	feed(true, false, at+3)
+	if alertCount(t) != 1 {
+		t.Fatal("threshold did not emit exactly once")
+	}
+	feed(true, false, at+4)
+	feed(false, true, at+5)
+	if alertCount(t) != 1 {
+		t.Fatal("success started before latest failure closed episode")
+	}
+	old := feed(false, true, at+6)
+	if alertCount(t) != 2 {
+		t.Fatal("new confirmed success did not recover")
+	}
+	// A recovered episode must not reopen under duplicate delivery.
+	if err := DeliverHardFailureAlertsOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_ = old
+}
+
+func TestThresholdCollectorQueueLossInvalidatesPartialStreak(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	x := sampleAlert(t, c, "1:m", true, false, at)
+	s := c.shard(x.Identity.Key())
+	c.process(context.Background(), s, x)
+	for len(s.queue) < cap(s.queue) {
+		s.queue <- x
+	}
+	c.enqueue(sampleAlert(t, c, "1:m", false, true, at+1))
+	if c.dropped.Load() != 1 {
+		t.Fatal("missing queue loss receipt")
+	}
+	for len(s.queue) > 0 {
+		c.process(context.Background(), s, <-s.queue)
+	}
+	x.generation = s.generation
+	x.Proof.AttemptID = uuid.NewString()
+	x.Proof.EndedAt = at + 2
+	c.process(context.Background(), s, x)
+	if alertCount(t) != 0 {
+		t.Fatal("lost success produced false consecutive failure")
+	}
+	x.Proof.AttemptID = uuid.NewString()
+	x.Proof.EndedAt++
+	c.process(context.Background(), s, x)
+	if alertCount(t) != 1 {
+		t.Fatal("fresh continuity never resumed")
+	}
+}
+
+func TestThresholdCollectorRestartAndLateSuccessFence(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	ctx := context.Background()
+	x := sampleAlert(t, c, "1:m", true, false, at)
+	c.process(ctx, c.shard(x.Identity.Key()), x)
+	x = sampleAlert(t, c, "1:m", true, false, at+1)
+	c.process(ctx, c.shard(x.Identity.Key()), x)
+	active, err := model.LoadActiveHardFailureAlerts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := newThresholdCollector(c.rule, c.source, c.node, active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x = sampleAlert(t, restarted, "1:m", false, true, at+2)
+	x.Proof.StartedAt = at - 10
+	restarted.process(ctx, restarted.shard(x.Identity.Key()), x)
+	if alertCount(t) != 1 {
+		t.Fatal("late old success cleared new failure")
+	}
+	x.Proof.StartedAt = time.Now().UnixMilli() + 1
+	x.Proof.EndedAt = x.Proof.StartedAt + 1
+	restarted.process(ctx, restarted.shard(x.Identity.Key()), x)
+	if alertCount(t) != 2 {
+		t.Fatal("persisted episode was lost on restart")
+	}
+}
+
+func TestThresholdCollectorConcurrentThresholdIsSingleEpisode(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 20, WindowSeconds: 60}, "talen", "node", nil)
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); c.enqueue(sampleAlert(t, c, "1:m", true, false, time.Now().UnixMilli())) }()
+	}
+	wg.Wait()
+	s := c.shard((hardfailure.Identity{Source: "talen", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}).Key())
+	for len(s.queue) > 0 {
+		c.process(context.Background(), s, <-s.queue)
+	}
+	if alertCount(t) != 1 {
+		t.Fatal("concurrent observations emitted duplicate incidents")
+	}
+}
+
+func TestThresholdCollectorUnknownContextBreaksPartialStreak(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	x := sampleAlert(t, c, "1:m", true, false, at)
+	s := c.shard(x.Identity.Key())
+	c.process(context.Background(), s, x)
+	c.contextLoss.Add(1)
+	x = sampleAlert(t, c, "1:m", true, false, at+1)
+	x.contextGeneration = c.contextLoss.Load()
+	c.process(context.Background(), s, x)
+	if alertCount(t) != 0 {
+		t.Fatal("identity observation gap extended an old streak")
+	}
+	x = sampleAlert(t, c, "1:m", true, false, at+2)
+	x.contextGeneration = c.contextLoss.Load()
+	c.process(context.Background(), s, x)
+	if alertCount(t) != 1 {
+		t.Fatal("new context did not establish fresh continuity")
+	}
+}
+
+func TestThresholdCollectorLossRequiresFreshRecovery(t *testing.T) {
+	for _, loss := range []string{"queue", "identity", "invalid"} {
+		t.Run(loss, func(t *testing.T) {
+			resourceTestDB(t)
+			c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+			at := time.Now().Add(-time.Second).UnixMilli()
+			ctx := context.Background()
+			x := sampleAlert(t, c, "1:m", true, false, at)
+			s := c.shard(x.Identity.Key())
+			c.process(ctx, s, x)
+			x = sampleAlert(t, c, "1:m", true, false, at+1)
+			c.process(ctx, s, x)
+			switch loss {
+			case "queue":
+				s.generation++
+			case "identity":
+				c.contextLoss.Add(1)
+			case "invalid":
+				x.Proof.AttemptID = "invalid"
+				c.process(ctx, s, x)
+			}
+			x = sampleAlert(t, c, "1:m", false, true, time.Now().UnixMilli())
+			x.Proof.StartedAt = at + 2
+			x.generation, x.contextGeneration = s.generation, c.contextLoss.Load()
+			c.process(ctx, s, x)
+			if alertCount(t) != 1 {
+				t.Fatal("pre-gap success closed an episode despite missing evidence")
+			}
+			x.Proof.AttemptID = uuid.NewString()
+			x.Proof.StartedAt = time.Now().UnixMilli() + 1
+			x.Proof.EndedAt = x.Proof.StartedAt + 1
+			c.process(ctx, s, x)
+			if alertCount(t) != 2 {
+				t.Fatal("fresh post-gap success did not close the episode")
+			}
+		})
+	}
+}
+
+func TestThresholdDeliveryRetriesExactEventAndPreservesLegacyQueue(t *testing.T) {
+	resourceTestDB(t)
+	t.Setenv("ROUTING_HARD_FAILURE_REPORT_MODE", "threshold")
+	t.Setenv("ROUTING_HARD_FAILURE_STREAM_ENABLED", "1")
+	t.Setenv("METRIC_AUTHORIZATION", "private-fixture-service-key")
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	for i := 0; i < 2; i++ {
+		x := sampleAlert(t, c, "1:m", true, false, at+int64(i))
+		c.process(context.Background(), c.shard(x.Identity.Key()), x)
+	}
+	legacy := model.ResourceEventOutbox{ID: "legacy-head", StreamSequence: 1, StreamStartedAt: 1, Payload: `{}`, Path: "/internal/routing/hard-failure-events"}
+	if err := model.DB.Create(&legacy).Error; err != nil {
+		t.Fatal(err)
+	}
+	legacyUnsequenced := model.ResourceEventOutbox{ID: "legacy-unsequenced", Path: "/internal/routing/hard-failure-events", Payload: `{}`}
+	if err := model.DB.Create(&legacyUnsequenced).Error; err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	var first []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != hardfailure.Path || r.Header.Get("Authorization") != "Bearer private-fixture-service-key" || r.Header.Get("X-Protection-Node") != "node" {
+			t.Error("invalid sparse alert transport")
+		}
+		var a hardfailure.Alert
+		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
+			t.Error(err)
+		}
+		raw, _ := json.Marshal(a)
+		if calls == 1 {
+			first = raw
+			w.WriteHeader(503)
+			return
+		}
+		if string(first) != string(raw) {
+			t.Error("retry mutated the event")
+		}
+		fmt.Fprintf(w, `{"event_id":%q,"accepted":true,"disposition":"duplicate"}`, a.EventID)
+	}))
+	defer server.Close()
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
+	if err := model.QueueRoutingWatermark(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeliverResourceEventsOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 0 {
+		t.Fatal("threshold mode sent legacy stream")
+	}
+	if err := DeliverHardFailureAlertsOnce(context.Background()); err == nil {
+		t.Fatal("missing retry error")
+	}
+	if err := DeliverHardFailureAlertsOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatal("backoff bypassed")
+	}
+	model.DB.Model(&model.HardFailureAlertOutbox{}).Where("delivered_at = 0").Update("next_attempt_at", 0)
+	if err := DeliverHardFailureAlertsOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var row model.HardFailureAlertOutbox
+	model.DB.First(&row)
+	if row.DeliveredAt == 0 || calls != 2 {
+		t.Fatal("missing exact acknowledgement", row, calls)
+	}
+	if err := model.DB.First(&legacy, "id = ?", legacy.ID).Error; err != nil || legacy.DeliveredAt != 0 || legacy.Attempts != 0 {
+		t.Fatal("legacy evidence changed", legacy, err)
+	}
+	if err := model.DB.First(&legacyUnsequenced, "id = ?", legacyUnsequenced.ID).Error; err != nil || legacyUnsequenced.Attempts != 0 || legacyUnsequenced.DeliveredAt != 0 {
+		t.Fatal("unsequenced legacy stream bypassed threshold mode", legacyUnsequenced, err)
+	}
+}
+
+func TestThresholdAlertCrossProjectFixture(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 5, WindowSeconds: 1800}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	for i := 0; i < 5; i++ {
+		x := sampleAlert(t, c, "1:m", true, false, at+int64(i))
+		c.process(context.Background(), c.shard(x.Identity.Key()), x)
+	}
+	var row model.HardFailureAlertOutbox
+	if err := model.DB.First(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if path := os.Getenv("STARHUB_THRESHOLD_FIXTURE"); path != "" {
+		if err := os.WriteFile(path, []byte(row.Payload), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := decodeHardFailureAlert(row.Payload); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestThresholdLiveReceiverAndLostAcknowledgement(t *testing.T) {
+	endpoint := os.Getenv("STARHUB_THRESHOLD_LIVE_URL")
+	if endpoint == "" {
+		t.Skip("isolated receiver not configured")
+	}
+	resourceTestDB(t)
+	t.Setenv("ROUTING_HARD_FAILURE_REPORT_MODE", "threshold")
+	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", endpoint)
+	t.Setenv("METRIC_AUTHORIZATION", "fixture-secret")
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 5, WindowSeconds: 1800}, "talen", "node", nil)
+	at := time.Now().Add(-time.Second).UnixMilli()
+	for i := 0; i < 5; i++ {
+		x := sampleAlert(t, c, "1:m", true, false, at+int64(i))
+		c.process(context.Background(), c.shard(x.Identity.Key()), x)
+	}
+	name := "test:lost_threshold_receipt"
+	if err := model.DB.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
+		if tx.Statement.Table == "hard_failure_alert_outboxes" {
+			tx.AddError(errors.New("injected lost sender acknowledgement"))
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if DeliverHardFailureAlertsOnce(context.Background()) == nil {
+		t.Fatal("missing sender receipt write failure")
+	}
+	model.DB.Callback().Update().Remove(name)
+	if err := DeliverHardFailureAlertsOnce(context.Background()); err != nil {
+		t.Fatal("receiver did not accept immutable retry", err)
+	}
+	x := sampleAlert(t, c, "1:m", false, true, at+10)
+	x.Proof.StartedAt = at + 5
+	c.process(context.Background(), c.shard(x.Identity.Key()), x)
+	if err := DeliverHardFailureAlertsOnce(context.Background()); err != nil {
+		t.Fatal("recovery delivery failed", err)
+	}
+	var pending int64
+	model.DB.Model(&model.HardFailureAlertOutbox{}).Where("delivered_at = 0").Count(&pending)
+	if pending != 0 {
+		t.Fatal("unconfirmed live contract", pending)
+	}
+}

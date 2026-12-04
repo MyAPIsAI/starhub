@@ -129,6 +129,8 @@ func main() {
 	run(service.RunRoutingSnapshotSync)
 	run(service.RunResourceObservations)
 	run(service.RunResourceEventDelivery)
+	run(service.RunHardFailureAlerts)
+	run(service.RunHardFailureAlertDelivery)
 	run(service.RunLocalRoutingProbes)
 	run(service.RunUpstreamProtection)
 	run(service.RunSecurityNotifications)
