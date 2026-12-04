@@ -199,6 +199,9 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 				return &dto.ChatStreamEvent{Usage: snapshot}, nil
 			}
 			continue
+		case "content_block_stop":
+			delete(s.toolOrdinals, ev.BlockIndex)
+			continue
 		case "content_block_start", "content_block_delta", "message_delta", "message_stop":
 		default:
 			continue // ping / unrelated content_block_start shapes
@@ -207,8 +210,8 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 			TextDelta:    ev.TextDelta,
 			FinishReason: openAIFinishReason(ev.StopReason),
 		}
-		if ev.ToolID != "" || ev.ToolName != "" {
-			ordinal, seen := s.toolOrdinals[ev.BlockIndex]
+		ordinal, seen := s.toolOrdinals[ev.BlockIndex]
+		if ev.ToolID != "" || ev.ToolName != "" || (seen && ev.JSONFragment != "") {
 			if !seen {
 				ordinal = s.nextOrdinal
 				s.toolOrdinals[ev.BlockIndex] = ordinal
