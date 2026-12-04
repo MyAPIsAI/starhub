@@ -14,8 +14,13 @@ func isGeminiPath(path string) bool {
 }
 
 func writeRelayRequestError(w http.ResponseWriter, r *http.Request, status int, errType, code, message string) {
+	w.Header().Set("X-StarHub-Error-Code", code)
 	if isGeminiPath(r.URL.Path) {
 		dto.WriteRelayError(w, status, dto.InboundGemini, errType, code, message)
+		return
+	}
+	if r.URL.Path == "/v1/messages" {
+		dto.WriteRelayError(w, status, dto.InboundClaude, errType, code, message)
 		return
 	}
 	common.RelayError(w, status, errType, code, message)

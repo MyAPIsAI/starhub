@@ -44,7 +44,8 @@ func ConcurrencyLimit(next http.Handler) http.Handler {
 		if maxGlobal > 0 && globalInFlight.Load() >= maxGlobal {
 			concurrencyMu.Unlock()
 			SetRequestFailure(r.Context(), "concurrency", "platform_concurrency_exceeded", "Platform concurrency limit exceeded.")
-			common.ApiError(w, http.StatusTooManyRequests, "platform is at maximum concurrency; retry later")
+			w.Header().Set("Retry-After", "1")
+			writeRelayRequestError(w, r, http.StatusTooManyRequests, "rate_limit_error", "platform_concurrency_exceeded", "platform is at maximum concurrency; retry later")
 			return
 		}
 
@@ -55,7 +56,8 @@ func ConcurrencyLimit(next http.Handler) http.Handler {
 			if maxConcurrent > 0 && counter.Load() >= maxConcurrent {
 				concurrencyMu.Unlock()
 				SetRequestFailure(r.Context(), "concurrency", "account_concurrency_exceeded", "Account concurrency limit exceeded.")
-				common.ApiError(w, http.StatusTooManyRequests, "account concurrency limit exceeded")
+				w.Header().Set("Retry-After", "1")
+				writeRelayRequestError(w, r, http.StatusTooManyRequests, "rate_limit_error", "account_concurrency_exceeded", "account concurrency limit exceeded")
 				return
 			}
 			counter.Add(1)

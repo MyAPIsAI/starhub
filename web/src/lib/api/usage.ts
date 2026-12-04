@@ -119,6 +119,12 @@ export interface LogsResponse {
 }
 
 export interface LogPageSummary {
+	client_429_count?: number;
+	account_concurrency_rejected?: number;
+	replica_concurrency_rejected?: number;
+	upstream_429_attempts?: number;
+	retried_success_requests?: number;
+	unlogged_requests?: number;
   observed_requests: number;
   rejected_requests: number;
   upstream_attempts: number;
@@ -365,7 +371,7 @@ export function useBackendRequests(pageSize: number = 20) {
     status,
   });
   for (const key of ["actual_model", "exact_group"]) if(params.has(key)) search.set(key,params.get(key)!);
-  for (const key of ["model","token_id","group","vendor","call_type","request_mode","scope"]) if(params.get(key)) search.set(key,params.get(key)!);
+  for (const key of ["model","token_id","group","vendor","call_type","request_mode","scope","admission","http_status","failure_stage"]) if(params.get(key)) search.set(key,params.get(key)!);
   if (Number.isFinite(bounds.from))
     search.set("from", String(Math.floor(bounds.from / 1000)));
   if (Number.isFinite(bounds.until))

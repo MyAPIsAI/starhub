@@ -98,8 +98,8 @@ export default function RequestHistory({
     );
   };
   const clear = () =>
-    change({ range: "all", start: null, end: null, query: null, status: null, actual_model:null, exact_group:null, model:null, token_id:null, group:null, vendor:null, call_type:null, request_mode:null });
-  const hasFilters = range !== "all" || status !== "all" || !!query.trim() || !!reportBounds || ["actual_model","exact_group","model","token_id","group","vendor","call_type","request_mode"].some(key=>params.has(key));
+    change({ range: "all", start: null, end: null, query: null, status: null, actual_model:null, exact_group:null, model:null, token_id:null, group:null, vendor:null, call_type:null, request_mode:null, admission:null, http_status:null, failure_stage:null });
+  const hasFilters = range !== "all" || status !== "all" || !!query.trim() || !!reportBounds || ["actual_model","exact_group","model","token_id","group","vendor","call_type","request_mode","admission","http_status","failure_stage"].some(key=>params.has(key));
   const rangeLabel = {
     today: c("今日", "Today", "اليوم"),
     "7d": c("近 7 天", "Last 7 days", "آخر 7 أيام"),
@@ -249,6 +249,27 @@ export default function RequestHistory({
               </option>
             </select>
           </label>
+          {server && (
+            <>
+              <label className="request-history-status">
+                <span className="sr-only">{c("准入结果", "Admission outcome", "نتيجة القبول")}</span>
+                <select className="select-trigger" aria-label={c("准入结果", "Admission outcome", "نتيجة القبول")}
+                  value={params.get("admission") ?? ""} onChange={(event) => change({ admission: event.target.value || null })}>
+                  <option value="">{c("全部准入结果", "All admission outcomes", "جميع نتائج القبول")}</option>
+                  <option value="rejected">{c("上游发送前拒绝", "Rejected before upstream", "مرفوض قبل الإرسال")}</option>
+                  <option value="sent">{c("已发送上游", "Sent upstream", "أُرسل للمزوّد")}</option>
+                </select>
+              </label>
+              <label className="request-history-status">
+                <span className="sr-only">{c("HTTP 状态", "HTTP status", "حالة HTTP")}</span>
+                <select className="select-trigger" aria-label={c("HTTP 状态", "HTTP status", "حالة HTTP")}
+                  value={params.get("http_status") ?? ""} onChange={(event) => change({ http_status: event.target.value || null })}>
+                  <option value="">{c("全部 HTTP 状态", "All HTTP statuses", "جميع حالات HTTP")}</option>
+                  <option value="429">{c("HTTP 429 限流", "HTTP 429 rate limits", "حد المعدل HTTP 429")}</option>
+                </select>
+              </label>
+            </>
+          )}
           {hasFilters && (
             <button className="request-clear-button" onClick={clear}>
               <RotateCcw size={13} />
@@ -343,6 +364,20 @@ export default function RequestHistory({
                 `ناجحة ${server.summary.success_count} · فاشلة ${server.summary.failed_count} · ملغاة ${server.summary.cancelled_count}. تفتقر ${server.summary.historical_requests} سجلات قديمة إلى أعداد الدخول والمحاولات.`,
               )}
             </small>
+            {server.summary.client_429_count !== undefined && (
+              <small>{c(
+                `客户端 429 ${server.summary.client_429_count} · 账号并发拒绝 ${server.summary.account_concurrency_rejected ?? 0} · 当前副本并发拒绝 ${server.summary.replica_concurrency_rejected ?? 0} · 关联的上游 429 尝试 ${server.summary.upstream_429_attempts ?? 0} · 重试成功请求 ${server.summary.retried_success_requests ?? 0}`,
+                `Client 429 ${server.summary.client_429_count} · account concurrency ${server.summary.account_concurrency_rejected ?? 0} · replica concurrency ${server.summary.replica_concurrency_rejected ?? 0} · linked upstream 429 attempts ${server.summary.upstream_429_attempts ?? 0} · requests recovered by retry ${server.summary.retried_success_requests ?? 0}`,
+                `429 للعميل ${server.summary.client_429_count} · تزامن الحساب ${server.summary.account_concurrency_rejected ?? 0} · تزامن النسخة ${server.summary.replica_concurrency_rejected ?? 0} · محاولات 429 المرتبطة ${server.summary.upstream_429_attempts ?? 0} · طلبات نجحت بالإعادة ${server.summary.retried_success_requests ?? 0}`,
+              )}</small>
+            )}
+            {server.summary.unlogged_requests !== undefined && (
+              <small>{c(
+                `全局审计窗口内缺少最终日志 ${server.summary.unlogged_requests} 条，按请求开始时间统计；不能归属到模型或具体 HTTP 状态。正在处理的近期请求不纳入。`,
+                `Global audit window: ${server.summary.unlogged_requests} missing final logs by request start time. Model and HTTP status are unknown; recent in-flight requests are excluded.`,
+                `نافذة التدقيق العامة: ${server.summary.unlogged_requests} سجلات نهائية مفقودة حسب وقت البدء. النموذج وحالة HTTP غير معروفين؛ تُستبعد الطلبات الجارية الحديثة.`,
+              )}</small>
+            )}
           </div>
         )}
         {visibleRows.length > 0 && (

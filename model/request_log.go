@@ -11,19 +11,22 @@ import (
 )
 
 type LogFilters struct {
-	ActualModel *string
-	ExactGroup  *string
-	TokenID     int64
-	Group       string
-	Vendor      string
-	CallType    string
-	RequestMode string
-	UserID      int64
-	Model       string
-	Status      int
-	From        int64
-	Until       int64
-	Query       string
+	HTTPStatus   int
+	FailureStage string
+	Admission    string
+	ActualModel  *string
+	ExactGroup   *string
+	TokenID      int64
+	Group        string
+	Vendor       string
+	CallType     string
+	RequestMode  string
+	UserID       int64
+	Model        string
+	Status       int
+	From         int64
+	Until        int64
+	Query        string
 }
 
 func ListFilteredLogsForExport(ctx context.Context, filters LogFilters) ([]Log, error) {
@@ -36,13 +39,19 @@ func ListFilteredLogsForExport(ctx context.Context, filters LogFilters) ([]Log, 
 }
 
 type LogPageSummary struct {
-	ObservedRequests   int64 `json:"observed_requests"`
-	RejectedRequests   int64 `json:"rejected_requests"`
-	UpstreamAttempts   int64 `json:"upstream_attempts"`
-	HistoricalRequests int64 `json:"historical_requests"`
-	SuccessCount       int64 `json:"success_count"`
-	FailedCount        int64 `json:"failed_count"`
-	CancelledCount     int64 `json:"cancelled_count"`
+	Client429Count             int64  `json:"client_429_count"`
+	AccountConcurrencyRejected int64  `json:"account_concurrency_rejected"`
+	ReplicaConcurrencyRejected int64  `json:"replica_concurrency_rejected"`
+	Upstream429Attempts        int64  `json:"upstream_429_attempts"`
+	RetriedSuccessRequests     int64  `json:"retried_success_requests"`
+	UnloggedRequests           *int64 `json:"unlogged_requests,omitempty"`
+	ObservedRequests           int64  `json:"observed_requests"`
+	RejectedRequests           int64  `json:"rejected_requests"`
+	UpstreamAttempts           int64  `json:"upstream_attempts"`
+	HistoricalRequests         int64  `json:"historical_requests"`
+	SuccessCount               int64  `json:"success_count"`
+	FailedCount                int64  `json:"failed_count"`
+	CancelledCount             int64  `json:"cancelled_count"`
 }
 
 // ListFilteredLogs applies authorization and filters before pagination and totals.
@@ -60,6 +69,10 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 			return err
 		}
 		if err := query().Select(`
+			COALESCE(SUM(CASE WHEN http_status = 429 THEN 1 ELSE 0 END), 0) AS client429_count,
+			COALESCE(SUM(CASE WHEN error_code = 'account_concurrency_exceeded' THEN 1 ELSE 0 END), 0) AS account_concurrency_rejected,
+			COALESCE(SUM(CASE WHEN error_code = 'platform_concurrency_exceeded' THEN 1 ELSE 0 END), 0) AS replica_concurrency_rejected,
+			COALESCE(SUM(CASE WHEN status = 1 AND upstream_attempts > 1 THEN 1 ELSE 0 END), 0) AS retried_success_requests,
 			COALESCE(SUM(CASE WHEN request_observed = TRUE THEN 1 ELSE 0 END), 0) AS observed_requests,
 			COALESCE(SUM(CASE WHEN request_observed = TRUE AND admission_rejected = TRUE THEN 1 ELSE 0 END), 0) AS rejected_requests,
 			COALESCE(SUM(CASE WHEN request_observed = TRUE THEN upstream_attempts ELSE 0 END), 0) AS upstream_attempts,
@@ -68,6 +81,25 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 			COALESCE(SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END), 0) AS failed_count,
 			COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS cancelled_count`).Scan(&summary).Error; err != nil {
 			return err
+		}
+		if err := tx.Table("upstream_events").Where("kind = 'attempt' AND sent = TRUE AND status = 429").Where("request_id IN (?)", query().Select("request_id")).Count(&summary.Upstream429Attempts).Error; err != nil {
+			return err
+		}
+		// Unattributed missing logs can only be measured in an unfiltered admin
+		// window. They cannot be assigned to a user, model, status or API key.
+		if filters.UserID == 0 && filters.Model == "" && filters.ActualModel == nil && filters.TokenID == 0 && filters.Group == "" && filters.ExactGroup == nil && filters.Vendor == "" && filters.CallType == "" && filters.RequestMode == "" && filters.Status == 0 && filters.Query == "" && filters.HTTPStatus == 0 && filters.FailureStage == "" && filters.Admission == "" {
+			var missing int64
+			q := tx.Model(&EventAuditRequest{}).Where("NOT EXISTS (SELECT 1 FROM logs WHERE logs.request_id = event_audit_requests.request_id)").Where("completed_at > 0 OR started_at < ?", time.Now().Add(-10*time.Minute).Unix())
+			if filters.From > 0 {
+				q = q.Where("started_at >= ?", filters.From)
+			}
+			if filters.Until > 0 {
+				q = q.Where("started_at < ?", filters.Until)
+			}
+			if err := q.Count(&missing).Error; err != nil {
+				return err
+			}
+			summary.UnloggedRequests = &missing
 		}
 		return query().Order("id DESC").Limit(int(pageSize)).Offset(int((page - 1) * pageSize)).Find(&rows).Error
 	})
@@ -185,6 +217,18 @@ func persistSettlementLog(tx *gorm.DB, entry *Log) error {
 
 func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
 	q := db.Model(&Log{})
+	if filters.HTTPStatus > 0 {
+		q = q.Where("http_status = ?", filters.HTTPStatus)
+	}
+	if filters.FailureStage != "" {
+		q = q.Where("failure_stage = ?", filters.FailureStage)
+	}
+	if filters.Admission == "rejected" {
+		q = q.Where("admission_rejected = TRUE")
+	}
+	if filters.Admission == "sent" {
+		q = q.Where("upstream_attempts > 0")
+	}
 	if filters.UserID > 0 {
 		q = q.Where("user_id = ?", filters.UserID)
 	}

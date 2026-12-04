@@ -14,6 +14,20 @@ import (
 
 func readLogFilters(q url.Values, userID int64) (model.LogFilters, error) {
 	f := model.LogFilters{UserID: userID, Model: q.Get("model"), Query: strings.TrimSpace(q.Get("query")), Group: q.Get("group"), Vendor: q.Get("vendor"), CallType: q.Get("call_type"), RequestMode: q.Get("request_mode")}
+	f.Admission, f.FailureStage = q.Get("admission"), q.Get("failure_stage")
+	if f.Admission != "" && f.Admission != "rejected" && f.Admission != "sent" {
+		return f, errors.New("invalid admission filter")
+	}
+	if len(f.FailureStage) > 32 {
+		return f, errors.New("failure stage filter is too long")
+	}
+	if raw := q.Get("http_status"); raw != "" {
+		status, err := strconv.Atoi(raw)
+		if err != nil || status < 100 || status > 599 {
+			return f, errors.New("invalid HTTP status filter")
+		}
+		f.HTTPStatus = status
+	}
 	if q.Has("actual_model") {
 		value := q.Get("actual_model")
 		if len(value) > 256 {

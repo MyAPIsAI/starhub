@@ -132,9 +132,14 @@ func UserRateLimit(next http.Handler) http.Handler {
 
 func writeRateLimited(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(rateWindow/time.Second)))
+	code := "rate_limit_exceeded"
+	if observation := RequestObservation(r.Context()); observation != nil && observation.Entry.ErrorCode != "" {
+		code = observation.Entry.ErrorCode
+	}
+	w.Header().Set("X-StarHub-Error-Code", code)
 	if strings.HasPrefix(r.URL.Path, "/v1/") || isGeminiPath(r.URL.Path) {
 		writeRelayRequestError(w, r, http.StatusTooManyRequests,
-			"rate_limit_error", "rate_limit_exceeded",
+			"rate_limit_error", code,
 			"too many requests, please retry later")
 		return
 	}
