@@ -125,6 +125,7 @@ func main() {
 	metric.StartProduction(time.Now())
 	run(service.RunProductionTelemetry)
 	run(service.RunProductionAttemptDelivery)
+	run(service.RunRequestObservationRecovery)
 	run(service.RunResourcePlatform)
 	run(service.RunRoutingSnapshotSync)
 	run(service.RunResourceObservations)

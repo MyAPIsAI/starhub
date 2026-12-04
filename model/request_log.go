@@ -77,27 +77,31 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 // Requests that never reached settlement receive a separate, uncharged row.
 func FinalizeRequestLog(entry *Log) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		// Use the same user write lock as settlement before looking up a row.
-		if entry.UserID > 0 {
-			if err := tx.Model(&User{}).Where("id = ?", entry.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
-				return err
-			}
-		}
-		var existing Log
-		err := tx.Where("request_id = ? AND user_id = ? AND token_id = ?", entry.RequestID, entry.UserID, entry.TokenID).First(&existing).Error
-		if entry.RequestID == "" || errors.Is(err, gorm.ErrRecordNotFound) {
-			if entry.UsageSource == "" {
-				entry.UsageSource = "unknown"
-			}
-			prepareLog(entry)
-			return tx.Create(entry).Error
-		}
-		if err != nil {
+		return finalizeRequestLogTx(tx, entry)
+	})
+}
+
+func finalizeRequestLogTx(tx *gorm.DB, entry *Log) error {
+	// Use the same user write lock as settlement before looking up a row.
+	if entry.UserID > 0 {
+		if err := tx.Model(&User{}).Where("id = ?", entry.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
 			return err
 		}
-		mergeRequestObservation(&existing, entry)
-		return tx.Save(&existing).Error
-	})
+	}
+	var existing Log
+	err := tx.Where("request_id = ? AND user_id = ? AND token_id = ?", entry.RequestID, entry.UserID, entry.TokenID).First(&existing).Error
+	if entry.RequestID == "" || errors.Is(err, gorm.ErrRecordNotFound) {
+		if entry.UsageSource == "" {
+			entry.UsageSource = "unknown"
+		}
+		prepareLog(entry)
+		return tx.Create(entry).Error
+	}
+	if err != nil {
+		return err
+	}
+	mergeRequestObservation(&existing, entry)
+	return tx.Save(&existing).Error
 }
 
 // mergeRequestObservation never replaces monetary or frozen metering fields.

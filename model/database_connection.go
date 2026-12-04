@@ -46,7 +46,7 @@ func openConfiguredDatabase(cfg DatabaseConfig) (*gorm.DB, error) {
 		return nil, err
 	}
 	if cfg.Driver == "sqlite" {
-		if err := coordinateSQLiteWriters(db); err != nil {
+		if err := coordinateSQLiteWriters(db, cfg.DSN); err != nil {
 			return nil, err
 		}
 		pool, _ := db.DB()

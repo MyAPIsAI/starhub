@@ -145,11 +145,8 @@ func RequestLog(next http.Handler) http.Handler {
 			entry.CreatedAt = time.Now().Unix()
 			entry.RoutingEvidence = model.EncodeRoutingTrace(observation.RoutingAttempts)
 			if model.DB != nil {
-				if err := model.FinalizeRequestLog(entry); err != nil {
+				if err := model.PersistRequestObservation(entry, observation.DecisionCount); err != nil {
 					log.Printf("request log persistence failed: request=%s: %v", id, err)
-				}
-				if err := model.CompleteEventAudit(id, observation.DecisionCount, entry.UpstreamAttempts, time.Now()); err != nil {
-					log.Printf("event audit completion persistence failed: %v", err)
 				}
 			}
 		}()

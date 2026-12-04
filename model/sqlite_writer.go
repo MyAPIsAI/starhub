@@ -13,7 +13,8 @@ import (
 // outside transactions retain WAL concurrency; transaction bodies use their tx.
 type sqliteWriterPool struct {
 	*sql.DB
-	writer chan struct{}
+	writer           chan struct{}
+	journalDirectory string
 }
 
 func (p *sqliteWriterPool) GetDBConn() (*sql.DB, error) { return p.DB, nil }
@@ -75,12 +76,12 @@ func (tx *sqliteWriterTx) finish() {
 func (tx *sqliteWriterTx) Commit() error   { defer tx.finish(); return tx.Tx.Commit() }
 func (tx *sqliteWriterTx) Rollback() error { defer tx.finish(); return tx.Tx.Rollback() }
 
-func coordinateSQLiteWriters(db *gorm.DB) error {
+func coordinateSQLiteWriters(db *gorm.DB, dsn string) error {
 	pool, err := db.DB()
 	if err != nil {
 		return err
 	}
-	coordinated := &sqliteWriterPool{DB: pool, writer: make(chan struct{}, 1)}
+	coordinated := &sqliteWriterPool{DB: pool, writer: make(chan struct{}, 1), journalDirectory: sqliteRequestJournalDirectory(dsn)}
 	db.ConnPool, db.Statement.ConnPool = coordinated, coordinated
 	return nil
 }
