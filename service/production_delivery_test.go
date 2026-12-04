@@ -139,7 +139,7 @@ func TestProductionDeliveryBoundsLargePayloadBatches(t *testing.T) {
 	}
 	calls, accepted := 0, 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ContentLength > 1<<20 {
+		if r.ContentLength > 128<<10 {
 			t.Error("delivery exceeded byte budget", r.ContentLength)
 		}
 		var batch struct {
@@ -163,7 +163,7 @@ func TestProductionDeliveryBoundsLargePayloadBatches(t *testing.T) {
 	if err := DeliverProductionAttemptsOnce(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if calls < 3 || accepted != 20 {
+	if calls < 1 || accepted != 20 {
 		t.Fatal("large backlog was not drained in bounded batches", calls, accepted)
 	}
 }

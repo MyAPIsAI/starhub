@@ -31,10 +31,9 @@ func DeliverProductionAttemptsOnce(ctx context.Context) (err error) {
 			productionDeliveryHealth.finish(started, err)
 		}
 	}()
-	budget, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	for batches := 0; batches < 64 && budget.Err() == nil; batches++ {
-		count, err := deliverProductionAttemptBatch(budget)
+	deadline := time.Now().Add(time.Second)
+	for batches := 0; batches < 64 && ctx.Err() == nil && time.Now().Before(deadline); batches++ {
+		count, err := deliverProductionAttemptBatch(ctx)
 		processed += count
 		if err != nil {
 			return err
@@ -55,14 +54,31 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	items := []json.RawMessage{}
+	selected := rows[:0]
+	bytes := 1024
 	for _, row := range rows {
-		items = append(items, json.RawMessage(row.Payload))
+		payload, err := projectAttemptMetadataV1(row.Payload)
+		if err != nil {
+			return 0, err
+		}
+		if bytes+len(payload)+1 > 128<<10 {
+			if len(selected) == 0 {
+				return 0, errors.New("attempt metadata exceeds receiver byte budget")
+			}
+			break
+		}
+		bytes += len(payload) + 1
+		items = append(items, payload)
+		selected = append(selected, row)
 	}
+	rows = selected
 	payload := map[string]any{"schema": 1, "source": resourceTelemetrySource(), "instance_id": os.Getenv("NODE_NAME"), "attempts": items}
 	var ack struct {
 		AcceptedIDs []string `json:"accepted_ids"`
 	}
-	err = postResource(ctx, "/internal/routing/attempt-metadata", payload, &ack)
+	network, cancel := context.WithTimeout(ctx, 10*time.Second)
+	err = postResource(network, "/internal/routing/attempt-metadata", payload, &ack)
+	cancel()
 	if err == nil {
 		if len(ack.AcceptedIDs) != len(rows) {
 			err = errors.New("attempt acknowledgement mismatch")
@@ -79,7 +95,9 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 	if err != nil {
 		failure = err.Error()
 	}
-	if e := model.CompleteProductionDeliveryContext(ctx, rows, failure, time.Now()); e != nil {
+	receipt, cancelReceipt := context.WithTimeout(context.WithoutCancel(ctx), model.ProductionDatabaseTimeout())
+	defer cancelReceipt()
+	if e := model.CompleteProductionDeliveryContext(receipt, rows, failure, time.Now()); e != nil {
 		return 0, e
 	}
 	if err == nil {
@@ -88,6 +106,36 @@ func deliverProductionAttemptBatch(ctx context.Context) (int, error) {
 		productionDeliveryRetried.Add(int64(len(rows)))
 	}
 	return len(rows), err
+}
+
+// The receiver's schema 1 is strict. Local routing traces and future collector
+// extensions stay in the durable journal and cannot leak into that wire schema.
+func projectAttemptMetadataV1(payload string) (json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(payload), &fields); err != nil {
+		return nil, err
+	}
+	projected := map[string]json.RawMessage{}
+	for _, key := range []string{"attempt_id", "resource_key", "endpoint_generation", "protocol", "capability", "group", "affinity", "channel_id", "model", "started_at", "ended_at", "outcome", "status", "input_tokens", "output_tokens", "duration_ms", "first_content_ms", "stream", "retry"} {
+		if value, ok := fields[key]; ok {
+			projected[key] = value
+		}
+	}
+	if raw, ok := fields["requested_capabilities"]; ok {
+		var capabilities []string
+		if err := json.Unmarshal(raw, &capabilities); err != nil {
+			return nil, err
+		}
+		features := []string{}
+		for _, capability := range capabilities {
+			switch capability {
+			case "text", "code", "vision", "reasoning", "image", "video", "audio", "embedding", "embeddings", "rerank", "function_call", "responses", "tts", "stt":
+				features = append(features, capability)
+			}
+		}
+		projected["requested_capabilities"], _ = json.Marshal(features)
+	}
+	return json.Marshal(projected)
 }
 
 func wakeProductionDelivery() {
