@@ -7,8 +7,7 @@ import (
 )
 
 // TestOpenAIToGeminiToolLoop verifies the function response of a converted
-// tool loop carries the function NAME (Gemini identifies responses by name;
-// the OpenAI call ID is meaningless upstream).
+// tool loop carries both the function name and the matching call ID.
 func TestOpenAIToGeminiToolLoop(t *testing.T) {
 	src := `{
 		"model": "gemini-2.5-flash",
@@ -34,7 +33,7 @@ func TestOpenAIToGeminiToolLoop(t *testing.T) {
 	}
 	var req struct {
 		Contents []struct {
-			Role  string          `json:"role"`
+			Role  string           `json:"role"`
 			Parts []map[string]any `json:"parts"`
 		} `json:"contents"`
 		Tools []map[string]any `json:"tools"`
@@ -53,8 +52,8 @@ func TestOpenAIToGeminiToolLoop(t *testing.T) {
 	if resp == nil || resp["name"] != "lookup" {
 		t.Fatalf("functionResponse must be named lookup, got: %s", body)
 	}
-	if _, hasID := resp["id"]; hasID {
-		t.Fatalf("functionResponse must not carry the openai call id: %s", body)
+	if resp["id"] != "call_9" {
+		t.Fatalf("functionResponse lost the matching call id: %s", body)
 	}
 	if len(req.Tools) != 1 || req.Tools[0]["function_declarations"] == nil {
 		t.Fatalf("tools wrong: %s", body)
@@ -356,7 +355,7 @@ func TestGeminiInlineImageSnakeCaseMime(t *testing.T) {
 func TestBuildGeminiChatResponse(t *testing.T) {
 	ir := &ChatResponse{
 		Model: "gpt-4o", Text: "Hi",
-		ToolCalls: []ToolCall{{Name: "lookup", Arguments: `{"q":"cat"}`}},
+		ToolCalls:    []ToolCall{{Name: "lookup", Arguments: `{"q":"cat"}`}},
 		FinishReason: "tool_calls",
 		Usage: &Usage{
 			PromptTokens: 11, CompletionTokens: 7,
@@ -372,7 +371,7 @@ func TestBuildGeminiChatResponse(t *testing.T) {
 		ModelVersion string `json:"modelVersion"`
 		Candidates   []struct {
 			Content struct {
-				Role  string          `json:"role"`
+				Role  string           `json:"role"`
 				Parts []map[string]any `json:"parts"`
 			} `json:"content"`
 			FinishReason string `json:"finishReason"`

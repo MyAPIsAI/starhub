@@ -5,6 +5,7 @@
 package gemini
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -100,8 +101,10 @@ func (Adaptor) StreamChatEvents(resp *http.Response) (channel.ChatStreamReader, 
 }
 
 type streamReader struct {
-	reader *channel.SSEReader
-	closer io.Closer
+	reader   *channel.SSEReader
+	closer   io.Closer
+	nextTool int
+	usedIDs  map[string]bool
 }
 
 func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
@@ -115,7 +118,27 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 		}
 		ev, perr := dto.ParseGeminiStreamPayload([]byte(line.Data))
 		if perr != nil {
-			continue
+			return nil, perr
+		}
+		if s.usedIDs == nil {
+			s.usedIDs = map[string]bool{}
+		}
+		for i := range ev.ToolCalls {
+			call := &ev.ToolCalls[i]
+			call.Index = s.nextTool
+			s.nextTool++
+			if call.ID == "" {
+				for n := call.Index; ; n++ {
+					call.ID = fmt.Sprintf("call_starhub_gemini_%d", n)
+					if !s.usedIDs[call.ID] {
+						break
+					}
+				}
+			}
+			if s.usedIDs[call.ID] {
+				return nil, fmt.Errorf("duplicate Gemini function call id")
+			}
+			s.usedIDs[call.ID] = true
 		}
 		return ev, nil
 	}

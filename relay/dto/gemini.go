@@ -2,6 +2,7 @@ package dto
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -14,10 +15,12 @@ type geminiPart struct {
 	InlineData   *geminiInlineData `json:"inline_data,omitempty"`
 	FileData     *geminiFileData   `json:"file_data,omitempty"`
 	FunctionCall *struct {
+		ID   string          `json:"id,omitempty"`
 		Name string          `json:"name"`
 		Args json.RawMessage `json:"args"`
 	} `json:"functionCall,omitempty"`
 	FunctionResponse *struct {
+		ID       string          `json:"id,omitempty"`
 		Name     string          `json:"name"`
 		Response json.RawMessage `json:"response"`
 	} `json:"functionResponse,omitempty"`
@@ -81,18 +84,15 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 			}
 			for _, tc := range m.ToolCalls {
 				call := &struct {
+					ID   string          `json:"id,omitempty"`
 					Name string          `json:"name"`
 					Args json.RawMessage `json:"args"`
-				}{Name: tc.Name}
-				if tc.Arguments != "" {
-					var parsed any
-					if json.Unmarshal([]byte(tc.Arguments), &parsed) == nil {
-						call.Args = mustJSON(parsed)
-					}
+				}{ID: tc.ID, Name: tc.Name}
+				args, err := GeminiToolArguments(tc.Name, tc.Arguments)
+				if err != nil {
+					return nil, err
 				}
-				if call.Args == nil {
-					call.Args = json.RawMessage(`{}`)
-				}
+				call.Args = args
 				content.Parts = append(content.Parts, geminiPart{FunctionCall: call})
 			}
 			if len(content.Parts) == 0 {
@@ -100,8 +100,7 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 			}
 			out.Contents = append(out.Contents, content)
 		case "tool":
-			// Gemini identifies a function response by the function name,
-			// never by the caller-side call ID.
+			// Preserve both name and ID so parallel calls remain distinguishable.
 			name := m.ToolName
 			if name == "" {
 				name = m.ToolCallID
@@ -110,9 +109,10 @@ func BuildGeminiChatRequest(ir *ChatRequest) ([]byte, error) {
 				name = m.Text
 			}
 			resp := &struct {
+				ID       string          `json:"id,omitempty"`
 				Name     string          `json:"name"`
 				Response json.RawMessage `json:"response"`
-			}{Name: name}
+			}{ID: m.ToolCallID, Name: name}
 			resp.Response = mustJSON(map[string]any{"result": m.Text})
 			out.Contents = append(out.Contents, geminiContent{
 				Role:  "user",
@@ -181,6 +181,10 @@ func geminiRole(role string) string {
 
 // ParseGeminiChatResponse parses a generateContent response into IR.
 func ParseGeminiChatResponse(body []byte) (*ChatResponse, error) {
+	return parseGeminiChatResponse(body, true)
+}
+
+func parseGeminiChatResponse(body []byte, synthesizeIDs bool) (*ChatResponse, error) {
 	var resp struct {
 		Candidates []struct {
 			Content      geminiContent `json:"content"`
@@ -208,22 +212,38 @@ func ParseGeminiChatResponse(body []byte) (*ChatResponse, error) {
 		ir.FinishReason = c.FinishReason
 	}
 	var sb strings.Builder
+	usedIDs := map[string]bool{}
+	for _, part := range c.Content.Parts {
+		if part.FunctionCall != nil && part.FunctionCall.ID != "" {
+			usedIDs[part.FunctionCall.ID] = true
+		}
+	}
 	for _, p := range c.Content.Parts {
 		if p.Text != "" {
 			sb.WriteString(p.Text)
 		}
 		if p.FunctionCall != nil {
+			id := p.FunctionCall.ID
+			if id == "" && synthesizeIDs {
+				for n := len(ir.ToolCalls); ; n++ {
+					id = fmt.Sprintf("call_starhub_gemini_%d", n)
+					if !usedIDs[id] {
+						usedIDs[id] = true
+						break
+					}
+				}
+			}
 			args := "{}"
 			if len(p.FunctionCall.Args) > 0 {
 				args = string(p.FunctionCall.Args)
 			}
 			ir.ToolCalls = append(ir.ToolCalls, ToolCall{
-				Name: p.FunctionCall.Name, Arguments: args,
+				ID: id, Name: p.FunctionCall.Name, Arguments: args,
 			})
 		}
 	}
 	ir.Text = sb.String()
-	if ir.FinishReason == "" && len(ir.ToolCalls) > 0 {
+	if (ir.FinishReason == "" || ir.FinishReason == "stop") && len(ir.ToolCalls) > 0 && synthesizeIDs {
 		ir.FinishReason = "tool_calls"
 	}
 	return ir, nil
@@ -233,7 +253,7 @@ func ParseGeminiChatResponse(body []byte) (*ChatResponse, error) {
 // SSE chunk. Later chunks carry the final usageMetadata; a functionCall part
 // arrives complete (one fragment per call).
 func ParseGeminiStreamPayload(payload []byte) (*ChatStreamEvent, error) {
-	resp, err := ParseGeminiChatResponse(payload)
+	resp, err := parseGeminiChatResponse(payload, false)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +265,7 @@ func ParseGeminiStreamPayload(payload []byte) (*ChatStreamEvent, error) {
 	for i, call := range resp.ToolCalls {
 		ev.ToolCalls = append(ev.ToolCalls, ToolCallDelta{
 			Index:    i,
+			ID:       call.ID,
 			Name:     call.Name,
 			Fragment: call.Arguments,
 		})
