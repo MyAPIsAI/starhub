@@ -60,6 +60,17 @@ func (Adaptor) ConvertModeResponse(mode channel.RelayMode, body []byte) ([]byte,
 	return nil, nil, channel.ErrUnsupportedMode
 }
 
+func (a Adaptor) ConvertModeResponseForRequest(mode channel.RelayMode, model string, requestBody, body []byte) ([]byte, *dto.Usage, error) {
+	if mode != channel.RelayModeEmbeddings {
+		return a.ConvertModeResponse(mode, body)
+	}
+	req, err := dto.ParseEmbeddingRequest(requestBody)
+	if err != nil {
+		return nil, nil, err
+	}
+	return dto.ParseGeminiEmbedResponseForRequest(body, model, req)
+}
+
 // chatBase is the versioned API root shared by chat and mode endpoints
 // (a base URL ending with /v1 or /v1beta pins the version).
 func chatBase(baseURL string) string {

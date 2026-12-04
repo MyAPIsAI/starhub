@@ -146,6 +146,12 @@ func ParseEmbeddingRequest(body []byte) (*EmbeddingRequest, error) {
 	if req.Model == "" {
 		return nil, fmt.Errorf("the \"model\" field is required")
 	}
+	if req.EncodingFormat != "" && req.EncodingFormat != "float" && req.EncodingFormat != "base64" {
+		return nil, fmt.Errorf("unsupported embedding encoding_format")
+	}
+	if req.Dimensions != nil && *req.Dimensions <= 0 {
+		return nil, fmt.Errorf("embedding dimensions must be positive")
+	}
 	if len(raw.Input) == 0 {
 		return nil, fmt.Errorf("the \"input\" field is required")
 	}

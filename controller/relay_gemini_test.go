@@ -190,7 +190,7 @@ func TestGeminiEmbeddingsViaGeminiChannel(t *testing.T) {
 			t.Errorf("converted embedding body wrong: %s", sent)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"embeddings":[{"values":[0.1,0.2]},{"values":[0.3]}],"usageMetadata":{"promptTokenCount":12,"totalTokenCount":12}}`)
+		_, _ = io.WriteString(w, `{"embeddings":[{"values":[0.1,0.2]},{"values":[0.3,0.4]}],"usageMetadata":{"promptTokenCount":12,"totalTokenCount":12}}`)
 	}))
 	defer upstream.Close()
 	if err := model.InsertChannel(&model.Channel{Name: "gemini-embed", Type: channel.ChannelTypeGemini, Key: "supplier-key",
@@ -220,7 +220,7 @@ func TestGeminiEmbeddingsViaGeminiChannel(t *testing.T) {
 		} `json:"usage"`
 	}
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &resp) != nil || len(resp.Data) != 2 ||
-		resp.Data[1].Index != 1 || len(resp.Data[1].Embedding) != 1 || resp.Usage == nil || resp.Usage.PromptTokens != 12 {
+		resp.Data[1].Index != 1 || len(resp.Data[1].Embedding) != 2 || resp.Usage == nil || resp.Usage.PromptTokens != 12 {
 		t.Fatalf("openai embedding envelope lost: %d %s", rec.Code, rec.Body)
 	}
 	logs, count, err := model.ListLogs(user.ID, 1, 10, "text-embedding-004")

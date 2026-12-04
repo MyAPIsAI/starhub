@@ -41,7 +41,13 @@ func RelayEmbeddings(w http.ResponseWriter, r *http.Request) {
 			// answer in the OpenAI format after the conversion; the usage
 			// block travels inside the converted body.
 			if conv != nil {
-				converted, _, cerr := conv.ConvertModeResponse(channel.RelayModeEmbeddings, body)
+				var converted []byte
+				var cerr error
+				if contextual, ok := conv.(channel.ModeResponseContextConverter); ok {
+					converted, _, cerr = contextual.ConvertModeResponseForRequest(channel.RelayModeEmbeddings, req.modelName, req.body, body)
+				} else {
+					converted, _, cerr = conv.ConvertModeResponse(channel.RelayModeEmbeddings, body)
+				}
 				if cerr != nil {
 					return attemptResult{outcome: attemptUpstreamError,
 						cause: fmt.Errorf("channel %d: convert embedding response: %v", ch.ID, cerr)}

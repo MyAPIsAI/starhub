@@ -113,6 +113,11 @@ type ModeConverter interface {
 	ConvertModeResponse(mode RelayMode, body []byte) (out []byte, usage *dto.Usage, err error)
 }
 
+// ModeResponseContextConverter validates a mode response against its request.
+type ModeResponseContextConverter interface {
+	ConvertModeResponseForRequest(mode RelayMode, model string, requestBody, body []byte) ([]byte, *dto.Usage, error)
+}
+
 // TaskPricing is the provider-agnostic bill of one task (P3.3). The relay
 // billing core converts it into quota; platforms never touch the quota
 // math themselves.

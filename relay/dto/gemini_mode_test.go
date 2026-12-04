@@ -17,9 +17,9 @@ func TestBuildGeminiEmbedRequest(t *testing.T) {
 	}
 	var out struct {
 		Requests []struct {
-			Model               string `json:"model"`
-			OutputDimensionality *int  `json:"outputDimensionality"`
-			Content            struct {
+			Model                string `json:"model"`
+			OutputDimensionality *int   `json:"outputDimensionality"`
+			Content              struct {
 				Parts []struct {
 					Text string `json:"text"`
 				} `json:"parts"`
@@ -53,7 +53,7 @@ func TestBuildGeminiEmbedRequestSingle(t *testing.T) {
 }
 
 func TestParseGeminiEmbedResponse(t *testing.T) {
-	body, usage, err := ParseGeminiEmbedResponse([]byte(`{"embeddings":[{"values":[0.1,0.2]},{"values":[0.3]}],"usageMetadata":{"promptTokenCount":12,"totalTokenCount":12}}`))
+	body, usage, err := ParseGeminiEmbedResponse([]byte(`{"embeddings":[{"values":[0.1,0.2]},{"values":[0.3,0.4]}],"usageMetadata":{"promptTokenCount":12,"totalTokenCount":12}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,9 +111,9 @@ func TestBuildGeminiImagePredictRequest(t *testing.T) {
 			Prompt string `json:"prompt"`
 		} `json:"instances"`
 		Parameters struct {
-			SampleCount  int    `json:"sampleCount"`
-			AspectRatio  string `json:"aspectRatio"`
-			ImageSize    string `json:"imageSize"`
+			SampleCount      int    `json:"sampleCount"`
+			AspectRatio      string `json:"aspectRatio"`
+			ImageSize        string `json:"imageSize"`
 			PersonGeneration string `json:"personGeneration"`
 		} `json:"parameters"`
 	}

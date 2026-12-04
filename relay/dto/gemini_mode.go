@@ -1,9 +1,12 @@
 package dto
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -38,6 +41,11 @@ func BuildGeminiEmbedRequest(model string, req *EmbeddingRequest) ([]byte, error
 // upstream usageMetadata becomes the OpenAI usage block so the existing
 // settlement parsing works unchanged.
 func ParseGeminiEmbedResponse(body []byte) ([]byte, *Usage, error) {
+	return ParseGeminiEmbedResponseForRequest(body, "", nil)
+}
+
+// ParseGeminiEmbedResponseForRequest preserves output encoding and verifies cardinality.
+func ParseGeminiEmbedResponseForRequest(body []byte, model string, req *EmbeddingRequest) ([]byte, *Usage, error) {
 	var resp struct {
 		Embeddings []struct {
 			Values []float64 `json:"values"`
@@ -62,15 +70,38 @@ func ParseGeminiEmbedResponse(body []byte) ([]byte, *Usage, error) {
 	if len(vectors) == 0 {
 		return nil, nil, errors.New("Gemini embedding response carries no vectors")
 	}
+	if req != nil && len(vectors) != len(req.Items) {
+		return nil, nil, errors.New("embedding result count does not match input count")
+	}
 	data := make([]map[string]any, 0, len(vectors))
 	for i, vector := range vectors {
+		if len(vector.Values) == 0 || len(vector.Values) != len(vectors[0].Values) {
+			return nil, nil, errors.New("empty or inconsistent embedding dimensions")
+		}
+		if req != nil && req.Dimensions != nil && len(vector.Values) != *req.Dimensions {
+			return nil, nil, errors.New("embedding dimensions do not match request")
+		}
+		var embedding any = vector.Values
+		if req != nil && req.EncodingFormat == "base64" {
+			encoded := make([]byte, len(vector.Values)*4)
+			for j, value := range vector.Values {
+				if math.Abs(value) > math.MaxFloat32 {
+					return nil, nil, errors.New("embedding exceeds float32 range")
+				}
+				binary.LittleEndian.PutUint32(encoded[j*4:], math.Float32bits(float32(value)))
+			}
+			embedding = base64.StdEncoding.EncodeToString(encoded)
+		}
 		data = append(data, map[string]any{
 			"object":    "embedding",
-			"embedding": vector.Values,
+			"embedding": embedding,
 			"index":     i,
 		})
 	}
 	out := map[string]any{"object": "list", "data": data}
+	if model != "" {
+		out["model"] = model
+	}
 	usage := &Usage{UsageSource: "upstream_adapted"}
 	if resp.Usage != nil {
 		usage.PromptTokens = resp.Usage.Prompt
