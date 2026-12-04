@@ -34,6 +34,9 @@ func DatabaseErrorKind(err error) string {
 	if err == nil {
 		return ""
 	}
+	if errors.Is(err, ErrSQLiteWriterOverloaded) {
+		return "capacity"
+	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
 	}

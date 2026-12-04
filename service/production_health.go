@@ -67,6 +67,7 @@ type ProductionPoolHealth struct {
 }
 
 type ProductionDurableHealth struct {
+	Writer              model.SQLiteWriterHealth     `json:"sqlite_writer"`
 	Quarantined         int64                        `json:"quarantined_attempts"`
 	Backend             string                       `json:"backend"`
 	ErrorKind           string                       `json:"error_kind"`
@@ -95,7 +96,7 @@ func durableProductionHealth(now time.Time) ProductionDurableHealth {
 	if productionHealthCache.db == model.DB && now.Before(productionHealthCache.expires) {
 		return productionHealthCache.value
 	}
-	h := ProductionDurableHealth{ObservedAt: now.Unix(), Backend: model.CurrentDialect()}
+	h := ProductionDurableHealth{ObservedAt: now.Unix(), Backend: model.CurrentDialect(), Writer: model.SQLiteWriterStatus()}
 	if model.DB != nil {
 		budget := 250 * time.Millisecond
 		if h.Backend != "sqlite" {

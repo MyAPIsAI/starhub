@@ -61,7 +61,7 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 	rows := []Log{}
 	var total int64
 	var summary LogPageSummary
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
 		query := func() *gorm.DB {
 			return filteredLogQuery(tx, filters)
 		}
