@@ -81,6 +81,87 @@ func TestThresholdCollectorHealthyInterruptionAndRecovery(t *testing.T) {
 	_ = old
 }
 
+func TestThresholdCollectorBacksOffPersistenceAcrossHotResources(t *testing.T) {
+	resourceTestDB(t)
+	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 2, WindowSeconds: 60}, "talen", "node", nil)
+	ctx := context.Background()
+	at := time.Now().Add(-time.Second).UnixMilli()
+	first := "1:m"
+	s := c.shard(sampleAlert(t, c, first, true, false, at).Identity.Key())
+	var second string
+	for i := 2; ; i++ {
+		second = fmt.Sprintf("%d:m", i)
+		if c.shard(sampleAlert(t, c, second, true, false, at).Identity.Key()) == s {
+			break
+		}
+	}
+	feed := func(key string, hard bool) {
+		at++
+		c.process(ctx, s, sampleAlert(t, c, key, hard, !hard, at))
+	}
+	var writes int
+	failing := true
+	const name = "test:threshold_persistence_backoff"
+	if err := model.DB.Callback().Create().Before("gorm:create").Register(name, func(tx *gorm.DB) {
+		if tx.Statement.Table == "hard_failure_alert_outboxes" {
+			writes++
+			if failing {
+				tx.AddError(errors.New("injected persistence failure"))
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { model.DB.Callback().Create().Remove(name) })
+	feed(first, true)
+	feed(first, true)
+	feed(second, true)
+	feed(second, true)
+	for i := 0; i < 100; i++ {
+		feed(first, true)
+	}
+	c.retryWrites(ctx, s, 4)
+	if writes != 1 || len(s.writes) != 2 || alertCount(t) != 0 {
+		t.Fatalf("outage writes=%d pending states=%d", writes, len(s.writes))
+	}
+	firstState := s.writes[0]
+	firstEvent := firstState.pending.EventID
+	// Let the shard probe again while the first identity still backs off.
+	s.nextWrite = time.Time{}
+	failing = false
+	c.retryWrites(ctx, s, 1)
+	if writes != 2 || len(s.writes) != 1 || s.writes[0] != firstState || alertCount(t) != 1 {
+		t.Fatal("second resource failed to progress independently")
+	}
+	firstState.retryAt = time.Time{}
+	failing = true
+	c.retryWrites(ctx, s, 1)
+	if firstState.failedWrites != 2 || firstState.retryAt.Sub(time.Now()) <= model.ResourceEventRetryDelay(1) {
+		t.Fatal("repeated failure did not extend identity backoff")
+	}
+	failing = false
+	s.nextWrite, firstState.retryAt = time.Time{}, time.Time{}
+	c.retryWrites(ctx, s, 1)
+	if writes != 4 || len(s.writes) != 0 || alertCount(t) != 2 || firstState.active.EventID != firstEvent {
+		t.Fatal("durable retry lost or duplicated a transition")
+	}
+	at += 10
+	failing = true
+	feed(first, false)
+	for i := 0; i < 50; i++ {
+		feed(first, false)
+	}
+	if writes != 5 || len(s.writes) != 1 || firstState.pending.Kind != "recovered" {
+		t.Fatal("recovery retries were driven by incoming requests")
+	}
+	failing = false
+	s.nextWrite, firstState.retryAt = time.Time{}, time.Time{}
+	c.retryWrites(ctx, s, 1)
+	if writes != 6 || firstState.active != nil || alertCount(t) != 3 {
+		t.Fatal("pending recovery did not close the original episode")
+	}
+}
+
 func TestThresholdCollectorRetainsWindowSuffix(t *testing.T) {
 	resourceTestDB(t)
 	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 3, WindowSeconds: 60}, "talen", "node", nil)

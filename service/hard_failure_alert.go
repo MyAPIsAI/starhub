@@ -46,9 +46,15 @@ type thresholdState struct {
 	active        *hardfailure.Alert
 	pending       *hardfailure.Alert
 	lastFailureAt int64
+	failedWrites  int
+	retryAt       time.Time
 }
 
 type thresholdShard struct {
+	// Only the shard worker accesses the persistence queue and its backoff.
+	writes                     []*thresholdState
+	writeFailures              int
+	nextWrite                  time.Time
 	mu                         sync.Mutex
 	generation                 uint64
 	queue                      chan hardFailureSample
@@ -146,12 +152,14 @@ func (a HardFailureAttempt) Observe(attemptID string, started time.Time, class s
 	c.enqueue(hardFailureSample{Identity: a.identity, Proof: hardfailure.Proof{AttemptID: attemptID, StartedAt: started.UnixMilli(), Status: status}, Hard: class == "upstream_failure" && hardfailure.IsHardStatus(status), Success: class == "success" && status >= 200 && status < 300})
 }
 
-func (c *thresholdCollector) commit(ctx context.Context, state *thresholdState) bool {
-	if state.pending == nil {
-		return true
-	}
+func (c *thresholdCollector) commit(ctx context.Context, s *thresholdShard, state *thresholdState) bool {
 	if err := model.SaveHardFailureAlert(ctx, *state.pending); err != nil {
 		c.persistenceErrors.Add(1)
+		now := time.Now()
+		state.failedWrites++
+		state.retryAt = now.Add(model.ResourceEventRetryDelay(state.failedWrites))
+		s.writeFailures++
+		s.nextWrite = now.Add(model.ResourceEventRetryDelay(s.writeFailures))
 		return false
 	}
 	if state.pending.Kind == "raised" {
@@ -161,7 +169,42 @@ func (c *thresholdCollector) commit(ctx context.Context, state *thresholdState) 
 		state.active = nil
 	}
 	state.pending = nil
+	state.failedWrites, state.retryAt = 0, time.Time{}
+	s.writeFailures, s.nextWrite = 0, time.Time{}
 	return true
+}
+
+// A transition enters the queue once. Incoming observations never retry it.
+func (c *thresholdCollector) persistTransition(ctx context.Context, s *thresholdShard, state *thresholdState) {
+	if len(s.writes) == 0 && c.commit(ctx, s, state) {
+		return
+	}
+	s.writes = append(s.writes, state)
+}
+
+// Rotate deferred states so a single unavailable identity cannot monopolize retries.
+func (c *thresholdCollector) retryWrites(ctx context.Context, s *thresholdShard, budget int) {
+	now := time.Now()
+	if now.Before(s.nextWrite) {
+		return
+	}
+	for remaining := len(s.writes); remaining > 0 && budget > 0 && ctx.Err() == nil; remaining-- {
+		state := s.writes[0]
+		s.writes[0] = nil
+		s.writes = s.writes[1:]
+		if time.Now().Before(state.retryAt) {
+			s.writes = append(s.writes, state)
+			continue
+		}
+		budget--
+		if !c.commit(ctx, s, state) {
+			s.writes = append(s.writes, state)
+			return
+		}
+		if time.Since(now) >= time.Second {
+			return
+		}
+	}
 }
 
 func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sample hardFailureSample) {
@@ -211,7 +254,7 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 		state = &thresholdState{}
 		s.states[key] = state
 	}
-	if !c.commit(ctx, state) {
+	if state.pending != nil {
 		state.proofs = nil
 		state.lastFailureAt = max(state.lastFailureAt, sample.Proof.EndedAt)
 		c.dropped.Add(1)
@@ -227,7 +270,7 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 			a.ObservedAt = sample.Proof.EndedAt
 			a.Evidence = []hardfailure.Proof{sample.Proof}
 			state.pending = &a
-			c.commit(ctx, state)
+			c.persistTransition(ctx, s, state)
 		}
 		return
 	}
@@ -260,7 +303,7 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 	state.active, state.pending = &a, &a
 	state.lastFailureAt = a.RaisedAt
 	state.proofs = nil
-	c.commit(ctx, state)
+	c.persistTransition(ctx, s, state)
 }
 
 func (c *thresholdCollector) runShard(ctx context.Context, s *thresholdShard) {
@@ -271,8 +314,8 @@ func (c *thresholdCollector) runShard(ctx context.Context, s *thresholdShard) {
 		case sample := <-s.queue:
 			c.process(ctx, s, sample)
 		case <-ticker.C:
+			c.retryWrites(ctx, s, 4)
 			for key, state := range s.states {
-				c.commit(ctx, state)
 				if state.active == nil && state.pending == nil && (len(state.proofs) == 0 || time.Now().UnixMilli()-state.proofs[len(state.proofs)-1].EndedAt > int64(c.rule.WindowSeconds)*1000) {
 					delete(s.states, key)
 				}
@@ -282,8 +325,11 @@ func (c *thresholdCollector) runShard(ctx context.Context, s *thresholdShard) {
 			for len(s.queue) > 0 && flush.Err() == nil {
 				c.process(flush, s, <-s.queue)
 			}
-			for _, state := range s.states {
-				c.commit(flush, state)
+			// Give pending transitions one last chance within the shutdown deadline.
+			for _, state := range s.writes {
+				if flush.Err() != nil || !c.commit(flush, s, state) {
+					break
+				}
 			}
 			cancel()
 			return

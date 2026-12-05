@@ -58,7 +58,14 @@ Eight queues of 256 observations keep HTTP handling free of this feature's SQL
 and network I/O. Overflow invalidates partial streaks for that shard. Partial
 streaks do not survive process restart; this avoids continuing across an unknown
 success or lost outcome. An active fault episode and its immutable outbox event
-commit atomically. Failed commits remain pending in bounded memory and retry;
+commit atomically. Failed commits remain pending in bounded memory. After a
+failure the shard defers new transitions and retries on its timer, with backoff
+for both the shard and the failed transition (2 seconds up to 5 minutes).
+A tick attempts at most four due writes and stops after a failure or after a
+completed write uses up the one-second work interval. Other resources can
+continue collecting samples. A pending transition keeps its original event ID;
+subsequent samples for that same identity count as dropped until the write succeeds.
+At shutdown the worker makes a final bounded attempt to flush pending writes;
 if both persistence and the process fail before commit, that newly observed
 episode can be lost. Recovery of uncommitted episodes is not guaranteed.
 
