@@ -2,12 +2,13 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 )
 
-func TestDedicatedResourceComposePairsFailureStreamWithReceiver(t *testing.T) {
+func TestResourceComposeUsesGatewayManagedAlertDefaults(t *testing.T) {
 	raw, err := os.ReadFile("../docker-compose.resource.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -21,10 +22,14 @@ func TestDedicatedResourceComposePairsFailureStreamWithReceiver(t *testing.T) {
 		t.Fatal(err)
 	}
 	gateway, resource := compose.Services["starhub"].Environment, compose.Services["resource"].Environment
-	if gateway["ROUTING_HARD_FAILURE_STREAM_ENABLED"] != resource["ROUTING_HARD_FAILURE_DETECT_ENABLED"] {
-		t.Fatal("sender and receiver activation diverge")
+	for _, env := range []map[string]string{gateway, resource} {
+		for key := range env {
+			if strings.HasPrefix(key, "ROUTING_HARD_FAILURE_") && key != "ROUTING_HARD_FAILURE_NODES" {
+				t.Fatalf("deployment duplicates an alert option: %s", key)
+			}
+		}
 	}
-	if gateway["ROUTING_PROTECTION_SOURCE"] != resource["ROUTING_PROTECTION_SOURCE"] || resource["ROUTING_HARD_FAILURE_CONTRACT"] != "attempt-http-v1" || resource["ROUTING_HARD_FAILURE_EXECUTE_ENABLED"] != "0" || resource["ROUTING_HARD_FAILURE_NODES"] == "" {
-		t.Fatal("receiver trust or observation-only contract is incomplete")
+	if gateway["RESOURCE_CATALOG_NOTIFY_URL"] == "" || gateway["ROUTING_PROTECTION_SOURCE"] != resource["ROUTING_PROTECTION_SOURCE"] || resource["METRIC_AUTHORIZATION"] == "" || resource["ROUTING_HARD_FAILURE_NODES"] == "" {
+		t.Fatal("receiver identity or gateway destination missing")
 	}
 }

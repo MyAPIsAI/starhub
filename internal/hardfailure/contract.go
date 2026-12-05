@@ -54,8 +54,13 @@ func LoadRule(getenv func(string) string) (Rule, error) {
 func Mode(getenv func(string) string) (string, error) {
 	mode := getenv("ROUTING_HARD_FAILURE_REPORT_MODE")
 	if mode == "" {
-		if getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED") == "1" {
+		switch getenv("ROUTING_HARD_FAILURE_STREAM_ENABLED") {
+		case "1":
 			return "stream", nil
+		case "":
+			if getenv("RESOURCE_CATALOG_NOTIFY_URL") != "" {
+				return "threshold", nil
+			}
 		}
 		return "off", nil
 	}

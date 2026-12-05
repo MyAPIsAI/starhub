@@ -34,9 +34,15 @@ class ResourcePairPreflightTest(unittest.TestCase):
         self.assertNotIn("private-threshold-fixture", json.dumps(inspect_pair(container(sender), container(receiver))))
         delegated = dict(receiver, ROUTING_HARD_FAILURE_USE_GATEWAY_RULE="1", ROUTING_HARD_FAILURE_THRESHOLD="3")
         self.assertTrue(inspect_pair(container(sender), container(delegated))["ready"])
+        default_sender = {k: v for k, v in sender.items() if not k.startswith("ROUTING_HARD_FAILURE_")}
+        default_target = {k: v for k, v in receiver.items() if not k.startswith("ROUTING_HARD_FAILURE_") or k == "ROUTING_HARD_FAILURE_NODES"}
+        self.assertTrue(inspect_pair(container(default_sender), container(default_target))["ready"])
+        self.assertFalse(inspect_pair(container(default_sender), container(dict(default_target, ROUTING_HARD_FAILURE_DETECT_ENABLED="1")))["ready"])
         for key, value in (("ROUTING_HARD_FAILURE_ALERT_ENABLED", "true"), ("METRIC_AUTHORIZATION", "wrong"), ("ROUTING_HARD_FAILURE_THRESHOLD", "3"), ("ROUTING_HARD_FAILURE_REPORT_MODE", "off")):
             broken = dict(receiver)
             broken[key] = value
+            if key == "ROUTING_HARD_FAILURE_THRESHOLD":
+                broken["ROUTING_HARD_FAILURE_USE_GATEWAY_RULE"] = "0"
             self.assertFalse(inspect_pair(container(sender), container(broken))["ready"], key)
 
 

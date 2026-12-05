@@ -21,11 +21,18 @@ def inspect_pair(gateway, receiver):
     enabled = lambda value: value == "1"
     check("gateway_running", gateway.get("State", {}).get("Running"))
     check("receiver_running", receiver.get("State", {}).get("Running"))
-    mode = sender.get("ROUTING_HARD_FAILURE_REPORT_MODE") or ("stream" if enabled(sender.get("ROUTING_HARD_FAILURE_STREAM_ENABLED")) else "off")
+    legacy = sender.get("ROUTING_HARD_FAILURE_STREAM_ENABLED")
+    default_mode = "stream" if enabled(legacy) else "off"
+    if not legacy and sender.get("RESOURCE_CATALOG_NOTIFY_URL"):
+        default_mode = "threshold"
+    mode = sender.get("ROUTING_HARD_FAILURE_REPORT_MODE") or default_mode
     check("sender_enabled", mode in ("stream", "threshold"))
     if mode == "threshold":
-        check("receiver_mode", target.get("ROUTING_HARD_FAILURE_REPORT_MODE") == "threshold")
-        check("receiver_alert_enabled", enabled(target.get("ROUTING_HARD_FAILURE_ALERT_ENABLED")))
+        receiver_mode = target.get("ROUTING_HARD_FAILURE_REPORT_MODE")
+        flag = target.get("ROUTING_HARD_FAILURE_ALERT_ENABLED")
+        legacy_only = not receiver_mode and not flag and enabled(target.get("ROUTING_HARD_FAILURE_DETECT_ENABLED"))
+        check("receiver_mode", (not receiver_mode or receiver_mode == "threshold") and not legacy_only)
+        check("receiver_alert_enabled", not flag or enabled(flag))
 
         def rule(env):
             try:
@@ -38,7 +45,8 @@ def inspect_pair(gateway, receiver):
             except (ValueError, TypeError):
                 return None
 
-        check("threshold_rule_matches", rule(sender) is not None and rule(target) is not None and (enabled(target.get("ROUTING_HARD_FAILURE_USE_GATEWAY_RULE")) or rule(sender) == rule(target)))
+        use_gateway_rule = target.get("ROUTING_HARD_FAILURE_USE_GATEWAY_RULE", "") in ("", "1")
+        check("threshold_rule_matches", rule(sender) is not None and (use_gateway_rule or rule(sender) == rule(target)))
         token = lambda env: str(env.get("METRIC_AUTHORIZATION", "")).strip().removeprefix("Bearer ").strip()
         check("service_credential_matches", bool(token(sender)) and token(sender) == token(target))
     else:

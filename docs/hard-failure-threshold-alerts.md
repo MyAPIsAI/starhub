@@ -6,41 +6,33 @@ catalog synchronization and existing protection workflows remain independent.
 
 ## Paired configuration
 
-Configure the gateway and its actual resource container together:
+Open **Gateway settings > Limits > Hard failure alerts** to change the failure
+count (2–100) and window (1–86400 seconds). The code defaults to five consecutive
+failures within 300 seconds. New replicas load the saved database options.
+Saving publishes both settings together; partial streaks restart and committed
+incidents retain their original rule for recovery.
 
-```dotenv
-ROUTING_HARD_FAILURE_REPORT_MODE=threshold
-ROUTING_HARD_FAILURE_ALERT_ENABLED=1
-ROUTING_HARD_FAILURE_THRESHOLD=5
-ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS=300
-ROUTING_HARD_FAILURE_STREAM_ENABLED=0
-ROUTING_HARD_FAILURE_EXECUTE_ENABLED=0
-ROUTING_PROTECTION_SOURCE=talen
-NODE_NAME=starhub-node-1
-ROUTING_HARD_FAILURE_NODES=["starhub-node-1"]
-```
+With a configured resource destination, the gateway defaults to threshold
+reporting. Without a destination, an unconfigured gateway stays off. The
+resource receiver authenticates the service credential, verifies the node
+against its roster, and validates the rule and evidence in each alert.
+The paired Compose overlay supplies the node roster. For a custom node name or
+multiple gateways, set `ROUTING_HARD_FAILURE_NODES` to the JSON array of trusted
+gateway names. The existing resource URL, private service credential, source
+and node identity still need to match.
 
-Use the existing private `METRIC_AUTHORIZATION` service credential and the correct
-internal `RESOURCE_CATALOG_NOTIFY_URL`. The resource environment accepts its
-existing complete Bearer header; the gateway accepts the raw token or that header.
-Do not publish the credential or raw rendered Compose environment.
-
-`ROUTING_HARD_FAILURE_ALERT_ENABLED` is a resource-only receiver switch. An empty
-report mode preserves the old boolean switch: exact `1` selects `stream`, other
-values select `off`. Explicit `off`, `stream` or `threshold` takes precedence;
-an invalid explicit value never falls back to stream. Threshold is 2–100 and
-its window is 1–86400 seconds. On the gateway, these two environment values seed missing database options.
-Administrators can edit both under Gateway settings > Limits. Saving publishes a
-new rule generation; partial streaks restart and committed incidents retain their
-original rule for recovery. Mode and receiver configuration remain deployment
-settings. The paired Compose deployment sets ROUTING_HARD_FAILURE_USE_GATEWAY_RULE=1
-on the receiver so authenticated alerts use the gateway's validated rule. A
-standalone receiver without that switch flags different rules as rule_mismatch.
-
-The receiver must be deployed first. The shared Compose overlay supplies the
-values but changing the environment file alone does not update running containers.
-The example selects threshold explicitly; existing deployments are not silently
-converted. No deployment is performed by this change.
+**Upgrading an existing pair.** Upgrade the receiver before the gateway.
+Previously saved gateway limits take precedence over the code defaults.
+Compose interpolation only passes variables referenced by its service
+definition. Before recreating a deployment that intentionally uses off, the
+legacy stream, or a receiver pinned to its own rule, preserve its explicit
+container environment using a service-specific Compose override. A setting
+left only in the old project's .env file will no longer be forwarded. For off,
+pass `ROUTING_HARD_FAILURE_REPORT_MODE=off` to both services. For stream, pass
+the original mode, detector, contract, node roster, window and lateness
+settings to their respective services. Keep the existing databases and review
+the old pending queue before resuming stream delivery. The standard pair
+needs no hard-failure mode, enable, threshold or window environment settings.
 
 ## Detection and durability
 

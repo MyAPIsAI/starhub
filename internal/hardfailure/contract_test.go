@@ -9,10 +9,14 @@ import (
 func TestModesAndThresholdConfiguration(t *testing.T) {
 	env := map[string]string{}
 	get := func(k string) string { return env[k] }
+	if mode, err := Mode(get); err != nil || mode != "off" {
+		t.Fatal("standalone mode", mode, err)
+	}
+	env["RESOURCE_CATALOG_NOTIFY_URL"] = "http://resource"
 	for _, tc := range []struct {
 		explicit, legacy, want string
 		invalid                bool
-	}{{"", "", "off", false}, {"", "1", "stream", false}, {"threshold", "1", "threshold", false}, {"off", "1", "off", false}, {"true", "1", "invalid", true}} {
+	}{{"", "", "threshold", false}, {"", "0", "off", false}, {"", "1", "stream", false}, {"threshold", "1", "threshold", false}, {"off", "1", "off", false}, {"true", "1", "invalid", true}} {
 		env["ROUTING_HARD_FAILURE_REPORT_MODE"], env["ROUTING_HARD_FAILURE_STREAM_ENABLED"] = tc.explicit, tc.legacy
 		mode, err := Mode(get)
 		if mode != tc.want || (err != nil) != tc.invalid {
