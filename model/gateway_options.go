@@ -41,6 +41,12 @@ func ReadGatewayOptions(ctx context.Context) (*GatewayOptions, error) {
 					value = "50"
 				}
 				result.Options = append(result.Options, Option{Key: key, Value: value})
+			} else if !found && config.IsHardFailureOption(key) {
+				value, err := config.SnapshotOption(key)
+				if err != nil {
+					return err
+				}
+				result.Options = append(result.Options, Option{Key: key, Value: value})
 			} else if !found {
 				return fmt.Errorf("gateway settings are incomplete")
 			}
@@ -64,11 +70,11 @@ func ReadGatewayOptions(ctx context.Context) (*GatewayOptions, error) {
 	return result, err
 }
 
-// Legacy four-field clients preserve concurrency limits they do not submit.
+// Older four- and six-field clients leave newer settings untouched.
 func SaveGatewayOptions(ctx context.Context, options []Option, actorID, expected int64) (int64, error) {
 	keys := config.GatewayOptionKeys()
-	if len(options) == 4 {
-		keys = keys[:4]
+	if len(options) == 4 || len(options) == 6 {
+		keys = keys[:len(options)]
 	}
 	if len(options) != len(keys) || expected < 0 || expected > (1<<53-1)-int64(len(keys)) {
 		return 0, ErrInvalidGatewayOptions

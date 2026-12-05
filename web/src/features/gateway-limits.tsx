@@ -23,11 +23,24 @@ const keys = [
   "model_rate_limit",
   "account_concurrency_limit",
   "global_concurrency_limit",
+  "routing_hard_failure_threshold",
+  "routing_hard_failure_threshold_window_seconds",
 ] as const;
 type LimitKey = (typeof keys)[number];
 type Values = Record<LimitKey, string>;
 type Snapshot = { version: number; options: Option[]; history: OptionChange[] };
 type Draft = { version: number; values: Values; original: Values };
+
+function range(key: LimitKey): [number, number] {
+  if (key === "routing_hard_failure_threshold") return [2, 100];
+  if (key === "routing_hard_failure_threshold_window_seconds") return [1, 86400];
+  return [key === "ip_rate_limit" || key === "user_rate_limit" ? 1 : 0, 1000000];
+}
+
+function validValue(key: LimitKey, raw: string) {
+  const [min, max] = range(key);
+  return /^\d+$/.test(raw) && Number(raw) >= min && Number(raw) <= max;
+}
 
 function readValues(data: Snapshot): Values {
   return Object.fromEntries(
@@ -55,11 +68,7 @@ function validateSnapshot(data: Snapshot): Snapshot {
       !/^\d+$/.test(options[0].value)
     )
       throw new Error("Incomplete gateway configuration");
-    const value = Number(options[0].value);
-    if (
-      value > 1000000 ||
-      ((key === "ip_rate_limit" || key === "user_rate_limit") && value < 1)
-    )
+    if (!validValue(key, options[0].value))
       throw new Error("Invalid gateway limit");
   }
   return data;
@@ -88,6 +97,8 @@ export function GatewayLimits() {
     !!draft && keys.some((key) => draft.values[key] !== draft.original[key]);
   const conflict = !!draft && !!data && draft.version !== data.version;
   const labels: Record<LimitKey, string> = {
+    routing_hard_failure_threshold: text("连续硬故障次数", "Consecutive hard failures", "عدد الأعطال المتتالية"),
+    routing_hard_failure_threshold_window_seconds: text("硬故障统计窗口（秒）", "Hard failure window (seconds)", "نافذة الأعطال (بالثواني)"),
     account_concurrency_limit: text("每账号最大并发请求数", "Concurrent requests per account", "الطلبات المتزامنة لكل حساب"),
     global_concurrency_limit: text("当前网关副本最大并发请求数", "Concurrent requests per gateway replica", "الطلبات المتزامنة لكل نسخة بوابة"),
     ip_rate_limit: text("每个 IP", "Per IP address", "لكل عنوان IP"),
@@ -96,6 +107,8 @@ export function GatewayLimits() {
     model_rate_limit: text("每个模型", "Per model", "لكل نموذج"),
   };
   const descriptions: Record<LimitKey, string> = {
+    routing_hard_failure_threshold: text("阈值上报模式下，同一资源连续失败达到此次数时触发告警。", "In threshold mode, alert when a resource reaches this number of consecutive hard failures.", "في وضع العتبة، يصدر التنبيه عند بلوغ هذا العدد من الأعطال المتتالية للمورد."),
+    routing_hard_failure_threshold_window_seconds: text("从第一次到最后一次硬故障允许的最大间隔。300 秒为 5 分钟。", "Maximum span from the first to the last failure. 300 seconds is 5 minutes.", "أقصى مدة بين العطل الأول والأخير. 300 ثانية تساوي 5 دقائق."),
     account_concurrency_limit: text(
       "当前副本内，同一账号的全部密钥、模型与协议共享。流式请求完成或中断后释放槽位；0 表示不限制。",
       "All keys, models and protocols for one account share this replica's limit. Slots release when streaming requests finish or stop; 0 means unlimited.",
@@ -127,11 +140,6 @@ export function GatewayLimits() {
       "تتشارك طلبات النموذج نفسه هذا الحد عبر المستخدمين.",
     ),
   };
-  const validValue = (key: LimitKey, value: string) =>
-    /^\d+$/.test(value) &&
-    Number(value) <= 1000000 &&
-    Number(value) >=
-      (key === "ip_rate_limit" || key === "user_rate_limit" ? 1 : 0);
   const valid = !!values && keys.every((key) => validValue(key, values[key]));
   const save = useMutation({
     mutationFn: (input: Draft) =>
@@ -297,7 +305,8 @@ export function GatewayLimits() {
             </p>
             {[
               { keys: keys.slice(0, 4), title: text("每分钟请求数", "Requests per minute", "الطلبات في الدقيقة") },
-              { keys: keys.slice(4), title: text("同时处理请求数", "Concurrent requests", "الطلبات المتزامنة") },
+              { keys: keys.slice(4, 6), title: text("同时处理请求数", "Concurrent requests", "الطلبات المتزامنة") },
+              { keys: keys.slice(6), title: text("硬故障上报", "Hard failure alerts", "تنبيهات الأعطال") },
             ].map((section, index) => <fieldset key={index}
               disabled={save.isPending || query.isError}
               className="gateway-fields"
@@ -306,8 +315,8 @@ export function GatewayLimits() {
                 {section.title}
               </legend>
               {section.keys.map((key) => {
-                const canDisable =
-                  key !== "ip_rate_limit" && key !== "user_rate_limit";
+                const [min, max] = range(key);
+                const canDisable = min === 0;
                 const unlimited = canDisable && values[key] === "0";
                 const invalid = !validValue(key, values[key]);
                 return (
@@ -347,8 +356,8 @@ export function GatewayLimits() {
                         id={`gateway-${key}`}
                         type="number"
                         inputMode="numeric"
-                        min={canDisable ? 0 : 1}
-                        max={1000000}
+                        min={min}
+                        max={max}
                         step={1}
                         required
                         disabled={unlimited}
@@ -363,7 +372,9 @@ export function GatewayLimits() {
                         onChange={(event) => edit(key, event.target.value)}
                       />
                       <span>
-                        {key.endsWith("concurrency_limit")
+                        {key === "routing_hard_failure_threshold_window_seconds" ? text("秒", "seconds", "ثانية")
+                          : key === "routing_hard_failure_threshold" ? text("次", "failures", "أعطال")
+                          : key.endsWith("concurrency_limit")
                           ? text("个请求", "requests", "طلبات")
                           : text("次 / 分钟", "req / min", "طلب / دقيقة")}
                       </span>
@@ -375,9 +386,9 @@ export function GatewayLimits() {
                         id={`gateway-${key}-error`}
                       >
                         {text(
-                          `请输入 ${canDisable ? 0 : 1}～1000000 的整数。`,
-                          `Enter an integer from ${canDisable ? 0 : 1} to 1000000.`,
-                          `أدخل عددًا صحيحًا من ${canDisable ? 0 : 1} إلى 1000000.`,
+                          `请输入 ${min}～${max} 的整数。`,
+                          `Enter an integer from ${min} to ${max}.`,
+                          `أدخل عددًا صحيحًا من ${min} إلى ${max}.`,
                         )}
                       </p>
                     )}

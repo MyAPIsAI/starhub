@@ -49,7 +49,7 @@ func UpdateGatewayOptions(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrInvalidGatewayOptions):
-			common.ApiError(w, http.StatusBadRequest, "submit the complete gateway limit set or all four legacy request limits")
+			common.ApiError(w, http.StatusBadRequest, "invalid gateway settings or incomplete limit set")
 		case errors.Is(err, model.ErrOptionVersionConflict):
 			common.ApiError(w, http.StatusConflict, "configuration changed; reload and review again")
 		default:

@@ -76,6 +76,8 @@ try {
             "model_rate_limit",
             "account_concurrency_limit",
             "global_concurrency_limit",
+            "routing_hard_failure_threshold",
+            "routing_hard_failure_threshold_window_seconds",
           ].map((key) => ({ key, value: "100" })),
           history: [],
         };

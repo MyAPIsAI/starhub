@@ -12,7 +12,7 @@ Configure the gateway and its actual resource container together:
 ROUTING_HARD_FAILURE_REPORT_MODE=threshold
 ROUTING_HARD_FAILURE_ALERT_ENABLED=1
 ROUTING_HARD_FAILURE_THRESHOLD=5
-ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS=1800
+ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS=300
 ROUTING_HARD_FAILURE_STREAM_ENABLED=0
 ROUTING_HARD_FAILURE_EXECUTE_ENABLED=0
 ROUTING_PROTECTION_SOURCE=talen
@@ -29,9 +29,13 @@ Do not publish the credential or raw rendered Compose environment.
 report mode preserves the old boolean switch: exact `1` selects `stream`, other
 values select `off`. Explicit `off`, `stream` or `threshold` takes precedence;
 an invalid explicit value never falls back to stream. Threshold is 2–100 and
-its window is 1–86400 seconds. These new settings are startup configuration;
-recreate the appropriate containers to apply them. This implementation does not
-provide management-page editing or hot reload for the new settings.
+its window is 1–86400 seconds. On the gateway, these two environment values seed missing database options.
+Administrators can edit both under Gateway settings > Limits. Saving publishes a
+new rule generation; partial streaks restart and committed incidents retain their
+original rule for recovery. Mode and receiver configuration remain deployment
+settings. The paired Compose deployment sets ROUTING_HARD_FAILURE_USE_GATEWAY_RULE=1
+on the receiver so authenticated alerts use the gateway's validated rule. A
+standalone receiver without that switch flags different rules as rule_mismatch.
 
 The receiver must be deployed first. The shared Compose overlay supplies the
 values but changing the environment file alone does not update running containers.
@@ -97,8 +101,8 @@ The resource stores diagnostic incidents and informational events. It does not
 change `ResourceProtection`, increment its epoch, override manual protection or
 disable a route. A recovery received before its raised event creates a closed
 episode; the late raised event cannot reopen it. Wrong resource generation or
-epoch is recorded as stale. A raised event under a different valid configured
-rule is recorded as `rule_mismatch`, rather than blocking the delivery queue.
+epoch is recorded as stale. Receivers that enforce a local preferred rule record
+a raised event under a different valid rule as `rule_mismatch`.
 These dispositions are not proof of a current healthy resource.
 
 `GET /api/routing/hard-failure-alerts` uses the existing authenticated snapshot

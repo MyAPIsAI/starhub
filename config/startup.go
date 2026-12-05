@@ -73,6 +73,8 @@ type fileConfig struct {
 		TokenRateLimit           *int64  `yaml:"token_rate_limit"`
 		ModelRateLimit           *int64  `yaml:"model_rate_limit"`
 		AccountConcurrencyLimit  *int64  `yaml:"account_concurrency_limit"`
+		HardFailureThreshold     *int64  `yaml:"routing_hard_failure_threshold"`
+		HardFailureWindow        *int64  `yaml:"routing_hard_failure_threshold_window_seconds"`
 		GlobalConcurrencyLimit   *int64  `yaml:"global_concurrency_limit"`
 	} `yaml:"initial_options"`
 }
@@ -178,6 +180,8 @@ func LoadStartup(args []string, getenv func(string) string) (Startup, error) {
 		addInt(OptionUserRateLimit, cfg.InitialOptions.UserRateLimit)
 		addInt(OptionTokenRateLimit, cfg.InitialOptions.TokenRateLimit)
 		addInt(OptionModelRateLimit, cfg.InitialOptions.ModelRateLimit)
+		addInt(OptionHardFailureThreshold, cfg.InitialOptions.HardFailureThreshold)
+		addInt(OptionHardFailureWindow, cfg.InitialOptions.HardFailureWindow)
 		addInt(OptionAccountConcurrencyLimit, cfg.InitialOptions.AccountConcurrencyLimit)
 		addInt(OptionGlobalConcurrencyLimit, cfg.InitialOptions.GlobalConcurrencyLimit)
 		if cfg.InitialOptions.UpstreamProtection != nil {
@@ -219,9 +223,11 @@ func LoadStartup(args []string, getenv func(string) string) (Startup, error) {
 		result.Bootstrap.DBPath = result.Bootstrap.Database.DSN
 	}
 	for env, key := range map[string]string{
-		"STARHUB_CHANNEL_TEST_INTERVAL": OptionChannelTestInterval,
-		"STARHUB_TASK_POLL_INTERVAL":    OptionTaskPollInterval,
-		"STARHUB_COOKIE_SECURE":         OptionCookieSecure,
+		"STARHUB_CHANNEL_TEST_INTERVAL":                 OptionChannelTestInterval,
+		"STARHUB_TASK_POLL_INTERVAL":                    OptionTaskPollInterval,
+		"STARHUB_COOKIE_SECURE":                         OptionCookieSecure,
+		"ROUTING_HARD_FAILURE_THRESHOLD":                OptionHardFailureThreshold,
+		"ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS": OptionHardFailureWindow,
 	} {
 		if value := getenv(env); value != "" {
 			result.InitialOptions[key] = value
@@ -304,12 +310,15 @@ func ApplyStartup(startup Startup) error {
 		normalized[key] = value
 	}
 	for key, value := range normalized {
-		if IsConcurrencyOption(key) {
+		if IsConcurrencyOption(key) || IsHardFailureOption(key) {
 			continue
 		}
 		if err := ApplyOption(key, value); err != nil {
 			return err
 		}
+	}
+	if err := ApplyHardFailureOptions(normalized); err != nil {
+		return err
 	}
 	if err := ApplyConcurrencyOptions(normalized); err != nil {
 		return err

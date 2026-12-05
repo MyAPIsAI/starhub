@@ -13,7 +13,7 @@ const vite = await createServer({ server: { host: "127.0.0.1", port, strictPort:
 await vite.listen();
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 await mkdir("test-results/concurrency-settings", { recursive: true });
-const keys = ["ip_rate_limit", "user_rate_limit", "token_rate_limit", "model_rate_limit", "account_concurrency_limit", "global_concurrency_limit"];
+const keys = ["ip_rate_limit", "user_rate_limit", "token_rate_limit", "model_rate_limit", "account_concurrency_limit", "global_concurrency_limit", "routing_hard_failure_threshold", "routing_hard_failure_threshold_window_seconds"];
 try {
   for (const [language, width] of [["zh", 1440], ["en", 390], ["ar", 390]]) {
     const context = await browser.newContext({ viewport: { width, height: 1100 } });
@@ -22,7 +22,7 @@ try {
     const errors = [], writes = [];
     page.on("pageerror", (error) => errors.push(error.message));
     let version = 1, conflict = false;
-    let values = Object.fromEntries(keys.map((key) => [key, key === "account_concurrency_limit" ? "50" : key === "global_concurrency_limit" ? "0" : "100"]));
+    let values = Object.fromEntries(keys.map((key) => [key, key === "account_concurrency_limit" ? "50" : key === "global_concurrency_limit" ? "0" : key === "routing_hard_failure_threshold" ? "5" : key === "routing_hard_failure_threshold_window_seconds" ? "300" : "100"]));
     await page.route("**/api/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (!path.startsWith("/api/")) return route.continue();
@@ -50,6 +50,14 @@ try {
     await account.waitFor();
     assert.equal(await account.inputValue(), "50");
     assert.equal(await global.isDisabled(), true);
+    const threshold = page.locator("#gateway-routing_hard_failure_threshold");
+    const windowSeconds = page.locator("#gateway-routing_hard_failure_threshold_window_seconds");
+    assert.equal(await threshold.inputValue(), "5");
+    assert.equal(await windowSeconds.inputValue(), "300");
+    await threshold.fill("1");
+    assert.equal(await page.locator("form .gateway-actions button[type=submit]").isDisabled(), true);
+    await threshold.fill("4");
+    await windowSeconds.fill("120");
     await account.fill("75");
     const save = page.locator("form .gateway-actions button[type=submit]");
     await Promise.all([page.waitForResponse((response) => response.request().method() === "PUT"), save.click()]);
@@ -59,6 +67,8 @@ try {
     await page.reload();
     await account.waitFor();
     assert.equal(await account.inputValue(), "75");
+    assert.equal(await threshold.inputValue(), "4");
+    assert.equal(await windowSeconds.inputValue(), "120");
     await account.fill("1000001");
     assert.equal(await save.isDisabled(), true);
     await account.fill("90");

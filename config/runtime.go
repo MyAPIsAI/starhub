@@ -34,6 +34,8 @@ const (
 	OptionModelRateLimit          = "model_rate_limit"
 	OptionAccountConcurrencyLimit = "account_concurrency_limit"
 	OptionGlobalConcurrencyLimit  = "global_concurrency_limit"
+	OptionHardFailureThreshold    = "routing_hard_failure_threshold"
+	OptionHardFailureWindow       = "routing_hard_failure_threshold_window_seconds"
 )
 
 var (
@@ -45,11 +47,11 @@ var (
 
 func OptionKeys() []string {
 	return []string{OptionChannelTestInterval, OptionTaskPollInterval, OptionCookieSecure,
-		OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit, upstream.OptionKey, traffic.OptionKey}
+		OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit, OptionHardFailureThreshold, OptionHardFailureWindow, upstream.OptionKey, traffic.OptionKey}
 }
 
 func GatewayOptionKeys() []string {
-	return []string{OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit}
+	return []string{OptionIPRateLimit, OptionUserRateLimit, OptionTokenRateLimit, OptionModelRateLimit, OptionAccountConcurrencyLimit, OptionGlobalConcurrencyLimit, OptionHardFailureThreshold, OptionHardFailureWindow}
 }
 
 func IsGatewayOption(key string) bool {
@@ -128,6 +130,10 @@ func SnapshotOption(key string) (string, error) {
 	}
 	c := Current()
 	switch key {
+	case OptionHardFailureThreshold:
+		return strconv.Itoa(CurrentHardFailureRule().Rule.Failures), nil
+	case OptionHardFailureWindow:
+		return strconv.Itoa(CurrentHardFailureRule().Rule.WindowSeconds), nil
 	case OptionChannelTestInterval:
 		return strconv.FormatInt(int64(c.ChannelTestInterval/time.Second), 10), nil
 	case OptionTaskPollInterval:
@@ -174,6 +180,9 @@ func NormalizeOption(key, value string) (string, error) {
 	if err != nil || v < 0 || v > 1_000_000 {
 		return "", fmt.Errorf("invalid value for %s: expected integer in [0,1000000]", key)
 	}
+	if key == OptionHardFailureThreshold && (v < 2 || v > 100) || key == OptionHardFailureWindow && (v < 1 || v > 86400) {
+		return "", fmt.Errorf("invalid hard failure setting: %s", key)
+	}
 	if (key == OptionChannelTestInterval || key == OptionTaskPollInterval) && v > 86400 {
 		return "", fmt.Errorf("invalid value for %s: interval exceeds one day", key)
 	}
@@ -184,6 +193,9 @@ func NormalizeOption(key, value string) (string, error) {
 }
 
 func ApplyOption(key, value string) error {
+	if IsHardFailureOption(key) {
+		return ApplyHardFailureOptions(map[string]string{key: value})
+	}
 	if IsConcurrencyOption(key) {
 		return ApplyConcurrencyOptions(map[string]string{key: value})
 	}

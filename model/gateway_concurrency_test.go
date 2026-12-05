@@ -22,7 +22,7 @@ func TestGatewayConcurrencyPersistsReloadsAndSurvivesLegacySaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, err := ReadGatewayOptions(t.Context())
-	if err != nil || len(state.Options) != 6 {
+	if err != nil || len(state.Options) != 8 {
 		t.Fatal(state, err)
 	}
 	for i := range state.Options {
@@ -47,6 +47,10 @@ func TestGatewayConcurrencyPersistsReloadsAndSurvivesLegacySaves(t *testing.T) {
 		t.Fatal("runtime policy not loaded", config.Current())
 	}
 	legacy := []Option{{Key: config.OptionIPRateLimit, Value: "300"}, {Key: config.OptionUserRateLimit, Value: "150"}, {Key: config.OptionTokenRateLimit, Value: "90"}, {Key: config.OptionModelRateLimit, Value: "400"}}
+	six := append(append([]Option{}, legacy...), Option{Key: config.OptionAccountConcurrencyLimit, Value: "75"}, Option{Key: config.OptionGlobalConcurrencyLimit, Value: "200"})
+	if version, err = SaveGatewayOptions(t.Context(), six, 1, version); err != nil {
+		t.Fatal("previous limits page rejected", err)
+	}
 	if _, err := SaveGatewayOptions(t.Context(), legacy, 1, version); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +85,7 @@ func TestGatewayConcurrencyBackfillsOldDatabaseAndRejectsPartialPolicy(t *testin
 		t.Fatal(err)
 	}
 	state, err := ReadGatewayOptions(t.Context())
-	if err != nil || len(state.Options) != 6 {
+	if err != nil || len(state.Options) != 8 {
 		t.Fatal("old store is unreadable", state, err)
 	}
 	if err := SeedOptions(); err != nil {

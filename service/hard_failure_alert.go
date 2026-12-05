@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"starhub/config"
 	"starhub/internal/hardfailure"
 	"starhub/model"
 )
@@ -39,15 +40,17 @@ type hardFailureSample struct {
 	Hard, Success     bool
 	generation        uint64
 	contextGeneration uint64
+	ruleGeneration    uint64
 }
 
 type thresholdState struct {
-	proofs        []hardfailure.Proof
-	active        *hardfailure.Alert
-	pending       *hardfailure.Alert
-	lastFailureAt int64
-	failedWrites  int
-	retryAt       time.Time
+	proofGeneration uint64
+	proofs          []hardfailure.Proof
+	active          *hardfailure.Alert
+	pending         *hardfailure.Alert
+	lastFailureAt   int64
+	failedWrites    int
+	retryAt         time.Time
 }
 
 type thresholdShard struct {
@@ -64,6 +67,7 @@ type thresholdShard struct {
 }
 
 type thresholdCollector struct {
+	liveRule                                                         bool
 	rule                                                             hardfailure.Rule
 	source, node, continuity                                         string
 	shards                                                           [8]thresholdShard
@@ -125,9 +129,10 @@ func (c *thresholdCollector) enqueue(sample hardFailureSample) {
 
 // HardFailureAttempt freezes the resource identity before the upstream request.
 type HardFailureAttempt struct {
-	collector *thresholdCollector
-	identity  hardfailure.Identity
-	known     bool
+	ruleGeneration uint64
+	collector      *thresholdCollector
+	identity       hardfailure.Identity
+	known          bool
 }
 
 func BeginHardFailureAttempt(ch *model.Channel, name string) HardFailureAttempt {
@@ -136,7 +141,7 @@ func BeginHardFailureAttempt(ch *model.Channel, name string) HardFailureAttempt 
 		return HardFailureAttempt{}
 	}
 	identity, ok := model.HardFailureAlertIdentity(ch, name, c.source, c.node)
-	return HardFailureAttempt{collector: c, identity: identity, known: ok}
+	return HardFailureAttempt{ruleGeneration: c.currentRule().Generation, collector: c, identity: identity, known: ok}
 }
 
 func (a HardFailureAttempt) Observe(attemptID string, started time.Time, class string, status int) {
@@ -149,7 +154,7 @@ func (a HardFailureAttempt) Observe(attemptID string, started time.Time, class s
 		c.contextLoss.Add(1)
 		return
 	}
-	c.enqueue(hardFailureSample{Identity: a.identity, Proof: hardfailure.Proof{AttemptID: attemptID, StartedAt: started.UnixMilli(), Status: status}, Hard: class == "upstream_failure" && hardfailure.IsHardStatus(status), Success: class == "success" && status >= 200 && status < 300})
+	c.enqueue(hardFailureSample{ruleGeneration: a.ruleGeneration, Identity: a.identity, Proof: hardfailure.Proof{AttemptID: attemptID, StartedAt: started.UnixMilli(), Status: status}, Hard: class == "upstream_failure" && hardfailure.IsHardStatus(status), Success: class == "success" && status >= 200 && status < 300})
 }
 
 func (c *thresholdCollector) commit(ctx context.Context, s *thresholdShard, state *thresholdState) bool {
@@ -207,6 +212,13 @@ func (c *thresholdCollector) retryWrites(ctx context.Context, s *thresholdShard,
 	}
 }
 
+func (c *thresholdCollector) currentRule() config.HardFailureRuleSnapshot {
+	if c.liveRule {
+		return config.CurrentHardFailureRule()
+	}
+	return config.HardFailureRuleSnapshot{Rule: c.rule}
+}
+
 func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sample hardFailureSample) {
 	s.mu.Lock()
 	generation := s.generation
@@ -230,6 +242,10 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 	}
 	key := sample.Identity.Key()
 	state := s.states[key]
+	snapshot := c.currentRule()
+	if sample.ruleGeneration != snapshot.Generation && (state == nil || state.active == nil) {
+		return
+	}
 	if _, err := uuid.Parse(sample.Proof.AttemptID); err != nil || !sample.Identity.Valid() || sample.Proof.StartedAt <= 0 || sample.Proof.EndedAt < sample.Proof.StartedAt {
 		if state != nil {
 			state.proofs = nil
@@ -278,12 +294,17 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 		delete(s.states, key)
 		return
 	}
+	if state.proofGeneration != snapshot.Generation {
+		state.proofs = nil
+		state.proofGeneration = snapshot.Generation
+	}
+	rule := snapshot.Rule
 	if len(state.proofs) > 0 {
 		last := state.proofs[len(state.proofs)-1]
 		if sample.Proof.EndedAt < last.EndedAt {
 			state.proofs = nil
 		} else {
-			cutoff := sample.Proof.EndedAt - int64(c.rule.WindowSeconds)*1000
+			cutoff := sample.Proof.EndedAt - int64(rule.WindowSeconds)*1000
 			for len(state.proofs) > 0 && state.proofs[0].EndedAt < cutoff {
 				state.proofs = state.proofs[1:]
 			}
@@ -295,10 +316,10 @@ func (c *thresholdCollector) process(ctx context.Context, s *thresholdShard, sam
 		}
 	}
 	state.proofs = append(state.proofs, sample.Proof)
-	if len(state.proofs) < c.rule.Failures {
+	if len(state.proofs) < rule.Failures {
 		return
 	}
-	a := hardfailure.Alert{Contract: hardfailure.Contract, Identity: sample.Identity, EpisodeID: uuid.NewString(), ContinuityID: c.continuity, Kind: "raised", Sequence: 1, Rule: c.rule, RuleFingerprint: c.rule.Fingerprint(), FirstFailureAt: state.proofs[0].EndedAt, RaisedAt: sample.Proof.EndedAt, ObservedAt: sample.Proof.EndedAt, Evidence: append([]hardfailure.Proof(nil), state.proofs...)}
+	a := hardfailure.Alert{Contract: hardfailure.Contract, Identity: sample.Identity, EpisodeID: uuid.NewString(), ContinuityID: c.continuity, Kind: "raised", Sequence: 1, Rule: rule, RuleFingerprint: rule.Fingerprint(), FirstFailureAt: state.proofs[0].EndedAt, RaisedAt: sample.Proof.EndedAt, ObservedAt: sample.Proof.EndedAt, Evidence: append([]hardfailure.Proof(nil), state.proofs...)}
 	a.EventID = hardfailure.EventID(a.EpisodeID, 1)
 	state.active, state.pending = &a, &a
 	state.lastFailureAt = a.RaisedAt
@@ -315,8 +336,9 @@ func (c *thresholdCollector) runShard(ctx context.Context, s *thresholdShard) {
 			c.process(ctx, s, sample)
 		case <-ticker.C:
 			c.retryWrites(ctx, s, 4)
+			rule := c.currentRule().Rule
 			for key, state := range s.states {
-				if state.active == nil && state.pending == nil && (len(state.proofs) == 0 || time.Now().UnixMilli()-state.proofs[len(state.proofs)-1].EndedAt > int64(c.rule.WindowSeconds)*1000) {
+				if state.active == nil && state.pending == nil && (len(state.proofs) == 0 || time.Now().UnixMilli()-state.proofs[len(state.proofs)-1].EndedAt > int64(rule.WindowSeconds)*1000) {
 					delete(s.states, key)
 				}
 			}
@@ -346,8 +368,7 @@ func RunHardFailureAlerts(ctx context.Context) {
 	hardFailureHealth.ready = false
 	hardFailureHealth.Unlock()
 	if err == nil && mode == "threshold" {
-		var rule hardfailure.Rule
-		rule, err = hardfailure.LoadRule(os.Getenv)
+		rule := config.CurrentHardFailureRule().Rule
 		var active []hardfailure.Alert
 		if err == nil {
 			active, err = model.LoadActiveHardFailureAlerts(ctx)
@@ -364,6 +385,7 @@ func RunHardFailureAlerts(ctx context.Context) {
 			collector, err = newThresholdCollector(rule, source, os.Getenv("NODE_NAME"), active)
 		}
 		if err == nil {
+			collector.liveRule = true
 			hardFailureCollector.Store(collector)
 			hardFailureHealth.Lock()
 			hardFailureHealth.ready = true

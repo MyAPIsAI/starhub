@@ -32,8 +32,10 @@ func (r Rule) Fingerprint() string {
 	return hex.EncodeToString(h[:])
 }
 
+func DefaultRule() Rule { return Rule{Failures: 5, WindowSeconds: 300} }
+
 func LoadRule(getenv func(string) string) (Rule, error) {
-	r := Rule{Failures: 5, WindowSeconds: 1800}
+	r := DefaultRule()
 	for key, value := range map[string]*int{"ROUTING_HARD_FAILURE_THRESHOLD": &r.Failures, "ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS": &r.WindowSeconds} {
 		if raw := getenv(key); raw != "" {
 			n, err := strconv.Atoi(raw)

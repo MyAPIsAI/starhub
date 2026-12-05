@@ -33,6 +33,8 @@ initial_options:
   token_rate_limit: 60
   model_rate_limit: 200
   # Concurrent HTTP requests per account and per replica; 0 means unlimited.
+  routing_hard_failure_threshold: 5
+  routing_hard_failure_threshold_window_seconds: 300
   account_concurrency_limit: 50
   global_concurrency_limit: 0
   upstream_protection: '{"ordinary_fallback":true,"fallback_interval_seconds":30}'

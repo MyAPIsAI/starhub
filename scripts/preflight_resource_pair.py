@@ -29,8 +29,8 @@ def inspect_pair(gateway, receiver):
 
         def rule(env):
             try:
-                raw = [env.get("ROUTING_HARD_FAILURE_THRESHOLD", "5"), env.get("ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS", "1800")]
-                raw = [value or default for value, default in zip(raw, ("5", "1800"))]
+                raw = [env.get("ROUTING_HARD_FAILURE_THRESHOLD", "5"), env.get("ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS", "300")]
+                raw = [value or default for value, default in zip(raw, ("5", "300"))]
                 if any(not re.fullmatch(r"[+-]?[0-9]+", value) for value in raw):
                     return None
                 count, window = map(int, raw)
@@ -38,7 +38,7 @@ def inspect_pair(gateway, receiver):
             except (ValueError, TypeError):
                 return None
 
-        check("threshold_rule_matches", rule(sender) is not None and rule(sender) == rule(target))
+        check("threshold_rule_matches", rule(sender) is not None and rule(target) is not None and (enabled(target.get("ROUTING_HARD_FAILURE_USE_GATEWAY_RULE")) or rule(sender) == rule(target)))
         token = lambda env: str(env.get("METRIC_AUTHORIZATION", "")).strip().removeprefix("Bearer ").strip()
         check("service_credential_matches", bool(token(sender)) and token(sender) == token(target))
     else:

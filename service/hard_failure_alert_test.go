@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"starhub/config"
 	"starhub/internal/hardfailure"
 	"starhub/model"
 )
@@ -159,6 +161,84 @@ func TestThresholdCollectorBacksOffPersistenceAcrossHotResources(t *testing.T) {
 	c.retryWrites(ctx, s, 1)
 	if writes != 6 || firstState.active != nil || alertCount(t) != 3 {
 		t.Fatal("pending recovery did not close the original episode")
+	}
+}
+
+func TestThresholdCollectorLoadsSavedGatewayRule(t *testing.T) {
+	resourceTestDB(t)
+	ctx := context.Background()
+	previous := config.CurrentHardFailureRule().Rule
+	t.Cleanup(func() {
+		_ = config.ApplyHardFailureOptions(map[string]string{config.OptionHardFailureThreshold: strconv.Itoa(previous.Failures), config.OptionHardFailureWindow: strconv.Itoa(previous.WindowSeconds)})
+	})
+	if err := model.SeedOptions(); err != nil {
+		t.Fatal(err)
+	}
+	save := func(failures, window string) {
+		t.Helper()
+		options, err := model.ReadGatewayOptions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range options.Options {
+			switch options.Options[i].Key {
+			case config.OptionHardFailureThreshold:
+				options.Options[i].Value = failures
+			case config.OptionHardFailureWindow:
+				options.Options[i].Value = window
+			}
+		}
+		if _, err := model.SaveGatewayOptions(ctx, options.Options, 1, options.Version); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.LoadOptionsToSettings(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("3", "120")
+	c, _ := newThresholdCollector(config.CurrentHardFailureRule().Rule, "talen", "node", nil)
+	c.liveRule = true
+	old := c.currentRule()
+	at := time.Now().Add(-time.Second).UnixMilli()
+	feed := func(key string, gen uint64, hard bool) {
+		at += 5
+		x := sampleAlert(t, c, key, hard, !hard, at)
+		x.ruleGeneration = gen
+		c.process(ctx, c.shard(x.Identity.Key()), x)
+	}
+	for range 3 {
+		feed("1:active", old.Generation, true)
+	}
+	feed("2:partial", old.Generation, true)
+	save("2", "300")
+	newRule := c.currentRule()
+	feed("2:partial", old.Generation, true)
+	feed("2:partial", newRule.Generation, true)
+	if alertCount(t) != 1 {
+		t.Fatal("old evidence crossed the rule change")
+	}
+	feed("2:partial", old.Generation, false)
+	feed("2:partial", newRule.Generation, true)
+	feed("1:active", newRule.Generation, false)
+	if alertCount(t) != 3 {
+		t.Fatal("new rule or old recovery failed")
+	}
+	var rows []model.HardFailureAlertOutbox
+	if err := model.DB.Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		a, err := decodeHardFailureAlert(row.Payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := old.Rule
+		if a.ResourceKey == "2:partial" {
+			want = hardfailure.Rule{Failures: 2, WindowSeconds: 300}
+		}
+		if a.Rule != want {
+			t.Fatal("wrong persisted rule", a)
+		}
 	}
 }
 

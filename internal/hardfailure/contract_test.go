@@ -19,7 +19,7 @@ func TestModesAndThresholdConfiguration(t *testing.T) {
 			t.Fatalf("mode %q: %q %v", tc.explicit, mode, err)
 		}
 	}
-	if rule, err := LoadRule(get); err != nil || rule != (Rule{5, 1800}) {
+	if rule, err := LoadRule(get); err != nil || rule != (Rule{5, 300}) {
 		t.Fatal(rule, err)
 	}
 	env["ROUTING_HARD_FAILURE_THRESHOLD"] = "1"

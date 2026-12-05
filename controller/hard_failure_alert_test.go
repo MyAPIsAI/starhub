@@ -11,17 +11,26 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/config"
 	"starhub/middleware"
 	"starhub/model"
 	"starhub/relay/dto"
 	"starhub/service"
 	"starhub/setting"
+	"strconv"
 )
 
 func TestOrdinaryRelayReportsOnlyConsecutiveHardFailures(t *testing.T) {
 	newTestDB(t)
 	for k, v := range map[string]string{"ROUTING_HARD_FAILURE_REPORT_MODE": "threshold", "ROUTING_HARD_FAILURE_THRESHOLD": "2", "ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS": "60", "ROUTING_PROTECTION_SOURCE": "talen", "NODE_NAME": "node", "RESOURCE_CATALOG_NOTIFY_URL": "http://127.0.0.1:1", "METRIC_AUTHORIZATION": "fixture-secret"} {
 		t.Setenv(k, v)
+	}
+	previous := config.CurrentHardFailureRule().Rule
+	t.Cleanup(func() {
+		_ = config.ApplyHardFailureOptions(map[string]string{config.OptionHardFailureThreshold: strconv.Itoa(previous.Failures), config.OptionHardFailureWindow: strconv.Itoa(previous.WindowSeconds)})
+	})
+	if err := config.ApplyHardFailureOptions(map[string]string{config.OptionHardFailureThreshold: "2", config.OptionHardFailureWindow: "60"}); err != nil {
+		t.Fatal(err)
 	}
 	status := 503
 	duringAttempt := make(chan func(), 1)
