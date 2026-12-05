@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import subprocess
+import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -34,6 +35,11 @@ def inspect_pair(gateway, receiver):
         check("receiver_mode", (not receiver_mode or receiver_mode == "threshold") and not legacy_only)
         check("receiver_alert_enabled", not flag or enabled(flag))
 
+        node = sender.get("NODE_NAME", "")
+        valid_node = (bool(node) and node == node.strip() and len(node.encode("utf-8")) <= 128
+                      and all(unicodedata.category(ch) != "Cc" for ch in node))
+        check("node_matches", valid_node and node == target.get("NODE_NAME"))
+
         def rule(env):
             try:
                 raw = [env.get("ROUTING_HARD_FAILURE_THRESHOLD", "5"), env.get("ROUTING_HARD_FAILURE_THRESHOLD_WINDOW_SECONDS", "300")]
@@ -50,6 +56,12 @@ def inspect_pair(gateway, receiver):
         token = lambda env: str(env.get("METRIC_AUTHORIZATION", "")).strip().removeprefix("Bearer ").strip()
         check("service_credential_matches", bool(token(sender)) and token(sender) == token(target))
     else:
+        check("source_matches", bool(sender.get("ROUTING_PROTECTION_SOURCE")) and sender.get("ROUTING_PROTECTION_SOURCE") == target.get("ROUTING_PROTECTION_SOURCE"))
+        try:
+            nodes = json.loads(target.get("ROUTING_HARD_FAILURE_NODES", "[]"))
+        except (ValueError, TypeError):
+            nodes = []
+        check("node_allowed", isinstance(nodes, list) and bool(sender.get("NODE_NAME")) and sender.get("NODE_NAME") in nodes)
         check("receiver_detector_enabled", enabled(target.get("ROUTING_HARD_FAILURE_DETECT_ENABLED")) and target.get("ROUTING_HARD_FAILURE_REPORT_MODE") not in ("off", "threshold"))
         check("receiver_contract", target.get("ROUTING_HARD_FAILURE_CONTRACT") == "attempt-http-v1")
         check("receiver_window", target.get("ROUTING_HARD_FAILURE_WINDOW_SECONDS") == "1800")
@@ -59,13 +71,7 @@ def inspect_pair(gateway, receiver):
             lateness = 0
         check("receiver_lateness", 1 <= lateness <= 300)
     check("observation_only", not enabled(target.get("ROUTING_HARD_FAILURE_EXECUTE_ENABLED")))
-    check("source_matches", bool(sender.get("ROUTING_PROTECTION_SOURCE")) and sender.get("ROUTING_PROTECTION_SOURCE") == target.get("ROUTING_PROTECTION_SOURCE"))
     check("observation_v2_paired", enabled(sender.get("ROUTING_OBSERVATION_V2_ENABLED")) and enabled(target.get("ROUTING_OBSERVATION_V2_ENABLED")))
-    try:
-        nodes = json.loads(target.get("ROUTING_HARD_FAILURE_NODES", "[]"))
-    except (ValueError, TypeError):
-        nodes = []
-    check("node_allowed", isinstance(nodes, list) and bool(sender.get("NODE_NAME")) and sender.get("NODE_NAME") in nodes)
     networks = lambda item: item.get("NetworkSettings", {}).get("Networks", {})
     shared = set(networks(gateway)) & set(networks(receiver))
     aliases = {receiver.get("Name", "").lstrip("/")}

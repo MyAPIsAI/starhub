@@ -105,7 +105,7 @@ func TestOrdinaryRelayReportsOnlyConsecutiveHardFailures(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	active, err := model.LoadActiveHardFailureAlerts(ctx)
-	if err != nil || len(active) != 1 || active[0].PolicyFingerprint != "threshold-policy" {
+	if err != nil || len(active) != 1 || active[0].PolicyFingerprint != "threshold-policy" || active[0].Source != "node" || active[0].Node != "node" || active[0].Contract != "hard-failure-streak-v2" {
 		t.Fatalf("in-flight failure attributed to wrong snapshot: %+v, %v", active, err)
 	}
 	if err := advance("restored-policy", "threshold-policy"); err != nil {

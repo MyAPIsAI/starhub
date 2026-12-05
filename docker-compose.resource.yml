@@ -44,7 +44,7 @@ services:
       METRIC_TEST_ENABLED: "false"
       ROUTING_OBSERVATION_V2_ENABLED: ${ROUTING_OBSERVATION_V2_ENABLED:-1}
       ROUTING_PROTECTION_SOURCE: ${ROUTING_PROTECTION_SOURCE:-talen}
-      ROUTING_HARD_FAILURE_NODES: '${ROUTING_HARD_FAILURE_NODES:-["starhub-node-1"]}'
+      NODE_NAME: ${NODE_NAME:-starhub-node-1}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3001/api/health | grep -q '\"status\":\"ok\"'"]
       interval: 10s

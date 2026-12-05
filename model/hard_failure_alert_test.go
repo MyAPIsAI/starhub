@@ -18,7 +18,7 @@ func TestHardFailureAlertEpisodeAndOutboxAreAtomic(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = CloseDB() })
 	now := time.Now().Add(-time.Second).UnixMilli()
-	a := hardfailure.Alert{Contract: hardfailure.Contract, Identity: hardfailure.Identity{Source: "talen", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, EpisodeID: uuid.NewString(), ContinuityID: uuid.NewString(), Rule: hardfailure.Rule{Failures: 2, WindowSeconds: 60}, Sequence: 1, Kind: "raised", FirstFailureAt: now, RaisedAt: now + 1, ObservedAt: now + 1}
+	a := hardfailure.Alert{Contract: hardfailure.Contract, Identity: hardfailure.Identity{Source: "node", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, EpisodeID: uuid.NewString(), ContinuityID: uuid.NewString(), Rule: hardfailure.Rule{Failures: 2, WindowSeconds: 60}, Sequence: 1, Kind: "raised", FirstFailureAt: now, RaisedAt: now + 1, ObservedAt: now + 1}
 	a.EventID, a.RuleFingerprint = hardfailure.EventID(a.EpisodeID, 1), a.Rule.Fingerprint()
 	a.Evidence = []hardfailure.Proof{{AttemptID: uuid.NewString(), StartedAt: now - 1, EndedAt: now, Status: 503}, {AttemptID: uuid.NewString(), StartedAt: now, EndedAt: now + 1, Status: 504}}
 	name := "test:reject_alert"

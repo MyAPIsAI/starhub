@@ -24,12 +24,12 @@ func TestResourceComposeUsesGatewayManagedAlertDefaults(t *testing.T) {
 	gateway, resource := compose.Services["starhub"].Environment, compose.Services["resource"].Environment
 	for _, env := range []map[string]string{gateway, resource} {
 		for key := range env {
-			if strings.HasPrefix(key, "ROUTING_HARD_FAILURE_") && key != "ROUTING_HARD_FAILURE_NODES" {
+			if strings.HasPrefix(key, "ROUTING_HARD_FAILURE_") {
 				t.Fatalf("deployment duplicates an alert option: %s", key)
 			}
 		}
 	}
-	if gateway["RESOURCE_CATALOG_NOTIFY_URL"] == "" || gateway["ROUTING_PROTECTION_SOURCE"] != resource["ROUTING_PROTECTION_SOURCE"] || resource["METRIC_AUTHORIZATION"] == "" || resource["ROUTING_HARD_FAILURE_NODES"] == "" {
+	if gateway["RESOURCE_CATALOG_NOTIFY_URL"] == "" || gateway["ROUTING_PROTECTION_SOURCE"] != resource["ROUTING_PROTECTION_SOURCE"] || resource["METRIC_AUTHORIZATION"] == "" || resource["NODE_NAME"] != "${NODE_NAME:-starhub-node-1}" {
 		t.Fatal("receiver identity or gateway destination missing")
 	}
 }

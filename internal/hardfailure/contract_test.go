@@ -34,7 +34,7 @@ func TestModesAndThresholdConfiguration(t *testing.T) {
 
 func TestSparseAlertContractFencesRecoveryAndEvidence(t *testing.T) {
 	now := time.Now()
-	a := Alert{Contract: Contract, Identity: Identity{Source: "talen", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, EpisodeID: uuid.NewString(), ContinuityID: uuid.NewString(), Rule: Rule{2, 60}, Sequence: 1, Kind: "raised", FirstFailureAt: now.Add(-time.Second).UnixMilli(), RaisedAt: now.Add(-time.Millisecond).UnixMilli()}
+	a := Alert{Contract: Contract, Identity: Identity{Source: "node", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, EpisodeID: uuid.NewString(), ContinuityID: uuid.NewString(), Rule: Rule{2, 60}, Sequence: 1, Kind: "raised", FirstFailureAt: now.Add(-time.Second).UnixMilli(), RaisedAt: now.Add(-time.Millisecond).UnixMilli()}
 	a.ObservedAt, a.RuleFingerprint, a.EventID = a.RaisedAt, a.Rule.Fingerprint(), EventID(a.EpisodeID, 1)
 	a.Evidence = []Proof{{uuid.NewString(), a.FirstFailureAt - 1, a.FirstFailureAt, 503}, {uuid.NewString(), a.RaisedAt - 1, a.RaisedAt, 504}}
 	if err := a.Validate(now); err != nil {

@@ -69,7 +69,7 @@ type thresholdShard struct {
 type thresholdCollector struct {
 	liveRule                                                         bool
 	rule                                                             hardfailure.Rule
-	source, node, continuity                                         string
+	node, continuity                                                 string
 	shards                                                           [8]thresholdShard
 	observed, dropped, missing, persistenceErrors, raised, recovered atomic.Uint64
 	contextLoss                                                      atomic.Uint64
@@ -82,25 +82,32 @@ var hardFailureHealth = struct {
 	ready     bool
 }{}
 
-func newThresholdCollector(rule hardfailure.Rule, source, node string, active []hardfailure.Alert) (*thresholdCollector, error) {
-	if !rule.Valid() || !(hardfailure.Identity{Source: source, Node: node, ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}).Valid() {
+func newThresholdCollector(rule hardfailure.Rule, legacySource, node string, active []hardfailure.Alert) (*thresholdCollector, error) {
+	if !rule.Valid() || !hardfailure.ValidNode(node) {
 		return nil, errors.New("invalid threshold collector identity or rule")
 	}
-	c := &thresholdCollector{rule: rule, source: source, node: node, continuity: uuid.NewString()}
+	c := &thresholdCollector{rule: rule, node: node, continuity: uuid.NewString()}
 	for i := range c.shards {
 		c.shards[i].queue = make(chan hardFailureSample, 256)
 		c.shards[i].states = map[string]*thresholdState{}
 	}
 	for _, a := range active {
-		if a.Source != source || a.Node != node {
+		if a.Node != node || (a.Contract == hardfailure.LegacyContract && a.Source != legacySource) {
 			continue
 		}
-		shard := c.shard(a.Identity.Key())
+		// Match new samples by node while retaining the original alert for recovery.
+		identity := a.Identity
+		identity.Source = node
+		key := identity.Key()
+		shard := c.shard(key)
+		if shard.states[key] != nil {
+			return nil, errors.New("overlapping active threshold alert identities")
+		}
 		if len(shard.states) >= 1024 {
 			return nil, errors.New("threshold collector active capacity exceeded")
 		}
 		copy := a
-		shard.states[a.Identity.Key()] = &thresholdState{active: &copy, lastFailureAt: time.Now().UnixMilli()}
+		shard.states[key] = &thresholdState{active: &copy, lastFailureAt: time.Now().UnixMilli()}
 	}
 	return c, nil
 }
@@ -140,7 +147,7 @@ func BeginHardFailureAttempt(ch *model.Channel, name string) HardFailureAttempt 
 	if c == nil {
 		return HardFailureAttempt{}
 	}
-	identity, ok := model.HardFailureAlertIdentity(ch, name, c.source, c.node)
+	identity, ok := model.HardFailureAlertIdentity(ch, name, c.node, c.node)
 	return HardFailureAttempt{ruleGeneration: c.currentRule().Generation, collector: c, identity: identity, known: ok}
 }
 

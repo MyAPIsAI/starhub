@@ -14,7 +14,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const Contract = "hard-failure-streak-v1"
+const Contract = "hard-failure-streak-v2"
+
+// LegacyContract also namespaces the stable rule fingerprints and event IDs.
+const LegacyContract = "hard-failure-streak-v1"
 const Path = "/internal/routing/hard-failure-alerts"
 const MaxPayload = 64 << 10
 
@@ -28,7 +31,7 @@ func (r Rule) Valid() bool {
 }
 func (r Rule) Fingerprint() string {
 	b, _ := json.Marshal(r)
-	h := sha256.Sum256(append([]byte(Contract+"\n"), b...))
+	h := sha256.Sum256(append([]byte(LegacyContract+"\n"), b...))
 	return hex.EncodeToString(h[:])
 }
 
@@ -90,10 +93,12 @@ func safe(value string, limit int) bool {
 	return value != "" && len(value) <= limit && strings.TrimSpace(value) == value && !strings.ContainsFunc(value, unicode.IsControl)
 }
 
+func ValidNode(node string) bool { return safe(node, 128) }
+
 func (i Identity) Valid() bool {
 	channel, model, found := strings.Cut(i.ResourceKey, ":")
 	n, err := strconv.ParseInt(channel, 10, 64)
-	return safe(i.Source, 128) && safe(i.Node, 128) && safe(i.ResourceKey, 255) && found && err == nil && n > 0 && safe(model, 128) && safe(i.EndpointGeneration, 64) && i.RecoveryEpoch > 0 && safe(i.PolicyFingerprint, 64)
+	return safe(i.Source, 128) && ValidNode(i.Node) && safe(i.ResourceKey, 255) && found && err == nil && n > 0 && safe(model, 128) && safe(i.EndpointGeneration, 64) && i.RecoveryEpoch > 0 && safe(i.PolicyFingerprint, 64)
 }
 
 // All timestamps are Unix milliseconds. Evidence is bounded and body-free.
@@ -129,13 +134,22 @@ type Alert struct {
 }
 
 func EventID(episode string, sequence int) string {
-	h := sha256.Sum256([]byte(Contract + "\n" + episode + "\n" + strconv.Itoa(sequence)))
+	h := sha256.Sum256([]byte(LegacyContract + "\n" + episode + "\n" + strconv.Itoa(sequence)))
 	return hex.EncodeToString(h[:])
 }
 
 func (a Alert) Validate(now time.Time) error {
 	invalid := errors.New("invalid hard failure alert")
-	if a.Contract != Contract || !a.Identity.Valid() || !a.Rule.Valid() || a.RuleFingerprint != a.Rule.Fingerprint() || a.FirstFailureAt <= 0 || a.RaisedAt < a.FirstFailureAt || a.RaisedAt-a.FirstFailureAt > int64(a.Rule.WindowSeconds)*1000 || a.ObservedAt < a.RaisedAt || a.ObservedAt > now.Add(time.Minute).UnixMilli() {
+	switch a.Contract {
+	case Contract:
+		if a.Source != a.Node {
+			return invalid
+		}
+	case LegacyContract:
+	default:
+		return invalid
+	}
+	if !a.Identity.Valid() || !a.Rule.Valid() || a.RuleFingerprint != a.Rule.Fingerprint() || a.FirstFailureAt <= 0 || a.RaisedAt < a.FirstFailureAt || a.RaisedAt-a.FirstFailureAt > int64(a.Rule.WindowSeconds)*1000 || a.ObservedAt < a.RaisedAt || a.ObservedAt > now.Add(time.Minute).UnixMilli() {
 		return invalid
 	}
 	for _, id := range []string{a.EpisodeID, a.ContinuityID} {

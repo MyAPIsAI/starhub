@@ -14,14 +14,23 @@ incidents retain their original rule for recovery.
 
 With a configured resource destination, the gateway defaults to threshold
 reporting. Without a destination, an unconfigured gateway stays off. The
-resource receiver authenticates the service credential, verifies the node
-against its roster, and validates the rule and evidence in each alert.
-The paired Compose overlay supplies the node roster. For a custom node name or
-multiple gateways, set `ROUTING_HARD_FAILURE_NODES` to the JSON array of trusted
-gateway names. The existing resource URL, private service credential, source
-and node identity still need to match.
+resource receiver authenticates the service credential and checks the expected
+gateway identity from its existing `NODE_NAME`. The paired Compose overlay
+passes the same node name to both services. New threshold alerts use that name
+for both source and node, and send the matching `X-Protection-Node` header.
+The receiver validates all three values against its expected node. Threshold
+reporting needs no node roster. This pair represents one gateway node.
+The receiver accepts legacy v1 alerts from the original protection source
+and the same expected node, allowing immutable retries during upgrades.
 
 **Upgrading an existing pair.** Upgrade the receiver before the gateway.
+The receiver must receive the gateway's existing `NODE_NAME`. The new gateway
+retains the original source, contract, event ID and payload for old queued
+events. It loads legacy active episodes under the new node lookup identity,
+then emits recovery with the original episode identity. New episodes use v2.
+Rule fingerprints and event ID hashing retain their v1 namespace for replay
+compatibility. An overlapping legacy and v2 active identity stops collection
+with a visible error and requires investigation.
 Previously saved gateway limits take precedence over the code defaults.
 Compose interpolation only passes variables referenced by its service
 definition. Before recreating a deployment that intentionally uses off, the
@@ -83,8 +92,8 @@ seven days. Capacity failure is visible and cannot be treated as success.
 ## Resource contract and observability
 
 `POST /internal/routing/hard-failure-alerts` requires the service Bearer credential,
-the matching node header, source and node roster, known fields and a body no
-larger than 64 KiB. `hard-failure-streak-v1` uses Unix millisecond timestamps,
+the matching source, node and node header, known fields and a body no
+larger than 64 KiB. `hard-failure-streak-v2` uses Unix millisecond timestamps,
 bounded proof metadata, an episode ID and immutable sequence 1/2 raised/recovered
 events. Unknown fields, changed content under the same ID, invalid evidence and
 oversized input are rejected without retaining arbitrary request content.

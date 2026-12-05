@@ -25,7 +25,7 @@ class ResourcePairPreflightTest(unittest.TestCase):
 
     def test_threshold_mode_checks_actual_contract_and_secret_without_output(self):
         sender = {"ROUTING_HARD_FAILURE_REPORT_MODE": "threshold", "NODE_NAME": "node", "ROUTING_PROTECTION_SOURCE": "talen", "ROUTING_OBSERVATION_V2_ENABLED": "1", "RESOURCE_CATALOG_NOTIFY_URL": "http://resource:3001", "METRIC_AUTHORIZATION": "private-threshold-fixture"}
-        receiver = {"ROUTING_HARD_FAILURE_REPORT_MODE": "threshold", "ROUTING_HARD_FAILURE_ALERT_ENABLED": "1", "ROUTING_HARD_FAILURE_NODES": '["node"]', "ROUTING_PROTECTION_SOURCE": "talen", "ROUTING_OBSERVATION_V2_ENABLED": "1", "METRIC_AUTHORIZATION": "Bearer private-threshold-fixture"}
+        receiver = {"ROUTING_HARD_FAILURE_REPORT_MODE": "threshold", "ROUTING_HARD_FAILURE_ALERT_ENABLED": "1", "NODE_NAME": "node", "ROUTING_PROTECTION_SOURCE": "talen", "ROUTING_OBSERVATION_V2_ENABLED": "1", "METRIC_AUTHORIZATION": "Bearer private-threshold-fixture"}
 
         def container(env):
             return {"State": {"Running": True}, "Config": {"Env": [key + "=" + value for key, value in env.items()], "Labels": {"org.opencontainers.image.revision": "a" * 40}}, "NetworkSettings": {"Networks": {"shared": {"Aliases": ["resource"]}}}}
@@ -35,10 +35,10 @@ class ResourcePairPreflightTest(unittest.TestCase):
         delegated = dict(receiver, ROUTING_HARD_FAILURE_USE_GATEWAY_RULE="1", ROUTING_HARD_FAILURE_THRESHOLD="3")
         self.assertTrue(inspect_pair(container(sender), container(delegated))["ready"])
         default_sender = {k: v for k, v in sender.items() if not k.startswith("ROUTING_HARD_FAILURE_")}
-        default_target = {k: v for k, v in receiver.items() if not k.startswith("ROUTING_HARD_FAILURE_") or k == "ROUTING_HARD_FAILURE_NODES"}
+        default_target = {k: v for k, v in receiver.items() if not k.startswith("ROUTING_HARD_FAILURE_")}
         self.assertTrue(inspect_pair(container(default_sender), container(default_target))["ready"])
         self.assertFalse(inspect_pair(container(default_sender), container(dict(default_target, ROUTING_HARD_FAILURE_DETECT_ENABLED="1")))["ready"])
-        for key, value in (("ROUTING_HARD_FAILURE_ALERT_ENABLED", "true"), ("METRIC_AUTHORIZATION", "wrong"), ("ROUTING_HARD_FAILURE_THRESHOLD", "3"), ("ROUTING_HARD_FAILURE_REPORT_MODE", "off")):
+        for key, value in (("NODE_NAME", ""), ("NODE_NAME", "other"), ("ROUTING_HARD_FAILURE_ALERT_ENABLED", "true"), ("METRIC_AUTHORIZATION", "wrong"), ("ROUTING_HARD_FAILURE_THRESHOLD", "3"), ("ROUTING_HARD_FAILURE_REPORT_MODE", "off")):
             broken = dict(receiver)
             broken[key] = value
             if key == "ROUTING_HARD_FAILURE_THRESHOLD":

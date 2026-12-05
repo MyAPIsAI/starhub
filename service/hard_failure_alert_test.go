@@ -29,7 +29,7 @@ func sampleAlert(t *testing.T, c *thresholdCollector, resource string, hard, suc
 	if success {
 		status = 200
 	}
-	return hardFailureSample{Identity: hardfailure.Identity{Source: c.source, Node: c.node, ResourceKey: resource, EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, Proof: hardfailure.Proof{AttemptID: uuid.NewString(), StartedAt: at - 1, EndedAt: at, Status: status}, Hard: hard, Success: success}
+	return hardFailureSample{Identity: hardfailure.Identity{Source: c.node, Node: c.node, ResourceKey: resource, EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}, Proof: hardfailure.Proof{AttemptID: uuid.NewString(), StartedAt: at - 1, EndedAt: at, Status: status}, Hard: hard, Success: success}
 }
 
 func alertCount(t *testing.T) int64 {
@@ -308,7 +308,7 @@ func TestThresholdCollectorRestartAndLateSuccessFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted, err := newThresholdCollector(c.rule, c.source, c.node, active)
+	restarted, err := newThresholdCollector(c.rule, "talen", c.node, active)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,6 +326,61 @@ func TestThresholdCollectorRestartAndLateSuccessFence(t *testing.T) {
 	}
 }
 
+func TestThresholdUpgradeRecoversLegacyEpisode(t *testing.T) {
+	resourceTestDB(t)
+	ctx := context.Background()
+	rule := hardfailure.Rule{Failures: 2, WindowSeconds: 60}
+	at := time.Now().Add(-time.Second).UnixMilli()
+	collector, err := newThresholdCollector(rule, "talen", "node", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := sampleAlert(t, collector, "1:m", true, false, at)
+	old := hardfailure.Alert{Contract: hardfailure.LegacyContract, Identity: x.Identity, EpisodeID: uuid.NewString(), ContinuityID: uuid.NewString(), Kind: "raised", Sequence: 1, Rule: rule, RuleFingerprint: rule.Fingerprint(), FirstFailureAt: at, RaisedAt: at + 1, ObservedAt: at + 1, Evidence: []hardfailure.Proof{x.Proof, sampleAlert(t, collector, "1:m", true, false, at+1).Proof}}
+	old.Source = "talen"
+	old.EventID = hardfailure.EventID(old.EpisodeID, 1)
+	if err := model.SaveHardFailureAlert(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	active, err := model.LoadActiveHardFailureAlerts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collector, err = newThresholdCollector(rule, "talen", "node", active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at = time.Now().UnixMilli() + 3
+	feed := func(hard bool, when int64) {
+		sample := sampleAlert(t, collector, "1:m", hard, !hard, when)
+		collector.process(ctx, collector.shard(sample.Identity.Key()), sample)
+	}
+	feed(false, at)
+	feed(true, at+1)
+	feed(true, at+2)
+	var rows []model.HardFailureAlertOutbox
+	if err := model.DB.Find(&rows).Error; err != nil || len(rows) != 3 {
+		t.Fatal("expected legacy raise/recovery and new raise", len(rows), err)
+	}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		a, err := decodeHardFailureAlert(row.Payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.EpisodeID == old.EpisodeID {
+			if a.Source != "talen" || a.Contract != hardfailure.LegacyContract || (a.Kind == "raised" && row.Payload != string(raw)) {
+				t.Fatal("legacy identity or payload changed", a)
+			}
+		} else if a.Contract != hardfailure.Contract || a.Source != "node" || a.Kind != "raised" {
+			t.Fatal("new episode has wrong identity", a)
+		}
+	}
+}
+
 func TestThresholdCollectorConcurrentThresholdIsSingleEpisode(t *testing.T) {
 	resourceTestDB(t)
 	c, _ := newThresholdCollector(hardfailure.Rule{Failures: 20, WindowSeconds: 60}, "talen", "node", nil)
@@ -335,7 +390,7 @@ func TestThresholdCollectorConcurrentThresholdIsSingleEpisode(t *testing.T) {
 		go func() { defer wg.Done(); c.enqueue(sampleAlert(t, c, "1:m", true, false, time.Now().UnixMilli())) }()
 	}
 	wg.Wait()
-	s := c.shard((hardfailure.Identity{Source: "talen", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}).Key())
+	s := c.shard((hardfailure.Identity{Source: "node", Node: "node", ResourceKey: "1:m", EndpointGeneration: "g", RecoveryEpoch: 1, PolicyFingerprint: "p"}).Key())
 	for len(s.queue) > 0 {
 		c.process(context.Background(), s, <-s.queue)
 	}
