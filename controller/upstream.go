@@ -20,6 +20,7 @@ import (
 )
 
 type relayProtection struct {
+	hardFailure  service.HardFailureAttempt
 	attempt      *upstream.Attempt
 	verdict      upstream.Verdict
 	status       int

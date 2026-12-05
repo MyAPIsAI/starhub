@@ -1037,6 +1037,7 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 	if ch.RuntimeRoute != nil {
 		ch.RuntimeRoute.Sent = true
 	}
+	f.protection.hardFailure = service.BeginHardFailureAttempt(ch, f.req.modelName)
 	f.attempt.MarkSent()
 	f.captureRoutingTrace(ch, true, "", 0)
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
@@ -1259,7 +1260,7 @@ loop:
 			traceStatus = res.statusCode
 		}
 		f.finalizeResourceObservation(ch, res, traceStatus)
-		service.ObserveHardFailureAttempt(ch, f.req.modelName, f.attempt.ID(), f.attempt.SentAt(), f.protection.sent, f.protection.verdict.Class, f.protection.status)
+		f.protection.hardFailure.Observe(f.attempt.ID(), f.attempt.SentAt(), f.protection.verdict.Class, f.protection.status)
 		f.span.EndAttempt(f.attempt, attemptOutcomeToMetric(res.outcome), res.statusCode)
 		f.attempt = nil
 		f.sw.firstContent = nil

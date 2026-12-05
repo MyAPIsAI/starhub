@@ -24,7 +24,13 @@ func TestOrdinaryRelayReportsOnlyConsecutiveHardFailures(t *testing.T) {
 		t.Setenv(k, v)
 	}
 	status := 503
+	duringAttempt := make(chan func(), 1)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case update := <-duringAttempt:
+			update()
+		default:
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if status != 200 {
 			w.WriteHeader(status)
@@ -71,13 +77,30 @@ func TestOrdinaryRelayReportsOnlyConsecutiveHardFailures(t *testing.T) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 	}
+	advance := func(version, policy string) error {
+		s.SnapshotVersion, s.PolicyFingerprint, s.PublishedAt = version, policy, time.Now().UTC()
+		s.Checksum = s.PolicyChecksum()
+		return model.ApplyRoutingSnapshot(s, time.Now())
+	}
 	request()
+	change := make(chan error, 1)
+	duringAttempt <- func() { change <- advance("in-flight-change", "new-policy") }
 	request()
+	if err := <-change; err != nil {
+		t.Fatal(err)
+	}
 	for service.HardFailureAlertsHealth().Raised != 1 {
 		if time.Now().After(deadline) {
 			t.Fatal("ordinary route missing hard failure observations", service.HardFailureAlertsHealth())
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	active, err := model.LoadActiveHardFailureAlerts(ctx)
+	if err != nil || len(active) != 1 || active[0].PolicyFingerprint != "threshold-policy" {
+		t.Fatalf("in-flight failure attributed to wrong snapshot: %+v, %v", active, err)
+	}
+	if err := advance("restored-policy", "threshold-policy"); err != nil {
+		t.Fatal(err)
 	}
 	status = 200
 	request()

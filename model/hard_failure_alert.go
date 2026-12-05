@@ -121,6 +121,9 @@ func HardFailureAlertIdentity(channel *Channel, name, source, node string) (hard
 		return hardfailure.Identity{}, false
 	}
 	generation := ChannelEndpointGeneration(channel)
+	if channel.RuntimeRoute != nil {
+		return hardFailureIdentity(channel.RuntimeRoute.Item, generation, source, node)
+	}
 	routingSnapshotState.RLock()
 	defer routingSnapshotState.RUnlock()
 	if routingSnapshotState.snapshot == nil {

@@ -117,19 +117,33 @@ func (c *thresholdCollector) enqueue(sample hardFailureSample) {
 	}
 }
 
-// Enqueue only immutable upstream facts; no SQL or network is done here.
-func ObserveHardFailureAttempt(ch *model.Channel, name, attemptID string, started time.Time, sent bool, class string, status int) {
+// HardFailureAttempt freezes the resource identity before the upstream request.
+type HardFailureAttempt struct {
+	collector *thresholdCollector
+	identity  hardfailure.Identity
+	known     bool
+}
+
+func BeginHardFailureAttempt(ch *model.Channel, name string) HardFailureAttempt {
 	c := hardFailureCollector.Load()
-	if c == nil || !sent {
-		return
+	if c == nil {
+		return HardFailureAttempt{}
 	}
 	identity, ok := model.HardFailureAlertIdentity(ch, name, c.source, c.node)
-	if !ok {
+	return HardFailureAttempt{collector: c, identity: identity, known: ok}
+}
+
+func (a HardFailureAttempt) Observe(attemptID string, started time.Time, class string, status int) {
+	c := a.collector
+	if c == nil || c != hardFailureCollector.Load() {
+		return
+	}
+	if !a.known {
 		c.missing.Add(1)
 		c.contextLoss.Add(1)
 		return
 	}
-	c.enqueue(hardFailureSample{Identity: identity, Proof: hardfailure.Proof{AttemptID: attemptID, StartedAt: started.UnixMilli(), Status: status}, Hard: class == "upstream_failure" && hardfailure.IsHardStatus(status), Success: class == "success" && status >= 200 && status < 300})
+	c.enqueue(hardFailureSample{Identity: a.identity, Proof: hardfailure.Proof{AttemptID: attemptID, StartedAt: started.UnixMilli(), Status: status}, Hard: class == "upstream_failure" && hardfailure.IsHardStatus(status), Success: class == "success" && status >= 200 && status < 300})
 }
 
 func (c *thresholdCollector) commit(ctx context.Context, state *thresholdState) bool {
