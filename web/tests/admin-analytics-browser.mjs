@@ -24,7 +24,7 @@ function report(url, mode) {
           (value, i) => ({ value, amount_nano: String((7 - i) * 1e9) }),
         );
   const total = rows.reduce((s, r) => s + BigInt(r.amount_nano), 0n).toString();
-  return {
+  const data = {
     from,
     until,
     active_accounts: rows.length ? 2 : 0,
@@ -33,6 +33,13 @@ function report(url, mode) {
     verified_paying_accounts: null,
     verified_payments_available: false,
     collected_nano: total,
+    recharge_nano:
+      mode === "empty"
+        ? "0"
+        : until - from === 86400
+          ? "1000000000"
+          : "125250000000",
+    recharging_accounts: mode === "empty" ? 0 : until - from === 86400 ? 1 : 2,
     rankings: rows.length
       ? [{ user_id: 7, username: "fixture-account", amount_nano: total }]
       : [],
@@ -44,9 +51,7 @@ function report(url, mode) {
       groups: rows,
       vendors: rows.map((r, i) => ({ ...r, value: i ? `Vendor ${i}` : "" })),
       call_types: rows.length ? [{ value: "chat", amount_nano: total }] : [],
-      models: rows.length
-        ? [{ value: "__proto__", amount_nano: total }]
-        : [],
+      models: rows.length ? [{ value: "__proto__", amount_nano: total }] : [],
       trend: rows.map((r) => ({
         day: new Date(from * 1000).toISOString().slice(0, 10),
         group: r.value,
@@ -54,6 +59,11 @@ function report(url, mode) {
       })),
     },
   };
+  if (mode === "legacy") {
+    delete data.recharge_nano;
+    delete data.recharging_accounts;
+  }
+  return data;
 }
 let browser,
   checks = 0;
@@ -142,19 +152,36 @@ try {
       if (testLoading) {
         await expect(kpi("requests")).toHaveText("Loading…");
         await expect(kpi("success")).toHaveText("Loading…");
+        await expect(kpi("recharge")).toHaveText("Loading…");
+        await expect(kpi("paying")).toHaveText("Loading…");
         release();
         checks++;
       }
-      await expect(kpi("requests")).toHaveText("5").catch(async error => {
-        await page.screenshot({path: `${out}/failure-${language}-${width}.png`, fullPage: true});
-        console.error(JSON.stringify({language, width, url: page.url(), errors, body: (await page.locator("body").innerText()).slice(0, 2500)}));
-        throw error;
-      });
+      await expect(kpi("requests"))
+        .toHaveText("5")
+        .catch(async (error) => {
+          await page.screenshot({
+            path: `${out}/failure-${language}-${width}.png`,
+            fullPage: true,
+          });
+          console.error(
+            JSON.stringify({
+              language,
+              width,
+              url: page.url(),
+              errors,
+              body: (await page.locator("body").innerText()).slice(0, 2500),
+            }),
+          );
+          throw error;
+        });
       await expect(kpi("success")).toHaveText("60.00%");
       await expect(kpi("spend")).toHaveText("$28.00");
-      await expect(kpi("recharge")).toHaveText("—");
-      await expect(kpi("paying")).toHaveText("—");
-      await expect(page.locator(".operations-rankings")).toContainText("__proto__");
+      await expect(kpi("recharge")).toHaveText("$125.25");
+      await expect(kpi("paying")).toHaveText("2");
+      await expect(page.locator(".operations-rankings")).toContainText(
+        "__proto__",
+      );
       await expect(page.locator(".operations-kpis > article")).toHaveCount(7);
       await expect(page.locator(".operations-notes")).toHaveCount(0);
       await expect(page.locator(".operations-diagnostics")).toHaveCount(0);
@@ -228,6 +255,10 @@ try {
                 reports.at(-1).searchParams.get("from"),
             )
             .toBe(days * 86400);
+          await expect(kpi("recharge")).toHaveText(
+            days === 1 ? "$1.00" : "$125.25",
+          );
+          await expect(kpi("paying")).toHaveText(days === 1 ? "1" : "2");
         }
         await periods.nth(1).click();
         await expect(kpi("requests")).toHaveText("5");
@@ -241,12 +272,21 @@ try {
           "Analytics unavailable",
         );
         await expect(kpi("requests")).toHaveText("—");
+        await expect(kpi("recharge")).toHaveText("—");
+        await expect(kpi("paying")).toHaveText("—");
         await expect(page.locator(".recharts-bar-rectangle")).toHaveCount(0);
         mode = "empty";
         await refresh();
         await expect(kpi("requests")).toHaveText("0");
         await expect(kpi("success")).toHaveText("—");
         await expect(kpi("spend")).toHaveText("$0.00");
+        await expect(kpi("recharge")).toHaveText("$0.00");
+        await expect(kpi("paying")).toHaveText("0");
+        mode = "legacy";
+        await refresh();
+        await expect(kpi("requests")).toHaveText("5");
+        await expect(kpi("recharge")).toHaveText("—");
+        await expect(kpi("paying")).toHaveText("—");
         mode = "failed";
         await refresh();
         await expect(kpi("success")).toHaveText("0.00%");

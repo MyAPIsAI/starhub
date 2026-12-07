@@ -13,6 +13,8 @@ export interface BusinessReportData {
   verified_paying_accounts: number | null;
   verified_payments_available: boolean;
   collected_nano: string;
+  recharge_nano?: string;
+  recharging_accounts?: number;
   rankings: { user_id: number; username: string; amount_nano: string }[];
   usage: {
     requests: number;
@@ -48,6 +50,9 @@ export function readBusinessReport(
       count(data.verified_paying_accounts)
     ) ||
     !money(data.collected_nano) ||
+    ((data.recharge_nano !== undefined ||
+      data.recharging_accounts !== undefined) &&
+      (!money(data.recharge_nano) || !count(data.recharging_accounts))) ||
     !data.usage ||
     ![
       data.usage.requests,

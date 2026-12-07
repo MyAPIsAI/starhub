@@ -16,6 +16,8 @@ const report: BusinessReportData = {
   verified_paying_accounts: null,
   verified_payments_available: false,
   collected_nano: row.amount_nano,
+  recharge_nano: "18014398509481993",
+  recharging_accounts: 2,
   rankings: [],
   usage: {
     requests: 3,
@@ -75,6 +77,11 @@ describe("business dashboard", () => {
     for (const change of [
       { from: 0 },
       { collected_nano: "1" },
+      { recharge_nano: "-1" },
+      { recharge_nano: 9007199254740993 as unknown as string },
+      { recharging_accounts: -1 },
+      { recharging_accounts: 1.5 },
+      { recharge_nano: undefined },
       { usage: { ...report.usage, requests: -1 } },
       { usage: { ...report.usage, groups: [{ ...row, amount_nano: "1.2" }] } },
       {
@@ -96,6 +103,8 @@ describe("business dashboard", () => {
       collected_nano: "0",
       active_accounts: 0,
       consuming_accounts: 0,
+      recharge_nano: "0",
+      recharging_accounts: 0,
       usage: {
         requests: 0,
         success: 0,
@@ -114,5 +123,13 @@ describe("business dashboard", () => {
     expect(
       businessTimeline(empty).points.every((p) => p.exact.length === 0),
     ).toBe(true);
+  });
+  it("keeps missing recharge metrics unknown when connected to an older server", () => {
+    const legacy = { ...report };
+    delete legacy.recharge_nano;
+    delete legacy.recharging_accounts;
+    expect(
+      readBusinessReport(legacy, 86400, 259200).recharge_nano,
+    ).toBeUndefined();
   });
 });

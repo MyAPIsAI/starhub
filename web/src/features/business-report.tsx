@@ -198,13 +198,19 @@ export function BusinessReport() {
     {
       key: "recharge",
       label: text("充值金额", "Top-up amount", "مبلغ الشحن", "충전 금액"),
-      value: "—",
-      note: text(
-        "模拟支付，无法核验真实充值",
-        "Simulated payments; verified top-ups unavailable",
-        "دفع تجريبي؛ الشحن الحقيقي غير متاح",
-        "모의 결제로 실제 충전을 확인할 수 없음",
-      ),
+      value:
+        data?.recharge_nano !== undefined
+          ? money(data.recharge_nano)
+          : unavailable,
+      note:
+        data?.recharge_nano !== undefined
+          ? `${formatMoney(data.recharge_nano, "detail")} · ${text(
+              "按 UTC 入账时间统计兑换码和管理员加款，不含模拟支付、期初余额及赠送。",
+              "Posted redemption and administrator credits by UTC posting time; excludes simulated payments, opening balances and gifts.",
+              "أرصدة الاسترداد وإضافات المسؤول حسب وقت القيد UTC؛ دون الدفع التجريبي والأرصدة الافتتاحية والهدايا.",
+              "UTC 입금 시간 기준 코드 교환 및 관리자 충전액이며 모의 결제, 기초 잔액 및 증정액은 제외합니다.",
+            )}`
+          : undefined,
     },
     {
       key: "spend",
@@ -258,22 +264,13 @@ export function BusinessReport() {
     },
     {
       key: "paying",
-      label: text(
-        "付费账号",
-        "Paying accounts",
-        "الحسابات الدافعة",
-        "결제 계정",
-      ),
-      value:
-        data?.verified_payments_available &&
-        data.verified_paying_accounts !== null
-          ? number(data.verified_paying_accounts)
-          : "—",
+      label: text("充值账号", "Top-up accounts", "حسابات الشحن", "충전 계정"),
+      value: number(data?.recharging_accounts),
       note: text(
-        "当前模拟支付流程无法核验",
-        "Unavailable with simulated payments",
-        "غير متاح مع الدفع التجريبي",
-        "모의 결제에서는 확인할 수 없음",
+        "所选周期内通过兑换码或管理员加款实际入账的去重账号数。",
+        "Distinct accounts with posted redemption or administrator credits in the selected window.",
+        "عدد الحسابات الفريدة ذات أرصدة الاسترداد أو إضافات المسؤول المقيدة خلال الفترة المحددة.",
+        "선택한 기간에 코드 교환 또는 관리자 충전으로 입금된 중복 제외 계정 수입니다.",
       ),
     },
   ];

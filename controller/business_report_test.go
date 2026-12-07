@@ -4,6 +4,7 @@ import (
 	"math/big"
 	"starhub/common"
 	"starhub/model"
+	"strconv"
 	"testing"
 )
 
@@ -30,6 +31,58 @@ func TestBusinessReportDefinitionsAndAccess(t *testing.T) {
 	}
 	if rr := call(BusinessReport, testRequest{target: target + "0000000", role: common.RoleAdmin}); rr.Code != 400 {
 		t.Fatal("unbounded report accepted")
+	}
+}
+
+func TestBusinessReportPostedRecharges(t *testing.T) {
+	newTestDB(t)
+	a := newUser(t, "recharging-a", common.RoleUser, 0)
+	b := newUser(t, "recharging-b", common.RoleUser, 0)
+	entries := []model.MoneyEntry{}
+	add := func(userID, at int64, kind, source, available, reserved string) {
+		n := int64(len(entries) + 1)
+		entries = append(entries, model.MoneyEntry{
+			UserID: userID, Sequence: n, OperationID: "funding-" + strconv.FormatInt(n, 10),
+			Kind: kind, FundingSource: source, CreatedAt: at,
+			AvailableDeltaNano: available, ReservedDeltaNano: reserved, SpentDeltaNano: "0",
+			AvailableAfterNano: "0", ReservedAfterNano: "0", SpentAfterNano: "0",
+		})
+	}
+	add(a.ID, 100, "admin_credit", "administrator_grant", "9007199254740993", "0")
+	add(a.ID, 101, "redemption", "redemption", "9007199254740993", "0")
+	add(b.ID, 199, "admin_adjustment", "administrator", "5", "2")
+	add(b.ID, 150, "admin_adjustment", "administrator", "-10", "0")
+	add(b.ID, 150, "admin_adjustment", "administrator", "0", "0")
+	add(b.ID, 99, "redemption", "redemption", "100", "0")
+	add(b.ID, 200, "redemption", "redemption", "100", "0")
+	add(0, 150, "redemption", "redemption", "100", "0")
+	for _, kind := range []string{"opening", "reservation", "release", "consumption", "system_credit", "affiliate_rebate", "legacy_adjustment"} {
+		add(b.ID, 150, kind, "system_quota", "100", "0")
+	}
+	add(b.ID, 150, "admin_credit", "simulation", "100", "0")
+	add(b.ID, 150, "redemption", "legacy_unverified", "100", "0")
+	if err := model.DB.Create(&entries).Error; err != nil {
+		t.Fatal(err)
+	}
+	// Paid simulated orders must not contribute to canonical prepaid funding.
+	if err := model.DB.Create(&model.RechargeOrder{UserID: b.ID, OrderNumber: "simulated", Amount: 100, Status: model.RechargePaid, PaidAt: 150, FundingSource: model.FundingSourceSimulation}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var report model.BusinessReport
+	decodeData(t, call(BusinessReport, testRequest{target: "/api/business-report?from=100&until=200", role: common.RoleAdmin}), &report)
+	if report.RechargeNano != "18014398509481993" || report.RechargingAccounts != 2 || report.VerifiedPaymentsAvailable || report.VerifiedPayingAccounts != nil {
+		t.Fatalf("invalid prepaid funding facts: %+v", report)
+	}
+	var empty model.BusinessReport
+	decodeData(t, call(BusinessReport, testRequest{target: "/api/business-report?from=201&until=300", role: common.RoleRoot}), &empty)
+	if empty.RechargeNano != "0" || empty.RechargingAccounts != 0 {
+		t.Fatalf("invalid empty funding facts: %+v", empty)
+	}
+	if err := model.DB.Model(&model.MoneyEntry{}).Where("id = ?", entries[0].ID).UpdateColumn("available_delta_nano", "invalid").Error; err != nil {
+		t.Fatal(err)
+	}
+	if rr := call(BusinessReport, testRequest{target: "/api/business-report?from=100&until=200", role: common.RoleAdmin}); rr.Code != 500 {
+		t.Fatalf("malformed funding silently accepted: %d", rr.Code)
 	}
 }
 

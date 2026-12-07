@@ -2,10 +2,12 @@ package model
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"gorm.io/gorm"
 	"math/big"
 	"sort"
+	"starhub/common"
 	"strconv"
 )
 
@@ -24,6 +26,8 @@ type BusinessReport struct {
 	VerifiedPayingAccounts    *int64         `json:"verified_paying_accounts"`
 	VerifiedPaymentsAvailable bool           `json:"verified_payments_available"`
 	CollectedNano             string         `json:"collected_nano"`
+	RechargeNano              string         `json:"recharge_nano"`
+	RechargingAccounts        int64          `json:"recharging_accounts"`
 	Rankings                  []BusinessRank `json:"rankings"`
 	Usage                     BusinessUsage  `json:"usage"`
 }
@@ -84,8 +88,48 @@ func ReadBusinessReport(ctx context.Context, from, until int64) (*BusinessReport
 				result.Rankings[i].Username = names[result.Rankings[i].UserID]
 			}
 		}
-		// The current payment workflow is simulated; it cannot certify paying accounts.
+		if err := readBusinessRecharges(tx, from, until, result); err != nil {
+			return err
+		}
 		return readBusinessUsage(tx, from, until, &result.Usage)
 	})
 	return result, err
+}
+
+// Count posted prepaid credits, not payment attempts, opening balances, gifts,
+// affiliate rebates, or released reservations. This does not certify cash payments.
+func readBusinessRecharges(tx *gorm.DB, from, until int64, result *BusinessReport) error {
+	total := new(big.Int)
+	var lastUser int64
+	err := readFinanceRows(tx.Model(&MoneyEntry{}).
+		Select("user_id, available_delta_nano, reserved_delta_nano").
+		Where("created_at >= ? AND created_at < ? AND user_id > 0", from, until).
+		Where("(kind = ? AND funding_source = ?) OR (kind = ? AND funding_source = ?) OR (kind = ? AND funding_source = ?)",
+			"redemption", "redemption", "admin_credit", "administrator_grant", "admin_adjustment", "administrator").
+		Order("user_id"), func(rows *sql.Rows) error {
+		var userID int64
+		var availableRaw, reservedRaw string
+		if err := rows.Scan(&userID, &availableRaw, &reservedRaw); err != nil {
+			return err
+		}
+		available, err := common.ParseNano(availableRaw)
+		if err != nil {
+			return err
+		}
+		reserved, err := common.ParseNano(reservedRaw)
+		if err != nil {
+			return err
+		}
+		amount := new(big.Int).Add(available, reserved)
+		if amount.Sign() > 0 {
+			total.Add(total, amount)
+			if userID != lastUser {
+				result.RechargingAccounts++
+				lastUser = userID
+			}
+		}
+		return nil
+	})
+	result.RechargeNano = total.String()
+	return err
 }
