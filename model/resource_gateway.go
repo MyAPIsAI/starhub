@@ -147,7 +147,14 @@ func sameResourceSet(a, b []string) bool {
 }
 
 func sameResourceGatewayIdentity(a, b ResourceInstance) bool {
-	return a.ID == b.ID && a.ChannelID == b.ChannelID && a.Generation == b.Generation && a.CanonicalModel == b.CanonicalModel && a.UpstreamModel == b.UpstreamModel && a.Status == b.Status && a.ContextLength == b.ContextLength && sameResourceSet(a.Protocols, b.Protocols) && sameResourceSet(a.Capabilities, b.Capabilities)
+	return a.ID == b.ID && a.ChannelID == b.ChannelID && a.Generation == b.Generation && a.CanonicalModel == b.CanonicalModel && a.UpstreamModel == b.UpstreamModel && a.Status == b.Status && a.ContextLength == b.ContextLength && sameResourceSet(a.Protocols, b.Protocols) && sameResourceSet(a.Capabilities, b.Capabilities) && sameResourceGroupScope(a.AllowedGroups, b.AllowedGroups)
+}
+
+func sameResourceGroupScope(a, b *[]string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return sameResourceSet(*a, *b)
 }
 
 func invalidatedResourceGatewaySources(previous *ResourceSnapshot, next ResourceSnapshot) map[string]bool {

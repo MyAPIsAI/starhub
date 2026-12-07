@@ -395,6 +395,16 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 					result.SupportedEndpoints = []string{"/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1/responses/compact", "/v1beta/models", "/v1/images/generations", "/v1/images/edits", "/v1/video/generations", "/v1/embeddings", "/v1/rerank", "/v1/audio/speech", "/v1/audio/transcriptions", "/v1/audio/translations"}
 				}
 				for _, group := range placement.GroupIDs {
+					if resource.AllowedGroups != nil {
+						allowed := false
+						for _, candidate := range *resource.AllowedGroups {
+							allowed = allowed || group == candidate
+						}
+						if !allowed {
+							issue("group_outside_source_scope", group)
+							continue
+						}
+					}
 					definition, defined := state.groups[group]
 					if !resourceText(group, 64, true) || state.ratios[group] <= 0 || state.deleted[group] || (defined && (definition.ID <= 0 || definition.Revision < 0 || definition.Revision > maxResourceRevision || !definition.Enabled || (definition.Visibility != "common" && definition.Visibility != "custom"))) {
 						issue("group_unavailable_or_unpriced", group)

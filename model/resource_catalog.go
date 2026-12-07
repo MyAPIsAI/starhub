@@ -47,17 +47,18 @@ type ResourceChannel struct {
 }
 
 type ResourceInstance struct {
-	Generation     string   `json:"generation,omitempty"`
-	ID             string   `json:"id"`
-	ChannelID      string   `json:"channelId"`
-	UpstreamModel  string   `json:"upstreamModel"`
-	CanonicalModel string   `json:"canonicalModel"`
-	Protocols      []string `json:"protocols"`
-	Capabilities   []string `json:"capabilities"`
-	ContextLength  int64    `json:"contextLength"`
-	Region         string   `json:"region"`
-	Status         string   `json:"status"`
-	LatencyMS      float64  `json:"latencyMs"`
+	AllowedGroups  *[]string `json:"allowedGroups,omitempty"`
+	Generation     string    `json:"generation,omitempty"`
+	ID             string    `json:"id"`
+	ChannelID      string    `json:"channelId"`
+	UpstreamModel  string    `json:"upstreamModel"`
+	CanonicalModel string    `json:"canonicalModel"`
+	Protocols      []string  `json:"protocols"`
+	Capabilities   []string  `json:"capabilities"`
+	ContextLength  int64     `json:"contextLength"`
+	Region         string    `json:"region"`
+	Status         string    `json:"status"`
+	LatencyMS      float64   `json:"latencyMs"`
 }
 
 type ResourceSnapshot struct {
@@ -147,6 +148,9 @@ func validateResourceSnapshot(snapshot ResourceSnapshot) error {
 			return invalid("instance status")
 		}
 		ids[instance.ID] = true
+		if instance.AllowedGroups != nil && !validateEntryGroups(*instance.AllowedGroups) {
+			return invalid("instance allowed groups")
+		}
 	}
 	return nil
 }
@@ -319,6 +323,17 @@ func SaveResourcePlacement(ctx context.Context, expected int64, id string, place
 			}
 			if resource.Status != "available" || !available {
 				return ErrInvalidResource
+			}
+		}
+		if resource.AllowedGroups != nil {
+			for _, group := range placement.GroupIDs {
+				allowed := false
+				for _, candidate := range *resource.AllowedGroups {
+					allowed = allowed || group == candidate
+				}
+				if !allowed {
+					return fmt.Errorf("%w: group is outside the source resource scope", ErrInvalidResource)
+				}
 			}
 		}
 		groups, _ := json.Marshal(placement.GroupIDs)

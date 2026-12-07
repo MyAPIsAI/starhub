@@ -186,6 +186,9 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&ResourceGatewayManagedChannel{}, &ResourceGatewayRoute{}, &ResourceGatewayPublication{}, &ResourceGatewayBindingChange{}, &ChannelResourceDisable{}); err != nil {
 		return fmt.Errorf("migrate resource gateway ownership: %w", err)
 	}
+	if err := migrate(&ResourceEntryImportState{}, &ResourceEntryChannelMapping{}); err != nil {
+		return fmt.Errorf("migrate resource entry imports: %w", err)
+	}
 	if err := createNonemptyUniqueIndex(db, &ResourceGatewayManagedChannel{}, "resource_gateway_managed_channels", "idx_resource_gateway_source_binding", "source_channel_id"); err != nil {
 		return fmt.Errorf("migrate unique resource source bindings: %w", err)
 	}

@@ -226,6 +226,11 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 			status = common.ChannelStatusEnabled
 		}
 		ch := Channel{Name: input.Name, Type: kind, Key: strings.Join(input.Keys, "\n"), KeyMode: mode, BaseURL: input.BaseURL, Group: strings.Join(input.Groups, ","), Status: status, Weight: 1}
+		// Resource's DeepSeek profile appends /v1; StarHub's adaptor accepts
+		// the complete API prefix and appends only /chat/completions.
+		if kind == channel.ChannelTypeDeepSeek {
+			ch.BaseURL = strings.TrimRight(input.BaseURL, "/") + "/v1"
+		}
 		sourceID := resourceEntrySourceID(source, input.ID)
 		plan.snapshot.Channels = append(plan.snapshot.Channels, ResourceChannel{ID: sourceID, Name: input.Name, Provider: resourceNativeProtocol(kind), Enabled: input.Enabled, EndpointGeneration: input.EndpointGeneration})
 		models := map[string]bool{}
@@ -253,7 +258,7 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 				state = "available"
 			}
 			id := resourceEntryResourceID(source, input.ID, resource.ModelName)
-			plan.snapshot.Instances = append(plan.snapshot.Instances, ResourceInstance{ID: id, ChannelID: sourceID, CanonicalModel: resource.ModelName, UpstreamModel: resource.UpstreamModel, Protocols: []string{resourceNativeProtocol(kind)}, Capabilities: caps, ContextLength: resource.ContextWindow, Status: state, Generation: resource.Generation})
+			plan.snapshot.Instances = append(plan.snapshot.Instances, ResourceInstance{ID: id, ChannelID: sourceID, CanonicalModel: resource.ModelName, UpstreamModel: resource.UpstreamModel, Protocols: []string{resourceNativeProtocol(kind)}, Capabilities: caps, ContextLength: resource.ContextWindow, Status: state, Generation: resource.Generation, AllowedGroups: &resource.Groups})
 			name := resource.ModelName
 			plan.placements[id] = ResourcePlacement{ModelID: &name, GroupIDs: resource.Groups, Enabled: false}
 			ch.Models += resource.ModelName + ","
