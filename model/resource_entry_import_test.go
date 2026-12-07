@@ -101,6 +101,19 @@ func TestResourceEntryImportStagesEncryptedCredentialsAndPublishesExactModel(t *
 				t.Fatal("staged import became routable")
 			}
 			publishEntry(t, receipt)
+			catalog, err := ReadPlatformCatalog()
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, channel := range catalog.Channels {
+				if channel.ID == id {
+					found = len(channel.Models) == 1 && channel.Models[0].UpstreamModelName == "provider-alpha" && channel.ModelMappingValid
+				}
+			}
+			if !found {
+				t.Fatal("published upstream alias missing from outgoing catalog")
+			}
 			candidate, err := GetSatisfiedChannel("default", "alpha")
 			if err != nil || candidate.ID != id {
 				t.Fatalf("published import not selectable: %v", err)
@@ -260,5 +273,63 @@ func TestResourceEntryEmptySourceGroupCannotBeExpanded(t *testing.T) {
 	name := "alpha"
 	if _, err := SaveResourcePlacement(context.Background(), catalog.Revision, instance.ID, ResourcePlacement{ModelID: &name, GroupIDs: []string{"default"}, Enabled: true}); !errors.Is(err, ErrInvalidResource) {
 		t.Fatal("source scope expanded")
+	}
+}
+
+func TestResourceEntryImportPinsInventoryAgainstOtherWriters(t *testing.T) {
+	newTestDB(t)
+	importEntry(t, entryExportFixture())
+	catalog, err := ReadResourceCatalog(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := resourceFixture()
+	snapshot.Sequence = 100
+	if _, err := SaveResourceSnapshot(context.Background(), catalog.Revision, snapshot); !errors.Is(err, ErrResourceConflict) {
+		t.Fatal("manual inventory replaced importer-owned inventory")
+	}
+	push := ResourceDirectoryPush{Schema: ResourceDirectorySchema, Source: snapshot.Source, Snapshot: snapshot}
+	push.Checksum = push.ContentChecksum()
+	if _, _, err := ApplyResourceDirectory(context.Background(), push, time.Now()); !errors.Is(err, ErrResourceConflict) {
+		t.Fatalf("directory producer replaced importer inventory: %v", err)
+	}
+	if !importEntry(t, entryExportFixture()).Duplicate {
+		t.Fatal("rejected competing writes damaged importer state")
+	}
+}
+
+func TestResourceEntryImportOnlyRevokesChangedChannelAndTracksChecks(t *testing.T) {
+	newTestDB(t)
+	seedEntryPublication(t)
+	input := entryExportFixture()
+	second := input.Channels[0]
+	second.ID, second.Name = 100001, "Second upstream"
+	second.Resources = append([]ResourceEntryResource{}, second.Resources...)
+	second.Resources[0].RouteKey = "100001:alpha"
+	second.Resources[0].Groups = []string{"vip"}
+	input.Channels = append(input.Channels, second)
+	receipt := importEntry(t, input)
+	publishEntry(t, receipt)
+	input.Revision++
+	input.Channels[0].Keys = []string{"rotated-key"}
+	importEntry(t, input)
+	if _, err := GetSatisfiedChannel("default", "alpha"); !errors.Is(err, ErrNoChannel) {
+		t.Fatal("changed channel retained publication")
+	}
+	if _, err := GetSatisfiedChannel("vip", "alpha"); err != nil {
+		t.Fatal("unchanged channel lost publication")
+	}
+	status, err := ReadResourceEntryImportStatus(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := time.Unix(status.CheckedAt, 0).Add(time.Minute)
+	duplicate, err := ImportResourceEntries(context.Background(), "primary", input, later)
+	if err != nil || !duplicate.Duplicate {
+		t.Fatalf("recheck: %v", err)
+	}
+	checked, err := ReadResourceEntryImportStatus(context.Background())
+	if err != nil || checked.CheckedAt != later.Unix() || checked.ImportedAt != status.ImportedAt {
+		t.Fatal("successful recheck did not update freshness independently")
 	}
 }

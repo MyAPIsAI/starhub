@@ -32,4 +32,7 @@ func TestResourceComposeUsesGatewayManagedAlertDefaults(t *testing.T) {
 	if gateway["RESOURCE_CATALOG_NOTIFY_URL"] == "" || gateway["ROUTING_PROTECTION_SOURCE"] != resource["ROUTING_PROTECTION_SOURCE"] || resource["METRIC_AUTHORIZATION"] == "" || resource["NODE_NAME"] != "${NODE_NAME:-starhub-node-1}" {
 		t.Fatal("receiver identity or gateway destination missing")
 	}
+	if gateway["RESOURCE_ENTRY_IMPORT_TOKEN"] != resource["CATALOG_EXPORT_TOKEN"] || gateway["RESOURCE_ENTRY_IMPORT_INTERVAL"] != "${RESOURCE_ENTRY_IMPORT_INTERVAL:-0}" || gateway["RESOURCE_ENTRY_IMPORT_TOKEN"] == gateway["METRIC_AUTHORIZATION"] {
+		t.Fatal("catalog import export token pairing or opt-in defaults are invalid")
+	}
 }

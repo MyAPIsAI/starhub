@@ -59,6 +59,17 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 		result.Message = "image_probe_unsupported"
 		return
 	}
+	copy := *ch
+	ch = &copy
+	if ch.ID > 0 && model.DB != nil {
+		if err := model.PrepareResourceEntryProbe(ctx, ch, name); err != nil {
+			result.Scope, result.Code, result.Message = "protected_skip", "probe_context_changed", "resource probe context changed"
+			return
+		}
+	}
+	if ch.RuntimeModel != "" {
+		name = ch.RuntimeModel
+	}
 	if domain := ch.ModelCapabilities[name]; (domain != "" && domain != "ImageGeneration") || ark.IsVideoModel(name) {
 		result.Scope, result.Code, result.Message = "local", "image_probe_model_not_supported", "Selected model does not support an image generation probe"
 		return

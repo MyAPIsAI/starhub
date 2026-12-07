@@ -112,6 +112,11 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	}
 	copy := *ch
 	ch = &copy
+	if ch.ID > 0 && model.DB != nil {
+		if err := model.PrepareResourceEntryProbe(ctx, ch, modelName); err != nil {
+			return ProbeResult{Scope: "protected_skip", Code: "probe_context_changed", Message: "resource probe context changed"}
+		}
+	}
 	upstreamKey, keyIdx := ch.SelectKey()
 	p := upstream.CurrentPolicy()
 	if p.Enabled {
@@ -146,9 +151,9 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(p.ProbeTimeout)*time.Second)
 		defer cancel()
-		if ch.RuntimeModel != "" {
-			modelName = ch.RuntimeModel
-		}
+	}
+	if ch.RuntimeModel != "" {
+		modelName = ch.RuntimeModel
 	}
 	if ch.Type == channel.ChannelTypeArk && protocol == "" {
 		if upstreamKey == "" {

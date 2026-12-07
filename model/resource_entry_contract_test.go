@@ -29,6 +29,15 @@ func TestResourceEntryProviderMapping(t *testing.T) {
 		if plan.placements[plan.snapshot.Instances[0].ID].Enabled {
 			t.Fatal("import must not grant routing")
 		}
+		input.Channels[0].BaseURL = ""
+		input.Channels[0].HeaderOverride = " { } "
+		defaults, err := prepareResourceEntry("primary", input, time.Now())
+		if err != nil || defaults.channels[0].BaseURL == "" {
+			t.Fatalf("provider %d default base missing: %v", tc.external, err)
+		}
+		if tc.external == 43 && defaults.channels[0].BaseURL != "https://api.deepseek.com/v1" {
+			t.Fatal("DeepSeek API prefix lost")
+		}
 	}
 	if _, ok := ResourceEntryChannelType(42); ok {
 		t.Fatal("resource Mistral must not become StarHub Vertex")

@@ -89,6 +89,20 @@ func ReadPlatformCatalog() (PlatformCatalog, error) {
 		if err := tx.Order("channel_id, model, \"group\"").Find(&abilities).Error; err != nil {
 			return err
 		}
+		var publishedRoutes []ResourceGatewayRoute
+		if err := tx.Find(&publishedRoutes).Error; err != nil {
+			return err
+		}
+		type routeKey struct {
+			channelID    int64
+			model, group string
+		}
+		routeAliases := map[routeKey]string{}
+		for _, route := range publishedRoutes {
+			if route.UpstreamModel != "" {
+				routeAliases[routeKey{route.ChannelID, route.Model, route.Group}] = route.UpstreamModel
+			}
+		}
 		var metas []ModelMeta
 		if err := tx.Find(&metas).Error; err != nil {
 			return err
@@ -119,12 +133,22 @@ func ReadPlatformCatalog() (PlatformCatalog, error) {
 			sort.Strings(names)
 			for _, name := range names {
 				m := PlatformModel{Name: name, UpstreamModelName: name, Metadata: metadata[name], Groups: []PlatformGroup{}}
+				alias := ""
 				for _, a := range byModel[name] {
+					upstreamName := routeAliases[routeKey{ch.ID, name, a.Group}]
+					if upstreamName == "" {
+						upstreamName = name
+					}
+					if alias != "" && alias != upstreamName {
+						entry.ModelMappingValid = false
+					}
+					alias = upstreamName
 					ratio, exists := ratios[a.Group]
 					enabled := a.Enabled && ch.Status == common.ChannelStatusEnabled && exists
 					m.Enabled = m.Enabled || enabled
 					m.Groups = append(m.Groups, PlatformGroup{Name: a.Group, Enabled: enabled, Ratio: ratio})
 				}
+				m.UpstreamModelName = alias
 				m.Pricing = platformCatalogPricingInputs(name, prices[name])
 				entry.Models = append(entry.Models, m)
 			}

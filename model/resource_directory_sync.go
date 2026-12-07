@@ -78,6 +78,9 @@ func ApplyResourceDirectory(ctx context.Context, push ResourceDirectoryPush, now
 		if err := tx.First(&record, 1).Error; err != nil {
 			return err
 		}
+		if err := rejectManagedEntryInventoryReplacement(tx); err != nil {
+			return err
+		}
 		if record.SyncReceipt != "" {
 			if json.Unmarshal([]byte(record.SyncReceipt), &receipt) != nil {
 				return errors.New("invalid stored directory receipt")

@@ -245,6 +245,9 @@ func SaveResourceSnapshot(ctx context.Context, expected int64, snapshot Resource
 		return nil, ErrInvalidResource
 	}
 	return mutateResourceCatalog(ctx, expected, func(tx *gorm.DB, previous *ResourceCatalog) error {
+		if err := rejectManagedEntryInventoryReplacement(tx); err != nil {
+			return err
+		}
 		return storeResourceSnapshot(tx, previous, snapshot, encoded)
 	})
 }

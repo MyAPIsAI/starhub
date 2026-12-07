@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -24,6 +25,7 @@ type ResourceEntryImportState struct {
 	Digest          string `gorm:"size:64;not null"`
 	InventoryDigest string `gorm:"size:64;not null"`
 	ImportedAt      int64  `gorm:"not null"`
+	CheckedAt       int64  `gorm:"not null;default:0"`
 }
 
 type ResourceEntryChannelMapping struct {
@@ -52,6 +54,7 @@ type ResourceEntryImportStatus struct {
 	Source     string                   `json:"source"`
 	Revision   int64                    `json:"revision"`
 	ImportedAt int64                    `json:"imported_at"`
+	CheckedAt  int64                    `json:"checked_at"`
 	Bindings   []ResourceChannelBinding `json:"bindings"`
 }
 
@@ -64,7 +67,7 @@ func ReadResourceEntryImportStatus(ctx context.Context) (*ResourceEntryImportSta
 		} else if err != nil {
 			return err
 		}
-		result.Source, result.Revision, result.ImportedAt = state.Source, state.Revision, state.ImportedAt
+		result.Source, result.Revision, result.ImportedAt, result.CheckedAt = state.Source, state.Revision, state.ImportedAt, state.CheckedAt
 		var mappings []ResourceEntryChannelMapping
 		if err := tx.Where("source = ? AND archived = ?", state.Source, false).Order("upstream_id").Find(&mappings).Error; err != nil {
 			return err
@@ -80,6 +83,17 @@ func ReadResourceEntryImportStatus(ctx context.Context) (*ResourceEntryImportSta
 func entryDigest(value any) string {
 	encoded, _ := json.Marshal(value)
 	return fmt.Sprintf("%x", sha256.Sum256(encoded))
+}
+
+func rejectManagedEntryInventoryReplacement(tx *gorm.DB) error {
+	var count int64
+	if err := tx.Model(&ResourceEntryImportState{}).Count(&count).Error; err != nil {
+		return err
+	}
+	if count != 0 {
+		return fmt.Errorf("%w: inventory is owned by the managed catalog importer", ErrResourceConflict)
+	}
+	return nil
 }
 
 // Operational status, counters, priorities and per-key failure state remain
@@ -106,6 +120,39 @@ func checkEntryMapping(tx *gorm.DB, mapping ResourceEntryChannelMapping) (*Chann
 		return nil, fmt.Errorf("%w: imported channel ownership changed", ErrResourceConflict)
 	}
 	return &ch, nil
+}
+
+// PrepareResourceEntryProbe preserves the source upstream name and per-model
+// groups for diagnostic probes. It does not publish or admit customer traffic.
+func PrepareResourceEntryProbe(ctx context.Context, ch *Channel, name string) error {
+	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var mapping ResourceEntryChannelMapping
+		if err := tx.First(&mapping, "channel_id = ?", ch.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if mapping.Archived || entryChannelFingerprint(*ch) != mapping.Fingerprint {
+			return ErrResourceConflict
+		}
+		catalog, err := readResourceCatalog(tx)
+		if err != nil {
+			return err
+		}
+		if catalog.Snapshot == nil {
+			return ErrResourceConflict
+		}
+		for _, instance := range catalog.Snapshot.Instances {
+			if instance.ChannelID == resourceEntrySourceID(mapping.Source, mapping.UpstreamID) && instance.CanonicalModel == name {
+				ch.RuntimeModel = instance.UpstreamModel
+				if instance.AllowedGroups != nil {
+					ch.Group = strings.Join(*instance.AllowedGroups, ",")
+				}
+				return nil
+			}
+		}
+		return ErrResourceConflict
+	})
 }
 
 // ImportResourceEntries applies one complete export atomically. It stages
@@ -173,7 +220,7 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 				return err
 			}
 			receipt.ChannelRevision = channelState.Revision
-			return nil
+			return tx.Model(&state).Update("checked_at", now.Unix()).Error
 		}
 		if err := advanceChannelConfigurationRevision(tx); err != nil {
 			return err
@@ -277,7 +324,7 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 		if err := tx.Model(&ResourceCatalogRecord{}).Where("id = 1").Updates(map[string]any{"revision": catalog.Revision + 1, "updated_at": now.Unix()}).Error; err != nil {
 			return err
 		}
-		state = ResourceEntryImportState{ID: 1, Source: source, Revision: export.Revision, Digest: plan.digest, InventoryDigest: entryDigest(plan.snapshot), ImportedAt: now.Unix()}
+		state = ResourceEntryImportState{ID: 1, Source: source, Revision: export.Revision, Digest: plan.digest, InventoryDigest: entryDigest(plan.snapshot), ImportedAt: now.Unix(), CheckedAt: now.Unix()}
 		if err := tx.Save(&state).Error; err != nil {
 			return err
 		}

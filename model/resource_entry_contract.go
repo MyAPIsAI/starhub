@@ -117,6 +117,34 @@ func entryModel(value string) bool {
 	return resourceText(value, 128, true) && concreteResourceModel(value) && !strings.ContainsAny(value, ",\r\n")
 }
 
+func entryDefaultBase(code int) string {
+	switch code {
+	case 1:
+		return "https://api.openai.com"
+	case 14:
+		return "https://api.anthropic.com"
+	case 24:
+		return "https://generativelanguage.googleapis.com"
+	case 25:
+		return "https://api.moonshot.cn"
+	case 26:
+		return "https://open.bigmodel.cn"
+	case 43:
+		return "https://api.deepseek.com"
+	case 45:
+		return "https://ark.cn-beijing.volces.com"
+	}
+	return ""
+}
+
+func emptyEntryOverride(value string) bool {
+	if value == "" {
+		return true
+	}
+	var object map[string]any
+	return json.Unmarshal([]byte(value), &object) == nil && object != nil && len(object) == 0
+}
+
 func entryCapabilities(endpoints []string, protocol string, kind int) ([]string, error) {
 	if len(endpoints) == 0 {
 		return nil, fmt.Errorf("endpointTypes must be explicit")
@@ -198,12 +226,16 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 			return nil, invalid("organization, apiVersion and proxy are not supported")
 		}
 		for _, value := range []string{input.HeaderOverride, input.ParamOverride} {
-			if value != "" && value != "{}" {
+			if !emptyEntryOverride(value) {
 				return nil, invalid("organization, apiVersion, proxy, headerOverride and paramOverride are not supported")
 			}
 		}
-		base, err := url.Parse(input.BaseURL)
-		if err != nil || len(input.BaseURL) > 256 || base.Hostname() == "" || (base.Scheme != "http" && base.Scheme != "https") || base.User != nil || base.RawQuery != "" || base.Fragment != "" || strings.TrimSpace(input.BaseURL) != input.BaseURL {
+		baseURL := input.BaseURL
+		if baseURL == "" {
+			baseURL = entryDefaultBase(input.TypeCode)
+		}
+		base, err := url.Parse(baseURL)
+		if err != nil || len(baseURL) > 256 || base.Hostname() == "" || (base.Scheme != "http" && base.Scheme != "https") || base.User != nil || base.RawQuery != "" || base.Fragment != "" || strings.TrimSpace(baseURL) != baseURL {
 			return nil, invalid("baseUrl must be an explicit HTTP(S) API root")
 		}
 		mode := KeyModeRandom
@@ -228,11 +260,11 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 		if input.Enabled {
 			status = common.ChannelStatusEnabled
 		}
-		ch := Channel{Name: input.Name, Type: kind, Key: strings.Join(input.Keys, "\n"), KeyMode: mode, BaseURL: input.BaseURL, Group: strings.Join(input.Groups, ","), Status: status, Weight: 1}
+		ch := Channel{Name: input.Name, Type: kind, Key: strings.Join(input.Keys, "\n"), KeyMode: mode, BaseURL: baseURL, Group: strings.Join(input.Groups, ","), Status: status, Weight: 1}
 		// Resource's DeepSeek profile appends /v1; StarHub's adaptor accepts
 		// the complete API prefix and appends only /chat/completions.
 		if kind == channel.ChannelTypeDeepSeek {
-			ch.BaseURL = strings.TrimRight(input.BaseURL, "/") + "/v1"
+			ch.BaseURL = strings.TrimRight(baseURL, "/") + "/v1"
 		}
 		if len(ch.BaseURL) > 256 {
 			return nil, invalid("converted baseUrl exceeds 256 bytes")

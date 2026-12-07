@@ -42,7 +42,8 @@ editing this repository.
 Using an administrator/root browser session:
 
 - `GET /api/resource/entry-import` reports configuration readiness, the last
-  committed revision, import time, and source-to-local channel bindings. It
+  committed revision, import time, last successful check time (`checked_at`),
+  and source-to-local channel bindings. It
   returns no keys, connection URLs or export tokens.
 - `POST /api/resource/entry-import` with JSON `{}` performs one pull. Arbitrary
   URLs, tokens and import bodies cannot be supplied through this endpoint.
@@ -66,9 +67,15 @@ separate operations.
 
 - Local IDs are allocated independently. Source channel 100000 does not overwrite
   local channel 100000. Durable mappings retain local IDs across archive/restore.
+  Resource's existing comparison screen still compares original channel IDs and
+  provider codes directly. It does not consume these mappings; use StarHub's
+  import bindings/status for reconciliation until that resource-side screen is
+  adapted. Historical metrics are not reassigned to new local IDs.
 - Only one managed-catalog source owns the resource inventory. Initial import
   refuses an existing inventory owned by another producer. No automatic adoption
-  or destructive reset endpoint is provided.
+  or destructive reset endpoint is provided. Once initialized, manual inventory
+  replacement and the legacy directory push endpoint reject replacement attempts;
+  placements and the normal publication workflow remain available.
 - Imports are atomic, including channels, encrypted credentials, mappings,
   inventory, placements and the committed revision. Errors roll back all writes.
 - Older revisions and changed content at the same revision are rejected.
@@ -91,6 +98,8 @@ separate operations.
 - Export/network/database errors preserve the last committed state. There is no
   automatic expiry of an already published configuration on import failure;
   monitor synchronization and revoke a publication if freshness is required.
+  Unchanged successful pulls refresh `checked_at` without changing catalog or
+  channel revisions, so monitoring can distinguish a quiet catalog from failures.
 
 ## Supported schema 1 subset
 
@@ -108,7 +117,13 @@ Random key selection is preserved. Resource `polling` becomes StarHub
 `round_robin`. Only enabled, decryptable, unique single-line keys are imported;
 an export with nonzero `keyErrors` is rejected in full. Source endpoint/resource
 generations are retained for publication invalidation. DeepSeek's API prefix
-is adapted to StarHub's adaptor path construction.
+is adapted to StarHub's adaptor path construction. An empty base URL uses the
+matching resource provider's official default, rather than a different local
+provider's default.
+
+Published upstream aliases are included in StarHub's outgoing platform catalog.
+Registered-channel diagnostic probes use the imported upstream model and its
+resource groups. Diagnostic probes do not change publication or billing.
 
 Native chat endpoints are accepted for each supported provider. OpenAI and Ark
 also accept Responses, embeddings and image generation; OpenAI also accepts
