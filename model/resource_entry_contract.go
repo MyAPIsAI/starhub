@@ -194,7 +194,10 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 		if !ok {
 			return nil, invalid(fmt.Sprintf("unsupported provider typeCode %d", input.TypeCode))
 		}
-		for _, value := range []string{input.Organization, input.APIVersion, input.Proxy, input.HeaderOverride, input.ParamOverride} {
+		if input.Organization != "" || input.APIVersion != "" || input.Proxy != "" {
+			return nil, invalid("organization, apiVersion and proxy are not supported")
+		}
+		for _, value := range []string{input.HeaderOverride, input.ParamOverride} {
 			if value != "" && value != "{}" {
 				return nil, invalid("organization, apiVersion, proxy, headerOverride and paramOverride are not supported")
 			}
@@ -230,6 +233,9 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 		// the complete API prefix and appends only /chat/completions.
 		if kind == channel.ChannelTypeDeepSeek {
 			ch.BaseURL = strings.TrimRight(input.BaseURL, "/") + "/v1"
+		}
+		if len(ch.BaseURL) > 256 {
+			return nil, invalid("converted baseUrl exceeds 256 bytes")
 		}
 		sourceID := resourceEntrySourceID(source, input.ID)
 		plan.snapshot.Channels = append(plan.snapshot.Channels, ResourceChannel{ID: sourceID, Name: input.Name, Provider: resourceNativeProtocol(kind), Enabled: input.Enabled, EndpointGeneration: input.EndpointGeneration})

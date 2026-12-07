@@ -48,6 +48,35 @@ type ResourceEntryImportReceipt struct {
 	ArchivedChannels int                      `json:"archived_channels"`
 }
 
+type ResourceEntryImportStatus struct {
+	Source     string                   `json:"source"`
+	Revision   int64                    `json:"revision"`
+	ImportedAt int64                    `json:"imported_at"`
+	Bindings   []ResourceChannelBinding `json:"bindings"`
+}
+
+func ReadResourceEntryImportStatus(ctx context.Context) (*ResourceEntryImportStatus, error) {
+	result := &ResourceEntryImportStatus{Bindings: []ResourceChannelBinding{}}
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var state ResourceEntryImportState
+		if err := tx.First(&state, 1).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		result.Source, result.Revision, result.ImportedAt = state.Source, state.Revision, state.ImportedAt
+		var mappings []ResourceEntryChannelMapping
+		if err := tx.Where("source = ? AND archived = ?", state.Source, false).Order("upstream_id").Find(&mappings).Error; err != nil {
+			return err
+		}
+		for _, mapping := range mappings {
+			result.Bindings = append(result.Bindings, ResourceChannelBinding{SourceChannelID: resourceEntrySourceID(state.Source, mapping.UpstreamID), GatewayChannelID: strconv.FormatInt(mapping.ChannelID, 10)})
+		}
+		return nil
+	})
+	return result, err
+}
+
 func entryDigest(value any) string {
 	encoded, _ := json.Marshal(value)
 	return fmt.Sprintf("%x", sha256.Sum256(encoded))

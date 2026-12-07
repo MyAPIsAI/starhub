@@ -101,6 +101,9 @@ func main() {
 	if _, err := service.MetadataRefreshInterval(); err != nil {
 		log.Fatal(err)
 	}
+	if _, err := config.LoadResourceEntryImport(os.Getenv); err != nil {
+		log.Fatal(err)
+	}
 	log.Print("session storage: in-process memory; all sessions are lost on restart and not shared across instances")
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
@@ -129,6 +132,7 @@ func main() {
 	run(service.RunProductionAttemptDelivery)
 	run(service.RunRequestObservationRecovery)
 	run(service.RunResourcePlatform)
+	run(service.RunResourceEntryImports)
 	run(service.RunRoutingSnapshotSync)
 	run(service.RunResourceObservations)
 	run(service.RunResourceEventDelivery)
