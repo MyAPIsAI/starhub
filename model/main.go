@@ -117,6 +117,12 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&ModelListing{}); err != nil {
 		return fmt.Errorf("migrate model listing: %w", err)
 	}
+	if err := migrate(&ModelEnrichment{}, &OfficialCatalogCache{}, &ModelEnrichmentHistory{}); err != nil {
+		return fmt.Errorf("migrate model enrichment: %w", err)
+	}
+	if err := migrateModelEnrichmentGenerations(db); err != nil {
+		return fmt.Errorf("migrate metadata generations: %w", err)
+	}
 	if err := migrate(&RoutingFleetPolicy{}); err != nil {
 		return err
 	}

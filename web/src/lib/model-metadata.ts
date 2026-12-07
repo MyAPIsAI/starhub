@@ -23,6 +23,7 @@ export function readModelMetadata(value: unknown): ModelMeta {
   if (!value || typeof value !== "object")
     throw Error("Invalid model metadata");
   const row: Record<string, unknown> = {
+    model_type: "",
     max_input: 0,
     display_name: "",
     official_cache_write_5m_per_m: null,
@@ -32,6 +33,10 @@ export function readModelMetadata(value: unknown): ModelMeta {
   };
   if (
     stringFields.some((key) => typeof row[key] !== "string") ||
+    typeof row.model_type !== "string" ||
+    !["", "text", "embedding", "rerank", "image", "audio", "video"].includes(
+      row.model_type as string,
+    ) ||
     !(row.model as string).trim() ||
     ["context_length", "max_input", "max_output"].some(
       (key) =>
@@ -56,6 +61,45 @@ export function readModelMetadata(value: unknown): ModelMeta {
         row.score > 100))
   )
     throw Error("Invalid model metadata");
+  if (row.enrichment !== undefined) {
+    const state = row.enrichment as Record<string, unknown> | null;
+    const statuses = [
+      "pending",
+      "complete",
+      "unmatched",
+      "failed",
+      "stale",
+      "manual",
+      "locked",
+      "observed",
+    ];
+    if (
+      !state ||
+      typeof state !== "object" ||
+      state.model !== row.model ||
+      typeof state.locked !== "boolean" ||
+      (state.manual_binding !== undefined &&
+        typeof state.manual_binding !== "boolean") ||
+      ["generation", "identity_sources", "conflicts"].some(
+        (key) => state[key] !== undefined && typeof state[key] !== "string",
+      ) ||
+      ![
+        "provider",
+        "official_model",
+        "region",
+        "version",
+        "last_error",
+        "snapshot",
+      ].every((key) => typeof state[key] === "string") ||
+      !["revision", "fetched_at", "type_fetched_at", "next_attempt_at"].every(
+        (key) => Number.isSafeInteger(state[key]) && Number(state[key]) >= 0,
+      ) ||
+      Number(state.revision) < 1 ||
+      !statuses.includes(String(state.type_status)) ||
+      !statuses.includes(String(state.price_status))
+    )
+      throw Error("Invalid model enrichment scope or values");
+  }
   return { ...row } as unknown as ModelMeta;
 }
 export function readModelMetadataList(value: unknown): ModelMeta[] {

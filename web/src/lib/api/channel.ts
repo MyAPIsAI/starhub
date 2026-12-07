@@ -20,7 +20,13 @@ export interface ChannelModelsInput {
 export interface ChannelModelInfo {
   id: string;
   domain?: string;
+  name?: string;
+  input_modalities?: string[];
+  output_modalities?: string[];
+  context_window?: number;
+  max_output_tokens?: number;
 }
+export type ChannelModelObservation = Omit<ChannelModelInfo, "id" | "domain">;
 
 // Discovery credentials stay in this request, outside the query cache.
 export function fetchChannelModels(
@@ -48,6 +54,7 @@ export interface ChannelInput {
   base_url?: string;
   models: string;
   model_capabilities?: Record<string, string>;
+  model_observations?: Record<string, ChannelModelObservation>;
   group?: string;
   status?: number;
   priority?: number;

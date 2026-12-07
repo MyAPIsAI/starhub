@@ -13,7 +13,14 @@ import { useResourceCatalog } from "../lib/api/resource";
 import { useSessionQueryIdentity } from "../lib/system-access";
 import { ownPrice, serverPricingMode } from "../lib/server-pricing";
 
-export function standardModelType(tags: string): string {
+export function standardModelType(tags: string, explicit?: string): string {
+  if (
+    explicit &&
+    ["text", "embedding", "rerank", "image", "audio", "video"].includes(
+      explicit,
+    )
+  )
+    return explicit;
   const values = tags.toLowerCase().split(/[,\s]+/);
   return (
     ["video", "image", "audio", "embedding", "rerank"].find((v) =>
@@ -71,7 +78,7 @@ export function StandardModelTable({
   const identity = useSessionQueryIdentity();
   const filtered = rows.filter(
     (row) =>
-      (!type || standardModelType(row.tags) === type) &&
+      (!type || standardModelType(row.tags, row.model_type) === type) &&
       `${row.model} ${row.display_name ?? ""} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -201,7 +208,8 @@ export function StandardModelTable({
                   <td>
                     {
                       types.find(
-                        ([value]) => value === standardModelType(row.tags),
+                        ([value]) =>
+                          value === standardModelType(row.tags, row.model_type),
                       )?.[1]
                     }
                   </td>
@@ -289,7 +297,12 @@ export function StandardModelTable({
                     >
                       {date ? (
                         <>
-                          {text("核验于", "Verified", "تم التحقق")}
+                          {row.enrichment?.fetched_at &&
+                          ["complete", "stale"].includes(
+                            row.enrichment.price_status,
+                          )
+                            ? text("同步于", "Synced", "تمت المزامنة")
+                            : text("核验于", "Verified", "تم التحقق")}
                           <small>
                             <bdi>{date}</bdi>
                           </small>
@@ -300,6 +313,47 @@ export function StandardModelTable({
                         text("未填写", "Not provided", "غير متوفر")
                       )}
                     </button>
+                    {row.enrichment && (
+                      <small className="sm-muted">
+                        {row.enrichment.locked
+                          ? text("人工锁定", "Manually locked", "مقفل يدويًا")
+                          : row.enrichment.price_status === "stale"
+                            ? text(
+                                "资料待更新",
+                                "Source update needed",
+                                "تحتاج البيانات إلى تحديث",
+                              )
+                            : row.enrichment.price_status === "pending"
+                              ? text(
+                                  "正在补全",
+                                  "Enrichment pending",
+                                  "استكمال البيانات قيد الانتظار",
+                                )
+                              : row.enrichment.price_status === "unmatched"
+                                ? text(
+                                    "待匹配来源",
+                                    "Source match needed",
+                                    "يلزم مطابقة المصدر",
+                                  )
+                                : row.enrichment.price_status === "failed"
+                                  ? text(
+                                      "补全失败",
+                                      "Enrichment failed",
+                                      "فشل الاستكمال",
+                                    )
+                                  : row.enrichment.price_status === "manual"
+                                    ? text(
+                                        "保留人工值",
+                                        "Manual values retained",
+                                        "تم الاحتفاظ بالقيم اليدوية",
+                                      )
+                                    : text(
+                                        "自动补全",
+                                        "Auto enriched",
+                                        "استكمال تلقائي",
+                                      )}
+                      </small>
+                    )}
                   </td>
                   <td>
                     <ModelListingControl

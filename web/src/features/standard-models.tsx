@@ -20,6 +20,7 @@ import { TokenCountInput } from "../components/token-count-input";
 import { StandardModelTable } from "./standard-model-table";
 import { ModelPriceSummary } from "./model-price-summary";
 import { ModelIdentifierCorrection } from "./model-identifier-correction";
+import { ModelEnrichmentPanel } from "./model-enrichment-panel";
 import {
   OfficialReferenceImport,
   OfficialReferenceSource,
@@ -505,6 +506,11 @@ export function StandardModels({ role: _role }: { role: number }) {
                   </h3>
                   {reference(current)}
                   <OfficialReferenceSource meta={current} />
+                  <ModelEnrichmentPanel
+                    key={current.model}
+                    meta={current}
+                    catalogRevision={data.revision}
+                  />
                   <ModelIdentifierCorrection
                     model={current.model}
                     onCorrected={(id, pricingReady, reloadPending) => {
@@ -674,6 +680,39 @@ export function StandardModels({ role: _role }: { role: number }) {
             </div>
           ) : (
             <div className="cm-form">
+              <label>
+                {text("模型类型", "Model type", "نوع النموذج")}
+                <select
+                  value={draft.row.model_type ?? ""}
+                  onChange={(e) => patch({ model_type: e.target.value })}
+                >
+                  <option value="">
+                    {text(
+                      "未标注（兼容能力标签）",
+                      "Unspecified (use capability tags)",
+                      "غير محدد (استخدام وسوم القدرات)",
+                    )}
+                  </option>
+                  {[
+                    ["text", text("文本对话", "Text chat", "محادثة نصية")],
+                    ["embedding", text("向量", "Embedding", "تضمين")],
+                    ["rerank", text("重排序", "Reranking", "إعادة ترتيب")],
+                    [
+                      "image",
+                      text("图片生成", "Image generation", "توليد الصور"),
+                    ],
+                    ["audio", text("音频", "Audio", "صوت")],
+                    [
+                      "video",
+                      text("视频生成", "Video generation", "توليد الفيديو"),
+                    ],
+                  ].map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="cm-wide">
                 {text(
                   "服务器模型标识",

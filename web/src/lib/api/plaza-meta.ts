@@ -15,6 +15,8 @@ import {
 // --- Backend response type (mirrors model/modelmeta.go:27-73) ---
 
 export interface ModelMeta {
+  model_type?: string;
+  enrichment?: ModelEnrichment;
   display_name?: string;
   official_reference?: string;
   official_cache_write_5m_per_m?: number | null;
@@ -39,6 +41,27 @@ export interface ModelMeta {
   created_at: number;
 }
 
+export interface ModelEnrichment {
+  generation?: string;
+  manual_binding?: boolean;
+  identity_sources?: string;
+  conflicts?: string;
+  model: string;
+  provider: string;
+  official_model: string;
+  region: string;
+  version: string;
+  revision: number;
+  locked: boolean;
+  type_status: string;
+  price_status: string;
+  last_error: string;
+  fetched_at: number;
+  type_fetched_at: number;
+  next_attempt_at: number;
+  snapshot: string;
+}
+
 const META_KEY = ["plaza-meta"] as const;
 
 export function usePlazaModelMeta(enabled = true) {
@@ -47,6 +70,7 @@ export function usePlazaModelMeta(enabled = true) {
     queryKey: [...META_KEY, identity],
     enabled,
     retry: false,
+    refetchInterval: 5000,
     queryFn: async ({ signal }) =>
       readModelMetadataCatalog(
         await apiGet<unknown>("/api/plaza/meta/configuration", signal),

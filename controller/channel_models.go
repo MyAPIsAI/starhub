@@ -64,6 +64,7 @@ func FetchChannelModels(w http.ResponseWriter, r *http.Request) {
 	auth := "bearer"
 	normalizeBase := service.NormalizeChannelModelsBaseURL
 	fetchModels := service.FetchChannelModelsWithAuth
+	fetchCatalog := service.FetchChannelModelCatalogWithAuth
 	if isCompatible {
 		normalizeBase = func(raw string) (string, error) {
 			return service.NormalizeCompatibleModelsBaseURL(input.Type, raw)
@@ -71,10 +72,14 @@ func FetchChannelModels(w http.ResponseWriter, r *http.Request) {
 		fetchModels = func(ctx context.Context, base, key, auth string) ([]string, error) {
 			return service.FetchCompatibleChannelModels(ctx, input.Type, base, key, auth)
 		}
+		fetchCatalog = func(ctx context.Context, base, key, auth string) ([]service.ChannelModelInfo, error) {
+			return service.FetchCompatibleChannelModelCatalog(ctx, input.Type, base, key, auth)
+		}
 	}
 	if input.Type == channel.ChannelTypeArk {
 		normalizeBase = service.NormalizeArkModelsBaseURL
 		fetchModels = service.FetchArkChannelModels
+		fetchCatalog = service.FetchArkChannelModelCatalog
 	}
 	var pluginModels []string
 	if input.Type == channel.ChannelTypeTaskPlugin {
@@ -94,6 +99,9 @@ func FetchChannelModels(w http.ResponseWriter, r *http.Request) {
 		auth, pluginModels = plugin.Meta.Auth, plugin.Meta.Models
 		fetchModels = func(ctx context.Context, base, key, auth string) ([]string, error) {
 			return service.FetchTaskPluginChannelModels(ctx, base, key, auth, plugin.Meta.ModelsPath)
+		}
+		fetchCatalog = func(ctx context.Context, base, key, auth string) ([]service.ChannelModelInfo, error) {
+			return service.FetchTaskPluginChannelModelCatalog(ctx, base, key, auth, plugin.Meta.ModelsPath)
 		}
 	}
 	base, err := normalizeBase(baseURL)
@@ -149,8 +157,8 @@ func FetchChannelModels(w http.ResponseWriter, r *http.Request) {
 	}
 	var models []string
 	var catalog []service.ChannelModelInfo
-	if input.IncludeMetadata && input.Type == channel.ChannelTypeArk {
-		catalog, err = service.FetchArkChannelModelCatalog(r.Context(), base, key, auth)
+	if input.IncludeMetadata {
+		catalog, err = fetchCatalog(r.Context(), base, key, auth)
 	} else {
 		models, err = fetchModels(r.Context(), base, key, auth)
 	}
@@ -169,6 +177,7 @@ func FetchChannelModels(w http.ResponseWriter, r *http.Request) {
 	}
 	if pluginModels != nil {
 		models = slices.DeleteFunc(models, func(name string) bool { return !slices.Contains(pluginModels, name) })
+		catalog = slices.DeleteFunc(catalog, func(info service.ChannelModelInfo) bool { return !slices.Contains(pluginModels, info.ID) })
 	}
 	if input.IncludeMetadata {
 		if catalog == nil {

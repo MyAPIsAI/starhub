@@ -36,7 +36,10 @@ func ReadModelMetadataCatalog(ctx context.Context) (*ModelMetadataCatalog, error
 			return fmt.Errorf("model metadata revision is unavailable")
 		}
 		result.Revision = state.Revision
-		return tx.Order("model").Find(&result.Models).Error
+		if err := tx.Order("model").Find(&result.Models).Error; err != nil {
+			return err
+		}
+		return attachModelEnrichment(tx, result.Models)
 	})
 	if err != nil {
 		return nil, err
@@ -89,13 +92,27 @@ func mutateModelMetadata(ctx context.Context, meta *ModelMeta, removed string, e
 			return ErrModelMetadataConflict
 		}
 		if meta != nil {
+			var before ModelMeta
+			if err := tx.First(&before, "model = ?", meta.Model).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			if meta.ModelTypeOmitted {
+				meta.ModelType = before.ModelType
+				meta.ModelTypeOmitted = false
+			}
 			if err := retainOfficialReference(tx, meta); err != nil {
+				return err
+			}
+			if err := protectManualEnrichment(tx, &before, meta); err != nil {
 				return err
 			}
 			if err := tx.Save(meta).Error; err != nil {
 				return err
 			}
 		} else {
+			if err := tx.Where("model = ?", removed).Delete(&ModelEnrichment{}).Error; err != nil {
+				return err
+			}
 			deleted := tx.Where("model = ?", removed).Delete(&ModelMeta{})
 			if deleted.Error != nil {
 				return deleted.Error

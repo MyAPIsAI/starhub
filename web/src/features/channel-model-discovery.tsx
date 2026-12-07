@@ -4,6 +4,7 @@ import { Input } from "../components/ui/primitives";
 import {
   fetchChannelModels,
   type ChannelModelsInput,
+  type ChannelModelObservation,
 } from "../lib/api/channel";
 import { ApiError } from "../lib/api/http";
 import {
@@ -136,14 +137,20 @@ export function ChannelModelDiscovery({
   disabled,
   plugin,
   capabilities = {},
+  observations = {},
   savedKeyStatuses = [],
 }: {
   connection: ChannelModelsInput;
   models: string;
-  onChange: (models: string, capabilities?: Record<string, string>) => void;
+  onChange: (
+    models: string,
+    capabilities?: Record<string, string>,
+    observations?: Record<string, ChannelModelObservation>,
+  ) => void;
   disabled: boolean;
   plugin?: TaskPluginVersion;
   capabilities?: Record<string, string>;
+  observations?: Record<string, ChannelModelObservation>;
   savedKeyStatuses?: number[];
 }) {
   const { text } = useSettingsText();
@@ -174,6 +181,7 @@ export function ChannelModelDiscovery({
     status: "idle" | "loading" | "success" | "error" | "stale";
     signature?: string;
     models: string[];
+    observations?: Record<string, ChannelModelObservation>;
     capabilities?: Record<string, string>;
     error?: string;
     diagnostic?: {
@@ -279,6 +287,9 @@ export function ChannelModelDiscovery({
         status: "success",
         signature,
         models: found,
+        observations: Object.fromEntries(
+          catalog.map(({ id, domain: _domain, ...evidence }) => [id, evidence]),
+        ),
         capabilities: Object.fromEntries(
           catalog
             .filter((entry) => entry.domain)
@@ -349,10 +360,17 @@ export function ChannelModelDiscovery({
   const applySelection = (replace = false) => {
     const ids = [...new Set([...(replace ? [] : current), ...selected])];
     const hints = { ...capabilities, ...shownCapabilities };
+    const evidence = {
+      ...observations,
+      ...(builtin ? {} : state.observations),
+    };
     onChange(
       ids.join(","),
       Object.fromEntries(
         ids.filter((id) => hints[id]).map((id) => [id, hints[id]]),
+      ),
+      Object.fromEntries(
+        ids.filter((id) => evidence[id]).map((id) => [id, evidence[id]]),
       ),
     );
     setNotice(
@@ -436,9 +454,15 @@ export function ChannelModelDiscovery({
               : "",
           )
         }
-        placeholder={typeOption?.chatOnly
-          ? text("填写上游模型 ID，多个用逗号分隔", "Upstream model IDs, separated by commas", "معرّفات نماذج المزوّد مفصولة بفواصل")
-          : "gpt-4.1,claude-sonnet-4-20250514"}
+        placeholder={
+          typeOption?.chatOnly
+            ? text(
+                "填写上游模型 ID，多个用逗号分隔",
+                "Upstream model IDs, separated by commas",
+                "معرّفات نماذج المزوّد مفصولة بفواصل",
+              )
+            : "gpt-4.1,claude-sonnet-4-20250514"
+        }
       />
       {supported && (
         <p className="channel-model-hint">

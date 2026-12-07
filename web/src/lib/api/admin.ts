@@ -104,6 +104,10 @@ export interface AdminChannel {
   >;
   resource_state?: ChannelResourceState;
   model_capabilities?: Record<string, string>;
+  model_observations?: Record<
+    string,
+    import("./channel").ChannelModelObservation
+  >;
   task_plugin_id?: number;
   id: number;
   name: string;

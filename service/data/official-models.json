@@ -1,0 +1,142 @@
+[
+  {
+    "provider": "zai",
+    "id": "glm-5.2",
+    "version": "glm-5.2",
+    "region": "global",
+    "model_type": "text",
+    "input_modalities": [
+      "text"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "type_source_url": "https://docs.z.ai/guides/llm/glm-5.2",
+    "price_source_url": "https://docs.z.ai/guides/overview/pricing",
+    "retrieved_at": "2026-12-07T03:17:17Z",
+    "parser_version": "reviewed-snapshot-v1",
+    "content_hash": "d1f4558b9e7d49cd1cbeb6483f6f699f0089aa6d0a88ca3f43535bfed22a62b3",
+    "currency": "USD",
+    "unit": "per_million_tokens",
+    "conditions": "Global Z.AI API list prices; standard token inference, excluding Coding Plan subscriptions and taxes. Cache storage is a separate limited-time offer, not a guaranteed zero write price.",
+    "prices": {
+      "input_per_m": "1.4",
+      "output_per_m": "4.4",
+      "cache_read_per_m": "0.26"
+    },
+    "type_retrieved_at": "2026-12-07T03:17:17Z",
+    "type_content_hash": "d1a71abee967d4ca27acbae9938bdbff1ac5db2d96a163fccf29e127b36ec895"
+  },
+  {
+    "provider": "zai",
+    "id": "glm-5.3",
+    "version": "glm-5.3",
+    "region": "global",
+    "model_type": "text",
+    "input_modalities": [
+      "text"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "type_source_url": "https://docs.z.ai/guides/llm/glm-5.3",
+    "price_source_url": "https://docs.z.ai/guides/overview/pricing",
+    "retrieved_at": "2026-12-07T03:17:17Z",
+    "parser_version": "reviewed-snapshot-v1",
+    "content_hash": "d1f4558b9e7d49cd1cbeb6483f6f699f0089aa6d0a88ca3f43535bfed22a62b3",
+    "currency": "USD",
+    "unit": "per_million_tokens",
+    "conditions": "Global Z.AI API list prices; standard token inference, excluding Coding Plan subscriptions and taxes. Cache storage is a separate limited-time offer, not a guaranteed zero write price.",
+    "prices": {
+      "input_per_m": "1.4",
+      "output_per_m": "4.4",
+      "cache_read_per_m": "0.26"
+    },
+    "type_retrieved_at": "2026-12-07T03:17:17Z",
+    "type_content_hash": "5d2761af8aa21895a971b26145c7242bf588d84867ddadad0f3300d14b648af2"
+  },
+  {
+    "provider": "deepseek",
+    "id": "deepseek-flash",
+    "aliases": [
+      "deepseek-v4.1-flash-1017"
+    ],
+    "version": "DeepSeek-V4.1-Flash-1017",
+    "region": "global",
+    "model_type": "text",
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "type_source_url": "https://api-docs.deepseek.com/api/list-models/",
+    "price_source_url": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "retrieved_at": "2026-12-07T03:17:17Z",
+    "parser_version": "reviewed-snapshot-v1",
+    "content_hash": "6f1ded74287210a766aba4ffccc81d28124d01cd88a6fdca1ac757b0e021f5f8",
+    "currency": "USD",
+    "unit": "per_million_tokens",
+    "conditions": "Global DeepSeek API; projection shows peak-hour cache-miss input/output rates. Off-peak and cache-hit rates are stored separately. UTC peak windows exclude Chinese public holidays. A version alias does not rewrite upstream request identifiers.",
+    "prices": {
+      "input_per_m": "0.3",
+      "output_per_m": "1.2",
+      "cache_read_per_m": "0.006"
+    },
+    "variants": [
+      {
+        "name": "peak",
+        "conditions": "UTC weekdays 01:00-04:00 and 06:00-10:00, excluding Chinese public holidays",
+        "prices": {
+          "input_per_m": "0.3",
+          "output_per_m": "1.2",
+          "cache_read_per_m": "0.006"
+        }
+      },
+      {
+        "name": "off_peak",
+        "conditions": "All remaining times, weekends and Chinese public holidays",
+        "prices": {
+          "input_per_m": "0.15",
+          "output_per_m": "0.6",
+          "cache_read_per_m": "0.003"
+        }
+      }
+    ],
+    "type_retrieved_at": "2026-12-07T03:17:17Z",
+    "type_content_hash": "f3b03f95c30dadc031d4cbf48a5f4aa8fee25a41c89b4e5a03533da3c67abe56"
+  },
+  {
+    "provider": "kimi",
+    "id": "kimi-k3",
+    "version": "kimi-k3",
+    "region": "global",
+    "model_type": "text",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "output_modalities": [
+      "text"
+    ],
+    "type_source_url": "https://platform.kimi.ai/docs/guide/kimi-k3-quickstart",
+    "price_source_url": "https://platform.kimi.ai/docs/pricing/chat",
+    "retrieved_at": "2026-12-07T03:17:17Z",
+    "parser_version": "reviewed-snapshot-v1",
+    "content_hash": "13aa6d7c5eb370d6000ce3a2bf888205790123b2a92cc6fd653f914d66cc4826",
+    "currency": "USD",
+    "unit": "per_million_tokens",
+    "conditions": "Global Kimi API; standard real-time inference excluding taxes. Cache writes are separate 5m/1h TTL charges; cache reads are separately priced. Batch inference is 60% of standard rates, not the displayed real-time rate.",
+    "prices": {
+      "input_per_m": "3.00",
+      "output_per_m": "15.00",
+      "cache_read_per_m": "0.30",
+      "cache_write_5m_per_m": "3.00",
+      "cache_write_1h_per_m": "6.00"
+    },
+    "type_retrieved_at": "2026-12-07T03:17:17Z",
+    "type_content_hash": "090711191e74b8322236e1b5e02ac28e752074346bdc9d411eff77562443641a"
+  }
+]

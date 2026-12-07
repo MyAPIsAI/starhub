@@ -35,8 +35,47 @@ type ChannelModelsDiagnostic struct {
 }
 
 type ChannelModelInfo struct {
-	ID     string `json:"id"`
-	Domain string `json:"domain,omitempty"`
+	ID               string   `json:"id"`
+	Domain           string   `json:"domain,omitempty"`
+	Name             string   `json:"name,omitempty"`
+	InputModalities  []string `json:"input_modalities,omitempty"`
+	OutputModalities []string `json:"output_modalities,omitempty"`
+	ContextWindow    int64    `json:"context_window,omitempty"`
+	MaxOutputTokens  int64    `json:"max_output_tokens,omitempty"`
+}
+
+func FetchChannelModelCatalogWithAuth(ctx context.Context, baseURL, key, auth string) ([]ChannelModelInfo, error) {
+	base, err := NormalizeChannelModelsBaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return fetchChannelModelCatalog(ctx, base+"/v1/models", key, auth)
+}
+
+func FetchCompatibleChannelModelCatalog(ctx context.Context, channelType int, baseURL, key, auth string) ([]ChannelModelInfo, error) {
+	base, err := NormalizeCompatibleModelsBaseURL(channelType, baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return fetchChannelModelCatalog(ctx, base+"/models", key, auth)
+}
+
+func FetchTaskPluginChannelModelCatalog(ctx context.Context, baseURL, key, auth, path string) ([]ChannelModelInfo, error) {
+	base, err := NormalizeTaskPluginModelsBaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		path = "/v1/models"
+		if strings.HasSuffix(base, "/v1") {
+			path = "/models"
+		}
+	}
+	endpoint, err := (taskplugin.Request{Method: http.MethodGet, Path: path}).URL(base, http.MethodGet)
+	if err != nil {
+		return nil, err
+	}
+	return fetchChannelModelCatalog(ctx, endpoint, key, auth)
 }
 
 func (e *ChannelModelsError) Error() string { return e.Code }
@@ -225,7 +264,33 @@ func fetchChannelModelCatalog(ctx context.Context, endpoint, key, auth string) (
 			default:
 				item.Domain = ""
 			}
-			models = append(models, ChannelModelInfo{ID: id, Domain: item.Domain})
+			item.ID = id
+			if len(item.Name) > 256 || strings.ContainsFunc(item.Name, unicode.IsControl) {
+				item.Name = ""
+			}
+			filterModalities := func(values []string) []string {
+				var out []string
+				seen := map[string]bool{}
+				for _, v := range values {
+					switch v {
+					case "text", "image", "audio", "video":
+						if !seen[v] {
+							seen[v] = true
+							out = append(out, v)
+						}
+					}
+				}
+				return out
+			}
+			item.InputModalities = filterModalities(item.InputModalities)
+			item.OutputModalities = filterModalities(item.OutputModalities)
+			if item.ContextWindow < 0 || item.ContextWindow > 1<<53-1 {
+				item.ContextWindow = 0
+			}
+			if item.MaxOutputTokens < 0 || item.MaxOutputTokens > 1<<53-1 {
+				item.MaxOutputTokens = 0
+			}
+			models = append(models, item)
 			seen[id] = true
 		}
 	}

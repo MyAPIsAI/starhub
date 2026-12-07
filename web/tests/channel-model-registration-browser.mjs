@@ -85,6 +85,14 @@ try {
   await dialog.locator("#ch-name").fill("Catalog fixture");
   await dialog.locator("#ch-key").fill("fixture-key");
   await dialog.locator("#ch-base-url").fill("http://127.0.0.1:9");
+  await page.route("**/api/channel/fetch_models", (route) => route.fulfill({json: {success: true, data: [
+    {id: "catalog-case", name: "Observed text", input_modalities: ["text", "image"], output_modalities: ["text"], context_window: 10000, max_output_tokens: 1000},
+    {id: "catalog-case-video", input_modalities: ["text"], output_modalities: ["video"]},
+  ]}}));
+  await dialog.getByRole("button", {name: "Fetch upstream models", exact: true}).click();
+  await dialog.getByRole("checkbox", {name: "catalog-case", exact: true}).check();
+  await dialog.getByRole("checkbox", {name: "catalog-case-video", exact: true}).check();
+  await dialog.getByRole("button", {name: "Add selected models", exact: true}).click();
   await dialog.locator("#ch-models").fill("catalog-case, catalog-case, catalog-case-video");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -100,6 +108,19 @@ try {
     assert.equal(model.official_input_per_m, null);
     assert.equal(model.per_request_usd, null);
   }
+  const savedChannel = (await api("GET", "/api/channel")).find((row) => row.name === "Catalog fixture");
+  assert.deepEqual(savedChannel.model_observations["catalog-case"].input_modalities, ["text", "image"]);
+  assert.equal(savedChannel.model_observations["catalog-case"].context_window, 10000);
+  let enriched;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    enriched = await api("GET", "/api/plaza/meta/configuration");
+    if (enriched.models.find((row) => row.model === "catalog-case")?.model_type === "text") break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(enriched.models.find((row) => row.model === "catalog-case").model_type, "text");
+  assert.equal(enriched.models.find((row) => row.model === "catalog-case-video").model_type, "video");
+  assert.equal(enriched.models.find((row) => row.model === "catalog-case").enrichment.type_status, "observed");
+  report.checks.push("discovered modalities survive form edits and real channel save, then fill only observed display types in the background");
   report.checks.push("creating a channel registers distinct models and refreshes pricing rows immediately without writing prices");
   await page.goto(base + "/admin?tab=channels");
   await page.getByRole("row").filter({ hasText: "Catalog fixture" }).getByRole("button", { name: "Edit", exact: true }).click();

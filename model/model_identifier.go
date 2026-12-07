@@ -383,7 +383,8 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 			ID           int64
 			Models       string
 			Capabilities map[string]string
-		}{ch.ID, ch.Models, ch.ModelCapabilities})
+			Observations map[string]ChannelModelObservation
+		}{ch.ID, ch.Models, ch.ModelCapabilities, ch.ModelObservations})
 	}
 	facts := []any{old, next, preview.PricingPolicy, state.Meta, state.MetadataRevision, state.ChannelRevision, state.OptionVersion, channelFacts, state.Tokens, state.Regions, state.Catalog, state.Placements, state.Owners, state.Routes, state.Disables, state.Chains, state.Options, state.NewOptions}
 	encoded, err := json.Marshal(facts)
@@ -470,6 +471,9 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 		if err := tx.Where("model = ?", old).Delete(&ModelMeta{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Model(&ModelEnrichment{}).Where("model = ?", old).Updates(map[string]any{"model": next, "revision": gorm.Expr("revision + 1"), "lease_token": "", "lease_until": 0, "next_attempt_at": 0}).Error; err != nil {
+			return err
+		}
 		if err := tx.Model(&ModelMetadataState{}).Where("id = 1").UpdateColumn("revision", state.MetadataRevision+1).Error; err != nil {
 			return err
 		}
@@ -514,9 +518,13 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 					delete(ch.ModelCapabilities, old)
 					ch.ModelCapabilities[next] = value
 				}
+				if value, ok := ch.ModelObservations[old]; ok {
+					delete(ch.ModelObservations, old)
+					ch.ModelObservations[next] = value
+				}
 			}
 			ch.ProtocolProbes = nil
-			if err := tx.Model(&ch).Select("Models", "ModelCapabilities", "ProtocolProbes").Updates(&ch).Error; err != nil {
+			if err := tx.Model(&ch).Select("Models", "ModelCapabilities", "ModelObservations", "ProtocolProbes").Updates(&ch).Error; err != nil {
 				return err
 			}
 			if err := rebuildAbilities(tx, &ch); err != nil {

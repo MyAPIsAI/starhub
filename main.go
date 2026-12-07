@@ -98,6 +98,9 @@ func main() {
 	if _, err := service.DatabaseBackupInterval(); err != nil {
 		log.Fatal(err)
 	}
+	if _, err := service.MetadataRefreshInterval(); err != nil {
+		log.Fatal(err)
+	}
 	log.Print("session storage: in-process memory; all sessions are lost on restart and not shared across instances")
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
@@ -135,6 +138,7 @@ func main() {
 	run(service.RunUpstreamProtection)
 	run(service.RunSecurityNotifications)
 	run(service.RunDatabaseBackups)
+	run(service.RunModelEnrichment)
 	address := net.JoinHostPort(bootstrap.BindAddress, bootstrap.Port)
 	log.Printf("starhub %s listening on %s (db: %s)", common.Version, address, bootstrap.DBPath)
 	// router.New() already carries the embedded console, management

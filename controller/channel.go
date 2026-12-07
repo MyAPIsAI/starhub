@@ -16,18 +16,19 @@ import (
 )
 
 type channelPayload struct {
-	Name              string             `json:"name"`
-	TaskPluginID      *int64             `json:"task_plugin_id"`
-	Type              *int               `json:"type"`
-	Key               string             `json:"key"`
-	KeyMode           string             `json:"key_mode"`
-	BaseURL           string             `json:"base_url"`
-	Models            string             `json:"models"`
-	ModelCapabilities *map[string]string `json:"model_capabilities"`
-	Group             string             `json:"group"`
-	Status            *int               `json:"status"`
-	Priority          *int64             `json:"priority"`
-	Weight            *int64             `json:"weight"`
+	Name              string                                    `json:"name"`
+	TaskPluginID      *int64                                    `json:"task_plugin_id"`
+	Type              *int                                      `json:"type"`
+	Key               string                                    `json:"key"`
+	KeyMode           string                                    `json:"key_mode"`
+	BaseURL           string                                    `json:"base_url"`
+	Models            string                                    `json:"models"`
+	ModelCapabilities *map[string]string                        `json:"model_capabilities"`
+	ModelObservations *map[string]model.ChannelModelObservation `json:"model_observations"`
+	Group             string                                    `json:"group"`
+	Status            *int                                      `json:"status"`
+	Priority          *int64                                    `json:"priority"`
+	Weight            *int64                                    `json:"weight"`
 }
 
 var arkModelShortName = regexp.MustCompile(`^doubao-(seedream|seedance)-[0-9]+\.[0-9]+(-(pro|lite|fast|mini))?$`)
@@ -133,6 +134,9 @@ func CreateChannel(w http.ResponseWriter, r *http.Request) {
 	if req.ModelCapabilities != nil {
 		ch.ModelCapabilities = *req.ModelCapabilities
 	}
+	if req.ModelObservations != nil {
+		ch.ModelObservations = *req.ModelObservations
+	}
 	if err := model.InsertChannel(ch); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, model.ErrTaskPluginConfiguration) {
@@ -188,9 +192,13 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Type != nil && *req.Type != ch.Type || req.BaseURL != nil && *req.BaseURL != ch.BaseURL {
 		ch.ModelCapabilities = nil
+		ch.ModelObservations = nil
 	}
 	if req.ModelCapabilities != nil {
 		ch.ModelCapabilities = *req.ModelCapabilities
+	}
+	if req.ModelObservations != nil {
+		ch.ModelObservations = *req.ModelObservations
 	}
 	if req.TaskPluginID != nil {
 		ch.TaskPluginID = *req.TaskPluginID
@@ -512,6 +520,7 @@ func maskedChannel(c *model.Channel) map[string]any {
 		"base_url":           c.BaseURL,
 		"models":             c.Models,
 		"model_capabilities": c.ModelCapabilities,
+		"model_observations": c.ModelObservations,
 		"group":              c.Group,
 		"status":             c.Status,
 		"priority":           c.Priority,

@@ -27,6 +27,11 @@ const initial = useSystemAccess.getState();
 afterEach(() => useSystemAccess.setState(initial, true));
 
 describe("standard model table projections", () => {
+  it("prefers explicit display type without inventing generation from input capabilities", () => {
+    expect(standardModelType("", "text")).toBe("text");
+    expect(standardModelType("video,vision", "text")).toBe("text");
+    expect(standardModelType("embedding", "invalid")).toBe("embedding");
+  });
   it.each([
     ["vision,reasoning", "text"],
     ["audio,text", "audio"],

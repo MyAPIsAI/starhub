@@ -363,3 +363,43 @@
   max-width: 180px;
   white-space: normal;
 }
+.sm-enrichment {
+  margin-block: 20px;
+  padding-block: 16px;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.sm-enrichment > p,
+.sm-enrichment dd {
+  margin-block: 8px;
+}
+.sm-enrichment select,
+.sm-enrichment input {
+  max-width: 100%;
+}
+.sm-enrichment .cm-form {
+  margin-block: 12px;
+}
+.sm-enrichment-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sm-enrichment-review {
+  padding: 12px;
+  border: 1px solid var(--border);
+  margin-block: 12px;
+}
+.sm-enrichment-history pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.sm-enrichment-history {
+  margin-block: 12px;
+}
+.server-model-metadata .sm-price-comparison a[target="_blank"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

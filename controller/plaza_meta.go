@@ -39,12 +39,18 @@ func ListModelMeta(w http.ResponseWriter, r *http.Request) {
 func UpsertModelMeta(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		model.ModelMeta
+		ExplicitModelType       *string         `json:"model_type"`
 		ExpectedCatalogRevision json.RawMessage `json:"expected_catalog_revision"`
 	}
 	if !decodeJSONBody(w, r, &req) {
 		return
 	}
 	meta := req.ModelMeta
+	if req.ExplicitModelType != nil {
+		meta.ModelType = *req.ExplicitModelType
+	} else {
+		meta.ModelTypeOmitted = true
+	}
 	meta.Model = strings.TrimSpace(meta.Model)
 	if meta.Model == "" {
 		common.ApiError(w, http.StatusBadRequest, "model is required")
@@ -132,6 +138,9 @@ func modelMetadataError(w http.ResponseWriter, err error) {
 // the plaza never has to defend against negative prices or a discount that
 // would render as a negative savings figure.
 func validateModelMeta(m *model.ModelMeta) error {
+	if !model.ValidModelType(m.ModelType) {
+		return errPlaza("unsupported model_type")
+	}
 	if len(m.DisplayName) > 256 {
 		return errPlaza("display_name must not exceed 256 bytes")
 	}

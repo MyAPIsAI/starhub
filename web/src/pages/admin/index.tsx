@@ -15,17 +15,9 @@ import {
 } from "../../lib/pending-money-adjustment";
 import { decimalUsdToNano, quotaMoneyNano, formatMoney } from "../../lib/money";
 import { useEffect, useState, useRef } from "react";
-import {
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  RefreshCw,
-  Plus,
-  Copy,
-} from "lucide-react";
+import { RefreshCw, Plus, Copy } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
@@ -33,11 +25,7 @@ import { StandardModels } from "../../features/standard-models";
 import { ChannelGroupPicker } from "../../features/channel-group-picker";
 import { ServiceGroups } from "../../features/service-groups";
 import { ResourceInventory } from "../../features/resource-inventory";
-import {
-  useSystemAccess,
-  isAdmin,
-  ROLE_ROOT,
-} from "../../lib/system-access";
+import { useSystemAccess, isAdmin, ROLE_ROOT } from "../../lib/system-access";
 import { FinanceOverview } from "../../features/finance-overview";
 import { ConfigurationSync } from "../../features/configuration-sync";
 import { ServerTokenPricing } from "../../features/server-token-pricing";
@@ -103,7 +91,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   const navigate = useNavigate();
   const channelsSection = useRef<HTMLElement>(null);
   const returnToChannels = useRef(false);
-  const [detailReturnFocus, setDetailReturnFocus] = useState<string | null>(null);
+  const [detailReturnFocus, setDetailReturnFocus] = useState<string | null>(
+    null,
+  );
   const lang = i18n.language.startsWith("zh")
     ? "zh"
     : i18n.language.startsWith("ar")
@@ -126,7 +116,13 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     if (tab === "models") setModelCatalogVisited(true);
   }, [tab]);
   // Backend API hooks.
-  const directoryOwner = tab === "customers" ? searchParams.get("user") ?? String((moneyActor && readPendingMoneyAdjustment(moneyActor)?.user_id) || "") : undefined;
+  const directoryOwner =
+    tab === "customers"
+      ? (searchParams.get("user") ??
+        String(
+          (moneyActor && readPendingMoneyAdjustment(moneyActor)?.user_id) || "",
+        ))
+      : undefined;
   const usersQuery = useAdminUsers(tab === "customers", directoryOwner);
   const updateUserMut = useUpdateUser();
   const metricsQuery = useAdminMetrics(tab === "channels");
@@ -207,7 +203,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     next.set("user", String(u.id));
     next.delete("detail_tab");
     next.delete("activity_page");
-    ["q", "from", "to", "status", "reference"].forEach((key) => next.delete(`activity_${key}`));
+    ["q", "from", "to", "status", "reference"].forEach((key) =>
+      next.delete(`activity_${key}`),
+    );
     setSearchParams(next, { replace: true });
   };
   const closeDetailUser = () => {
@@ -216,7 +214,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
     next.delete("user");
     next.delete("detail_tab");
     next.delete("activity_page");
-    ["q", "from", "to", "status", "reference"].forEach((key) => next.delete(`activity_${key}`));
+    ["q", "from", "to", "status", "reference"].forEach((key) =>
+      next.delete(`activity_${key}`),
+    );
     setSearchParams(next, { replace: true });
   };
   const [topUpAmount, setTopUpAmount] = useState("1200");
@@ -386,7 +386,23 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   return (
     <WorkspaceLayout
       management
-      title={tab === "audit" ? t("adminAudit") : tab === "customers" ? text("账号管理", "Account management", "إدارة الحسابات") : tab === "region" ? text("地区档案", "Region profile", "ملف المنطقة") : tab === "incidents" ? text("事件公告", "Incident notices", "إشعارات الحوادث") : tab === "finance" ? text("账务对账", "Financial reconciliation", "المطابقة المالية") : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")}
+      title={
+        tab === "audit"
+          ? t("adminAudit")
+          : tab === "customers"
+            ? text("账号管理", "Account management", "إدارة الحسابات")
+            : tab === "region"
+              ? text("地区档案", "Region profile", "ملف المنطقة")
+              : tab === "incidents"
+                ? text("事件公告", "Incident notices", "إشعارات الحوادث")
+                : tab === "finance"
+                  ? text(
+                      "账务对账",
+                      "Financial reconciliation",
+                      "المطابقة المالية",
+                    )
+                  : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")
+      }
       navigation={<ManagementNavigation />}
     >
       <main
@@ -441,13 +457,32 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
             <div hidden={searchParams.has("user")}>
               <AccountDirectory enabled={!searchParams.has("user")} focusUser={detailReturnFocus} onFocusRestored={() => setDetailReturnFocus(null)} onOpen={openDetailUser} accountId={moneyActor} root={isRoot} />
             </div>
-            {searchParams.has("user") && <AccountDetail key={detailUser?.id ?? "unavailable"}
-              user={detailUser} loading={usersQuery.isPending} error={usersQuery.isError} root={isRoot}
-              busy={updateUserMut.isPending && updateUserMut.variables?.id === detailUser?.id}
-              actionError={updateUserMut.isError && updateUserMut.variables?.id === detailUser?.id}
-              onRetry={() => void usersQuery.refetch()} onBack={closeDetailUser} onToggle={handleToggleStatus}
-              onGrant={(user) => { setTopUpTarget(user); setTopUpAmount(""); setTopUpReason(""); setTopUpOpen(true); }}
-            />}
+            {searchParams.has("user") && (
+              <AccountDetail
+                key={detailUser?.id ?? "unavailable"}
+                user={detailUser}
+                loading={usersQuery.isPending}
+                error={usersQuery.isError}
+                root={isRoot}
+                busy={
+                  updateUserMut.isPending &&
+                  updateUserMut.variables?.id === detailUser?.id
+                }
+                actionError={
+                  updateUserMut.isError &&
+                  updateUserMut.variables?.id === detailUser?.id
+                }
+                onRetry={() => void usersQuery.refetch()}
+                onBack={closeDetailUser}
+                onToggle={handleToggleStatus}
+                onGrant={(user) => {
+                  setTopUpTarget(user);
+                  setTopUpAmount("");
+                  setTopUpReason("");
+                  setTopUpOpen(true);
+                }}
+              />
+            )}
           </>
         )}
 
@@ -700,6 +735,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                                   models: ch.models,
                                   model_capabilities:
                                     ch.model_capabilities ?? {},
+                                  model_observations:
+                                    ch.model_observations ?? {},
                                   group: ch.group || "default",
                                   base_url: ch.base_url,
                                   key_mode: ch.key_mode,
@@ -749,7 +786,19 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         )}
 
         {/* Tab 5: Incidents */}
-        {routeTab === "incidents" && <IncidentManagement incidents={incidentsQuery.data} loading={incidentsQuery.isPending} error={incidentsQuery.isError} refreshing={incidentsQuery.isFetching} onRetry={() => void incidentsQuery.refetch()} onCreate={() => {createIncidentMut.reset();setIncidentOpen(true);}} />}
+        {routeTab === "incidents" && (
+          <IncidentManagement
+            incidents={incidentsQuery.data}
+            loading={incidentsQuery.isPending}
+            error={incidentsQuery.isError}
+            refreshing={incidentsQuery.isFetching}
+            onRetry={() => void incidentsQuery.refetch()}
+            onCreate={() => {
+              createIncidentMut.reset();
+              setIncidentOpen(true);
+            }}
+          />
+        )}
         {tab === "incidents" && routeTab !== "incidents" && (
           <div>
             <div
@@ -919,7 +968,20 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   </tr>
                 </thead>
                 <tbody>
-                  {redemptionsQuery.isError && <tr><td colSpan={6} role="alert">{text("读取失败，请重试。", "Could not load records. Retry.", "تعذر تحميل السجلات. أعد المحاولة.")} <Button onClick={() => void redemptionsQuery.refetch()}>{text("重试", "Retry", "إعادة المحاولة")}</Button></td></tr>}
+                  {redemptionsQuery.isError && (
+                    <tr>
+                      <td colSpan={6} role="alert">
+                        {text(
+                          "读取失败，请重试。",
+                          "Could not load records. Retry.",
+                          "تعذر تحميل السجلات. أعد المحاولة.",
+                        )}{" "}
+                        <Button onClick={() => void redemptionsQuery.refetch()}>
+                          {text("重试", "Retry", "إعادة المحاولة")}
+                        </Button>
+                      </td>
+                    </tr>
+                  )}
                   {redemptionsQuery.isLoading && (
                     <tr>
                       <td
@@ -1492,6 +1554,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   type: Number(e.target.value),
                   task_plugin_id: 0,
                   model_capabilities: {},
+                  model_observations: {},
                 }))
               }
             >
@@ -1594,10 +1657,21 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
             )}
             models={channelForm.models}
             capabilities={channelForm.model_capabilities}
-            onChange={(models, capabilities) =>
+            observations={channelForm.model_observations}
+            onChange={(models, capabilities, observations) =>
               setChannelForm((form) => ({
                 ...form,
                 models,
+                model_observations: Object.fromEntries(
+                  Object.entries(
+                    observations ?? form.model_observations ?? {},
+                  ).filter(([id]) =>
+                    models
+                      .split(",")
+                      .map((value) => value.trim())
+                      .includes(id),
+                  ),
+                ),
                 model_capabilities: Object.fromEntries(
                   Object.entries(
                     capabilities ?? form.model_capabilities ?? {},
@@ -1642,6 +1716,7 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   ...f,
                   base_url: e.target.value,
                   model_capabilities: {},
+                  model_observations: {},
                 }))
               }
               placeholder={

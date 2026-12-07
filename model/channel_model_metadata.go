@@ -55,7 +55,7 @@ func uniqueModelNames(names []string) []string {
 }
 
 // The caller owns the transaction; prices and existing metadata are never replaced.
-func ensureChannelModelMetadata(tx *gorm.DB, names []string) (int64, error) {
+func ensureChannelModelMetadata(tx *gorm.DB, names []string, refresh ...bool) (int64, error) {
 	names = uniqueModelNames(names)
 	if len(names) == 0 {
 		return 0, nil
@@ -68,6 +68,14 @@ func ensureChannelModelMetadata(tx *gorm.DB, names []string) (int64, error) {
 	}
 	if locked.RowsAffected != 1 {
 		return 0, fmt.Errorf("model metadata revision is unavailable for writing")
+	}
+	if err := scheduleModelEnrichment(tx, names); err != nil {
+		return 0, err
+	}
+	if len(refresh) > 0 && refresh[0] {
+		if err := tx.Model(&ModelEnrichment{}).Where("model IN ? AND lease_token = ''", names).UpdateColumn("next_attempt_at", 0).Error; err != nil {
+			return 0, err
+		}
 	}
 	rows := make([]ModelMeta, len(names))
 	for i, name := range names {

@@ -166,6 +166,20 @@ func ImportOfficialReferences(ctx context.Context, input OfficialImport, expecte
 			return nil
 		}
 		for _, change := range result.Changes {
+			var source OfficialReferenceRecord
+			if err := json.Unmarshal([]byte(change.After.OfficialReference), &source); err != nil {
+				return err
+			}
+			fields := []string{"official_reference"}
+			for key := range source.Prices {
+				fields = append(fields, key)
+			}
+			if err := lockManualEnrichmentFields(tx, change.Model, fields); err != nil {
+				return err
+			}
+			if err := protectManualEnrichment(tx, &change.Before, &change.After); err != nil {
+				return err
+			}
 			if err := tx.Save(&change.After).Error; err != nil {
 				return err
 			}
