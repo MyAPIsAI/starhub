@@ -5,7 +5,7 @@ The original analysis is preserved verbatim in `resource-entry-integration-analy
 Implementation scope: consume the resource managed catalog in StarHub, preserve explicit publication, and never silently discard unsupported routing or connection semantics. No remote deployment or changes to the sibling resource repository.
 
 1. [x] Preserve the analysis and record the implementation plan.
-2. [ ] Define and validate the export contract, provider mappings, and import conversion.
+2. [x] Define and validate the export contract, provider mappings, and import conversion.
 3. [ ] Implement transactional, source-owned imports, credential storage, revision replay protection, and safe reconciliation into the existing publication workflow.
 4. [ ] Add authenticated manual pull, optional background reconciliation, configuration, and deployment documentation.
 5. [ ] Add integration coverage, run build/vet/tests, and review bugs and risks; fix findings before the final local commit.
@@ -16,3 +16,4 @@ Each task is implemented sequentially and committed locally with an English comm
 
 - Started from a clean working tree. Read repository AGENTS.md. No live deployment actions are authorized or planned.
 - Task 1: saved the previous response verbatim as Markdown and recorded five sequential tasks. The requested documents are force-added because `tmp/` is ignored by this repository.
+- Task 2: added the schema 1 contract, seven explicit provider mappings, endpoint/capability conversion, deterministic resource identities, generation propagation, and fail-closed validation. Nonzero resource limits and unsupported connection options are rejected rather than lost. Imported placements start disabled. Added Ark to the existing advanced publication protocol checks. Targeted contract, advanced gateway, and directory tests passed.

@@ -51,7 +51,7 @@ func resourceGatewayGrantCondition(alias string) string {
 		WHERE rgm.channel_id = %[1]s.channel_id AND rgm.active = TRUE
 		AND ((rgm.profile = 'openai_text_exact_v1' AND rgr.upstream_model = '' AND rgr.capabilities IN ('["text"]', '["code"]', '["code","text"]')) OR (rgm.profile = 'exact_resource_policy_v2' AND `+resourceAdvancedSQL("rgr")+`))
 		AND rgr.context_length BETWEEN 0 AND 9007199254740991
-		AND EXISTS (SELECT 1 FROM channels rgc WHERE rgc.id = rgm.channel_id AND ((rgm.profile = 'openai_text_exact_v1' AND rgc.type = 1) OR (rgm.profile = 'exact_resource_policy_v2' AND ((rgc.type IN (1,24,26,45) AND rgr.protocols = '["OpenAI"]') OR (rgc.type = 14 AND rgr.protocols = '["Anthropic"]') OR (rgc.type = 25 AND rgr.protocols = '["Gemini"]')))))
+		AND EXISTS (SELECT 1 FROM channels rgc WHERE rgc.id = rgm.channel_id AND ((rgm.profile = 'openai_text_exact_v1' AND rgc.type = 1) OR (rgm.profile = 'exact_resource_policy_v2' AND ((rgc.type IN (1,24,26,32,45) AND rgr.protocols = '["OpenAI"]') OR (rgc.type = 14 AND rgr.protocols = '["Anthropic"]') OR (rgc.type = 25 AND rgr.protocols = '["Gemini"]')))))
 		AND `+resourceGatewayGroupCondition("rgr")+`
 		AND rgr.model = %[1]s.model AND rgr."group" = %[1]s."group"
 	))`, alias)
@@ -147,7 +147,7 @@ func sameResourceSet(a, b []string) bool {
 }
 
 func sameResourceGatewayIdentity(a, b ResourceInstance) bool {
-	return a.ID == b.ID && a.ChannelID == b.ChannelID && a.CanonicalModel == b.CanonicalModel && a.UpstreamModel == b.UpstreamModel && a.Status == b.Status && a.ContextLength == b.ContextLength && sameResourceSet(a.Protocols, b.Protocols) && sameResourceSet(a.Capabilities, b.Capabilities)
+	return a.ID == b.ID && a.ChannelID == b.ChannelID && a.Generation == b.Generation && a.CanonicalModel == b.CanonicalModel && a.UpstreamModel == b.UpstreamModel && a.Status == b.Status && a.ContextLength == b.ContextLength && sameResourceSet(a.Protocols, b.Protocols) && sameResourceSet(a.Capabilities, b.Capabilities)
 }
 
 func invalidatedResourceGatewaySources(previous *ResourceSnapshot, next ResourceSnapshot) map[string]bool {
@@ -165,7 +165,7 @@ func invalidatedResourceGatewaySources(previous *ResourceSnapshot, next Resource
 	}
 	for _, prior := range previous.Channels {
 		current, exists := channels[prior.ID]
-		if !exists || prior.Enabled != current.Enabled || prior.Provider != current.Provider {
+		if !exists || prior.Enabled != current.Enabled || prior.Provider != current.Provider || prior.EndpointGeneration != current.EndpointGeneration {
 			changed[prior.ID] = true
 		}
 	}

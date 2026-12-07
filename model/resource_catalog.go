@@ -39,13 +39,15 @@ type ResourcePlacementRecord struct {
 }
 
 type ResourceChannel struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Provider string `json:"provider"`
-	Enabled  bool   `json:"enabled"`
+	EndpointGeneration string `json:"endpointGeneration,omitempty"`
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	Provider           string `json:"provider"`
+	Enabled            bool   `json:"enabled"`
 }
 
 type ResourceInstance struct {
+	Generation     string   `json:"generation,omitempty"`
 	ID             string   `json:"id"`
 	ChannelID      string   `json:"channelId"`
 	UpstreamModel  string   `json:"upstreamModel"`
@@ -125,14 +127,14 @@ func validateResourceSnapshot(snapshot ResourceSnapshot) error {
 	}
 	channels := map[string]bool{}
 	for _, channel := range snapshot.Channels {
-		if !resourceText(channel.ID, 128, true) || channels[channel.ID] || !resourceText(channel.Name, 256, true) || !resourceText(channel.Provider, 256, false) {
+		if !resourceText(channel.ID, 128, true) || channels[channel.ID] || !resourceText(channel.Name, 256, true) || !resourceText(channel.Provider, 256, false) || !resourceText(channel.EndpointGeneration, 128, false) {
 			return invalid("channel")
 		}
 		channels[channel.ID] = true
 	}
 	ids := map[string]bool{}
 	for _, instance := range snapshot.Instances {
-		if !resourceText(instance.ID, 128, true) || ids[instance.ID] || !channels[instance.ChannelID] || !concreteResourceModel(instance.UpstreamModel) || !concreteResourceModel(instance.CanonicalModel) {
+		if !resourceText(instance.ID, 128, true) || ids[instance.ID] || !channels[instance.ChannelID] || !concreteResourceModel(instance.UpstreamModel) || !concreteResourceModel(instance.CanonicalModel) || !resourceText(instance.Generation, 128, false) {
 			return invalid("instance identity or reference")
 		}
 		if !resourceEnums(instance.Protocols, "OpenAI", "Anthropic", "Gemini") || !resourceEnums(instance.Capabilities, resourceAdvancedCapabilities...) {

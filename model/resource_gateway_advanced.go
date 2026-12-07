@@ -15,7 +15,7 @@ var resourceAdvancedCapabilities = []string{"text", "code", "vision", "reasoning
 // A protocol declares the provider wire format, not a grant to every endpoint.
 func resourceNativeProtocol(channelType int) string {
 	switch channelType {
-	case channel.ChannelTypeOpenAI, channel.ChannelTypeZhipu, channel.ChannelTypeMoonshot, channel.ChannelTypeDeepSeek:
+	case channel.ChannelTypeOpenAI, channel.ChannelTypeZhipu, channel.ChannelTypeMoonshot, channel.ChannelTypeDeepSeek, channel.ChannelTypeArk:
 		return "OpenAI"
 	case 14:
 		return "Anthropic"
