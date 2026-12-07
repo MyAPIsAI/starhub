@@ -247,7 +247,9 @@
 .bc-redemption > summary {
   color: var(--brand);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
 }
 .bc-page .bc-topup-card .bc-redeem-card {
   border: 0;
