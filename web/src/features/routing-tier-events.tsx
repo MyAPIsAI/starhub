@@ -80,7 +80,7 @@ export function RoutingTierEvents() {
       ) : query.isPending ? (
         "—"
       ) : query.data?.length ? (
-        <ul className="sync-tier-events">
+        <ul className="sync-tier-events" tabIndex={0}>
           {query.data.slice(0, 10).map((r) => (
             <li key={r.event.event_id}>
               <bdi>{r.event.resource_id}</bdi>

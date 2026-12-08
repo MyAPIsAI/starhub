@@ -268,6 +268,7 @@ try {
       const main = page.locator(".sync-dashboard");
       await expect(main.locator("[data-sync-resource]")).toHaveCount(6);
       await expect(main.locator("thead th")).toHaveCount(10);
+      await expect(main.locator(".sync-tier-events")).toHaveAttribute("tabindex", "0");
       await expect(main.locator(".sync-resource-link")).toHaveText(
         Array(6).fill("Stored channel"),
       );
