@@ -10,7 +10,52 @@ import (
 	"starhub/model"
 )
 
+func TestOptionalStaffSecurityDoesNotBypassAuthorization(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "")
+	setupAutoRoutingDB(t)
+	SetAdminIPWhitelist("")
+	t.Cleanup(func() { SetAdminIPWhitelist("") })
+	user := &model.User{Username: "optional-staff", Password: "initial", Status: common.StatusEnabled, Role: common.RoleRoot, AffCode: common.GenerateAffCode()}
+	if err := model.CreateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	token := Sessions.CreateConfirmed(user, time.Hour, "", "")
+	t.Cleanup(func() { Sessions.Remove(token) })
+	if StaffSecurityRequired(token, user) || Sessions.StaffVerified(token, user) {
+		t.Fatal("optional setup must not require enrollment or fabricate factor evidence")
+	}
+	check := func(session string, want int) {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/api/resource/entry-import", nil)
+		r.RemoteAddr = "127.0.0.1:1234"
+		r.AddCookie(&http.Cookie{Name: "session", Value: session})
+		w := httptest.NewRecorder()
+		AdminAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })).ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("got %d, want %d: %s", w.Code, want, w.Body.String())
+		}
+	}
+	check(token, 204)
+	check("missing", 401)
+	SetAdminIPWhitelist("192.0.2.1")
+	check(token, 403)
+	SetAdminIPWhitelist("")
+	if err := model.UpdateUserFields(user.ID, map[string]any{"role": common.RoleUser}); err != nil {
+		t.Fatal(err)
+	}
+	check(token, 403)
+	if err := model.UpdateUserFields(user.ID, map[string]any{"role": common.RoleRoot, "status": common.StatusDisabled}); err != nil {
+		t.Fatal(err)
+	}
+	check(token, 401)
+	if err := model.UpdateUserFields(user.ID, map[string]any{"status": common.StatusEnabled, "deactivation_version": user.DeactivationVersion + 1}); err != nil {
+		t.Fatal(err)
+	}
+	check(token, 401)
+}
+
 func TestStaffGateRequiresPasswordEnrollmentAndSessionProof(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	setupAutoRoutingDB(t)
 	for _, role := range []int{common.RoleRoot, common.RoleAdmin, common.RoleFinance, common.RoleTech} {
 		user := &model.User{Username: "gate-" + common.GenerateSessionKey(), Password: "initial", Status: common.StatusEnabled, Role: role, AffCode: common.GenerateAffCode()}
@@ -51,6 +96,7 @@ func TestStaffGateRequiresPasswordEnrollmentAndSessionProof(t *testing.T) {
 }
 
 func TestOperatorResetRevokesSecuritySetupSessions(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	setupAutoRoutingDB(t)
 	user := &model.User{Username: "reset-session", Role: common.RoleAdmin, Status: common.StatusEnabled, AffCode: common.GenerateAffCode()}
 	if err := model.CreateUser(user); err != nil {
@@ -73,6 +119,7 @@ func TestOperatorResetRevokesSecuritySetupSessions(t *testing.T) {
 }
 
 func TestStaffTwoFASkipIsBoundToOneSession(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	for _, mode := range []string{"development", "production"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("STARHUB_ENV", mode)
@@ -132,6 +179,7 @@ func TestStaffTwoFASkipIsBoundToOneSession(t *testing.T) {
 }
 
 func TestStaffTwoFASkipRequiresChangedPasswordAndActiveStaff(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	t.Setenv("STARHUB_ENV", "production")
 	setupAutoRoutingDB(t)
 	user := &model.User{Username: "skip-preconditions", Password: "initial", Role: common.RoleAdmin, Status: common.StatusEnabled, AffCode: common.GenerateAffCode()}
@@ -175,6 +223,7 @@ func TestStaffTwoFASkipRequiresChangedPasswordAndActiveStaff(t *testing.T) {
 }
 
 func TestPasswordChangeRefreshesOnlyTheInitiatingSessionProof(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	t.Setenv("STARHUB_ENV", "production")
 	setupAutoRoutingDB(t)
 	user := &model.User{Username: "password-proof", Password: "old-hash", Role: common.RoleAdmin, Status: common.StatusEnabled, AdminPasswordChangedAt: 1, AffCode: common.GenerateAffCode()}
@@ -222,6 +271,7 @@ func TestPasswordChangeRefreshesOnlyTheInitiatingSessionProof(t *testing.T) {
 }
 
 func TestPasswordProofRefreshDoesNotRenewFactorEvidence(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	t.Setenv("STARHUB_ENV", "production")
 	setupAutoRoutingDB(t)
 	user := &model.User{Username: "factor-password-proof", Password: "old-hash", Role: common.RoleAdmin, Status: common.StatusEnabled, AdminPasswordChangedAt: 1, AffCode: common.GenerateAffCode()}

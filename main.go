@@ -104,6 +104,9 @@ func main() {
 	if _, err := config.LoadResourceEntryImport(os.Getenv); err != nil {
 		log.Fatal(err)
 	}
+	if _, err := config.StaffSecurityEnforced(os.Getenv); err != nil {
+		log.Fatal(err)
+	}
 	log.Print("session storage: in-process memory; all sessions are lost on restart and not shared across instances")
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	var workers sync.WaitGroup

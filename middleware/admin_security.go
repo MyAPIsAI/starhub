@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/config"
 	"starhub/model"
 )
 
@@ -70,5 +71,9 @@ func (s *SessionStore) staffTwoFASkipped(token string, user *model.User) bool {
 
 // StaffSecurityRequired is shared by API authorization and session restoration.
 func StaffSecurityRequired(token string, user *model.User) bool {
+	enforced, err := config.StaffSecurityEnforced(os.Getenv)
+	if err == nil && !enforced {
+		return false
+	}
 	return common.IsStaffRole(user.Role) && (user.AdminPasswordChangedAt == 0 || (!Sessions.StaffVerified(token, user) && !Sessions.staffTwoFASkipped(token, user)))
 }

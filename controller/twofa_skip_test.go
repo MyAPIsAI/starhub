@@ -12,6 +12,7 @@ import (
 )
 
 func TestSkipTwoFASetupUpdatesOnlyTheCurrentSession(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	t.Setenv("STARHUB_ENV", "production")
 	newTestDB(t)
 	user := newUser(t, "skip-staff", common.RoleAdmin, 0)
@@ -54,6 +55,7 @@ func TestSkipTwoFASetupUpdatesOnlyTheCurrentSession(t *testing.T) {
 }
 
 func TestSelfServicePasswordChangeRefreshesOnlyItsSessionForSkipping(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	t.Setenv("STARHUB_ENV", "production")
 	for _, profileUpdate := range []bool{false, true} {
 		name := "self"
