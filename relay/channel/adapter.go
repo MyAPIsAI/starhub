@@ -16,6 +16,7 @@ import (
 // new-api convention so channel configurations port over unchanged.
 const (
 	ChannelTypeOpenAI     = 1
+	ChannelTypeAzure      = 3
 	ChannelTypeClaude     = 14
 	ChannelTypeAWS        = 15
 	ChannelTypeMoonshot   = 24

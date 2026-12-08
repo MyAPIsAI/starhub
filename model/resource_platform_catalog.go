@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"sort"
+	"starhub/relay/channel"
 	"strconv"
 	"sync"
 	"time"
@@ -181,6 +182,9 @@ func ReadPlatformCatalog() (PlatformCatalog, error) {
 }
 
 func ChannelEndpointGeneration(ch *Channel) string {
+	if ch.Type == channel.ChannelTypeAzure {
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("azure-v1|%d|%d|%s|%s|%s", ch.ID, ch.Type, ch.BaseURL, ch.Key, ch.APIVersion))))
+	}
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d|%d|%s|%s", ch.ID, ch.Type, ch.BaseURL, ch.Key))))
 }
 

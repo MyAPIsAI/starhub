@@ -10,6 +10,7 @@ import (
 
 	"starhub/common"
 	"starhub/internal/upstream"
+	"starhub/relay/channel"
 	"starhub/setting"
 )
 
@@ -27,6 +28,9 @@ func UpstreamIdentity(ch *Channel, name, key string) upstream.Identity {
 
 // Protection follows the endpoint and individual credential, not key-list order.
 func UpstreamEndpointGeneration(ch *Channel) string {
+	if ch.Type == channel.ChannelTypeAzure {
+		return upstream.CredentialID(fmt.Sprintf("azure-v1|%d|%d|%s|%s", ch.ID, ch.Type, ch.BaseURL, ch.APIVersion))
+	}
 	return upstream.CredentialID(fmt.Sprintf("%d|%d|%s", ch.ID, ch.Type, ch.BaseURL))
 }
 

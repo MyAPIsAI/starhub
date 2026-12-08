@@ -45,6 +45,7 @@ type Channel struct {
 	KeyMode                string                             `gorm:"size:16;not null;default:''" json:"key_mode"`
 	MultiKeyStatus         string                             `gorm:"size:512;not null;default:''" json:"multi_key_status"`
 	BaseURL                string                             `gorm:"size:256;not null;default:''" json:"base_url"`
+	APIVersion             string                             `gorm:"size:32;not null;default:''" json:"api_version"`
 	Models                 string                             `gorm:"type:text;not null;default:''" json:"models"`
 	ModelCapabilities      map[string]string                  `gorm:"serializer:json;type:text" json:"model_capabilities"`
 	ModelObservations      map[string]ChannelModelObservation `gorm:"serializer:json;type:text" json:"model_observations"`
@@ -59,6 +60,9 @@ type Channel struct {
 }
 
 func InsertChannel(c *Channel) error {
+	if err := NormalizeChannelConnection(c); err != nil {
+		return err
+	}
 	c.Models = strings.Join(uniqueModelNames(SplitList(c.Models)), ",")
 	c.pruneModelCapabilities()
 	c.ModelObservations = CleanChannelModelObservations(c.Models, c.ModelObservations)
@@ -78,18 +82,24 @@ func InsertChannel(c *Channel) error {
 }
 
 func UpdateChannel(c *Channel) error {
+	if err := NormalizeChannelConnection(c); err != nil {
+		return err
+	}
 	c.Models = strings.Join(uniqueModelNames(SplitList(c.Models)), ",")
 	c.pruneModelCapabilities()
 	c.ModelObservations = CleanChannelModelObservations(c.Models, c.ModelObservations)
 	return mutateChannelConfiguration(func(tx *gorm.DB) error {
 		var previous Channel
-		err := tx.Select("id", "type", "key", "base_url", "task_plugin_id", "models").First(&previous, "id = ?", c.ID).Error
+		err := tx.Select("id", "type", "key", "base_url", "api_version", "task_plugin_id", "models").First(&previous, "id = ?", c.ID).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		if err == nil {
-			if previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.Models != c.Models || previous.TaskPluginID != c.TaskPluginID {
+			if previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.APIVersion != c.APIVersion || previous.Models != c.Models || previous.TaskPluginID != c.TaskPluginID {
 				c.ProtocolProbes = nil
+				if previous.APIVersion != c.APIVersion {
+					c.ModelObservations = nil
+				}
 			}
 			if err := guardTaskPluginChannel(tx, &previous, c); err != nil {
 				return err
@@ -98,7 +108,7 @@ func UpdateChannel(c *Channel) error {
 		if err := validateTaskPluginChannel(tx, c); err != nil {
 			return fmt.Errorf("%w: %v", ErrTaskPluginConfiguration, err)
 		}
-		if err == nil && (previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL) {
+		if err == nil && (previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.APIVersion != c.APIVersion) {
 			if err := revokeResourceGatewayChannel(tx, c.ID); err != nil {
 				return err
 			}

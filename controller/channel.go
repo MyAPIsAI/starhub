@@ -21,6 +21,7 @@ type channelPayload struct {
 	Type              *int                                      `json:"type"`
 	Key               string                                    `json:"key"`
 	KeyMode           string                                    `json:"key_mode"`
+	APIVersion        *string                                   `json:"api_version"`
 	BaseURL           string                                    `json:"base_url"`
 	Models            string                                    `json:"models"`
 	ModelCapabilities *map[string]string                        `json:"model_capabilities"`
@@ -128,6 +129,9 @@ func CreateChannel(w http.ResponseWriter, r *http.Request) {
 		Priority: priority,
 		Weight:   weight,
 	}
+	if req.APIVersion != nil {
+		ch.APIVersion = *req.APIVersion
+	}
 	if req.TaskPluginID != nil {
 		ch.TaskPluginID = *req.TaskPluginID
 	}
@@ -139,7 +143,7 @@ func CreateChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := model.InsertChannel(ch); err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, model.ErrTaskPluginConfiguration) {
+		if errors.Is(err, model.ErrTaskPluginConfiguration) || errors.Is(err, model.ErrChannelConfiguration) {
 			status = http.StatusBadRequest
 		}
 		common.ApiError(w, status, err.Error())
@@ -200,6 +204,9 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 	if req.ModelObservations != nil {
 		ch.ModelObservations = *req.ModelObservations
 	}
+	if req.APIVersion != nil {
+		ch.APIVersion = *req.APIVersion
+	}
 	if req.TaskPluginID != nil {
 		ch.TaskPluginID = *req.TaskPluginID
 	}
@@ -207,6 +214,9 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		if _, ok := relay.SupportedChannelTypes()[*req.Type]; !ok {
 			common.ApiError(w, http.StatusBadRequest, "unsupported channel type")
 			return
+		}
+		if ch.Type != *req.Type && req.APIVersion == nil {
+			ch.APIVersion = ""
 		}
 		ch.Type = *req.Type
 	}
@@ -269,7 +279,7 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := model.UpdateChannel(ch); err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, model.ErrTaskPluginConfiguration) {
+		if errors.Is(err, model.ErrTaskPluginConfiguration) || errors.Is(err, model.ErrChannelConfiguration) {
 			status = http.StatusBadRequest
 		}
 		if errors.Is(err, model.ErrTaskPluginChannelBusy) {

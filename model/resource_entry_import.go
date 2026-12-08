@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"starhub/common"
+	"starhub/relay/channel"
 )
 
 // One source owns the imported inventory. Local channel IDs are allocated by
@@ -99,6 +100,13 @@ func rejectManagedEntryInventoryReplacement(tx *gorm.DB) error {
 // Operational status, counters, priorities and per-key failure state remain
 // local. Only source-owned connection and model fields participate in drift.
 func entryChannelFingerprint(ch Channel) string {
+	if ch.Type == channel.ChannelTypeAzure {
+		return entryDigest(struct{ Legacy, APIVersion string }{entryChannelLegacyFingerprint(ch), ch.APIVersion})
+	}
+	return entryChannelLegacyFingerprint(ch)
+}
+
+func entryChannelLegacyFingerprint(ch Channel) string {
 	return entryDigest(struct {
 		Name                                 string
 		Type                                 int
