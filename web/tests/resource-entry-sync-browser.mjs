@@ -129,6 +129,7 @@ try {
     await page.waitForFunction((expected) => document.querySelectorAll("[data-resource-id]").length === expected, count);
   }
   await search.fill("");
+  await tableRows.first().locator(".ri-resource-technical").evaluate(node => { node.open = true; });
   await tableRows.first().getByRole("button", { name: "Resource details", exact: true }).click();
   const details = page.getByRole("dialog");
   await details.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();
@@ -163,15 +164,33 @@ try {
   const beforePlacement = await api("GET", "/api/resource");
   const firstResourceID = await tableRows.first().getAttribute("data-resource-id");
   const secondResourceID = await tableRows.nth(1).getAttribute("data-resource-id");
-  await tableRows.nth(1).getByRole("button", { name: "Edit placement", exact: true }).click();
+  await tableRows.nth(1).getByRole("button", { name: "Manage groups", exact: true }).click();
+  await page.getByRole("dialog").locator('[data-group-id="default"] input').uncheck();
+  assert.deepEqual(await api("GET", "/api/resource"), beforePlacement, "Checkbox changes remain a draft");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await tableRows.nth(1).getByRole("button", { name: "Manage groups", exact: true }).click();
   const placementEditor = page.getByRole("dialog");
-  await placementEditor.getByLabel("Group identifiers (comma-separated)", { exact: true }).fill("");
+  await placementEditor.locator('[data-group-id="default"] input').uncheck();
   await placementEditor.getByRole("button", { name: "Review changes", exact: true }).click();
   await placementEditor.getByRole("button", { name: "Confirm save", exact: true }).click();
   await placementEditor.waitFor({ state: "hidden" });
   const afterPlacement = await api("GET", "/api/resource");
   assert.deepEqual(afterPlacement.placements[firstResourceID], beforePlacement.placements[firstResourceID]);
   assert.deepEqual(afterPlacement.placements[secondResourceID].groupIds, []);
+  for (const [model, model_type] of [["placement-text", "text"], ["placement-video", "video"], ["placement-hidden", "text"]]) await api("PUT", "/api/plaza/meta", { model, model_type });
+  await api("PUT", "/api/plaza/listings", { model: "placement-hidden", listed: false, expected_revision: 0 });
+  await tableRows.nth(1).getByRole("button", { name: "Manage mapping", exact: true }).click();
+  const mapping = placementEditor.getByLabel("Map to standard model", { exact: true });
+  await mapping.selectOption("placement-text");
+  assert.equal(await mapping.locator('option[value="placement-video"]').count(), 0);
+  assert.equal(await mapping.locator('option[value="placement-hidden"]').count(), 0);
+  assert.deepEqual(await api("GET", "/api/resource"), afterPlacement, "Mapping selection remains a draft");
+  await placementEditor.getByRole("button", { name: "Review changes", exact: true }).click();
+  await placementEditor.getByRole("button", { name: "Confirm save", exact: true }).click();
+  await placementEditor.waitFor({ state: "hidden" });
+  const afterMapping = await api("GET", "/api/resource");
+  assert.deepEqual(afterMapping.placements[firstResourceID], beforePlacement.placements[firstResourceID]);
+  assert.deepEqual(afterMapping.placements[secondResourceID], { modelId: "placement-text", groupIds: [], enabled: false });
   await page.screenshot({ path: path.join(out, "model-two-sources-en.png"), fullPage: true });
   await browserPanel.locator(".ri-browser-options button").first().focus();
   await page.keyboard.press("ArrowDown");
@@ -248,6 +267,7 @@ try {
     }
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.locator("[data-resource-id]").first().locator(".ri-resource-technical summary").click();
   await page.locator("[data-resource-id]").first().getByRole("button", { name: "تفاصيل المورد", exact: true }).click();
   const arabicDetail = page.getByRole("dialog");
   await arabicDetail.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();

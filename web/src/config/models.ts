@@ -264,6 +264,7 @@ export interface ResourceChannel {
   enabled: boolean;
 }
 export interface ResourceInstance {
+  allowedGroups?: string[];
   id: string;
   channelId: string;
   upstreamModel: string;

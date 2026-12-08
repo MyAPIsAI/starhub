@@ -74,6 +74,11 @@ export function parseResourceSnapshot(value: unknown): ResourceSnapshot {
       !channels.has(resource.channelId) ||
       !model(resource.upstreamModel) ||
       !model(resource.canonicalModel) ||
+      (resource.allowedGroups !== undefined &&
+        (!Array.isArray(resource.allowedGroups) ||
+          resource.allowedGroups.length > 100 ||
+          new Set(resource.allowedGroups).size !== resource.allowedGroups.length ||
+          !resource.allowedGroups.every((group) => text(group, 128)))) ||
       !enums(resource.protocols, ["OpenAI", "Anthropic", "Gemini"]) ||
       !enums(resource.capabilities, [
         "text",

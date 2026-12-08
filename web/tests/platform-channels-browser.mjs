@@ -250,12 +250,12 @@ try {
   await page.getByRole("button", { name: "Gateway publication preview", exact: true }).click();
   await page.getByRole("button", { name: "Refresh publication context", exact: true }).first().click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
-  await page.getByRole("button", { name: "Edit placement" }).click();
-  await dialog.getByLabel("Standard model identifier").fill("gpt-4.1");
-  await dialog
-    .getByLabel("Group identifiers (comma-separated)")
-    .fill("default");
-  await dialog.getByLabel("Enable inventory placement").check();
+  await api("PUT", "/api/plaza/meta", { model: "gpt-4.1", model_type: "text" });
+  await page.getByRole("button", { name: "Manage mapping", exact: true }).click();
+  await dialog.getByLabel("Map to standard model").selectOption("gpt-4.1");
+  await saveDraft();
+  await page.getByRole("button", { name: "Manage groups", exact: true }).click();
+  await dialog.locator('[data-group-id="default"] input').check();
   await saveDraft();
   await page.getByRole("button",{name:"Gateway publication preview",exact:true}).click();
   await page.getByLabel("Source to bind").selectOption("supplier");
@@ -327,10 +327,10 @@ try {
     await page.getByRole("button",{name:"Inventory",exact:true}).click();
     await page
       .locator('[data-resource-id="resource"]')
-      .getByRole("button", { name: "Edit placement", exact: true })
+      .getByRole("button", { name: "Manage groups", exact: true })
       .click();
     await dialog
-      .getByLabel("Enable inventory placement", { exact: true })
+      .locator('[data-group-id="default"] input')
       .setChecked(enabled);
     await dialog
       .getByRole("button", { name: "Review changes", exact: true })

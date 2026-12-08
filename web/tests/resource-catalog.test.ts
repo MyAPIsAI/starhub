@@ -36,6 +36,18 @@ const catalog = () => ({
 });
 
 describe("server resource inventory boundaries", () => {
+  it("validates optional source group scope without treating an empty scope as unrestricted", () => {
+    for (const allowedGroups of [[], ["default"]]) {
+      const value = snapshot();
+      Object.assign(value.instances[0], { allowedGroups });
+      expect(parseResourceSnapshot(value).instances[0].allowedGroups).toEqual(allowedGroups);
+    }
+    for (const allowedGroups of [null, "default", ["default", "default"], [""]]) {
+      const value = snapshot();
+      Object.assign(value.instances[0], { allowedGroups });
+      expect(() => parseResourceSnapshot(value)).toThrow();
+    }
+  });
   it("preserves empty server state without seeding demo resources", () => {
     expect(
       parseResourceCatalog({

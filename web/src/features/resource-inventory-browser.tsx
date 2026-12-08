@@ -5,6 +5,7 @@ import { VendorMark } from "../components/vendor-mark";
 import type { ResourceInstance } from "../config/models";
 import type { ResourceCatalog } from "../lib/resource-catalog";
 import { resolveVendor } from "../lib/api/usage";
+import { useServiceGroupCatalog } from "../lib/api/service-group";
 import {
   groupResourceInventory,
   type ResourceInventoryMode,
@@ -25,9 +26,13 @@ export function ResourceInventoryBrowser({
   filterKey: string;
   filtered: boolean;
   onDetail: (id: string) => void;
-  onPlacement: (id: string) => void;
+  onPlacement: (id: string, mode: "groups" | "mapping") => void;
 }) {
   const { text } = useSettingsText();
+  const groupCatalog = useServiceGroupCatalog(true);
+  const groupNames = new Map(
+    groupCatalog.data?.groups.map((group) => [group.group_id, group.name]),
+  );
   const [mode, setMode] = useState<ResourceInventoryMode>("model");
   const [selection, setSelection] = useState({ model: "", channel: "" });
   const [pagination, setPagination] = useState({ key: "", page: 0 });
@@ -40,7 +45,10 @@ export function ResourceInventoryBrowser({
   const selectedRows = selected?.rows ?? [];
   const channelCounts = new Map<string, number>();
   for (const row of selectedRows)
-    channelCounts.set(row.channelId, (channelCounts.get(row.channelId) ?? 0) + 1);
+    channelCounts.set(
+      row.channelId,
+      (channelCounts.get(row.channelId) ?? 0) + 1,
+    );
   const pageKey = JSON.stringify([mode, selected?.id, filterKey]);
   useEffect(() => {
     setPagination({ key: pageKey, page: 0 });
@@ -132,15 +140,22 @@ export function ResourceInventoryBrowser({
         </header>
         <div className="ri-card-placement">
           <p>
-            {text("保存的投放", "Stored placement", "النشر المحفوظ")}:{" "}
-            <bdi>
-              {placement?.modelId ?? text("未映射", "Unmapped", "غير مرتبط")}
-            </bdi>
+            {placement?.enabled
+              ? text(
+                  `已投放分组 ${placement.groupIds.length} 个`,
+                  `${placement.groupIds.length} placement groups`,
+                  `${placement.groupIds.length} مجموعات نشر`,
+                )
+              : text(
+                  `已配置分组 ${placement?.groupIds.length ?? 0} 个 · 投放停用`,
+                  `${placement?.groupIds.length ?? 0} configured groups · Placement disabled`,
+                  `${placement?.groupIds.length ?? 0} مجموعات مُعدة · النشر معطل`,
+                )}
           </p>
           <div className="ri-resource-tags">
             {(placement?.groupIds ?? []).map((id) => (
               <span key={id}>
-                <bdi>{id}</bdi>
+                <bdi>{groupNames.get(id) ?? id}</bdi>
               </span>
             ))}
             {!placement?.groupIds.length && (
@@ -152,26 +167,16 @@ export function ResourceInventoryBrowser({
                 )}
               </span>
             )}
-            <span className="ri-placement-state">
-              {placement?.enabled
-                ? text(
-                    "清单投放启用",
-                    "Inventory placement enabled",
-                    "النشر مفعّل في المخزون",
-                  )
-                : text(
-                    "清单投放停用",
-                    "Inventory placement disabled",
-                    "النشر معطّل في المخزون",
-                  )}
-            </span>
           </div>
           <div className="ri-card-actions">
-            <Button onClick={() => onPlacement(row.id)}>
-              {text("编辑投放", "Edit placement", "تحرير النشر")}
+            <Button onClick={() => onPlacement(row.id, "groups")}>
+              {text("管理分组", "Manage groups", "إدارة المجموعات")}
             </Button>
-            <Button variant="ghost" onClick={() => onDetail(row.id)}>
-              {text("资源详情", "Resource details", "تفاصيل المورد")}
+            <Button
+              variant="ghost"
+              onClick={() => onPlacement(row.id, "mapping")}
+            >
+              {text("管理映射", "Manage mapping", "إدارة الربط")}
             </Button>
           </div>
         </div>
@@ -220,6 +225,9 @@ export function ResourceInventoryBrowser({
               </div>
             ))}
           </dl>
+          <Button variant="ghost" onClick={() => onDetail(row.id)}>
+            {text("资源详情", "Resource details", "تفاصيل المورد")}
+          </Button>
         </details>
       </article>
     );

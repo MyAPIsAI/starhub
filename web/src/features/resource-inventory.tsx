@@ -15,6 +15,7 @@ import { ResourcePublication } from "./resource-publication";
 import { UpstreamHealth } from "./upstream-protection";
 import { ResourceEntrySync } from "./resource-entry-sync";
 import { ResourceInventoryBrowser } from "./resource-inventory-browser";
+import { ResourcePlacementManager } from "./resource-placement-manager";
 
 type Draft = {
   revision: number;
@@ -52,6 +53,7 @@ function ResourceInventoryView() {
   const [region, setRegion] = useState("");
   const [status, setStatus] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [manager, setManager] = useState<{ id: string; mode: "groups" | "mapping" } | null>(null);
   const [review, setReview] = useState(false);
   const returnToGuide = useRef(false);
   const [error, setError] = useState("");
@@ -418,7 +420,7 @@ function ResourceInventoryView() {
                   filtered={Boolean(search || channel || region || status)}
                   filterKey={JSON.stringify([search, channel, region, status])}
                   onDetail={setDetailID}
-                  onPlacement={openPlacement}
+                  onPlacement={(id, mode) => setManager({ id, mode })}
                 />
               </>
             )}
@@ -513,6 +515,13 @@ function ResourceInventoryView() {
           </p>
         )}
       </Drawer>
+      {manager && data && <ResourcePlacementManager
+        key={`${manager.id}:${manager.mode}`}
+        {...manager}
+        catalog={data}
+        onClose={() => setManager(null)}
+        onSaved={(revision) => setNotice(text(`已保存资源配置 v${revision}。`, `Inventory saved as v${revision}.`, `حُفظ المخزون بالإصدار v${revision}.`))}
+      />}
       <Modal
         open={Boolean(draft)}
         onAfterClose={() => {
