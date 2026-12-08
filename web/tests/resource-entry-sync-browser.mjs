@@ -26,6 +26,7 @@ async function freePort() {
 }
 const names = ["doubao-seedance-2.0", "doubao-seedance-2.5", "glm-5.2", "glm-5.3"];
 const input = { schema: 1, revision: 1, channels: [{ id: 100000, name: "Manual source", typeCode: 1, baseUrl: "https://provider.invalid", enabled: true, groups: ["default"], keyMode: "random", endpointGeneration: "endpoint-1", keys: ["fixture-entry-key"], resources: names.map((name) => ({ modelName: name, upstreamModel: name, routeKey: `100000:${name}`, enabled: true, groups: ["default"], endpointTypes: ["openai"], generation: "resource-1" })) }] };
+input.channels[0].resources[0].upstreamModel = "provider-seedance-2.0";
 try {
   source = http.createServer((request, response) => {
     assert.equal(request.headers.authorization, "Bearer " + "e".repeat(32));
@@ -114,6 +115,41 @@ try {
   await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
   await panel.getByText("Resources synchronized. Publication remains separate.", { exact: true }).waitFor();
   assert.equal((await api("GET", "/api/resource")).revision, imported.revision);
+  const tableRows = page.locator("[data-resource-id]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-resource-id]").length === 4);
+  assert.deepEqual(await tableRows.locator("td:first-child strong").allTextContents().then((rows) => rows.map((value) => value.trim())), Array(4).fill("Manual source"));
+  assert.deepEqual(await tableRows.locator("td:first-child code").allTextContents(), names);
+  await tableRows.first().getByText("provider-seedance-2.0", { exact: true }).waitFor();
+  const search = page.getByRole("textbox", { name: "Search channel, model or resource", exact: true });
+  for (const [keyword, count] of [["Manual source", 4], ["glm-5.2", 1], ["provider-seedance", 1], [imported.snapshot.instances[0].id, 1]]) {
+    await search.fill(keyword);
+    await page.waitForFunction((expected) => document.querySelectorAll("[data-resource-id]").length === expected, count);
+  }
+  await search.fill("");
+  await tableRows.first().getByRole("button", { name: "Resource details", exact: true }).click();
+  const details = page.getByRole("dialog");
+  await details.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();
+  await details.getByText("Manual source", { exact: true }).first().waitFor();
+  await page.screenshot({ path: path.join(out, "resource-name-detail-en.png") });
+  await page.keyboard.press("Escape");
+  const renamed = "Manual source renamed with a long display name ".repeat(2).trim();
+  input.channels[0].name = renamed; input.revision++;
+  await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
+  await panel.getByText("Resources synchronized. Publication remains separate.", { exact: true }).waitFor();
+  const renamedCatalog = await api("GET", "/api/resource");
+  assert.deepEqual(renamedCatalog.snapshot.instances.map((row) => row.id), imported.snapshot.instances.map((row) => row.id));
+  await page.waitForFunction((name) => document.querySelector(".ri-table td:first-child strong")?.textContent.trim() === name, renamed);
+  assert.deepEqual(await tableRows.locator("td:first-child strong").allTextContents().then((rows) => rows.map((value) => value.trim())), Array(4).fill(renamed));
+  const second = JSON.parse(JSON.stringify(input.channels[0])); second.id = 100001;
+  second.resources = [second.resources[0]]; second.resources[0].routeKey = "100001:" + second.resources[0].modelName;
+  input.channels.push(second); input.revision++;
+  await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-resource-id]").length === 5);
+  const duplicateIDs = await tableRows.evaluateAll((rows) => rows.map((row) => row.dataset.resourceId));
+  assert.equal(new Set(duplicateIDs).size, 5, "same-named channels must remain distinct");
+  input.channels.pop(); input.revision++;
+  await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-resource-id]").length === 4);
   input.channels[0].keys = [];
   await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
   await panel.getByRole("alert").waitFor();
@@ -124,16 +160,23 @@ try {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 }); await page.reload();
       await panel.getByRole("button").first().waitFor();
-      assert.ok(await page.locator(".ri-table td:first-child strong").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "resource IDs must wrap inside their cells");
+      assert.ok(await page.locator(".ri-table td:first-child strong").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "channel names must wrap inside their cells");
       await page.keyboard.press("Tab");
       assert.ok(await page.evaluate(() => document.activeElement !== document.body));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       const result = await new AxeBuilder({ page }).include(".ri-entry-sync").analyze();
       assert.deepEqual(result.violations.map((row) => row.id), []);
-      await page.screenshot({ path: path.join(out, `inventory-${lang}-${width}.png`) });
+      await page.screenshot({ path: path.join(out, `inventory-${lang}-${width}.png`), fullPage: true });
     }
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.locator("[data-resource-id]").first().getByRole("button", { name: "تفاصيل المورد", exact: true }).click();
+  const arabicDetail = page.getByRole("dialog");
+  await arabicDetail.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();
+  const detailScan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  assert.deepEqual(detailScan.violations.map((row) => row.id), []);
+  await page.screenshot({ path: path.join(out, "resource-name-detail-ar-dark-390.png") });
+  await page.keyboard.press("Escape");
   await page.screenshot({ path: path.join(out, "inventory-ar-dark-390.png") });
   assert.deepEqual(errors, []);
   passed = true;

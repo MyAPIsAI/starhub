@@ -72,6 +72,7 @@ function ResourceInventoryView() {
   if (role !== ROLE_ADMIN && role !== ROLE_ROOT) return null;
   const data = query.error ? undefined : query.data;
   const snapshot = data?.snapshot;
+  const channelNames = new Map(snapshot?.channels.map((row) => [row.id, row.name]));
   const detail = snapshot?.instances.find((row) => row.id === detailID);
   const rows = (snapshot?.instances ?? []).filter(
     (row) =>
@@ -80,6 +81,7 @@ function ResourceInventoryView() {
       (!status || row.status === status) &&
       [
         row.id,
+        channelNames.get(row.channelId) ?? "",
         row.upstreamModel,
         row.canonicalModel,
         data?.placements[row.id]?.modelId ?? "",
@@ -369,9 +371,9 @@ function ResourceInventoryView() {
                 <div className="ri-filters">
                   <label>
                     {text(
-                      "搜索模型或资源",
-                      "Search model or resource",
-                      "بحث النموذج أو المورد",
+                      "搜索渠道、模型或资源",
+                      "Search channel, model or resource",
+                      "بحث القناة أو النموذج أو المورد",
                     )}
                     <input
                       value={search}
@@ -463,9 +465,9 @@ function ResourceInventoryView() {
                       <tr>
                         {[
                           text(
-                            "资源 / 上游模型",
-                            "Resource / upstream model",
-                            "المورد / النموذج",
+                            "渠道 / 模型",
+                            "Channel / model",
+                            "القناة / النموذج",
                           ),
                           text(
                             "区域 / 来源状态",
@@ -491,8 +493,15 @@ function ResourceInventoryView() {
                           return (
                             <tr key={row.id} data-resource-id={row.id}>
                               <td>
-                                <strong>{row.id}</strong>
-                                <code>{row.upstreamModel}</code>
+                                <strong>
+                                  <bdi>{channelNames.get(row.channelId) || row.canonicalModel || row.upstreamModel || row.id}</bdi>
+                                </strong>
+                                <code dir="ltr">{row.canonicalModel}</code>
+                                {row.upstreamModel !== row.canonicalModel && (
+                                  <small>
+                                    {text("上游模型", "Upstream model", "نموذج المنبع")}: <bdi>{row.upstreamModel}</bdi>
+                                  </small>
+                                )}
                                 <small>
                                   {row.protocols.join(" / ")} ·{" "}
                                   {row.contextLength.toLocaleString()}
@@ -614,12 +623,20 @@ function ResourceInventoryView() {
         open={!!detailID}
         onOpenChange={(open) => !open && setDetailID("")}
         title={text("资源详情", "Resource details", "تفاصيل المورد")}
-        description={detailID}
+        description={detail ? channelNames.get(detail.channelId) || detail.canonicalModel : detailID}
       >
         {detail ? (
           <>
           <dl className="sm-references">
             {[
+              [
+                text("渠道名称", "Channel name", "اسم القناة"),
+                channelNames.get(detail.channelId) || detail.canonicalModel,
+              ],
+              [
+                text("资源标识", "Resource ID", "معرف المورد"),
+                detail.id,
+              ],
               [
                 text("上游模型", "Upstream model", "نموذج المنبع"),
                 detail.upstreamModel,
