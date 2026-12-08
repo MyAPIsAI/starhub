@@ -117,6 +117,7 @@ export interface AdminChannel {
   key_count: number;
   multi_key_status: number[] | null;
   base_url: string;
+  api_version?: string;
   models: string;
   group: string;
   status: number;

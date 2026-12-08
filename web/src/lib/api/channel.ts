@@ -52,6 +52,7 @@ export interface ChannelInput {
   key: string;
   key_mode?: string;
   base_url?: string;
+  api_version?: string;
   models: string;
   model_capabilities?: Record<string, string>;
   model_observations?: Record<string, ChannelModelObservation>;

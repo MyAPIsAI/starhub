@@ -77,6 +77,7 @@ const newChannelForm = (type = 1): ChannelInput => ({
   models: "",
   group: "default",
   base_url: "",
+  api_version: type === 3 ? "2025-04-01-preview" : undefined,
   key_mode: "",
   type,
   status: 1,
@@ -84,7 +85,7 @@ const newChannelForm = (type = 1): ChannelInput => ({
   weight: 1,
 });
 
-export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
+export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { hash, search } = useLocation();
@@ -188,7 +189,9 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
   // is shareable and survives a refresh. Resolve the id against the loaded
   // users list; an invalid or missing id closes the modal.
   const users = usersQuery.isError ? undefined : usersQuery.data;
-  const redemptionData = redemptionsQuery.isError ? undefined : redemptionsQuery.data;
+  const redemptionData = redemptionsQuery.isError
+    ? undefined
+    : redemptionsQuery.data;
   useEffect(() => {
     const userId = searchParams.get("user");
     if (!userId) {
@@ -412,10 +415,24 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         data-region-profile={routeTab === "region" || undefined}
         data-audit-log={routeTab === "audit" || undefined}
         style={{
-          maxWidth: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" || routeTab === "audit" ? 1524 : 1200,
+          maxWidth:
+            tab === "analytics" ||
+            tab === "customers" ||
+            routeTab === "incidents" ||
+            routeTab === "region" ||
+            routeTab === "audit"
+              ? 1524
+              : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: tab === "analytics" || tab === "customers" || routeTab === "incidents" || routeTab === "region" || routeTab === "audit" ? "32px 32px 80px" : "var(--space-6)",
+          padding:
+            tab === "analytics" ||
+            tab === "customers" ||
+            routeTab === "incidents" ||
+            routeTab === "region" ||
+            routeTab === "audit"
+              ? "32px 32px 80px"
+              : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -455,7 +472,14 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
         {tab === "customers" && (
           <>
             <div hidden={searchParams.has("user")}>
-              <AccountDirectory enabled={!searchParams.has("user")} focusUser={detailReturnFocus} onFocusRestored={() => setDetailReturnFocus(null)} onOpen={openDetailUser} accountId={moneyActor} root={isRoot} />
+              <AccountDirectory
+                enabled={!searchParams.has("user")}
+                focusUser={detailReturnFocus}
+                onFocusRestored={() => setDetailReturnFocus(null)}
+                onOpen={openDetailUser}
+                accountId={moneyActor}
+                root={isRoot}
+              />
             </div>
             {searchParams.has("user") && (
               <AccountDetail
@@ -583,7 +607,10 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                   >
                     <span>
                       {text("渠道列表", "Channels", "القنوات")} (
-                      {channelsQuery.isError || !channelsQuery.data ? "—" : channelsQuery.data.length})
+                      {channelsQuery.isError || !channelsQuery.data
+                        ? "—"
+                        : channelsQuery.data.length}
+                      )
                     </span>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <Button
@@ -739,6 +766,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                                     ch.model_observations ?? {},
                                   group: ch.group || "default",
                                   base_url: ch.base_url,
+                                  api_version:
+                                    ch.type === 3 ? ch.api_version : undefined,
                                   key_mode: ch.key_mode,
                                   type: ch.type,
                                   task_plugin_id: ch.task_plugin_id ?? 0,
@@ -1115,21 +1144,20 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                       </td>
                     </tr>
                   ))}
-                  {redemptionData &&
-                    redemptionData.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={6}
-                          style={{
-                            padding: 24,
-                            textAlign: "center",
-                            color: "var(--muted)",
-                          }}
-                        >
-                          {text("暂无兑换码", "No codes", "لا أكواد")}
-                        </td>
-                      </tr>
-                    )}
+                  {redemptionData && redemptionData.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        style={{
+                          padding: 24,
+                          textAlign: "center",
+                          color: "var(--muted)",
+                        }}
+                      >
+                        {text("暂无兑换码", "No codes", "لا أكواد")}
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </section>
@@ -1552,6 +1580,8 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 setChannelForm((f) => ({
                   ...f,
                   type: Number(e.target.value),
+                  api_version:
+                    Number(e.target.value) === 3 ? "2025-04-01-preview" : "",
                   task_plugin_id: 0,
                   model_capabilities: {},
                   model_observations: {},
@@ -1702,14 +1732,22 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 marginBottom: 4,
               }}
             >
-              {text(
-                "Base URL（可选）",
-                "Base URL (optional)",
-                "عنوان أساسي (اختياري)",
-              )}
+              {channelForm.type === 3
+                ? text(
+                    "Azure 资源地址",
+                    "Azure resource URL",
+                    "عنوان مورد Azure",
+                  )
+                : text(
+                    "Base URL（可选）",
+                    "Base URL (optional)",
+                    "عنوان أساسي (اختياري)",
+                  )}
             </label>
             <Input
               id="ch-base-url"
+              dir={channelForm.type === 3 ? "ltr" : undefined}
+              required={channelForm.type === 3}
               value={channelForm.base_url}
               onChange={(e) =>
                 setChannelForm((f) => ({
@@ -1720,10 +1758,21 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
                 }))
               }
               placeholder={
-                channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL ??
-                "https://api.openai.com"
+                channelForm.type === 3
+                  ? "https://your-resource.openai.azure.com"
+                  : (channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL ??
+                    "https://api.openai.com")
               }
             />
+            {channelForm.type === 3 && (
+              <p className="channel-model-hint">
+                {text(
+                  "填写资源根地址，不要追加部署路径或查询参数。",
+                  "Enter the resource root URL without a deployment path or query parameters.",
+                  "أدخل عنوان جذر المورد دون مسار نشر أو معلمات استعلام.",
+                )}
+              </p>
+            )}
             {channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL && (
               <p className="channel-model-hint">
                 {text(
@@ -1734,6 +1783,35 @@ export default function AdminPortal({routeTab}: {routeTab?: AdminTab}) {
               </p>
             )}
           </div>
+          {channelForm.type === 3 && (
+            <div>
+              <label htmlFor="ch-api-version">
+                {text("API 版本", "API version", "إصدار الواجهة")}
+              </label>
+              <Input
+                id="ch-api-version"
+                dir="ltr"
+                value={channelForm.api_version ?? ""}
+                placeholder="2025-04-01-preview"
+                maxLength={32}
+                pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}(-preview)?"
+                onChange={(event) =>
+                  setChannelForm((form) => ({
+                    ...form,
+                    api_version: event.target.value,
+                    model_observations: {},
+                  }))
+                }
+              />
+              <p className="channel-model-hint">
+                {text(
+                  "留空使用 2025-04-01-preview。修改版本后需重新测试，已发布的资源需重新发布。",
+                  "Defaults to 2025-04-01-preview. Test again after changing the version; published resources require republication.",
+                  "القيمة الافتراضية 2025-04-01-preview. أعد الاختبار بعد تغيير الإصدار وأعد نشر الموارد المنشورة.",
+                )}
+              </p>
+            </div>
+          )}
         </form>
       </Modal>
 

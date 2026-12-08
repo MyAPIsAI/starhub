@@ -89,10 +89,11 @@ try {
     [26, "Zhipu (GLM)", "https://open.bigmodel.cn/api/paas/v4", null],
     [24, "Kimi (Moonshot)", "https://api.moonshot.cn/v1", "/v1/models"],
     [45, "DeepSeek", "https://api.deepseek.com", "/models"],
+    [3, "Azure OpenAI", "https://your-resource.openai.azure.com", null],
   ]) {
     await page.goto(base + "/admin?tab=channels", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "New channel", exact: true }).click();
-    assert.equal(await dialog.locator("#ch-type option").count(), 9);
+    assert.equal(await dialog.locator("#ch-type option").count(), 10);
     await dialog.locator("#ch-name").fill(name);
     await dialog.locator("#ch-key").fill("fixture-key");
     await dialog.locator("#ch-models").fill("manual-model");
@@ -101,6 +102,10 @@ try {
     assert.equal(await dialog.locator("#ch-models").inputValue(), "manual-model");
     assert.equal(await dialog.locator("#ch-base-url").inputValue(), upstreamBase);
     assert.equal(await dialog.locator("#ch-base-url").getAttribute("placeholder"), defaultBase);
+    if (type === 3) {
+      assert.equal(await dialog.locator("#ch-api-version").inputValue(), "2025-04-01-preview");
+      await dialog.locator("#ch-api-version").fill("2024-10-21");
+    }
     const discover = dialog.getByRole("button", { name: "Fetch upstream models", exact: true });
     if (catalogPath) {
       await discover.click();
@@ -110,18 +115,24 @@ try {
       assert.deepEqual(hits.at(-1), { method: "GET", path: catalogPath, auth: "Bearer fixture-key" });
     } else {
       assert.equal(await discover.count(), 0);
-      await dialog.getByText("Model discovery is not configured for this type. Enter model IDs from the provider’s console.", { exact: true }).waitFor();
+      if (type === 3) await dialog.getByText("Enter your Azure deployment names manually. Automatic deployment discovery is unavailable.", { exact: true }).waitFor();
+      else await dialog.getByText("Model discovery is not configured for this type. Enter model IDs from the provider’s console.", { exact: true }).waitFor();
     }
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     const saved = (await api("GET", "/api/channel")).find((entry) => entry.name === name);
     assert.equal(saved.type, type);
+    if (type === 3) assert.equal(saved.api_version, "2024-10-21");
     assert.equal(saved.base_url, upstreamBase);
     await page.reload();
     await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "Edit", exact: true }).click();
     assert.equal(await dialog.locator("#ch-type").inputValue(), String(type));
     assert.equal(await dialog.locator("#ch-key").inputValue(), "");
     assert.equal(await dialog.locator("#ch-models").inputValue(), saved.models);
+    if (type === 3) {
+      assert.equal(await dialog.locator("#ch-api-version").inputValue(), "2024-10-21");
+      await dialog.locator("#ch-api-version").fill("2025-04-01-preview");
+    }
     if (catalogPath) {
       await discover.click();
       await dialog.getByRole("checkbox", { name: "model-a", exact: true }).waitFor();
@@ -139,6 +150,7 @@ try {
     assert.equal(updated.type, type);
     assert.equal(updated.models, saved.models);
     assert.equal(updated.key_count, 1);
+    if (type === 3) assert.equal(updated.api_version, "2025-04-01-preview");
     report.checks.push(`${name}: create, refresh, edit, saved credentials and ${catalogPath ? "real model discovery with authentication errors" : "manual model entry"}`);
   }
   await page.getByRole("button", { name: "New channel", exact: true }).click();
@@ -150,7 +162,7 @@ try {
         usePreferences.getState().setTheme(theme);
       }, { language, theme });
       await page.setViewportSize({ width, height: 1000 });
-      for (const type of [26, 24, 45]) {
+      for (const type of [26, 24, 45, 3]) {
         await dialog.locator("#ch-type").selectOption(String(type));
         await dialog.locator("#ch-type").focus();
         await page.keyboard.press("Tab");
@@ -159,6 +171,10 @@ try {
         assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
         assert.ok(await dialog.locator(".task-dialog-body").evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
         await page.screenshot({ path: path.join(out, `provider-${type}-${language}-${theme}-${width}.png`) });
+        if (type === 3) {
+          await dialog.locator("#ch-api-version").scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(out, `azure-version-${language}-${theme}-${width}.png`) });
+        }
         await dialog.locator("#ch-base-url").scrollIntoViewIfNeeded();
         assert.ok(await dialog.locator("#ch-base-url").isVisible());
       }
@@ -166,7 +182,7 @@ try {
   }
   const accessibility = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
   assert.deepEqual(accessibility.violations, []);
-  report.checks.push("all three provider options support three languages, light/dark themes, desktop/320px, keyboard focus, modal scrolling and accessibility checks");
+  report.checks.push("all four provider options support three languages, light/dark themes, desktop/320px, keyboard focus, modal scrolling and accessibility checks");
   assert.deepEqual(report.errors, []);
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {

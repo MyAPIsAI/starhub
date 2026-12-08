@@ -22,6 +22,7 @@ export function ChannelProbeControls({ channel }: { channel: AdminChannel }) {
     identity,
     channel.type,
     channel.base_url,
+    channel.api_version,
     channel.models,
     channel.model_capabilities,
     channel.task_plugin_id,
@@ -38,7 +39,9 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
   const [probeModel, setProbeModel] = useState(
     channel.models.split(",")[0]?.trim() ?? "",
   );
-  const [protocol, setProtocol] = useState(channel.type === 1 ? "OpenAI" : "");
+  const [protocol, setProtocol] = useState(
+    channel.type === 1 || channel.type === 3 ? "OpenAI" : "",
+  );
   const hasPreviousResult =
     !!result &&
     Object.values(channel.protocol_probes ?? {}).some(
@@ -187,11 +190,15 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
                 )}
               </option>
               <option value="OpenAI">OpenAI Chat (/v1/chat/completions)</option>
-              <option value="Responses">
-                OpenAI Responses (/v1/responses)
-              </option>
-              <option value="Anthropic">Anthropic (/v1/messages)</option>
-              <option value="Gemini">Gemini (generateContent)</option>
+              {channel.type !== 3 && (
+                <>
+                  <option value="Responses">
+                    OpenAI Responses (/v1/responses)
+                  </option>
+                  <option value="Anthropic">Anthropic (/v1/messages)</option>
+                  <option value="Gemini">Gemini (generateContent)</option>
+                </>
+              )}
             </select>
           </label>
         </div>

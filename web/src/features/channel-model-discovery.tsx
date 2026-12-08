@@ -386,11 +386,17 @@ export function ChannelModelDiscovery({
     <div className="channel-model-discovery">
       <div className="channel-model-heading">
         <label htmlFor="ch-models">
-          {text(
-            "模型（逗号分隔）",
-            "Models (comma-separated)",
-            "النماذج (مفصولة بفواصل)",
-          )}
+          {connection.type === 3
+            ? text(
+                "部署名称（逗号分隔）",
+                "Deployment names (comma-separated)",
+                "أسماء النشر (مفصولة بفواصل)",
+              )
+            : text(
+                "模型（逗号分隔）",
+                "Models (comma-separated)",
+                "النماذج (مفصولة بفواصل)",
+              )}
         </label>
         {supported && (
           <Button
@@ -437,6 +443,15 @@ export function ChannelModelDiscovery({
           </Button>
         )}
       </div>
+      {connection.type === 3 && (
+        <p className="channel-model-hint">
+          {text(
+            "手动填写 Azure 中的部署名称；当前不提供自动部署列表。",
+            "Enter your Azure deployment names manually. Automatic deployment discovery is unavailable.",
+            "أدخل أسماء نشر Azure يدويًا. الاكتشاف التلقائي لعمليات النشر غير متاح.",
+          )}
+        </p>
+      )}
       <Input
         id="ch-models"
         value={models}
@@ -455,13 +470,15 @@ export function ChannelModelDiscovery({
           )
         }
         placeholder={
-          typeOption?.chatOnly
-            ? text(
-                "填写上游模型 ID，多个用逗号分隔",
-                "Upstream model IDs, separated by commas",
-                "معرّفات نماذج المزوّد مفصولة بفواصل",
-              )
-            : "gpt-4.1,claude-sonnet-4-20250514"
+          connection.type === 3
+            ? "prod-east-chat,prod-west-chat"
+            : typeOption?.chatOnly
+              ? text(
+                  "填写上游模型 ID，多个用逗号分隔",
+                  "Upstream model IDs, separated by commas",
+                  "معرّفات نماذج المزوّد مفصولة بفواصل",
+                )
+              : "gpt-4.1,claude-sonnet-4-20250514"
         }
       />
       {supported && (
@@ -585,7 +602,7 @@ export function ChannelModelDiscovery({
           </Button>
         </>
       )}
-      {!supported && (
+      {!supported && connection.type !== 3 && (
         <p className="channel-model-hint">
           {text(
             "当前类型暂未接入模型目录，请按供应商控制台手动填写模型 ID。",

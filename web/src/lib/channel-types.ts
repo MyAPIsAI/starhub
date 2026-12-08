@@ -7,6 +7,11 @@ interface ChannelTypeOption {
 }
 
 export const channelTypeOptions: ChannelTypeOption[] = [
+  {
+    value: 3,
+    label: ["Azure OpenAI", "Azure OpenAI", "Azure OpenAI"],
+    chatOnly: true,
+  },
   { value: 1, label: ["OpenAI", "OpenAI", "OpenAI"], discovery: true },
   {
     value: 32,
