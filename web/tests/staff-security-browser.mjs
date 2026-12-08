@@ -826,6 +826,10 @@ try {
       };
       const profile = {
         id: "default",
+        expected_revision:
+          (await api("GET", "/api/region-profile")).find(
+            (row) => row.id === "default",
+          )?.revision ?? 0,
         name: "Browser region",
         default_language: "ar",
         supported_languages: "ar,en",
