@@ -43,11 +43,12 @@ export function ResourcePlacementManager({
   const [review, setReview] = useState<string>();
   const [error, setError] = useState("");
   const mutation = useResourceMutation();
-  const groups = useServiceGroupCatalog(mode === "groups");
-  const models = usePlazaModelMeta(mode === "mapping");
+  const groups = useServiceGroupCatalog(mode === "groups", true);
+  const models = usePlazaModelMeta(mode === "mapping", true);
   const listings = useQuery({
     queryKey: ["resource-mapping-listings", identity],
     enabled: mode === "mapping",
+    staleTime: 0,
     retry: false,
     refetchInterval: 5000,
     queryFn: async ({ signal }) => {
@@ -260,7 +261,20 @@ export function ResourcePlacementManager({
               {text("返回编辑", "Back to editing", "العودة للتحرير")}
             </Button>
           )}
-          <Button disabled={blocked} onClick={() => void submit()}>
+          <Button
+            disabled={
+              blocked ||
+              (mode === "groups" &&
+                added.some(
+                  (id) =>
+                    !options.some((group) => group.id === id && !group.reason),
+                )) ||
+              (mode === "mapping" &&
+                draft.modelId !== null &&
+                !allowedModels.some((model) => model.model === draft.modelId))
+            }
+            onClick={() => void submit()}
+          >
             {mutation.isPending
               ? text("正在保存…", "Saving…", "جارٍ الحفظ…")
               : review !== undefined

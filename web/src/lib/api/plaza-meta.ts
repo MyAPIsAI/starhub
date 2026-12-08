@@ -64,11 +64,12 @@ export interface ModelEnrichment {
 
 const META_KEY = ["plaza-meta"] as const;
 
-export function usePlazaModelMeta(enabled = true) {
+export function usePlazaModelMeta(enabled = true, fresh = false) {
   const identity = useSessionQueryIdentity();
   return useQuery({
     queryKey: [...META_KEY, identity],
     enabled,
+    ...(fresh ? { staleTime: 0, refetchOnMount: "always" as const } : {}),
     retry: false,
     refetchInterval: 5000,
     queryFn: async ({ signal }) =>

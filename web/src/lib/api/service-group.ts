@@ -46,11 +46,12 @@ export interface ServiceGroupInput {
 const GROUPS_KEY = ["service-groups"] as const;
 const CATALOG_KEY = ["service-group-configuration"] as const;
 
-export function useServiceGroupCatalog(enabled: boolean) {
+export function useServiceGroupCatalog(enabled: boolean, fresh = false) {
   const identity = useSessionQueryIdentity();
   return useQuery({
     queryKey: [...CATALOG_KEY, identity],
     enabled,
+    ...(fresh ? { staleTime: 0, refetchOnMount: "always" as const } : {}),
     retry: false,
     queryFn: async ({ signal }) =>
       readServiceGroupCatalog(
