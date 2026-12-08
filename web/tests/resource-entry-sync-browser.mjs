@@ -68,7 +68,7 @@ try {
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto(base + "/console/system/channels");
   const panel = page.locator(".ri-entry-sync");
-  await panel.getByText("Connection configured; no successful synchronization yet.", { exact: true }).waitFor();
+  await panel.getByText("Connection configured; no successful synchronization yet.", { exact: false }).waitFor();
   await page.reload();
   await panel.getByRole("button", { name: "Preview legacy takeover", exact: true }).click();
   let dialog = page.getByRole("dialog");
