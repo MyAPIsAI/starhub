@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
 	"time"
 
@@ -63,6 +64,14 @@ func PullResourceEntries(ctx context.Context) (*model.ResourceEntryImportReceipt
 	}
 	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
+	export, err := fetchStableResourceEntryExport(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return model.ImportResourceEntries(ctx, cfg.Source, *export, time.Now())
+}
+
+func fetchStableResourceEntryExport(ctx context.Context, cfg config.ResourceEntryImport) (*model.ResourceEntryExport, error) {
 	first, err := fetchResourceEntryExport(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -78,7 +87,49 @@ func PullResourceEntries(ctx context.Context) (*model.ResourceEntryImportReceipt
 	if !reflect.DeepEqual(first, second) {
 		return nil, ErrResourceEntryExportUnavailable
 	}
-	return model.ImportResourceEntries(ctx, cfg.Source, *second, time.Now())
+	return second, nil
+}
+
+// ResourceEntryTakeover always fetches the configured source; clients never send keys.
+func ResourceEntryTakeover(ctx context.Context, reviewDigest string, actorID int64) (*model.ResourceEntryTakeoverPreview, *model.ResourceEntryImportReceipt, error) {
+	cfg, err := config.LoadResourceEntryImport(os.Getenv)
+	if err != nil || cfg.BaseURL == "" {
+		return nil, nil, ErrResourceEntryImportConfiguration
+	}
+	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
+	defer cancel()
+	export, err := fetchStableResourceEntryExport(ctx, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	preview, err := model.PreviewResourceEntryTakeover(ctx, cfg.Source, *export, time.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	if reviewDigest == "" {
+		return preview, nil, nil
+	}
+	if preview.ReviewDigest != reviewDigest {
+		return nil, nil, model.ErrResourceConflict
+	}
+	directory := os.Getenv("STARHUB_RESOURCE_ENTRY_BACKUP_DIR")
+	if directory == "" || !filepath.IsAbs(directory) || model.CurrentDialect() != "sqlite" {
+		return nil, nil, model.ErrResourceEntryTakeoverBackup
+	}
+	// A private per-operation directory also protects VACUUM's temporary file.
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		return nil, nil, model.ErrResourceEntryTakeoverBackup
+	}
+	private, err := os.MkdirTemp(directory, "takeover-")
+	if err != nil {
+		return nil, nil, model.ErrResourceEntryTakeoverBackup
+	}
+	backup, err := model.CreateSQLiteBackup(ctx, private)
+	if err != nil {
+		return nil, nil, model.ErrResourceEntryTakeoverBackup
+	}
+	receipt, err := model.TakeoverResourceEntries(ctx, cfg.Source, *export, reviewDigest, actorID, backup, time.Now())
+	return nil, receipt, err
 }
 
 // RunResourceEntryImports is opt-in. Failure preserves the last committed

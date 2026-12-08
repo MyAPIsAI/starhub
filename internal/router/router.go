@@ -53,6 +53,8 @@ func New() http.Handler {
 	mux.Handle("POST /api/resource-platform/inventory/snapshots", middleware.ResourcePlatformAuth(http.HandlerFunc(controller.ReceiveResourceDirectory)))
 	mux.Handle("GET /api/resource/entry-import", middleware.AdminAuth(http.HandlerFunc(controller.GetResourceEntryImport)))
 	mux.Handle("POST /api/resource/entry-import", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.PullResourceEntryImport))))
+	mux.Handle("POST /api/resource/entry-import/takeover-preview", middleware.AdminAuth(http.HandlerFunc(controller.PreviewResourceEntryTakeover)))
+	mux.Handle("POST /api/resource/entry-import/takeover", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.CommitResourceEntryTakeover))))
 
 	mux.HandleFunc("POST /api/user/login", controller.Login)
 	mux.HandleFunc("POST /api/user/register", controller.Register)

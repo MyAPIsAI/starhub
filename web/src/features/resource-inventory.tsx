@@ -18,6 +18,7 @@ import { useSettingsText } from "./settings-text";
 import "./resource-inventory.css";
 import { ResourcePublication } from "./resource-publication";
 import { UpstreamHealth } from "./upstream-protection";
+import { ResourceEntrySync } from "./resource-entry-sync";
 
 type Draft =
   | {
@@ -290,6 +291,7 @@ function ResourceInventoryView() {
         ))}
       </nav>
       <div hidden={view !== "inventory"}>
+        <ResourceEntrySync revision={data?.revision} hasSnapshot={Boolean(snapshot)} />
         <details>
           <summary>
             {text("资源发布影响说明", "Publication impact", "تأثير النشر")}

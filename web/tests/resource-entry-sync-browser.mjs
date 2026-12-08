@@ -1,0 +1,145 @@
+import { createServer as createViteServer } from "vite";
+import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import os from "node:os";
+import http from "node:http";
+import net from "node:net";
+import assert from "node:assert/strict";
+
+const web = fileURLToPath(new URL("../", import.meta.url));
+const temp = await mkdtemp(path.join(os.tmpdir(), "starhub-entry-sync-"));
+const out = path.join(web, "playwright-report", "resource-entry-sync");
+await mkdir(out, { recursive: true });
+let backend, vite, browser, source;
+const errors = [];
+let passed = false;
+async function freePort() {
+  const server = net.createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+const names = ["doubao-seedance-2.0", "doubao-seedance-2.5", "glm-5.2", "glm-5.3"];
+const input = { schema: 1, revision: 1, channels: [{ id: 100000, name: "Manual source", typeCode: 1, baseUrl: "https://provider.invalid", enabled: true, groups: ["default"], keyMode: "random", endpointGeneration: "endpoint-1", keys: ["fixture-entry-key"], resources: names.map((name) => ({ modelName: name, upstreamModel: name, routeKey: `100000:${name}`, enabled: true, groups: ["default"], endpointTypes: ["openai"], generation: "resource-1" })) }] };
+try {
+  source = http.createServer((request, response) => {
+    assert.equal(request.headers.authorization, "Bearer " + "e".repeat(32));
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify({ success: true, data: { ...input, generatedAt: new Date().toISOString() } }));
+  });
+  await new Promise((resolve) => source.listen(0, "127.0.0.1", resolve));
+  const sourceURL = `http://127.0.0.1:${source.address().port}`;
+  const binary = path.join(temp, process.platform === "win32" ? "starhub.exe" : "starhub");
+  execFileSync("go", ["build", "-o", binary, "."], { cwd: path.resolve(web, ".."), stdio: "pipe" });
+  const port = await freePort();
+  backend = spawn(binary, [], {
+    cwd: temp, windowsHide: true, stdio: "ignore",
+    env: { ...process.env, STARHUB_CONFIG: "", STARHUB_PORT: String(port), STARHUB_BIND_ADDRESS: "127.0.0.1", STARHUB_DB: path.join(temp, "starhub.db"), STARHUB_COOKIE_SECURE: "false", STARHUB_ROOT_PASSWORD: "EntryFixture92", STARHUB_ENV: "production", STARHUB_STAFF_SECURITY_ENFORCED: "false", STARHUB_CRYPTO_SECRET: "entry-sync-browser-fixture-secret-32", STARHUB_CREDENTIAL_KEYS: JSON.stringify({ fixture: "11".repeat(32) }), STARHUB_CREDENTIAL_ACTIVE_KEY: "fixture", STARHUB_REGION_PROFILE: "", RESOURCE_CATALOG_NOTIFY_URL: "", RESOURCE_ENTRY_IMPORT_URL: sourceURL, RESOURCE_ENTRY_IMPORT_TOKEN: "e".repeat(32), RESOURCE_ENTRY_IMPORT_SOURCE: "primary", RESOURCE_ENTRY_IMPORT_INTERVAL: "0", RESOURCE_ENTRY_IMPORT_TIMEOUT: "30s", STARHUB_RESOURCE_ENTRY_BACKUP_DIR: path.join(temp, "backups") },
+  });
+  let ready = false;
+  for (let i = 0; i < 200; i++) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) { ready = true; break; } } catch {}
+    if (backend.exitCode !== null) throw new Error("Fixture backend exited");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(ready, "backend health");
+  vite = await createViteServer({ root: web, cacheDir: path.join(temp, "vite-cache"), logLevel: "error", server: { host: "127.0.0.1", port: await freePort(), proxy: { "/api": `http://127.0.0.1:${port}` } } });
+  await vite.listen();
+  const base = `http://127.0.0.1:${vite.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true, ...(process.platform === "win32" ? { channel: "chrome" } : {}) });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+  await context.addInitScript(() => { if (!localStorage.getItem("xy-language")) localStorage.setItem("xy-language", "en"); });
+  const api = async (method, route, data) => {
+    const response = await context.request.fetch(base + route, { method, data });
+    assert.equal(response.status(), 200, await response.text());
+    const body = await response.json(); assert.equal(body.success, true); return body.data;
+  };
+  const login = await api("POST", "/api/user/login", { username: "root", password: "EntryFixture92" });
+  assert.equal(login.user.admin_security_required, false);
+  await api("PUT", "/api/option", { key: "ip_rate_limit", value: "10000" });
+  await api("PUT", "/api/resource", { expected_revision: 0, snapshot: { id: "legacy-browser", sequence: 100, publishedAt: "2026-11-28T00:00:00Z", source: "legacy", channels: [{ id: "old", name: "Legacy source", enabled: true, provider: "openai" }], instances: [{ id: "old-resource", channelId: "old", upstreamModel: "old-model", canonicalModel: "old-model", protocols: ["OpenAI"], capabilities: ["text"], contextLength: 0, region: "", status: "available", latencyMs: 0 }] } });
+  const page = await context.newPage(); page.setDefaultTimeout(30000);
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.goto(base + "/console/system/channels");
+  const panel = page.locator(".ri-entry-sync");
+  await panel.getByText("Connection configured; no successful synchronization yet.", { exact: true }).waitFor();
+  await page.reload();
+  await panel.getByRole("button", { name: "Preview legacy takeover", exact: true }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByText("legacy-browser", { exact: false }).waitFor();
+  await dialog.getByRole("button", { name: "Back up and take over", exact: true }).isDisabled().then((value) => assert.ok(value));
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal((await api("GET", "/api/resource")).snapshot.id, "legacy-browser");
+  await panel.getByRole("button", { name: "Preview legacy takeover", exact: true }).click();
+  dialog = page.getByRole("dialog"); await dialog.getByRole("checkbox").check();
+  const current = await api("GET", "/api/resource");
+  await api("PUT", "/api/placement/old-resource", { expected_revision: current.revision, placement: { modelId: "old-model", groupIds: ["default"], enabled: true } });
+  await dialog.getByRole("button", { name: "Back up and take over", exact: true }).click();
+  await panel.getByRole("alert").waitFor();
+  assert.equal((await api("GET", "/api/resource")).snapshot.id, "legacy-browser");
+  await page.reload();
+  await panel.getByRole("button", { name: "Preview legacy takeover", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  for (const name of names) await dialog.getByText(name, { exact: true }).waitFor();
+  for (const lang of ["zh", "ar"]) {
+    await page.evaluate((value) => localStorage.setItem("xy-language", value), lang);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 }); await page.reload();
+      await panel.getByRole("button", { name: lang === "zh" ? "预览接管旧目录" : "معاينة نقل الدليل القديم", exact: true }).click();
+      const review = page.getByRole("dialog"); await review.getByRole("checkbox").waitFor();
+      const scan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+      assert.deepEqual(scan.violations.map((row) => row.id), []);
+      await page.screenshot({ path: path.join(out, `takeover-${lang}-${width}.png`) });
+    }
+  }
+  await page.evaluate(() => localStorage.setItem("xy-language", "en"));
+  await page.setViewportSize({ width: 1440, height: 1000 }); await page.reload();
+  await panel.getByRole("button", { name: "Preview legacy takeover", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check();
+  const scan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  assert.deepEqual(scan.violations.map((row) => row.id), []);
+  await page.screenshot({ path: path.join(out, "takeover-preview-en.png") });
+  await dialog.getByRole("button", { name: "Back up and take over", exact: true }).click();
+  await panel.getByText("Resources synchronized. Publication remains separate.", { exact: true }).waitFor();
+  const imported = await api("GET", "/api/resource");
+  assert.equal(imported.snapshot.instances.length, 4);
+  assert.ok(imported.snapshot.sequence > 100);
+  assert.ok(Object.values(imported.placements).every((row) => !row.enabled));
+  await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
+  await panel.getByText("Resources synchronized. Publication remains separate.", { exact: true }).waitFor();
+  assert.equal((await api("GET", "/api/resource")).revision, imported.revision);
+  input.channels[0].keys = [];
+  await panel.getByRole("button", { name: "Synchronize resource entries", exact: true }).click();
+  await panel.getByRole("alert").waitFor();
+  assert.equal((await api("GET", "/api/resource")).snapshot.instances.length, 4);
+  input.channels[0].keys = ["fixture-entry-key"];
+  for (const lang of ["zh", "en", "ar"]) {
+    await page.evaluate((value) => localStorage.setItem("xy-language", value), lang);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 }); await page.reload();
+      await panel.getByRole("button").first().waitFor();
+      assert.ok(await page.locator(".ri-table td:first-child strong").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "resource IDs must wrap inside their cells");
+      await page.keyboard.press("Tab");
+      assert.ok(await page.evaluate(() => document.activeElement !== document.body));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const result = await new AxeBuilder({ page }).include(".ri-entry-sync").analyze();
+      assert.deepEqual(result.violations.map((row) => row.id), []);
+      await page.screenshot({ path: path.join(out, `inventory-${lang}-${width}.png`) });
+    }
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.screenshot({ path: path.join(out, "inventory-ar-dark-390.png") });
+  assert.deepEqual(errors, []);
+  passed = true;
+  console.log("Resource entry checks passed: initial admin access, reload, takeover cancel/stale/commit, verified backup, four staged resources, idempotence, keyless failure preservation, three languages, two widths, keyboard, dark theme and accessibility.");
+} finally {
+  await writeFile(path.join(out, "report.json"), JSON.stringify({ passed, errors, fixtureDirectory: temp }, null, 2));
+  await browser?.close(); await vite?.close(); backend?.kill();
+  await new Promise((resolve) => source ? source.close(resolve) : resolve());
+}

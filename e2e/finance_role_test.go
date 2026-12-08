@@ -10,6 +10,7 @@ import (
 )
 
 func TestFinanceRoleAssignmentIsRootOnlyAndRevocable(t *testing.T) {
+	t.Setenv("STARHUB_STAFF_SECURITY_ENFORCED", "true")
 	env := setupRelayApp(t)
 	user := &model.User{Username: "finance-target", Role: common.RoleUser, Status: common.StatusEnabled, Group: "default", Quota: 1000, AffCode: common.GenerateAffCode()}
 	if err := model.CreateUser(user); err != nil {

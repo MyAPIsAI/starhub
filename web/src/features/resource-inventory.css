@@ -6,6 +6,19 @@
   margin: auto;
   color: var(--text);
 }
+.ri-entry-sync,
+.ri-entry-review {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ri-entry-review {
+  overflow-wrap: anywhere;
+}
+.ri-entry-review ul {
+  margin: 0;
+  padding-inline-start: 24px;
+}
 .resource-inventory > div:not([hidden]) {
   display: grid;
   gap: 20px;
@@ -105,6 +118,12 @@
 }
 .ri-table small {
   color: var(--muted);
+}
+.ri-table strong,
+.ri-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .ri-table:focus-visible {
   outline: 2px solid var(--accent);

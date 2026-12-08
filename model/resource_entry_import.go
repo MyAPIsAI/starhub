@@ -166,6 +166,10 @@ func PrepareResourceEntryProbe(ctx context.Context, ch *Channel, name string) er
 // ImportResourceEntries applies one complete export atomically. It stages
 // inventory and credentials, and never publishes or grants ordinary abilities.
 func ImportResourceEntries(ctx context.Context, source string, export ResourceEntryExport, now time.Time) (*ResourceEntryImportReceipt, error) {
+	return importResourceEntries(ctx, source, export, now, nil)
+}
+
+func importResourceEntries(ctx context.Context, source string, export ResourceEntryExport, now time.Time, takeover *resourceEntryTakeover) (*ResourceEntryImportReceipt, error) {
 	plan, err := prepareResourceEntry(source, export, now)
 	if err != nil {
 		return nil, err
@@ -192,7 +196,7 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 		if stateErr == nil && catalog.Snapshot == nil {
 			return fmt.Errorf("%w: imported inventory is missing", ErrResourceConflict)
 		}
-		if catalog.Snapshot != nil && (stateErr != nil || catalog.Snapshot.Source != plan.snapshot.Source || entryDigest(catalog.Snapshot) != state.InventoryDigest) {
+		if takeover == nil && catalog.Snapshot != nil && (stateErr != nil || catalog.Snapshot.Source != plan.snapshot.Source || entryDigest(catalog.Snapshot) != state.InventoryDigest) {
 			return fmt.Errorf("%w: inventory belongs to another producer or was edited locally", ErrResourceConflict)
 		}
 		if stateErr == nil && (state.Source != source || export.Revision < state.Revision || (export.Revision == state.Revision && state.Digest != plan.digest)) {
@@ -200,6 +204,11 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 		}
 		if err := tx.Model(&ChannelConfigurationState{}).Where("id = 1").UpdateColumn("revision", gorm.Expr("revision")).Error; err != nil {
 			return err
+		}
+		if takeover != nil {
+			if err := archiveResourceEntryTakeover(tx, catalog, source, export, plan, takeover, now); err != nil {
+				return err
+			}
 		}
 		var mappings []ResourceEntryChannelMapping
 		if err := tx.Where("source = ?", source).Find(&mappings).Error; err != nil {
@@ -304,6 +313,12 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 				return err
 			}
 			receipt.ArchivedChannels++
+		}
+		if catalog.Snapshot != nil && plan.snapshot.Sequence <= catalog.Snapshot.Sequence {
+			if catalog.Snapshot.Sequence >= maxResourceRevision {
+				return ErrResourceConflict
+			}
+			plan.snapshot.Sequence = catalog.Snapshot.Sequence + 1
 		}
 		plan.snapshot.ReceivedAt = now.UTC().Format(time.RFC3339Nano)
 		encoded, _ := json.Marshal(plan.snapshot)
