@@ -190,7 +190,7 @@ export function ResourceEntrySync({
           </Button>
         </div>
       </div>
-      <p>
+      <p className="ri-sync-summary">
         {status.error
           ? text(
               "无法读取同步状态，服务可能尚未更新。",
@@ -220,22 +220,23 @@ export function ResourceEntrySync({
                     `Synchronized source ${state.source}, revision ${state.revision}.`,
                     `تمت مزامنة المصدر ${state.source}، المراجعة ${state.revision}.`,
                   )}
+        {configured && (
+          <>
+            {" · "}
+            {interval === 0
+              ? text(
+                  "当前为手动同步；同步后仍需单独配置投放和发布。",
+                  "Manual synchronization. Placements and publication remain separate.",
+                  "المزامنة يدوية. تبقى إعدادات النشر والتفعيل منفصلة.",
+                )
+              : text(
+                  `自动同步间隔 ${interval} 秒。`,
+                  `Automatic synchronization every ${interval} seconds.`,
+                  `مزامنة تلقائية كل ${interval} ثانية.`,
+                )}
+          </>
+        )}
       </p>
-      {configured && (
-        <p>
-          {interval === 0
-            ? text(
-                "当前为手动同步；同步后仍需单独配置投放和发布。",
-                "Manual synchronization. Placements and publication remain separate.",
-                "المزامنة يدوية. تبقى إعدادات النشر والتفعيل منفصلة.",
-              )
-            : text(
-                `自动同步间隔 ${interval} 秒。`,
-                `Automatic synchronization every ${interval} seconds.`,
-                `مزامنة تلقائية كل ${interval} ثانية.`,
-              )}
-        </p>
-      )}
       {action.isPending && (
         <p role="status">
           {text("正在处理…", "Processing…", "جارٍ المعالجة…")}

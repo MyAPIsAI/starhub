@@ -30,7 +30,7 @@ export function ResourceInventory() {
 }
 
 function ResourceInventoryView() {
-  const { text } = useSettingsText();
+  const { text, lang } = useSettingsText();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const requestedView = params.get("view");
@@ -59,6 +59,18 @@ function ResourceInventoryView() {
   if (role !== ROLE_ADMIN && role !== ROLE_ROOT) return null;
   const data = query.error ? undefined : query.data;
   const snapshot = data?.snapshot;
+  const publishedAt = snapshot ? new Date(snapshot.publishedAt) : null;
+  const publishedAtLabel =
+    publishedAt && Number.isFinite(publishedAt.getTime())
+      ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(publishedAt)
+      : "—";
   const channelNames = new Map(
     snapshot?.channels.map((row) => [row.id, row.name]),
   );
@@ -194,7 +206,11 @@ function ResourceInventoryView() {
               ["inventory", text("资源清单", "Inventory", "المخزون")],
               [
                 "health",
-                text("故障与恢复", "Failures and recovery", "الأعطال والاستعادة"),
+                text(
+                  "故障与恢复",
+                  "Failures and recovery",
+                  "الأعطال والاستعادة",
+                ),
               ],
             ] as const
           ).map(([id, label]) => (
@@ -286,6 +302,27 @@ function ResourceInventoryView() {
                 )}{" "}
               · {snapshot?.instances.length ?? 0}{" "}
               {text("个资源", "resources", "موارد")}
+              {snapshot && (
+                <>
+                  {" · "}
+                  <span className="ri-source">
+                    {text("来源", "Source", "المصدر")}:{" "}
+                    <bdi>{snapshot.source || "—"}</bdi>
+                    {" · "}
+                    {text(
+                      "来源发布时间",
+                      "Source publication",
+                      "نشر المصدر",
+                    )}:{" "}
+                    <time
+                      dateTime={snapshot.publishedAt}
+                      title={snapshot.publishedAt}
+                    >
+                      {publishedAtLabel}
+                    </time>
+                  </span>
+                </>
+              )}
             </p>
             {!snapshot ? (
               <p className="ri-empty">
@@ -297,13 +334,6 @@ function ResourceInventoryView() {
               </p>
             ) : (
               <>
-                <p className="ri-source">
-                  {text("来源", "Source", "المصدر")}: {snapshot.source || "—"} ·{" "}
-                  {text("来源发布时间", "Source publication", "نشر المصدر")}:{" "}
-                  <time dateTime={snapshot.publishedAt}>
-                    {snapshot.publishedAt}
-                  </time>
-                </p>
                 <div className="ri-filters">
                   <label>
                     {text(
