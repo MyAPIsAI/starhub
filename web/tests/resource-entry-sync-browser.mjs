@@ -229,6 +229,10 @@ try {
       await page.setViewportSize({ width, height: 1000 }); await page.reload();
       await panel.getByRole("button").first().waitFor();
       await page.locator(".ri-browser-content").waitFor();
+      const modelLogos = browserPanel.locator(".ri-browser-options .vendor-mark img");
+      await page.waitForFunction(() => [...document.querySelectorAll(".ri-browser-options .vendor-mark img")].length === 4 && [...document.querySelectorAll(".ri-browser-options .vendor-mark img")].every(image => image.complete && image.naturalWidth > 0));
+      assert.deepEqual(await modelLogos.evaluateAll(images => images.map(image => image.getAttribute("src"))), ["/vendor-logos/bytedance.svg", "/vendor-logos/bytedance.svg", "/vendor-logos/zai.svg", "/vendor-logos/zai.svg"]);
+      assert.equal(await browserPanel.locator(".ri-browser-summary .vendor-mark img").getAttribute("src"), "/vendor-logos/bytedance.svg");
       assert.ok(await page.locator(".ri-resource-card").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "resource contents must wrap inside their cards");
       await page.keyboard.press("Tab");
       assert.ok(await page.evaluate(() => document.activeElement !== document.body));

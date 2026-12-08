@@ -72,6 +72,14 @@
   gap: 6px;
   min-width: 0;
 }
+.ri-browser-options .vendor-mark {
+  width: 30px;
+  height: 30px;
+}
+.ri-browser-options .vendor-mark img {
+  width: 22px;
+  height: 22px;
+}
 .ri-browser-options strong,
 .ri-browser-options code,
 .ri-browser h2,

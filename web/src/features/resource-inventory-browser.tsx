@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Boxes, Network } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { VendorMark } from "../components/vendor-mark";
 import type { ResourceInstance } from "../config/models";
 import type { ResourceCatalog } from "../lib/resource-catalog";
+import { resolveVendor } from "../lib/api/usage";
 import {
   groupResourceInventory,
   type ResourceInventoryMode,
@@ -277,13 +279,13 @@ export function ResourceInventoryBrowser({
                 aria-pressed={group.id === selected?.id}
                 onClick={() => choose(group.id)}
               >
-                <span className="ri-resource-icon" aria-hidden="true">
-                  {mode === "model" ? (
-                    <Boxes size={17} />
-                  ) : (
+                {mode === "model" ? (
+                  <VendorMark vendor={resolveVendor(group.id)} />
+                ) : (
+                  <span className="ri-resource-icon" aria-hidden="true">
                     <Network size={17} />
-                  )}
-                </span>
+                  </span>
+                )}
                 <span>
                   <strong>
                     <bdi>{group.name}</bdi>
@@ -299,13 +301,16 @@ export function ResourceInventoryBrowser({
           {selected && (
             <section className="ri-browser-summary">
               <div className="ri-browser-title">
-                <span className="ri-resource-icon" aria-hidden="true">
-                  {mode === "model" ? (
-                    <Boxes size={20} />
-                  ) : (
+                {mode === "model" ? (
+                  <VendorMark
+                    key={selected.id}
+                    vendor={resolveVendor(selected.id)}
+                  />
+                ) : (
+                  <span className="ri-resource-icon" aria-hidden="true">
                     <Network size={20} />
-                  )}
-                </span>
+                  </span>
+                )}
                 <h2>
                   <bdi>{selected.name}</bdi>
                 </h2>
