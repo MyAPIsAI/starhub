@@ -117,7 +117,7 @@ func RetrieveResponse(w http.ResponseWriter, r *http.Request) {
 		responseNotFound(w)
 		return
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		responseNotFound(w)
 		return

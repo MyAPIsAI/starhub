@@ -49,7 +49,7 @@ func RelayGemini(w http.ResponseWriter, r *http.Request) {
 					return ok, err
 				}
 			}
-			adaptor, err := relay.GetChatAdaptor(ch.Type)
+			adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 			return err == nil && adaptor.NativeInboundFormat() == dto.InboundGemini, nil
 		}
 	}
@@ -77,7 +77,7 @@ func RelayGemini(w http.ResponseWriter, r *http.Request) {
 	flow.preQuota = pre
 	defer flow.refundUnlessSettled()
 	flow.runChannels(func(ch *model.Channel) attemptResult {
-		adaptor, aerr := relay.GetChatAdaptor(ch.Type)
+		adaptor, aerr := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 		if aerr != nil {
 			return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("channel %d: %v", ch.ID, aerr)}
 		}

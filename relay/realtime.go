@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"starhub/relay/channel"
 	"strings"
 	"sync"
 	"time"
@@ -154,7 +155,7 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		if managed {
 			ch.RuntimePublication = resourcePolicy.Origin()
 		}
-		adaptor, err := GetChatAdaptor(ch.Type)
+		adaptor, err := GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 		if err != nil {
 			continue
 		}

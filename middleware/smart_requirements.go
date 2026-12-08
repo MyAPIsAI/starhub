@@ -203,7 +203,7 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 			return false, nil
 		}
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	switch req.path {
 	case "/v1beta/models":
 		if _, _, pathErr := dto.ParseGeminiPath("/v1beta/models/" + name + ":generateContent"); pathErr != nil {

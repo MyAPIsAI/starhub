@@ -56,7 +56,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 				return ok, err
 			}
 		}
-		adaptor, err := relay.GetChatAdaptor(ch.Type)
+		adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 		if err != nil {
 			return false, nil
 		}
@@ -101,7 +101,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 		lease.Claimed = true
 	}
 	flow.runChannels(func(ch *model.Channel) attemptResult {
-		adaptor, _ := relay.GetChatAdaptor(ch.Type)
+		adaptor, _ := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 		url, _ := adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses)
 		if parsed.Compact {
 			url = strings.TrimRight(url, "/") + "/compact"

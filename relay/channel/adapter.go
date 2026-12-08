@@ -28,6 +28,9 @@ const (
 	ChannelTypeTaskPlugin = 61
 )
 
+// ConnectionOptions belongs to one immutable channel configuration.
+type ConnectionOptions struct{ APIVersion string }
+
 // RelayMode selects the endpoint family of one relay request.
 type RelayMode int
 

@@ -40,7 +40,7 @@ func manageStoredResponse(w http.ResponseWriter, r *http.Request, deleting bool)
 		writeModeError(w, 409, "invalid_request_error", "response_active", "cancel the active background response before deleting it")
 		return
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		responseNotFound(w)
 		return

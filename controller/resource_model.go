@@ -8,11 +8,29 @@ import (
 	"starhub/middleware"
 	"starhub/model"
 	"starhub/relay/channel"
+	"starhub/relay/channel/azure"
 )
 
 // Rewrite only the reviewed route's provider model. Public authorization,
 // pricing, logs and client-facing IDs remain associated with the public model.
 func resourceUpstreamCall(ch *model.Channel, public string, call upstreamCall) (upstreamCall, error) {
+	if ch.Type == channel.ChannelTypeAzure {
+		deployment := public
+		if ch.RuntimeModel != "" {
+			deployment = ch.RuntimeModel
+		}
+		if err := azure.ValidateDeployment(deployment); err != nil {
+			return call, err
+		}
+		adaptor, err := azure.New(ch.APIVersion)
+		if err != nil {
+			return call, err
+		}
+		call.url = adaptor.ChatURL(ch.BaseURL, call.key, deployment, false)
+		if call.url == "" {
+			return call, fmt.Errorf("invalid Azure connection")
+		}
+	}
 	if ch.RuntimeModel == "" || ch.RuntimeModel == public {
 		return call, nil
 	}

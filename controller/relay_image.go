@@ -151,7 +151,7 @@ func relayImage(w http.ResponseWriter, r *http.Request, req relayRequest,
 	}
 
 	flow.runChannels(func(ch *model.Channel) attemptResult {
-		adaptor, err := relay.GetChatAdaptor(ch.Type)
+		adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 		if err != nil {
 			return attemptResult{outcome: attemptUpstreamError,
 				cause: fmt.Errorf("channel %d: %v", ch.ID, err)}

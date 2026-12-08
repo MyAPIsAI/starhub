@@ -1498,7 +1498,7 @@ func convertChatRequest(adaptor channel.ChatAdaptor, ch *model.Channel, ir *dto.
 // channel speaks the client's protocol natively the bodies pass through
 // byte-faithfully; otherwise the IR conversion path applies (P3.2 matrix).
 func chatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, inbound dto.InboundFormat) attemptResult {
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("channel %d: %v", ch.ID, err)}
 	}

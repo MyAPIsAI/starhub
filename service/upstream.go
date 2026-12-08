@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"starhub/relay/channel"
 	"sync"
 	"time"
 
@@ -50,7 +51,7 @@ func probeProtected(ctx context.Context, s upstream.State, p upstream.Policy) (s
 	if err != nil || !admitted {
 		return "unknown", upstream.Verdict{Class: "probe_blocked"}, 0
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		return "unknown", unknown, 0
 	}

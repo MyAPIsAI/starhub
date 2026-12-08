@@ -77,7 +77,7 @@ func pollBackgroundResponse(ctx context.Context, task *model.Task) (*model.Task,
 	if !ok {
 		return task, errors.New("original response credential is unavailable")
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		return task, err
 	}

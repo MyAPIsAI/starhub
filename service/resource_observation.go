@@ -181,7 +181,7 @@ func executeResourceObservation(ctx context.Context, work model.ResourceObservat
 	if err != nil || model.ChannelEndpointGeneration(ch) != work.EndpointGeneration {
 		return
 	}
-	adaptor, err := relay.GetChatAdaptor(ch.Type)
+	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		result.Cause = "unsupported_protocol"
 		return

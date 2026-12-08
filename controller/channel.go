@@ -383,7 +383,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		common.ApiSuccess(w, channelTestResult{OK: true, Scope: "local", Status: ch.Status, Message: "Plugin validated locally; no upstream task was submitted"})
 		return
 	}
-	if _, err := relay.GetChatAdaptor(ch.Type); err != nil {
+	if _, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion}); err != nil {
 		common.ApiError(w, http.StatusBadRequest, err.Error())
 		return
 	}

@@ -6,6 +6,7 @@ import (
 	"starhub/relay/channel"
 	"starhub/relay/channel/ark"
 	"starhub/relay/channel/aws"
+	"starhub/relay/channel/azure"
 	"starhub/relay/channel/claude"
 	"starhub/relay/channel/compatible"
 	"starhub/relay/channel/gemini"
@@ -16,11 +17,17 @@ import (
 // GetChatAdaptor resolves the chat adaptor of a channel type. Adding a
 // provider means adding one case here (P3.1: the registry is the only
 // place provider packages are wired together).
-func GetChatAdaptor(channelType int) (channel.ChatAdaptor, error) {
+func GetChatAdaptor(channelType int, options ...channel.ConnectionOptions) (channel.ChatAdaptor, error) {
 	if adaptor, ok := compatible.ForType(channelType); ok {
 		return adaptor, nil
 	}
 	switch channelType {
+	case channel.ChannelTypeAzure:
+		version := ""
+		if len(options) > 0 {
+			version = options[0].APIVersion
+		}
+		return azure.New(version)
 	case channel.ChannelTypeOpenAI:
 		return openai.New(), nil
 	case channel.ChannelTypeArk:
@@ -72,6 +79,8 @@ func ChannelTypeName(channelType int) string {
 		return adaptor.Name()
 	}
 	switch channelType {
+	case channel.ChannelTypeAzure:
+		return "azure"
 	case channel.ChannelTypeOpenAI:
 		return "openai"
 	case channel.ChannelTypeArk:
@@ -95,6 +104,7 @@ func ChannelTypeName(channelType int) string {
 // for channel API validation and documentation surfaces.
 func SupportedChannelTypes() map[int]string {
 	return map[int]string{
+		channel.ChannelTypeAzure:      ChannelTypeName(channel.ChannelTypeAzure),
 		channel.ChannelTypeArk:        ChannelTypeName(channel.ChannelTypeArk),
 		channel.ChannelTypeTaskPlugin: ChannelTypeName(channel.ChannelTypeTaskPlugin),
 		channel.ChannelTypeOpenAI:     ChannelTypeName(channel.ChannelTypeOpenAI),

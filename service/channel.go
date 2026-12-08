@@ -173,7 +173,7 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 		MaxTokens: 1,
 	}
 	adaptorType := ch.Type
-	if protocol == "OpenAI" {
+	if protocol == "OpenAI" && ch.Type != channel.ChannelTypeAzure {
 		adaptorType = channel.ChannelTypeOpenAI
 	}
 	if protocol == "Anthropic" {
@@ -188,7 +188,7 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	if adaptorType != ch.Type && ch.BaseURL == "" {
 		return ProbeResult{Code: "probe_base_url_required", Message: "An explicit base URL is required when probing another protocol"}
 	}
-	adaptor, err := relay.GetChatAdaptor(adaptorType)
+	adaptor, err := relay.GetChatAdaptor(adaptorType, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		return ProbeResult{Message: err.Error()}
 	}
