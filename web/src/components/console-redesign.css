@@ -350,7 +350,8 @@
   width: 31px;
   height: 31px;
 }
-.xy-main {
+.xy-main,
+.xy-channel-main {
   max-width: 1600px;
   margin: 0 auto;
   padding: 32px 33px 22px;
@@ -1202,7 +1203,8 @@
   border-radius: 8px;
 }
 @media (min-width: 1600px) {
-  .xy-main {
+  .xy-main,
+  .xy-channel-main {
     padding: 40px 42px;
   }
   .xy-dashboard-grid {
@@ -1232,7 +1234,8 @@
   .xy-workspace-body {
     margin-inline-start: 198px;
   }
-  .xy-main {
+  .xy-main,
+  .xy-channel-main {
     padding: 27px 23px;
   }
   .xy-topbar {
@@ -1338,7 +1341,8 @@
   .xy-sidebar-brand {
     padding-inline: 7px;
   }
-  .xy-main {
+  .xy-main,
+  .xy-channel-main {
     padding: 24px 20px;
   }
   .xy-health-summary {
@@ -1545,7 +1549,8 @@
     height: 26px;
     font-size: 13px;
   }
-  .xy-main {
+  .xy-main,
+  .xy-channel-main {
     padding: 24px 18px 22px;
   }
   .xy-page-heading {
@@ -1636,7 +1641,8 @@
   }
 }
 @media (max-width: 450px) {
-  .xy-main {
+  .xy-main,
+  .xy-channel-main {
     padding-inline: 14px;
   }
   .xy-topbar {

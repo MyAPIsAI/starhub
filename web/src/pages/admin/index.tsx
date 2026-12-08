@@ -110,6 +110,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const moneyOperation = useRef<MoneyAdjustmentInput | null>(null);
   const restoredMoneyActor = useRef<number | null>(null);
   const tab = routeTab ?? legacyAdminTab(search, hash);
+  const channelWorkspace = tab === "channels" || tab === "publication";
   const [modelCatalogVisited, setModelCatalogVisited] = useState(
     tab === "models",
   );
@@ -409,28 +410,30 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
       navigation={<ManagementNavigation />}
     >
       <main
-        className="admin-content"
+        className={`admin-content${channelWorkspace ? " xy-channel-main" : ""}`}
         data-admin-tab={tab}
         data-incident-management={routeTab === "incidents" || undefined}
         data-region-profile={routeTab === "region" || undefined}
         data-audit-log={routeTab === "audit" || undefined}
         style={{
-          maxWidth:
-            tab === "analytics" ||
-            tab === "customers" ||
-            routeTab === "incidents" ||
-            routeTab === "region" ||
-            routeTab === "audit"
+          maxWidth: channelWorkspace
+            ? undefined
+            : tab === "analytics" ||
+                tab === "customers" ||
+                routeTab === "incidents" ||
+                routeTab === "region" ||
+                routeTab === "audit"
               ? 1524
               : 1200,
           width: "100%",
           margin: "0 auto",
-          padding:
-            tab === "analytics" ||
-            tab === "customers" ||
-            routeTab === "incidents" ||
-            routeTab === "region" ||
-            routeTab === "audit"
+          padding: channelWorkspace
+            ? undefined
+            : tab === "analytics" ||
+                tab === "customers" ||
+                routeTab === "incidents" ||
+                routeTab === "region" ||
+                routeTab === "audit"
               ? "32px 32px 80px"
               : "var(--space-6)",
           flex: 1,

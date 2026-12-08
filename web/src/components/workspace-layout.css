@@ -378,3 +378,9 @@
   padding: 1px 5px;
   font-size: 10px;
 }
+
+.xy-channel-main > div {
+  min-width: 0;
+  max-width: 1440px;
+  margin-inline: auto;
+}
