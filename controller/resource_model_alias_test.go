@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -9,6 +10,15 @@ import (
 	"starhub/relay/channel"
 	"starhub/relay/dto"
 )
+
+func TestAzureResourceDeploymentAlias(t *testing.T) {
+	ch := &model.Channel{Type: channel.ChannelTypeAzure, BaseURL: "https://example.invalid", APIVersion: "2024-10-21", RuntimeModel: "prod-chat"}
+	call, err := resourceUpstreamCall(ch, "vendor/public-model", upstreamCall{body: []byte(`{"model":"vendor/public-model","messages":[]}`)})
+	var body map[string]any
+	if err != nil || json.Unmarshal(call.body, &body) != nil || body["model"] != "prod-chat" || call.url != "https://example.invalid/openai/deployments/prod-chat/chat/completions?api-version=2024-10-21" {
+		t.Fatalf("incorrect Azure alias: %+v %v", call, err)
+	}
+}
 
 func TestGoogleResourceModelAliases(t *testing.T) {
 	for _, kind := range []int{channel.ChannelTypeGemini, channel.ChannelTypeVertex} {

@@ -261,6 +261,7 @@ func ImportResourceEntries(ctx context.Context, source string, export ResourceEn
 					if current.Key != desired.Key {
 						current.MultiKeyStatus = ""
 					}
+					current.APIVersion = desired.APIVersion
 					current.Name, current.Type, current.Key, current.KeyMode, current.BaseURL, current.Models, current.Group = desired.Name, desired.Type, desired.Key, desired.KeyMode, desired.BaseURL, desired.Models, desired.Group
 					if mapping.SourceEnabled != export.Channels[i].Enabled || mapping.Archived {
 						current.Status = desired.Status

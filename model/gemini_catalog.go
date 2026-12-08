@@ -11,6 +11,7 @@ import (
 // and every other chat protocol through the IR conversion matrix (P3.2).
 // Task platforms have no chat adaptor and stay out.
 var chatCapableChannelTypes = []int{
+	channel.ChannelTypeAzure,
 	channel.ChannelTypeOpenAI,
 	channel.ChannelTypeClaude,
 	channel.ChannelTypeAWS,

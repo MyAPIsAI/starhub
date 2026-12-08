@@ -106,6 +106,9 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 }
 
 func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, protocol string) ProbeResult {
+	if ch.Type == channel.ChannelTypeAzure && protocol != "" && protocol != "OpenAI" {
+		return ProbeResult{Code: "probe_protocol_unsupported", Message: "Azure supports the OpenAI chat protocol only"}
+	}
 	capability := map[string]string{"Responses": "responses", "Anthropic": "claude", "Gemini": "gemini"}[protocol]
 	if capability == "" {
 		capability = "chat"

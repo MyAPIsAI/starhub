@@ -528,6 +528,7 @@ func maskedChannel(c *model.Channel) map[string]any {
 		"key_count":          len(c.Keys()),
 		"multi_key_status":   c.KeyStatuses(),
 		"base_url":           c.BaseURL,
+		"api_version":        c.APIVersion,
 		"models":             c.Models,
 		"model_capabilities": c.ModelCapabilities,
 		"model_observations": c.ModelObservations,

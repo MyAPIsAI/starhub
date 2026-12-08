@@ -13,6 +13,7 @@ import (
 
 	"starhub/common"
 	"starhub/relay/channel"
+	"starhub/relay/channel/azure"
 )
 
 // ResourceEntryExport mirrors resource's schema 1 managed-catalog export.
@@ -72,6 +73,8 @@ var resourceEntrySourcePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // ResourceEntryChannelType translates provider identity, never numeric coincidence.
 func ResourceEntryChannelType(code int) (int, bool) {
 	switch code {
+	case 3:
+		return channel.ChannelTypeAzure, true
 	case 1:
 		return channel.ChannelTypeOpenAI, true
 	case 14:
@@ -222,7 +225,7 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 		if !ok {
 			return nil, invalid(fmt.Sprintf("unsupported provider typeCode %d", input.TypeCode))
 		}
-		if input.Organization != "" || input.APIVersion != "" || input.Proxy != "" {
+		if input.Organization != "" || (input.APIVersion != "" && kind != channel.ChannelTypeAzure) || input.Proxy != "" {
 			return nil, invalid("organization, apiVersion and proxy are not supported")
 		}
 		for _, value := range []string{input.HeaderOverride, input.ParamOverride} {
@@ -261,6 +264,17 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 			status = common.ChannelStatusEnabled
 		}
 		ch := Channel{Name: input.Name, Type: kind, Key: strings.Join(input.Keys, "\n"), KeyMode: mode, BaseURL: baseURL, Group: strings.Join(input.Groups, ","), Status: status, Weight: 1}
+		if kind == channel.ChannelTypeAzure {
+			normalized, err := azure.NormalizeBaseURL(baseURL)
+			if err != nil {
+				return nil, invalid(err.Error())
+			}
+			version, err := azure.NormalizeAPIVersion(input.APIVersion)
+			if err != nil {
+				return nil, invalid(err.Error())
+			}
+			ch.BaseURL, ch.APIVersion = normalized, version
+		}
 		// Resource's DeepSeek profile appends /v1; StarHub's adaptor accepts
 		// the complete API prefix and appends only /chat/completions.
 		if kind == channel.ChannelTypeDeepSeek {
@@ -286,6 +300,11 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 			}
 			if resource.MaxOutputTokens != 0 || resource.RPMLimit != 0 || resource.TPMLimit != 0 || resource.ConcurrencyLimit != 0 {
 				return nil, invalid("maxOutputTokens, rpmLimit, tpmLimit and concurrencyLimit are not supported; limits cannot be discarded")
+			}
+			if kind == channel.ChannelTypeAzure {
+				if err := azure.ValidateDeployment(resource.UpstreamModel); err != nil {
+					return nil, invalid(err.Error())
+				}
 			}
 			caps, err := entryCapabilities(resource.EndpointTypes, resourceNativeProtocol(kind), kind)
 			if err != nil {

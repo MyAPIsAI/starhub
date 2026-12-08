@@ -194,14 +194,21 @@ func executeResourceObservation(ctx context.Context, work model.ResourceObservat
 			return
 		}
 	}
-	probe := &dto.ChatRequest{Model: work.ModelName, Stream: true, Messages: []dto.ChatMessage{{Role: "user", Text: "ping"}}, MaxTokens: 1}
+	probeModel := work.ModelName
+	if err := model.PrepareResourceEntryProbe(ctx, ch, probeModel); err != nil {
+		return
+	}
+	if ch.RuntimeModel != "" {
+		probeModel = ch.RuntimeModel
+	}
+	probe := &dto.ChatRequest{Model: probeModel, Stream: true, Messages: []dto.ChatMessage{{Role: "user", Text: "ping"}}, MaxTokens: 1}
 	body, err := adaptor.ConvertChatRequest(probe)
 	if err != nil {
 		return
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(probeCtx, http.MethodPost, adaptor.ChatURL(ch.BaseURL, key, work.ModelName, true), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodPost, adaptor.ChatURL(ch.BaseURL, key, probeModel, true), bytes.NewReader(body))
 	if err != nil {
 		return
 	}
