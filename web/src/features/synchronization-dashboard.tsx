@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
 import { useResourceCatalog } from "../lib/api/resource";
 import { useRoutingSyncStatus } from "../lib/api/routing-sync";
+import { usePublicationContext } from "../lib/api/resource-publication";
 import { useResourceWindow } from "../lib/routing-resource-window";
 import { RoutingFleet } from "./routing-fleet";
 import { RoutingTierEvents } from "./routing-tier-events";
@@ -32,6 +33,7 @@ function SynchronizationView() {
   const role = useSystemAccess((s) => s.role);
   const routing = useRoutingSyncStatus();
   const inventory = useResourceCatalog();
+  const channels = usePublicationContext(isAdmin(role));
   const resourceQuery = useResourceWindow();
   const resourceWindow = resourceQuery.isError ? undefined : resourceQuery.data;
   const [search, setSearch] = useState("");
@@ -47,7 +49,11 @@ function SynchronizationView() {
   const catalog = inventory.error ? undefined : inventory.data;
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return syncResourceRows(status, catalog).filter(
+    return syncResourceRows(
+      status,
+      catalog,
+      channels.error ? [] : channels.data?.channels,
+    ).filter(
       (row) =>
         (!needle ||
           `${row.id} ${row.model} ${row.channel} ${row.channelName ?? ""}`
@@ -55,7 +61,7 @@ function SynchronizationView() {
             .includes(needle)) &&
         matchesSyncResourceState(row, filter),
     );
-  }, [status, catalog, search, filter]);
+  }, [status, catalog, channels.data, channels.error, search, filter]);
   if (!isAdmin(role)) return null;
   const sync = status?.synchronization;
   const loaded = status?.loaded_snapshot;
@@ -121,6 +127,14 @@ function SynchronizationView() {
         "资源目录读取失败，目录状态未知。",
         "Resource inventory unavailable; inventory state is unknown.",
         "تعذرت قراءة دليل الموارد؛ حالته غير معروفة.",
+      ),
+    );
+  if (channels.error)
+    alerts.push(
+      text(
+        "渠道名称读取失败，暂显示渠道标识。",
+        "Channel names unavailable; channel IDs are shown instead.",
+        "أسماء القنوات غير متاحة؛ تُعرض المعرفات بدلاً منها.",
       ),
     );
   if (sync && !loaded)
@@ -230,10 +244,13 @@ function SynchronizationView() {
           </Button>
           <Button
             variant="secondary"
-            disabled={routing.isFetching || inventory.isFetching}
+            disabled={
+              routing.isFetching || inventory.isFetching || channels.isFetching
+            }
             onClick={() => {
               void routing.refetch();
               void inventory.refetch();
+              void channels.refetch();
               void resourceQuery.refetch();
             }}
           >
@@ -503,7 +520,7 @@ function SynchronizationView() {
             <thead>
               <tr>
                 {[
-                  text("来源渠道", "Source channel", "قناة المصدر"),
+                  text("渠道名称", "Channel name", "اسم القناة"),
                   text("标准模型", "Standard model", "النموذج القياسي"),
                   text("档位 / 质量", "Tier / quality", "الفئة / الجودة"),
                   text("生命周期", "Lifecycle", "دورة الحياة"),
@@ -793,7 +810,7 @@ function SynchronizationView() {
                 selected.model,
               ],
               [
-                text("来源渠道", "Source channel", "قناة المصدر"),
+                text("渠道名称", "Channel name", "اسم القناة"),
                 selected.channelName || selected.channel || "—",
               ],
               [

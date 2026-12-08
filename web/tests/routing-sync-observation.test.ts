@@ -61,7 +61,9 @@ describe("routing synchronization observations", () => {
       },
       placements: {},
     } as unknown as ResourceCatalog;
-    const rows = syncResourceRows(parseRoutingSyncStatus(fixture()), catalog);
+    const rows = syncResourceRows(parseRoutingSyncStatus(fixture()), catalog, [
+      { id: "9", name: "Gateway channel" },
+    ]);
     expect(
       rows.map(({ id, channel, channelName }) => ({
         id,
@@ -69,7 +71,7 @@ describe("routing synchronization observations", () => {
         channelName,
       })),
     ).toEqual([
-      { id: "resource", channel: "9", channelName: "Primary source" },
+      { id: "resource", channel: "9", channelName: "Gateway channel" },
       { id: "inventory", channel: "09", channelName: "Separate source" },
       { id: "missing", channel: "unknown", channelName: undefined },
     ]);

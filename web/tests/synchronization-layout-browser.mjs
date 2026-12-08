@@ -176,6 +176,13 @@ try {
         else if(path==="/api/resource/routing-fleet")data={policy:fleetPolicy,complete:false,members:fleetPolicy.expected.map(instance_id=>({instance_id,state:"missing",load_lag_seconds:null})),unexpected:[],instances:[{instance_id:"expected-boot"}],observed_at:new Date().toISOString()};
         else if(path==="/api/resource/routing-tier-events")data={event_limit:200,retention_hours:24,rows:[{event:{event_id:"tier-1",resource_id:"resource-0",snapshot_version:"loaded-v1",checksum:"old-sum",price_tier:5,observed_at:Math.floor(Date.now()/1000)},previous_tier:3,loaded_tier:4,state:"mismatch"}]};
         else if (path === "/api/resource/routing-window") {const until=Math.floor(Date.now()/1000)+1;data={from:until-300,until,complete:true,unattributed:0,truncated:false,rows:[{resource_id:"resource-0",attempts:4,success:3,duration_samples:3,duration_sum_ms:300}]};}
+        else if (path === "/api/resource/publication-context") data = {
+          schema: "exact_model_pairs_preview_v1", profile: "openai_text_exact_v1",
+          supported_endpoints: ["/v1/chat/completions", "/v1/messages"],
+          resource_revision: 2, channel_revision: 1, option_version: 1,
+          channels: [{ id: "7", name: "Gateway channel", type: 1, status: 1 }],
+          preview_only: true, affects_gateway_routing: false,
+        };
         else if (path === "/api/resource/routing-status") {
           if (mode === "error")
             return route.fulfill({
@@ -270,7 +277,7 @@ try {
       await expect(main.locator("thead th")).toHaveCount(10);
       await expect(main.locator(".sync-tier-events")).toHaveAttribute("tabindex", "0");
       await expect(main.locator(".sync-resource-link")).toHaveText(
-        Array(6).fill("Stored channel"),
+        [...Array(5).fill("Gateway channel"), "Stored channel"],
       );
       await expect(main.locator('[data-sync-resource="resource-0"] .sync-resource-link'))
         .toHaveAttribute("title", "resource-0");
@@ -336,7 +343,9 @@ try {
       checks++;
       const input = main.locator("input");
       await input.fill("Stored channel");
-      await expect(main.locator("[data-sync-resource]")).toHaveCount(6);
+      await expect(main.locator("[data-sync-resource]")).toHaveCount(1);
+      await input.fill("Gateway channel");
+      await expect(main.locator("[data-sync-resource]")).toHaveCount(5);
       await input.fill("resource-1");
       await expect(main.locator("[data-sync-resource]")).toHaveCount(1);
       await input.fill("");
@@ -360,7 +369,7 @@ try {
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Model 0");
-      await expect(dialog).toContainText("Stored channel");
+      await expect(dialog).toContainText("Gateway channel");
       await expect(dialog).toContainText("resource-0");
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);

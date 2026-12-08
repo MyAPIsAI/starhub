@@ -176,6 +176,7 @@ export function matchesSyncResourceState(
 export function syncResourceRows(
   status?: RoutingSyncStatus,
   catalog?: ResourceCatalog,
+  gatewayChannels: readonly { id: string; name: string }[] = [],
 ): SyncResourceRow[] {
   const channelNames = new Map(
     (catalog?.snapshot?.channels ?? []).map((channel) => [
@@ -183,12 +184,15 @@ export function syncResourceRows(
       channel.name,
     ]),
   );
+  const gatewayNames = new Map(
+    gatewayChannels.map((channel) => [channel.id, channel.name]),
+  );
   const rows: SyncResourceRow[] = (status?.loaded_snapshot?.items ?? []).map(
     (item) => ({
       id: item.resource_id,
       model: item.model_name,
       channel: item.channel_id,
-      channelName: channelNames.get(item.channel_id),
+      channelName: gatewayNames.get(item.channel_id),
       tier: item.price_tier,
       quality: item.quality_level,
       lifecycle: item.state,
