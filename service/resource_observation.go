@@ -216,7 +216,7 @@ func executeResourceObservation(ctx context.Context, work model.ResourceObservat
 	if err := adaptor.PrepareRequest(req, key, body); err != nil {
 		return
 	}
-	response, err := probeHTTPClient.Do(req)
+	response, err := channel.HTTPClient(adaptor, probeHTTPClient).Do(req)
 	if err != nil {
 		result.Outcome = "failure"
 		result.Cause = "transport_error"

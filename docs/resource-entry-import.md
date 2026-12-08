@@ -106,6 +106,7 @@ separate operations.
 | Resource provider code | StarHub provider code | Provider |
 |---|---|---|
 | 1 | 1 | OpenAI compatible |
+| 3 | 3 | Azure OpenAI (deployment-based chat) |
 | 14 | 14 | Anthropic |
 | 24 | 25 | Gemini |
 | 25 | 24 | Moonshot |
@@ -131,7 +132,8 @@ rerank. Capabilities are limited to those exported endpoint families. Unsupporte
 or mixed protocol declarations are rejected, rather than inferred from names.
 
 The importer explicitly rejects unsupported provider types, special Coding Plan
-base identifiers, multiline credentials, organization/API version/proxy settings,
+base identifiers, multiline credentials, organization/proxy settings and API
+versions on non-Azure channels,
 nonempty header/parameter overrides, and nonzero max-output/RPM/TPM/concurrency
 limits. These semantics need dedicated adaptor or enforcement support before
 they can be accepted. An unsupported channel/resource rejects the entire export;
@@ -139,6 +141,13 @@ it is never partially imported. Validation also enforces the existing inventory
 limits (500 channels, 10000 resources, 1 MiB converted inventory), field lengths,
 and an 8 MiB export limit. Unknown JSON fields are rejected so schema additions
 cannot silently lose configuration.
+
+Azure accepts `apiVersion`, defaults an empty value to `2025-04-01-preview`, and
+stores the effective version on the local channel. It requires a resource root
+URL and API Key, uses the resource's `upstreamModel` as the Azure deployment name,
+and accepts only the `openai` chat endpoint family. A version change revokes the
+old publication and requires explicit republication. Other unsupported options
+and limits still reject the complete export. See [Azure channel support](azure-openai.md).
 
 ## Failure responses
 

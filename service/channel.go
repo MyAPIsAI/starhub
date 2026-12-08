@@ -219,7 +219,7 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	}
 
 	start := time.Now()
-	resp, err := probeHTTPClient.Do(req)
+	resp, err := channel.HTTPClient(adaptor, probeHTTPClient).Do(req)
 	elapsed := time.Since(start).Milliseconds()
 	if err != nil {
 		return ProbeResult{KeyIdx: keyIdx, ElapsedMs: elapsed,

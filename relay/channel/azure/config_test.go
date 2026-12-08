@@ -8,7 +8,7 @@ func TestConnectionValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, value := range []string{"v1", "2025-01-01&x=y", "2025-01-01\nx"} {
+	for _, value := range []string{"v1", "2025-13-01", "2025-02-30-preview", "2025-01-01&x=y", "2025-01-01\nx"} {
 		if _, err := NormalizeAPIVersion(value); err == nil {
 			t.Fatalf("accepted version %q", value)
 		}

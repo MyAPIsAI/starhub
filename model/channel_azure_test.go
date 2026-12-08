@@ -50,3 +50,22 @@ func TestAzureFingerprintPreservesOtherProviders(t *testing.T) {
 		t.Fatal("Azure version omitted from import fingerprint")
 	}
 }
+
+func TestAzureVersionColumnMigratesExistingSQLiteChannel(t *testing.T) {
+	newTestDB(t)
+	ch := &Channel{Name: "Legacy", Type: channel.ChannelTypeOpenAI, Key: "legacy-fixture-key", Models: "model", Group: "default", Status: 1}
+	if err := InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := entryChannelFingerprint(*ch)
+	if err := DB.Exec("ALTER TABLE channels DROP COLUMN api_version").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateDatabaseSchema(DB, &Channel{}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := GetChannelByID(ch.ID)
+	if err != nil || read.APIVersion != "" || read.Key != ch.Key || entryChannelFingerprint(*read) != fingerprint {
+		t.Fatalf("legacy channel changed during migration: %v", err)
+	}
+}

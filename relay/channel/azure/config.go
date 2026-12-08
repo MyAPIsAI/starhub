@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const DefaultAPIVersion = "2025-04-01-preview"
@@ -21,6 +22,9 @@ func NormalizeAPIVersion(value string) (string, error) {
 	if len(value) > 32 || !versionPattern.MatchString(value) {
 		return "", fmt.Errorf("invalid Azure API version")
 	}
+	if _, err := time.Parse("2006-01-02", strings.TrimSuffix(value, "-preview")); err != nil {
+		return "", fmt.Errorf("invalid Azure API version date")
+	}
 	return value, nil
 }
 
@@ -32,6 +36,9 @@ func ValidateDeployment(value string) error {
 }
 
 func NormalizeBaseURL(value string) (string, error) {
+	if len(value) > 256 {
+		return "", fmt.Errorf("Azure resource base URL exceeds 256 bytes")
+	}
 	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(value), "/"))
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" || u.Opaque != "" {
 		return "", fmt.Errorf("invalid Azure resource base URL")

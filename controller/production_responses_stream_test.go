@@ -113,14 +113,26 @@ func TestResponsesStreamProductionObservations(t *testing.T) {
 				t.Fatalf("raw bytes changed: %q", writer.Body.String())
 			}
 			flow.span.EndAttempt(flow.attempt, metric.AttemptUncertain, res.statusCode)
-			b := metric.ClosedProductionMinutes(now.Add(time.Minute))[1]
+			// Fixture setup can cross a minute boundary. Locate the observed bucket.
+			batches := metric.ClosedProductionMinutes(time.Now().Add(2 * time.Minute))
+			if len(batches) == 0 {
+				t.Fatal("missing production minutes")
+			}
+			b := batches[0]
+			entries := 0
+			for _, batch := range batches {
+				entries += len(batch.Entries)
+				if len(batch.Entries) > 0 {
+					b = batch
+				}
+			}
 			if tc.result == metric.ResourceCancelled {
-				if len(b.Entries) != 0 {
+				if entries != 0 {
 					t.Fatal("client failure entered provider population")
 				}
 				return
 			}
-			if len(b.Entries) != 1 {
+			if entries != 1 || len(b.Entries) != 1 {
 				t.Fatalf("missing entry: %+v", b)
 			}
 			e := b.Entries[0]

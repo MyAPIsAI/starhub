@@ -57,3 +57,43 @@ func TestAzureResourceEntryRejectsUnsupportedOptionsAtomically(t *testing.T) {
 		}
 	}
 }
+
+func TestAzureImportedPublicAliasAllowsLocalPriorityEdit(t *testing.T) {
+	newTestDB(t)
+	input := entryExportFixture()
+	input.Channels[0].TypeCode = 3
+	input.Channels[0].Resources[0].ModelName = "vendor/public-model"
+	input.Channels[0].Resources[0].RouteKey = "100000:vendor/public-model"
+	receipt := importEntry(t, input)
+	id, _ := strconv.ParseInt(receipt.Bindings[0].GatewayChannelID, 10, 64)
+	ch, err := GetChannelByID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch.Priority = 10
+	if err := UpdateChannel(ch); err != nil {
+		t.Fatalf("public alias treated as a deployment: %v", err)
+	}
+	if result := importEntry(t, input); !result.Duplicate {
+		t.Fatal("local priority change caused source drift")
+	}
+}
+
+func TestAzureAndOpenAIImportPublishTogether(t *testing.T) {
+	newTestDB(t)
+	seedEntryPublication(t)
+	input := entryExportFixture()
+	azureChannel := entryExportFixture().Channels[0]
+	azureChannel.ID, azureChannel.TypeCode = 100001, 3
+	azureChannel.Resources[0].RouteKey = "100001:alpha"
+	input.Channels = append(input.Channels, azureChannel)
+	receipt := importEntry(t, input)
+	if len(receipt.Bindings) != 2 || receipt.Bindings[0].GatewayChannelID == receipt.Bindings[1].GatewayChannelID {
+		t.Fatal("mixed providers lost their channel identities")
+	}
+	publishEntry(t, receipt)
+	var count int64
+	if err := DB.Model(&Ability{}).Where("model = ? AND enabled = ?", "alpha", true).Where(resourceGatewayAbilityCondition("abilities")).Count(&count).Error; err != nil || count != 2 {
+		t.Fatalf("mixed provider grants: %d %v", count, err)
+	}
+}

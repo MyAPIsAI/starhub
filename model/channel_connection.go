@@ -33,11 +33,7 @@ func NormalizeChannelConnection(ch *Channel) error {
 	if len(SplitList(ch.Models)) == 0 {
 		return fmt.Errorf("%w: Azure deployment is required", ErrChannelConfiguration)
 	}
-	for _, deployment := range SplitList(ch.Models) {
-		if err := azure.ValidateDeployment(deployment); err != nil {
-			return fmt.Errorf("%w: %v", ErrChannelConfiguration, err)
-		}
-	}
+	// Models may be public aliases. Validate the actual deployment at import or send time.
 	ch.BaseURL, ch.APIVersion = base, version
 	return nil
 }

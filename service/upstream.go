@@ -91,7 +91,7 @@ func probeProtected(ctx context.Context, s upstream.State, p upstream.Policy) (s
 		return "unknown", unknown, 0
 	}
 	client := &http.Client{Timeout: time.Duration(p.ProbeTimeout) * time.Second}
-	resp, err := client.Do(req)
+	resp, err := channel.HTTPClient(adaptor, client).Do(req)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return "unknown", upstream.Verdict{Class: "probe_cancelled"}, 0

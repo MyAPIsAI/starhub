@@ -48,3 +48,10 @@ func (Adaptor) RealtimeURL(string, string) (string, error) {
 }
 
 var _ channel.ChatAdaptor = (*Adaptor)(nil)
+
+// Azure API keys must never follow redirects, including cross-origin redirects.
+func (Adaptor) ConfigureHTTPClient(client *http.Client) *http.Client {
+	copy := *client
+	copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &copy
+}

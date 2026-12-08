@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"starhub/common"
+	"starhub/relay/channel"
 )
 
 func TestResourceGatewayPolicyBoundsAndImmutableSnapshot(t *testing.T) {
@@ -92,7 +93,7 @@ func TestResourceGatewayCredentialIdentityChangesRequireRepublication(t *testing
 			case "base-url":
 				ch.BaseURL = "https://changed.invalid"
 			case "type":
-				ch.Type = 3
+				ch.Type = channel.ChannelTypeClaude
 			}
 			if err := UpdateChannel(ch); err != nil {
 				t.Fatal(err)

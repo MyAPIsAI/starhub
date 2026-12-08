@@ -1045,7 +1045,7 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 		observation.Entry.RequestGroup = f.currentGroup
 		observation.Stage = "upstream"
 	}
-	resp, err := upstreamHTTPClient.Do(req)
+	resp, err := channel.HTTPClient(adaptor, upstreamHTTPClient).Do(req)
 	if err != nil {
 		if f.ctx.Err() == nil {
 			f.protection.verdict = upstream.Verdict{Class: "transport_failure", Scope: "interface", Retry: true}
