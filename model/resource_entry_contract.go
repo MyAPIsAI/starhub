@@ -184,6 +184,10 @@ func entryCapabilities(endpoints []string, protocol string, kind int) ([]string,
 			if kind == channel.ChannelTypeOpenAI || kind == channel.ChannelTypeArk {
 				capability = "image"
 			}
+		case "video-generation":
+			if kind == channel.ChannelTypeOpenAI || kind == channel.ChannelTypeArk {
+				capability = "video"
+			}
 		case "jina-rerank":
 			if kind == channel.ChannelTypeOpenAI {
 				capability = "rerank"
