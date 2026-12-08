@@ -19,6 +19,33 @@
   margin: 0;
   padding-inline-start: 24px;
 }
+.ri-detail {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+}
+.ri-detail > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  min-width: 0;
+}
+.ri-detail dt {
+  color: var(--muted);
+}
+.ri-detail dd {
+  min-width: 0;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .ri-detail > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .resource-inventory > div:not([hidden]) {
   display: grid;
   gap: 20px;

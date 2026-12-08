@@ -627,7 +627,7 @@ function ResourceInventoryView() {
       >
         {detail ? (
           <>
-          <dl className="sm-references">
+          <dl className="ri-detail">
             {[
               [
                 text("渠道名称", "Channel name", "اسم القناة"),

@@ -130,6 +130,7 @@ try {
   const details = page.getByRole("dialog");
   await details.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();
   await details.getByText("Manual source", { exact: true }).first().waitFor();
+  assert.ok(await details.locator(".ri-detail dd").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "detail values must remain readable inside the drawer");
   await page.screenshot({ path: path.join(out, "resource-name-detail-en.png") });
   await page.keyboard.press("Escape");
   const renamed = "Manual source renamed with a long display name ".repeat(2).trim();
@@ -173,6 +174,7 @@ try {
   await page.locator("[data-resource-id]").first().getByRole("button", { name: "تفاصيل المورد", exact: true }).click();
   const arabicDetail = page.getByRole("dialog");
   await arabicDetail.getByText(imported.snapshot.instances[0].id, { exact: true }).waitFor();
+  assert.ok(await arabicDetail.locator(".ri-detail dd").evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)), "Arabic detail values must wrap inside the drawer");
   const detailScan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
   assert.deepEqual(detailScan.violations.map((row) => row.id), []);
   await page.screenshot({ path: path.join(out, "resource-name-detail-ar-dark-390.png") });
