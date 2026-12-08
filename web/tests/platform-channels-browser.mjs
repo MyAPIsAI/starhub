@@ -236,6 +236,9 @@ try {
   await dialog.waitFor({state:"hidden"});
   await page.getByRole("button", {name:"Inventory",exact:true}).click();
   const header = page.locator(".resource-inventory > header");
+  assert.equal(await page.getByRole("button", { name: "Publication and bindings", exact: true }).count(), 0);
+  assert.equal(await header.getByRole("button", { name: "Inventory", exact: true }).count(), 1);
+  assert.equal(await header.getByRole("button", { name: "Failures and recovery", exact: true }).count(), 1);
   assert.equal(await header.getByRole("button", { name: "Refresh", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: /Import.*snapshot/i }).count(), 0);
   assert.equal(await page.getByLabel("Snapshot JSON").count(), 0);
@@ -244,7 +247,7 @@ try {
     expected_revision: (await api("GET", "/api/resource")).revision,
     snapshot,
   });
-  await page.getByRole("button", { name: "Publication and bindings", exact: true }).click();
+  await page.getByRole("button", { name: "Gateway publication preview", exact: true }).click();
   await page.getByRole("button", { name: "Refresh publication context", exact: true }).first().click();
   await page.getByRole("button", { name: "Inventory", exact: true }).click();
   await page.getByRole("button", { name: "Edit placement" }).click();
@@ -254,7 +257,7 @@ try {
     .fill("default");
   await dialog.getByLabel("Enable inventory placement").check();
   await saveDraft();
-  await page.getByRole("button",{name:"Publication and bindings",exact:true}).click();
+  await page.getByRole("button",{name:"Gateway publication preview",exact:true}).click();
   await page.getByLabel("Source to bind").selectOption("supplier");
   assert.equal(
     await page.getByLabel("Source to bind").inputValue(),
@@ -277,7 +280,7 @@ try {
     .getByLabel("Gateway channel: supplier", { exact: true })
     .selectOption(String(gateway.id));
   const expectState = async (label) => {
-    const tab=page.getByRole("button",{name:"Publication and bindings",exact:true});
+    const tab=page.getByRole("button",{name:"Gateway publication preview",exact:true});
     if(await tab.getAttribute("aria-pressed")!=="true")await tab.click();
     await gatewayRow.getByText(label, { exact: true }).waitFor();
     const current = (await api("GET", "/api/channel")).find(
@@ -289,7 +292,7 @@ try {
     );
   };
   const publish = async () => {
-    const tab=page.getByRole("button",{name:"Publication and bindings",exact:true});
+    const tab=page.getByRole("button",{name:"Gateway publication preview",exact:true});
     if(await tab.getAttribute("aria-pressed")!=="true")await tab.click();
     await publication
       .getByRole("button", { name: "Generate server preview", exact: true })
@@ -358,7 +361,7 @@ try {
       instances: [{ ...snapshot.instances[0], contextLength: 64000 }],
     },
   });
-  await page.getByRole("button", { name: "Publication and bindings", exact: true }).click();
+  await page.getByRole("button", { name: "Gateway publication preview", exact: true }).click();
   await page.getByRole("button", { name: "Refresh publication context", exact: true }).first().click();
   await panel.getByRole("button", { name: "Refresh channels", exact: true }).click();
   await expectState("Closed");

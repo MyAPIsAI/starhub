@@ -187,8 +187,33 @@ function ResourceInventoryView() {
             )}
           </p>
         </div>
-        <div className="ri-actions">
-          <Button onClick={() => chooseView("publication")}>
+        <nav
+          className="ri-actions ri-workspace-actions"
+          aria-label={text("资源工作区", "Resource workspace", "مساحة الموارد")}
+        >
+          {(
+            [
+              ["inventory", text("资源清单", "Inventory", "المخزون")],
+              [
+                "health",
+                text("故障与恢复", "Failures and recovery", "الأعطال والاستعادة"),
+              ],
+            ] as const
+          ).map(([id, label]) => (
+            <Button
+              key={id}
+              variant={view === id ? "primary" : "secondary"}
+              aria-pressed={view === id}
+              onClick={() => chooseView(id)}
+            >
+              {label}
+            </Button>
+          ))}
+          <Button
+            variant={view === "publication" ? "primary" : "secondary"}
+            aria-pressed={view === "publication"}
+            onClick={() => chooseView("publication")}
+          >
             {text(
               "网关发布预览",
               "Gateway publication preview",
@@ -200,35 +225,8 @@ function ResourceInventoryView() {
               {text("区域目录", "Region directory", "دليل المناطق")}
             </Link>
           </Button>
-        </div>
+        </nav>
       </header>
-      <nav
-        className="ri-actions"
-        aria-label={text("资源工作区", "Resource workspace", "مساحة الموارد")}
-      >
-        {(
-          [
-            ["inventory", text("资源清单", "Inventory", "المخزون")],
-            [
-              "publication",
-              text("发布与绑定", "Publication and bindings", "النشر والربط"),
-            ],
-            [
-              "health",
-              text("故障与恢复", "Failures and recovery", "الأعطال والاستعادة"),
-            ],
-          ] as const
-        ).map(([id, label]) => (
-          <Button
-            key={id}
-            variant={view === id ? "primary" : "secondary"}
-            aria-pressed={view === id}
-            onClick={() => chooseView(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </nav>
       <div hidden={view !== "inventory"}>
         <ResourceEntrySync
           revision={data?.revision}

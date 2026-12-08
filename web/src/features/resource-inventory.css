@@ -64,6 +64,9 @@
   font-size: 26px;
   margin: 0 0 8px;
 }
+.ri-workspace-actions {
+  justify-content: flex-start;
+}
 .resource-inventory p {
   line-height: 1.7;
   margin: 0;
