@@ -9,32 +9,19 @@ import {
   useSessionQueryIdentity,
   useSystemAccess,
 } from "../lib/system-access";
-import {
-  parseResourceSnapshot,
-  resourceImportDiff,
-} from "../lib/resource-catalog";
-import type { ResourceSnapshot } from "../config/models";
 import { useSettingsText } from "./settings-text";
 import "./resource-inventory.css";
 import { ResourcePublication } from "./resource-publication";
 import { UpstreamHealth } from "./upstream-protection";
 import { ResourceEntrySync } from "./resource-entry-sync";
 
-type Draft =
-  | {
-      kind: "import";
-      revision: number;
-      json: string;
-      snapshot?: ResourceSnapshot;
-    }
-  | {
-      kind: "placement";
-      revision: number;
-      id: string;
-      model: string;
-      groups: string;
-      enabled: boolean;
-    };
+type Draft = {
+  revision: number;
+  id: string;
+  model: string;
+  groups: string;
+  enabled: boolean;
+};
 
 export function ResourceInventory() {
   const identity = useSessionQueryIdentity();
@@ -72,7 +59,9 @@ function ResourceInventoryView() {
   if (role !== ROLE_ADMIN && role !== ROLE_ROOT) return null;
   const data = query.error ? undefined : query.data;
   const snapshot = data?.snapshot;
-  const channelNames = new Map(snapshot?.channels.map((row) => [row.id, row.name]));
+  const channelNames = new Map(
+    snapshot?.channels.map((row) => [row.id, row.name]),
+  );
   const detail = snapshot?.instances.find((row) => row.id === detailID);
   const rows = (snapshot?.instances ?? []).filter(
     (row) =>
@@ -92,10 +81,6 @@ function ResourceInventoryView() {
   const pages = Math.max(1, Math.ceil(rows.length / 20));
   const currentPage = Math.min(page, pages - 1);
   const conflict = Boolean(draft && data && draft.revision !== data.revision);
-  const diff =
-    draft?.kind === "import" && draft.snapshot
-      ? resourceImportDiff(snapshot ?? null, draft.snapshot)
-      : null;
   const unknown = text("未知区域", "Unknown region", "منطقة غير معروفة");
   const statusLabel = (value: string) =>
     value === "available"
@@ -110,35 +95,10 @@ function ResourceInventoryView() {
     setError("");
     setNotice("");
   };
-  const openImport = () =>
-    data &&
-    begin({
-      kind: "import",
-      revision: data.revision,
-      json: JSON.stringify(
-        snapshot
-          ? {
-              ...snapshot,
-              sequence: snapshot.sequence + 1,
-              publishedAt: new Date().toISOString(),
-            }
-          : {
-              id: "inventory-1",
-              sequence: 1,
-              publishedAt: new Date().toISOString(),
-              source: "",
-              channels: [],
-              instances: [],
-            },
-        null,
-        2,
-      ),
-    });
   const openPlacement = (id: string) => {
     if (!data) return;
     const placement = data.placements[id];
     begin({
-      kind: "placement",
       revision: data.revision,
       id,
       model: placement?.modelId ?? "",
@@ -156,27 +116,20 @@ function ResourceInventoryView() {
   const preview = () => {
     if (!draft || !data) return;
     try {
-      if (draft.kind === "import") {
-        const next = parseResourceSnapshot(JSON.parse(draft.json));
-        if (next.sequence <= (snapshot?.sequence ?? 0))
-          throw new Error("sequence");
-        setDraft({ ...draft, snapshot: next });
-      } else {
-        if (
-          draft.enabled &&
-          (!draft.model.trim() ||
-            !draft.groups.split(",").some((group) => group.trim()))
-        )
-          throw new Error("placement");
-      }
+      if (
+        draft.enabled &&
+        (!draft.model.trim() ||
+          !draft.groups.split(",").some((group) => group.trim()))
+      )
+        throw new Error("placement");
       setError("");
       setReview(true);
     } catch {
       setError(
         text(
-          "请检查字段；快照版本须递增，启用投放须填写模型和分组。",
-          "Check fields. Snapshot sequence must increase; enabled placements need a model and groups.",
-          "تحقق من الحقول. يجب زيادة تسلسل اللقطة وتحديد النموذج والمجموعات للنشر.",
+          "请检查字段；启用投放须填写模型和分组。",
+          "Check fields. Enabled placements need a model and groups.",
+          "تحقق من الحقول. يجب تحديد النموذج والمجموعات للنشر.",
         ),
       );
     }
@@ -184,22 +137,18 @@ function ResourceInventoryView() {
   const save = async () => {
     if (!draft || !review || conflict || !data) return;
     try {
-      const result = await mutation.mutateAsync(
-        draft.kind === "import"
-          ? { expected_revision: draft.revision, snapshot: draft.snapshot! }
-          : {
-              expected_revision: draft.revision,
-              id: draft.id,
-              placement: {
-                modelId: draft.model.trim() || null,
-                groupIds: draft.groups
-                  .split(",")
-                  .map((group) => group.trim())
-                  .filter(Boolean),
-                enabled: draft.enabled,
-              },
-            },
-      );
+      const result = await mutation.mutateAsync({
+        expected_revision: draft.revision,
+        id: draft.id,
+        placement: {
+          modelId: draft.model.trim() || null,
+          groupIds: draft.groups
+            .split(",")
+            .map((group) => group.trim())
+            .filter(Boolean),
+          enabled: draft.enabled,
+        },
+      });
       setNotice(
         text(
           `已保存资源配置 v${result.revision}。`,
@@ -239,18 +188,6 @@ function ResourceInventoryView() {
           </p>
         </div>
         <div className="ri-actions">
-          <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-            }}
-          >
-            {text("刷新", "Refresh", "تحديث")}
-          </Button>
-          <Button disabled={!data} onClick={openImport}>
-            {text("导入快照", "Import snapshot", "استيراد لقطة")}
-          </Button>
           <Button onClick={() => chooseView("publication")}>
             {text(
               "网关发布预览",
@@ -293,7 +230,10 @@ function ResourceInventoryView() {
         ))}
       </nav>
       <div hidden={view !== "inventory"}>
-        <ResourceEntrySync revision={data?.revision} hasSnapshot={Boolean(snapshot)} />
+        <ResourceEntrySync
+          revision={data?.revision}
+          hasSnapshot={Boolean(snapshot)}
+        />
         <details>
           <summary>
             {text("资源发布影响说明", "Publication impact", "تأثير النشر")}
@@ -344,9 +284,9 @@ function ResourceInventoryView() {
               <strong>v{data.revision}</strong> ·{" "}
               {snapshot?.id ??
                 text(
-                  "尚未导入快照",
-                  "No snapshot imported",
-                  "لم تُستورد لقطة",
+                  "尚未同步资源",
+                  "No resources synchronized",
+                  "لم تتم مزامنة الموارد بعد",
                 )}{" "}
               · {snapshot?.instances.length ?? 0}{" "}
               {text("个资源", "resources", "موارد")}
@@ -354,9 +294,9 @@ function ResourceInventoryView() {
             {!snapshot ? (
               <p className="ri-empty">
                 {text(
-                  "服务器暂无资源快照。导入真实清单后可编辑投放；不会自动发布浏览器内的演示资源。",
-                  "The server has no inventory snapshot. Import your inventory to edit placements. Browser demo resources are never published automatically.",
-                  "لا توجد لقطة مخزون في الخادم. استورد المخزون لتحرير النشر؛ لا تُنشر موارد العرض المحلية تلقائيًا.",
+                  "服务器暂无资源快照。同步资源录入后可编辑投放；不会自动发布浏览器内的演示资源。",
+                  "The server has no inventory snapshot. Synchronize resource entries to edit placements. Browser demo resources are never published automatically.",
+                  "لا توجد لقطة مخزون في الخادم. زامن إدخالات الموارد لتحرير النشر؛ لا تُنشر موارد العرض المحلية تلقائيًا.",
                 )}
               </p>
             ) : (
@@ -494,12 +434,22 @@ function ResourceInventoryView() {
                             <tr key={row.id} data-resource-id={row.id}>
                               <td>
                                 <strong>
-                                  <bdi>{channelNames.get(row.channelId) || row.canonicalModel || row.upstreamModel || row.id}</bdi>
+                                  <bdi>
+                                    {channelNames.get(row.channelId) ||
+                                      row.canonicalModel ||
+                                      row.upstreamModel ||
+                                      row.id}
+                                  </bdi>
                                 </strong>
                                 <code dir="ltr">{row.canonicalModel}</code>
                                 {row.upstreamModel !== row.canonicalModel && (
                                   <small>
-                                    {text("上游模型", "Upstream model", "نموذج المنبع")}: <bdi>{row.upstreamModel}</bdi>
+                                    {text(
+                                      "上游模型",
+                                      "Upstream model",
+                                      "نموذج المنبع",
+                                    )}
+                                    : <bdi>{row.upstreamModel}</bdi>
                                   </small>
                                 )}
                                 <small>
@@ -607,10 +557,6 @@ function ResourceInventoryView() {
       {view === "health" && <UpstreamHealth />}
       <div hidden={view !== "publication"}>
         <ResourcePublication
-          openImport={() => {
-            returnToGuide.current = true;
-            openImport();
-          }}
           openPlacement={(id) => {
             returnToGuide.current = true;
             openPlacement(id);
@@ -713,17 +659,11 @@ function ResourceInventoryView() {
                 "Confirm inventory save",
                 "تأكيد حفظ المخزون",
               )
-            : draft?.kind === "placement"
-              ? text(
-                  "编辑清单投放",
-                  "Edit inventory placement",
-                  "تحرير نشر المخزون",
-                )
-              : text(
-                  "导入资源快照",
-                  "Import inventory snapshot",
-                  "استيراد لقطة المخزون",
-                )
+            : text(
+                "编辑清单投放",
+                "Edit inventory placement",
+                "تحرير نشر المخزون",
+              )
         }
         description={
           data?.affects_gateway_routing
@@ -781,47 +721,7 @@ function ResourceInventoryView() {
             </p>
           )}
           {error && <p role="alert">{error}</p>}
-          {draft?.kind === "import" &&
-            (!review ? (
-              <label>
-                JSON
-                <textarea
-                  dir="ltr"
-                  aria-label="Snapshot JSON"
-                  value={draft.json}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      json: e.target.value,
-                      snapshot: undefined,
-                    })
-                  }
-                />
-              </label>
-            ) : (
-              <>
-                <p>
-                  {draft.snapshot?.id} ·{" "}
-                  {text("来源序号", "Source sequence", "تسلسل المصدر")}{" "}
-                  {draft.snapshot?.sequence}
-                </p>
-                <p>
-                  {text(
-                    `新增 ${diff?.added}，变化 ${diff?.changed}，移除 ${diff?.removed}。`,
-                    `Added ${diff?.added}, changed ${diff?.changed}, removed ${diff?.removed}.`,
-                    `إضافة ${diff?.added}، تغيير ${diff?.changed}، إزالة ${diff?.removed}.`,
-                  )}
-                </p>
-                <p>
-                  {text(
-                    "新资源默认未投放；改绑渠道或模型、下架将暂停原投放；移除会清除投放。",
-                    "New resources are unplaced. Channel/model identity changes or retirement disable placement; removal clears it.",
-                    "تبدأ الموارد الجديدة بلا نشر. يؤدي تغيير القناة أو النموذج أو سحب المورد إلى تعطيل النشر؛ وتزيله إزالة المورد.",
-                  )}
-                </p>
-              </>
-            ))}
-          {draft?.kind === "placement" && (
+          {draft && (
             <>
               <p>
                 <code>{draft.id}</code>

@@ -235,9 +235,18 @@ try {
   await dialog.getByRole("button",{name:"Use the resource snapshot workflow",exact:true}).click();
   await dialog.waitFor({state:"hidden"});
   await page.getByRole("button", {name:"Inventory",exact:true}).click();
-  await page.getByRole("button", { name: "Import snapshot" }).click();
-  await dialog.getByLabel("Snapshot JSON").fill(JSON.stringify(snapshot));
-  await saveDraft();
+  const header = page.locator(".resource-inventory > header");
+  assert.equal(await header.getByRole("button", { name: "Refresh", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /Import.*snapshot/i }).count(), 0);
+  assert.equal(await page.getByLabel("Snapshot JSON").count(), 0);
+  // Seed inventory through the backend; manual snapshot import is no longer a UI workflow.
+  await api("PUT", "/api/resource", {
+    expected_revision: (await api("GET", "/api/resource")).revision,
+    snapshot,
+  });
+  await page.getByRole("button", { name: "Publication and bindings", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh publication context", exact: true }).first().click();
+  await page.getByRole("button", { name: "Inventory", exact: true }).click();
   await page.getByRole("button", { name: "Edit placement" }).click();
   await dialog.getByLabel("Standard model identifier").fill("gpt-4.1");
   await dialog
@@ -340,24 +349,18 @@ try {
   await placement(true);
   await publish();
   await page.getByRole("button",{name:"Inventory",exact:true}).click();
-  await page
-    .getByRole("button", { name: "Import snapshot", exact: true })
-    .click();
-  await dialog.getByLabel("Snapshot JSON", { exact: true }).fill(
-    JSON.stringify({
+  await api("PUT", "/api/resource", {
+    expected_revision: (await api("GET", "/api/resource")).revision,
+    snapshot: {
       ...snapshot,
       sequence: 2,
       publishedAt: new Date().toISOString(),
       instances: [{ ...snapshot.instances[0], contextLength: 64000 }],
-    }),
-  );
-  await dialog
-    .getByRole("button", { name: "Review changes", exact: true })
-    .click();
-  await dialog
-    .getByRole("button", { name: "Confirm save", exact: true })
-    .click();
-  await dialog.waitFor({ state: "hidden" });
+    },
+  });
+  await page.getByRole("button", { name: "Publication and bindings", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh publication context", exact: true }).first().click();
+  await panel.getByRole("button", { name: "Refresh channels", exact: true }).click();
   await expectState("Closed");
   await publish();
   // An uncertain response must still trigger a read of the committed server state.
@@ -670,7 +673,7 @@ try {
     );
     await api("POST", "/api/user/logout");
     await page.reload();
-    await page.waitForURL(base + "/login");
+    await page.waitForURL((url) => url.pathname === "/login");
     assert.equal(await page.locator("#platform-channels").count(), 0);
     assert.deepEqual(errors, []);
     console.log(

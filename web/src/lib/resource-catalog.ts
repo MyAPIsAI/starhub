@@ -154,20 +154,3 @@ export function parseResourceCatalog(value: unknown): ResourceCatalog {
   }
   return value as unknown as ResourceCatalog;
 }
-
-export function resourceImportDiff(
-  current: ResourceSnapshot | null,
-  next: ResourceSnapshot,
-) {
-  const before = new Map(current?.instances.map((row) => [row.id, row]) ?? []);
-  const after = new Map(next.instances.map((row) => [row.id, row]));
-  return {
-    added: next.instances.filter((row) => !before.has(row.id)).length,
-    removed: [...before.keys()].filter((id) => !after.has(id)).length,
-    changed: next.instances.filter(
-      (row) =>
-        before.has(row.id) &&
-        JSON.stringify(before.get(row.id)) !== JSON.stringify(row),
-    ).length,
-  };
-}

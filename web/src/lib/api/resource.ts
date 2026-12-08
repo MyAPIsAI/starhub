@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut, apiRequest } from "./http";
-import type { ResourcePlacement, ResourceSnapshot } from "../../config/models";
+import type { ResourcePlacement } from "../../config/models";
 import { parseResourceCatalog } from "../resource-catalog";
 import {
   ROLE_ADMIN,
@@ -26,23 +26,18 @@ export function useResourceMutation() {
   const client = useQueryClient();
   return useMutation({
     retry: false,
-    mutationFn: async (
-      input: { expected_revision: number } & (
-        | { snapshot: ResourceSnapshot }
-        | { id: string; placement: ResourcePlacement }
-      ),
-    ) =>
+    mutationFn: async (input: {
+      expected_revision: number;
+      id: string;
+      placement: ResourcePlacement;
+    }) =>
       parseResourceCatalog(
         await apiPut<unknown>(
-          "snapshot" in input
-            ? "/api/resource"
-            : `/api/placement/${encodeURIComponent(input.id)}`,
-          "snapshot" in input
-            ? input
-            : {
-                expected_revision: input.expected_revision,
-                placement: input.placement,
-              },
+          `/api/placement/${encodeURIComponent(input.id)}`,
+          {
+            expected_revision: input.expected_revision,
+            placement: input.placement,
+          },
         ),
       ),
     onSettled: () => {

@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   parseResourceCatalog,
   parseResourceSnapshot,
-  resourceImportDiff,
 } from "../src/lib/resource-catalog";
 
 const snapshot = () => ({
@@ -130,22 +129,6 @@ describe("server resource inventory boundaries", () => {
     const s = snapshot();
     mutate(s);
     expect(() => parseResourceSnapshot(s)).toThrow();
-  });
-  it("compares stable IDs for import review without counting every object as new", () => {
-    const before = snapshot();
-    const after = snapshot();
-    after.instances[0].upstreamModel = "changed";
-    after.instances.push({ ...after.instances[0], id: "added" });
-    expect(resourceImportDiff(before, after)).toEqual({
-      added: 1,
-      changed: 1,
-      removed: 0,
-    });
-    expect(resourceImportDiff(after, before)).toEqual({
-      added: 0,
-      changed: 1,
-      removed: 1,
-    });
   });
   it("keeps registered region labels distinct from observed inventory identifiers", () => {
     const value = {

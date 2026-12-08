@@ -25,7 +25,6 @@ import { CurrentChannelBindingDialog } from "./current-channel-binding-dialog";
 import "./resource-publication.css";
 
 type PublicationProps = {
-  openImport: () => void;
   openPlacement: (id: string) => void;
   catalog: ResourceCatalog | undefined;
   refreshCatalog: () => Promise<unknown>;
@@ -38,7 +37,6 @@ export function ResourcePublication(props: PublicationProps) {
 function PublicationPanel({
   catalog,
   refreshCatalog,
-  openImport,
   openPlacement,
 }: PublicationProps) {
   const { text } = useSettingsText();
@@ -120,18 +118,11 @@ function PublicationPanel({
     <div>
       <p>
         {text(
-          "快照来源尚未导入。可以导入资源快照，或点击“新建持久绑定”使用当前渠道模型。",
-          "You can bind models from current channels directly. Import a resource snapshot only when you need an external inventory.",
-          "لم تُستورد لقطة بعد. استورد لقطة أو أنشئ ربطًا دائمًا باستخدام نماذج القنوات الحالية.",
+          "尚未同步资源来源。请在资源清单中同步资源录入，或点击“新建持久绑定”使用当前渠道模型。",
+          "Synchronize resource entries in Inventory, or create a persistent binding using models from current channels.",
+          "زامن إدخالات الموارد في المخزون، أو أنشئ ربطًا دائمًا باستخدام نماذج القنوات الحالية.",
         )}
       </p>
-      <Button onClick={openImport}>
-        {text(
-          "导入资源快照",
-          "Import optional resource snapshot",
-          "استيراد لقطة الموارد",
-        )}
-      </Button>
     </div>
   ) : (
     <div>
@@ -160,17 +151,10 @@ function PublicationPanel({
           {!sourceInstances.length && (
             <p>
               {text(
-                "来源没有资源，请更新快照。",
-                "This source has no resources. Update the snapshot.",
-                "لا موارد لهذا المصدر. حدّث اللقطة.",
+                "来源没有资源，请在资源清单中同步资源录入。",
+                "This source has no resources. Synchronize resource entries in Inventory.",
+                "لا موارد لهذا المصدر. زامن إدخالات الموارد في المخزون.",
               )}{" "}
-              <Button onClick={openImport}>
-                {text(
-                  "导入资源快照",
-                  "Import resource snapshot",
-                  "استيراد لقطة الموارد",
-                )}
-              </Button>
             </p>
           )}
           {sourceInstances.map((i) => {

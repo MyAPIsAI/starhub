@@ -98,8 +98,7 @@
 }
 .ri-filters input,
 .ri-filters select,
-.ri-editor input:not([type="checkbox"]),
-.ri-editor textarea {
+.ri-editor input:not([type="checkbox"]) {
   min-width: 0;
   width: 100%;
   border: 1px solid var(--border);
@@ -160,12 +159,6 @@
   display: grid;
   gap: 16px;
   min-width: 0;
-}
-.ri-editor textarea {
-  min-height: 300px;
-  resize: vertical;
-  font-family: monospace;
-  font-size: 13px;
 }
 .ri-editor p,
 .ri-editor dd {
