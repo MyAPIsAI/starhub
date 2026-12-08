@@ -233,7 +233,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	})
 	common.ApiSuccess(w, map[string]any{
 		"session": token,
-		"user":    publicUser(user),
+		"user":    sessionUser(user, token),
 	})
 }
 
@@ -512,6 +512,12 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		middleware.Sessions.RemoveAllExcept(req.ID, "")
 	}
 	common.ApiSuccess(w, nil)
+}
+
+func sessionUser(user *model.User, token string) map[string]any {
+	data := publicUser(user)
+	data["admin_security_required"] = middleware.StaffSecurityRequired(token, user)
+	return data
 }
 
 func publicUser(u *model.User) map[string]any {

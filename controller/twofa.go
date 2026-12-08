@@ -183,6 +183,6 @@ func Verify2FALogin(w http.ResponseWriter, r *http.Request) {
 	})
 	common.ApiSuccess(w, map[string]any{
 		"session": token,
-		"user":    publicUser(user),
+		"user":    sessionUser(user, token),
 	})
 }

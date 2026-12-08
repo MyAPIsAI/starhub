@@ -58,6 +58,7 @@ try {
       STARHUB_BIND_ADDRESS: "127.0.0.1",
       STARHUB_ROOT_PASSWORD: "BrowserInitial92",
       STARHUB_ENV: "production",
+      STARHUB_STAFF_SECURITY_ENFORCED: "true",
       ...cryptoEnv,
       RESOURCE_CATALOG_NOTIFY_URL: "",
       STARHUB_REGION_PROFILE: "",
