@@ -64,10 +64,17 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		parsed := &dto.TaskRequest{}
-		if err := adaptor.ValidateRequestAndSetAction(req.body, parsed); err != nil {
+		call, err := resourceUpstreamCall(ch, req.modelName, upstreamCall{body: req.body})
+		if err != nil {
 			flow.errorOut(http.StatusBadRequest, "invalid_request_error", "invalid_request_body", err.Error())
 			return
 		}
+		if err := adaptor.ValidateRequestAndSetAction(call.body, parsed); err != nil {
+			flow.errorOut(http.StatusBadRequest, "invalid_request_error", "invalid_request_body", err.Error())
+			return
+		}
+		// Keep public identity for pricing, persistence and client attribution.
+		parsed.Model = req.modelName
 		selectedAdaptor = adaptor
 		platform = adaptor.Platform()
 		taskReq = parsed
@@ -123,7 +130,11 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 		return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("encode task pricing: %v", err)}
 	}
 
-	body, err := adaptor.ConvertSubmitRequest(taskReq)
+	providerRequest := *taskReq
+	if ch.RuntimeModel != "" {
+		providerRequest.Model = ch.RuntimeModel
+	}
+	body, err := adaptor.ConvertSubmitRequest(&providerRequest)
 	if err != nil {
 		return attemptResult{outcome: attemptUpstreamError,
 			cause: fmt.Errorf("channel %d: build submit: %v", ch.ID, err)}
