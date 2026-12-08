@@ -148,6 +148,7 @@ export interface SyncResourceRow {
   id: string;
   model: string;
   channel: string;
+  channelName?: string;
   tier?: number;
   quality?: string;
   lifecycle?: string;
@@ -176,11 +177,18 @@ export function syncResourceRows(
   status?: RoutingSyncStatus,
   catalog?: ResourceCatalog,
 ): SyncResourceRow[] {
+  const channelNames = new Map(
+    (catalog?.snapshot?.channels ?? []).map((channel) => [
+      channel.id,
+      channel.name,
+    ]),
+  );
   const rows: SyncResourceRow[] = (status?.loaded_snapshot?.items ?? []).map(
     (item) => ({
       id: item.resource_id,
       model: item.model_name,
       channel: item.channel_id,
+      channelName: channelNames.get(item.channel_id),
       tier: item.price_tier,
       quality: item.quality_level,
       lifecycle: item.state,
@@ -200,6 +208,7 @@ export function syncResourceRows(
         item.canonicalModel ||
         item.upstreamModel,
       channel: item.channelId,
+      channelName: channelNames.get(item.channelId),
       local: "unknown",
       source: "inventory",
     });

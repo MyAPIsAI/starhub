@@ -49,7 +49,10 @@ function SynchronizationView() {
     const needle = search.trim().toLowerCase();
     return syncResourceRows(status, catalog).filter(
       (row) =>
-        (!needle || `${row.id} ${row.model}`.toLowerCase().includes(needle)) &&
+        (!needle ||
+          `${row.id} ${row.model} ${row.channel} ${row.channelName ?? ""}`
+            .toLowerCase()
+            .includes(needle)) &&
         matchesSyncResourceState(row, filter),
     );
   }, [status, catalog, search, filter]);
@@ -450,14 +453,14 @@ function SynchronizationView() {
               <Search size={15} aria-hidden="true" />
               <input
                 aria-label={text(
-                  "资源标识 / 模型",
-                  "Resource ID / model",
-                  "معرف المورد / النموذج",
+                  "渠道 / 资源标识 / 模型",
+                  "Channel / resource ID / model",
+                  "القناة / معرف المورد / النموذج",
                 )}
                 placeholder={text(
-                  "资源标识 / 模型",
-                  "Resource ID / model",
-                  "معرف المورد / النموذج",
+                  "渠道 / 资源标识 / 模型",
+                  "Channel / resource ID / model",
+                  "القناة / معرف المورد / النموذج",
                 )}
                 value={search}
                 onChange={(e) => {
@@ -500,7 +503,7 @@ function SynchronizationView() {
             <thead>
               <tr>
                 {[
-                  text("资源标识", "Resource ID", "معرف المورد"),
+                  text("来源渠道", "Source channel", "قناة المصدر"),
                   text("标准模型", "Standard model", "النموذج القياسي"),
                   text("档位 / 质量", "Tier / quality", "الفئة / الجودة"),
                   text("生命周期", "Lifecycle", "دورة الحياة"),
@@ -529,9 +532,10 @@ function SynchronizationView() {
                   <td>
                     <button
                       className="sync-resource-link"
+                      title={row.id}
                       onClick={() => setSelected(row)}
                     >
-                      <bdi>{row.id}</bdi>
+                      <bdi>{row.channelName || row.channel || row.id}</bdi>
                     </button>
                   </td>
                   <td>
@@ -790,7 +794,11 @@ function SynchronizationView() {
               ],
               [
                 text("来源渠道", "Source channel", "قناة المصدر"),
-                selected.channel,
+                selected.channelName || selected.channel || "—",
+              ],
+              [
+                text("渠道标识", "Channel ID", "معرف القناة"),
+                selected.channel || "—",
               ],
               [
                 text("观测来源", "Observation source", "مصدر الملاحظة"),

@@ -47,6 +47,36 @@ const fixture = () => ({
   events: [],
 });
 describe("routing synchronization observations", () => {
+  it("resolves names by exact source channel ID for loaded and inventory rows", () => {
+    const catalog = {
+      snapshot: {
+        channels: [
+          { id: "9", name: "Primary source" },
+          { id: "09", name: "Separate source" },
+        ],
+        instances: [
+          { id: "inventory", channelId: "09", canonicalModel: "model" },
+          { id: "missing", channelId: "unknown", canonicalModel: "model" },
+        ],
+      },
+      placements: {},
+    } as unknown as ResourceCatalog;
+    const rows = syncResourceRows(parseRoutingSyncStatus(fixture()), catalog);
+    expect(
+      rows.map(({ id, channel, channelName }) => ({
+        id,
+        channel,
+        channelName,
+      })),
+    ).toEqual([
+      { id: "resource", channel: "9", channelName: "Primary source" },
+      { id: "inventory", channel: "09", channelName: "Separate source" },
+      { id: "missing", channel: "unknown", channelName: undefined },
+    ]);
+    expect(
+      syncResourceRows(parseRoutingSyncStatus(fixture()))[0],
+    ).toMatchObject({ id: "resource", channel: "9", channelName: undefined });
+  });
   it("filters actual cold subtypes and publisher degradation without inventing local health", () => {
     const row = syncResourceRows(parseRoutingSyncStatus(fixture()))[0];
     for (const lifecycle of ["cold", "cold_new", "cold_silent"])

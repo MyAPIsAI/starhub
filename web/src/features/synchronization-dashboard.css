@@ -280,7 +280,8 @@
   font-size: 11px;
 }
 .sync-resource-link {
-  font: 11px var(--font-mono);
+  font: inherit;
+  font-weight: 500;
   color: var(--brand);
   padding: 0;
   border: 0;

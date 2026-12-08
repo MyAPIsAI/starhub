@@ -268,6 +268,11 @@ try {
       const main = page.locator(".sync-dashboard");
       await expect(main.locator("[data-sync-resource]")).toHaveCount(6);
       await expect(main.locator("thead th")).toHaveCount(10);
+      await expect(main.locator(".sync-resource-link")).toHaveText(
+        Array(6).fill("Stored channel"),
+      );
+      await expect(main.locator('[data-sync-resource="resource-0"] .sync-resource-link'))
+        .toHaveAttribute("title", "resource-0");
       await expect(main.locator(".sync-summary > section")).toHaveCount(3);
       await expect(main.locator(".sync-records > section")).toHaveCount(3);
       await expect(
@@ -329,6 +334,8 @@ try {
       });
       checks++;
       const input = main.locator("input");
+      await input.fill("Stored channel");
+      await expect(main.locator("[data-sync-resource]")).toHaveCount(6);
       await input.fill("resource-1");
       await expect(main.locator("[data-sync-resource]")).toHaveCount(1);
       await input.fill("");
@@ -352,6 +359,8 @@ try {
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText("Model 0");
+      await expect(dialog).toContainText("Stored channel");
+      await expect(dialog).toContainText("resource-0");
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(button).toBeFocused();
