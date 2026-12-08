@@ -260,7 +260,17 @@ func importResourceEntries(ctx context.Context, source string, export ResourceEn
 			} else {
 				current := existing[upstreamID]
 				changed := mapping.InputDigest != inputDigest || mapping.Archived
-				if changed {
+				priorNameInput := export.Channels[i]
+				priorNameInput.Name = current.Name
+				// Restore the previous name and verify the entire prior input digest.
+				// This proves no connection, credential or resource field also changed.
+				nameOnly := changed && !mapping.Archived && current.Name != desired.Name && entryDigest(priorNameInput) == mapping.InputDigest
+				if nameOnly {
+					current.Name = desired.Name
+					if err := tx.Model(&Channel{}).Where("id = ?", current.ID).Update("name", current.Name).Error; err != nil {
+						return err
+					}
+				} else if changed {
 					if err := revokeResourceGatewayChannel(tx, current.ID); err != nil {
 						return err
 					}
