@@ -1,0 +1,218 @@
+.ri-browser {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ri-browser-toolbar,
+.ri-resource-tags,
+.ri-card-actions,
+.ri-browser-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ri-browser-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+.ri-browser-index,
+.ri-browser-summary,
+.ri-resource-card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ri-browser-index {
+  overflow: hidden;
+}
+.ri-browser-index-heading {
+  padding: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ri-browser-options {
+  max-height: 620px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ri-browser-options > button {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 12px;
+  background: transparent;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.ri-browser-options > button:last-child {
+  border-bottom: 0;
+}
+.ri-browser-options > button[aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-inline-start-color: var(--brand);
+  color: var(--brand);
+}
+.ri-browser-options > button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -3px;
+}
+.ri-browser-options > button > span:last-child {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ri-browser-options strong,
+.ri-browser-options code,
+.ri-browser h2,
+.ri-browser h3,
+.ri-card-id,
+.ri-resource-tags > span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.ri-browser-options strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.ri-browser-options small,
+.ri-browser-options code,
+.ri-card-id,
+.ri-card-channel,
+.ri-resource-section-heading small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ri-resource-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.ri-browser-content,
+.ri-resource-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ri-browser-summary {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.ri-browser h2,
+.ri-browser h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ri-browser h3 {
+  font-size: 14px;
+}
+.ri-browser-summary > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ri-resource-tags > span,
+.ri-resource-badge,
+.ri-resource-section-heading .is-available,
+.ri-resource-section-heading .is-muted {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-subtle, var(--subtle));
+  color: var(--muted);
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.ri-browser .is-available {
+  color: var(--success, var(--text));
+}
+.ri-resource-section-heading,
+.ri-resource-section-heading > div,
+.ri-resource-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.ri-resource-section-heading > div {
+  justify-content: flex-start;
+  align-items: center;
+}
+.ri-resource-section-heading strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ri-resource-card {
+  padding: 18px;
+}
+.ri-resource-card > header > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.ri-card-id {
+  display: block;
+}
+.ri-card-placement {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.ri-resource-technical {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+.ri-resource-technical summary {
+  cursor: pointer;
+}
+.ri-resource-technical dl {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 0;
+}
+.ri-resource-technical dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.ri-resource-technical dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .ri-browser-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ri-browser-options {
+    max-height: 240px;
+  }
+  .ri-browser-summary,
+  .ri-resource-card {
+    padding: 14px;
+  }
+}

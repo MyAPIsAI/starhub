@@ -14,6 +14,7 @@ import "./resource-inventory.css";
 import { ResourcePublication } from "./resource-publication";
 import { UpstreamHealth } from "./upstream-protection";
 import { ResourceEntrySync } from "./resource-entry-sync";
+import { ResourceInventoryBrowser } from "./resource-inventory-browser";
 
 type Draft = {
   revision: number;
@@ -50,7 +51,6 @@ function ResourceInventoryView() {
   const [channel, setChannel] = useState("");
   const [region, setRegion] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [review, setReview] = useState(false);
   const returnToGuide = useRef(false);
@@ -78,8 +78,6 @@ function ResourceInventoryView() {
         value.toLowerCase().includes(search.trim().toLowerCase()),
       ),
   );
-  const pages = Math.max(1, Math.ceil(rows.length / 20));
-  const currentPage = Math.min(page, pages - 1);
   const conflict = Boolean(draft && data && draft.revision !== data.revision);
   const unknown = text("未知区域", "Unknown region", "منطقة غير معروفة");
   const statusLabel = (value: string) =>
@@ -317,7 +315,6 @@ function ResourceInventoryView() {
                       value={search}
                       onChange={(e) => {
                         setSearch(e.target.value);
-                        setPage(0);
                       }}
                     />
                   </label>
@@ -328,7 +325,6 @@ function ResourceInventoryView() {
                       value={channel}
                       onChange={(e) => {
                         setChannel(e.target.value);
-                        setPage(0);
                       }}
                     >
                       <option value="">
@@ -348,7 +344,6 @@ function ResourceInventoryView() {
                       value={region}
                       onChange={(e) => {
                         setRegion(e.target.value);
-                        setPage(0);
                       }}
                     >
                       <option value="">
@@ -374,7 +369,6 @@ function ResourceInventoryView() {
                       value={status}
                       onChange={(e) => {
                         setStatus(e.target.value);
-                        setPage(0);
                       }}
                     >
                       <option value="">
@@ -388,165 +382,14 @@ function ResourceInventoryView() {
                     </select>
                   </label>
                 </div>
-                <div
-                  className="ri-table"
-                  role="region"
-                  aria-label={text(
-                    "服务器资源列表",
-                    "Server inventory",
-                    "مخزون الخادم",
-                  )}
-                  tabIndex={0}
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          text(
-                            "渠道 / 模型",
-                            "Channel / model",
-                            "القناة / النموذج",
-                          ),
-                          text(
-                            "区域 / 来源状态",
-                            "Region / source state",
-                            "المنطقة / الحالة",
-                          ),
-                          text(
-                            "保存的投放",
-                            "Stored placement",
-                            "النشر المحفوظ",
-                          ),
-                          text("操作", "Actions", "الإجراءات"),
-                        ].map((label) => (
-                          <th key={label}>{label}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows
-                        .slice(currentPage * 20, currentPage * 20 + 20)
-                        .map((row) => {
-                          const placement = data.placements[row.id];
-                          return (
-                            <tr key={row.id} data-resource-id={row.id}>
-                              <td>
-                                <strong>
-                                  <bdi>
-                                    {channelNames.get(row.channelId) ||
-                                      row.canonicalModel ||
-                                      row.upstreamModel ||
-                                      row.id}
-                                  </bdi>
-                                </strong>
-                                <code dir="ltr">{row.canonicalModel}</code>
-                                {row.upstreamModel !== row.canonicalModel && (
-                                  <small>
-                                    {text(
-                                      "上游模型",
-                                      "Upstream model",
-                                      "نموذج المنبع",
-                                    )}
-                                    : <bdi>{row.upstreamModel}</bdi>
-                                  </small>
-                                )}
-                                <small>
-                                  {row.protocols.join(" / ")} ·{" "}
-                                  {row.contextLength.toLocaleString()}
-                                </small>
-                              </td>
-                              <td>
-                                <span>
-                                  {data.regions[row.region]?.name ??
-                                    (row.region || unknown)}
-                                </span>
-                                <span>{statusLabel(row.status)}</span>
-                                <small>
-                                  {row.latencyMs} ms ·{" "}
-                                  {text(
-                                    "来源值",
-                                    "Source value",
-                                    "قيمة المصدر",
-                                  )}
-                                </small>
-                              </td>
-                              <td>
-                                <span>
-                                  {placement?.modelId ??
-                                    text("未映射", "Unmapped", "غير مرتبط")}
-                                </span>
-                                <small>
-                                  {placement?.groupIds.join(", ") || "—"}
-                                </small>
-                                <small>
-                                  {placement?.enabled
-                                    ? text(
-                                        "清单投放启用",
-                                        "Inventory placement enabled",
-                                        "النشر مفعّل في المخزون",
-                                      )
-                                    : text(
-                                        "清单投放停用",
-                                        "Inventory placement disabled",
-                                        "النشر معطّل في المخزون",
-                                      )}
-                                </small>
-                              </td>
-                              <td>
-                                <Button onClick={() => setDetailID(row.id)}>
-                                  {text(
-                                    "资源详情",
-                                    "Resource details",
-                                    "تفاصيل المورد",
-                                  )}
-                                </Button>
-                                <Button onClick={() => openPlacement(row.id)}>
-                                  {text(
-                                    "编辑投放",
-                                    "Edit placement",
-                                    "تحرير النشر",
-                                  )}
-                                </Button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
-                {!rows.length && (
-                  <p className="ri-empty">
-                    {text(
-                      "没有匹配资源。",
-                      "No matching resources.",
-                      "لا توجد موارد مطابقة.",
-                    )}
-                  </p>
-                )}
-                <nav
-                  className="ri-pagination"
-                  aria-label={text(
-                    "资源分页",
-                    "Inventory pagination",
-                    "صفحات المخزون",
-                  )}
-                >
-                  <Button
-                    disabled={currentPage === 0}
-                    onClick={() => setPage(currentPage - 1)}
-                  >
-                    {text("上一页", "Previous", "السابق")}
-                  </Button>
-                  <span>
-                    {currentPage + 1} / {pages} · {rows.length}
-                  </span>
-                  <Button
-                    disabled={currentPage >= pages - 1}
-                    onClick={() => setPage(currentPage + 1)}
-                  >
-                    {text("下一页", "Next", "التالي")}
-                  </Button>
-                </nav>
+                <ResourceInventoryBrowser
+                  catalog={data}
+                  rows={rows}
+                  filtered={Boolean(search || channel || region || status)}
+                  filterKey={JSON.stringify([search, channel, region, status])}
+                  onDetail={setDetailID}
+                  onPlacement={openPlacement}
+                />
               </>
             )}
           </>
