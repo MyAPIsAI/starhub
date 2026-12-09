@@ -81,7 +81,7 @@ type PluginTaskPricingSnapshot struct {
 }
 
 func (s PluginTaskPricingSnapshot) MarshalJSON() ([]byte, error) {
-	if s.Version < 0 || s.Version > 3 {
+	if s.Version < 0 || s.Version > 4 {
 		return nil, errors.New("unsupported plugin task pricing snapshot")
 	}
 	if s.PriceData.HasIndependentTaskPricing() {
@@ -91,6 +91,9 @@ func (s PluginTaskPricingSnapshot) MarshalJSON() ([]byte, error) {
 		s.Version = 3
 	} else if s.PriceData.AmountUnit != "" {
 		return nil, errors.New("unsupported plugin task monetary unit")
+	}
+	if s.PriceData.TaskPolicy != nil {
+		s.Version = 4
 	}
 	type snapshot PluginTaskPricingSnapshot
 	return json.Marshal(snapshot(s))
@@ -138,6 +141,12 @@ func PluginTaskFinalQuota(task *model.Task, result taskplugin.Result) (int64, er
 
 // PluginTaskReservation prices host estimates without trusting a plugin price.
 func PluginTaskReservation(pd *PriceData, request *dto.TaskRequest, usage taskplugin.Usage) (int64, error) {
+	if pd.TaskPolicy != nil {
+		if err := ValidateVideoPolicyRequest(pd, request); err != nil {
+			return 0, err
+		}
+		return VideoReservation(pd)
+	}
 	if !pd.HasIndependentTaskPricing() {
 		return PluginTaskQuota(pd, usage, "succeeded")
 	}

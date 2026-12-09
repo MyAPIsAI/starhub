@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"starhub/relay/channel"
@@ -339,7 +340,7 @@ func (VideoTaskAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResul
 			Total      *int64 `json:"total_tokens"`
 		}
 		if json.Unmarshal(result.Usage, &usage) != nil || (usage.Completion == nil && usage.Total == nil) || (usage.Completion != nil && usage.Total != nil && *usage.Completion != *usage.Total) {
-			return nil, errors.New("invalid Ark video token usage")
+			return out, errors.New("invalid Ark video token usage")
 		}
 		tokens := usage.Completion
 		if tokens == nil {
@@ -347,11 +348,22 @@ func (VideoTaskAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResul
 		}
 		// Ark documents video input tokens as zero; total equals completion tokens.
 		out.Usage = &dto.Usage{CompletionTokens: *tokens}
+		out.BillingFacts = map[string]string{"prompt_tokens": "0", "completion_tokens": strconv.FormatInt(*tokens, 10)}
 		if err := dto.ValidateTaskUsage(out.Usage); err != nil {
-			return nil, err
+			return out, err
 		}
 	}
 	return out, nil
+}
+
+// Explicit contracts preserve a valid delivery even when metering needs repair.
+func (a VideoTaskAdaptor) ParseTaskResultForPolicy(status int, body []byte) (*dto.TaskResult, error) {
+	result, err := a.ParseTaskResult(status, body)
+	if err != nil && result != nil {
+		result.BillingFactError = err.Error()
+		return result, nil
+	}
+	return result, err
 }
 
 func (a VideoTaskAdaptor) EstimateBilling(model, group string, req *dto.TaskRequest) channel.TaskPricing {

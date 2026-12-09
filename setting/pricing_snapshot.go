@@ -2,10 +2,12 @@ package setting
 
 import (
 	"starhub/pkg/pricingtime"
+	"starhub/pkg/taskpricing"
 	"time"
 )
 
 type PricingInputs struct {
+	TaskPolicy      *taskpricing.Policy
 	Version         int64
 	ModelRatio      float64
 	HasModelRatio   bool
@@ -107,6 +109,7 @@ func resolvePricingGroups(model string, groups []string, userGroup string, at ti
 
 func resolvePricing(model, group, userGroup string, at time.Time) PricingInputs {
 	p := PricingInputs{Version: pricingVersion}
+	p.TaskPolicy = TaskPricingPolicy(model)
 	p.ModelRatio, p.HasModelRatio = LookupModelRatio(model)
 	p.CompletionRatio, p.HasCompletion = LookupCompletionRatio(model)
 	p.GroupRatio, _ = GroupRatioValue(group)

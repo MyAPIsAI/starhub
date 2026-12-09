@@ -27,6 +27,16 @@ func EnsureModelPricing(ctx context.Context, names []string) error {
 	if setting.CurrentPricingVersion() < required {
 		_ = LoadOptionsToSettings()
 	}
+	policies, err := videoPoliciesTx(DB.WithContext(ctx))
+	if err != nil {
+		return ErrPricingNotReady
+	}
+	for _, name := range names {
+		required = max(required, policies[name].Revision)
+	}
+	if setting.CurrentPricingVersion() < required {
+		_ = LoadOptionsToSettings()
+	}
 	if setting.CurrentPricingVersion() < required {
 		return ErrPricingNotReady
 	}
@@ -34,7 +44,14 @@ func EnsureModelPricing(ctx context.Context, names []string) error {
 }
 
 func validatePricingAdmission(tx *gorm.DB, requirements []PricingRequirement) error {
+	policies, err := videoPoliciesTx(tx)
+	if err != nil {
+		return ErrPricingNotReady
+	}
 	for _, requirement := range requirements {
+		if requirement.Version < policies[requirement.Model].Revision {
+			return ErrPricingNotReady
+		}
 		if requirement.Model == "" || requirement.Version < 0 {
 			return ErrPricingNotReady
 		}

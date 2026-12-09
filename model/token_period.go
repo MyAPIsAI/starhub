@@ -260,7 +260,7 @@ func configureTokenPeriod(tx *gorm.DB, t *Token, fields map[string]any, now time
 		}
 
 		var tasks int64
-		if err := tx.Model(&Task{}).Where("token_id = ? AND status NOT IN ?", t.ID, []string{"succeeded", "failed", "cancelled"}).Count(&tasks).Error; err != nil {
+		if err := tx.Model(&Task{}).Where("token_id = ? AND "+PendingTaskSQL, t.ID).Count(&tasks).Error; err != nil {
 			return err
 		}
 		if tasks > 0 {

@@ -122,6 +122,16 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 		return true
 	}
 	context := map[string]any{"request": taskReq, "model": flow.req.modelName}
+	if pd := flow.req.priceFor(flow.settleGroup()); pd.TaskPolicy != nil {
+		if !model.VideoPolicyChannelReady(ch,flow.req.modelName, pd.TaskPolicy) {
+			return false
+		}
+		if err := relay.ValidateVideoPolicyRequest(pd, taskReq); err != nil {
+			flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
+			return true
+		}
+		context["billingSchema"] = 1
+	}
 	var prepared taskplugin.Prepared
 	if err := plugin.Call(flow.ctx, "prepareSubmit", []any{context}, &prepared); err != nil {
 		flow.errorOut(400, "invalid_request_error", "plugin_prepare_failed", err.Error())
@@ -155,6 +165,9 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	task := &model.Task{RequestID: middleware.CtxRequestIDValue(flow.ctx), QuotaReservationID: flow.req.quotaReservationID, TaskPluginID: ch.TaskPluginID, Platform: plugin.Meta.Key, Action: dto.TaskActionVideo, Status: model.TaskStatusSubmitting,
 		Model: flow.req.modelName, RequestedModel: flow.req.requestedModel, Protocol: flow.req.protocol, UserID: flow.req.userID, TokenID: flow.req.tokenID, TokenName: flow.req.tokenName,
 		TokenUnlimited: flow.req.tokenUnlimited, ChannelID: ch.ID, Group: flow.settleGroup(), UserGroup: flow.req.userGroup, Quota: max(1, quota), RequestMeta: string(request), PricingMeta: string(pricing)}
+	if pd.TaskPolicy != nil {
+		task.BillingStatus = "reserved"
+	}
 	if err := model.ReservePluginTask(task, ch, flow.req.pricingRequirements()...); err != nil {
 		if errors.Is(err, model.ErrTaskPluginChannelChanged) {
 			flow.lastErr = err

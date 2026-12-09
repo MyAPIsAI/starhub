@@ -178,6 +178,45 @@ export function FrozenBillingDetails({
               </dd>
             </div>
           )}
+          {details.video && (
+            <div>
+              <dt>
+                {text(
+                  "视频计费事实",
+                  "Video billing facts",
+                  "حقائق فوترة الفيديو",
+                )}
+              </dt>
+              <dd>
+                <p>
+                  {text("生成状态", "Generation status", "حالة التوليد")}:{" "}
+                  {details.video.status}
+                </p>
+                {Object.entries(details.video.facts).map(([name, value]) => (
+                  <p key={name}>
+                    <code>{name}</code>: <bdi>{value}</bdi> ·{" "}
+                    {details.video?.sources?.[name]}
+                  </p>
+                ))}
+                {details.video.refund_reason && (
+                  <p>
+                    {text("退款原因", "Refund reason", "سبب الاسترداد")}:{" "}
+                    {details.video.refund_reason}
+                  </p>
+                )}
+                {details.video.capped_usd && (
+                  <p>
+                    {text(
+                      "封顶差额（USD）",
+                      "Amount above cap (USD)",
+                      "المبلغ فوق الحد (دولار)",
+                    )}
+                    : <bdi>{details.video.capped_usd}</bdi>
+                  </p>
+                )}
+              </dd>
+            </div>
+          )}
         </>
       )}
       {details.unfunded_nano !== "0" && (

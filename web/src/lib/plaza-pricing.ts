@@ -54,6 +54,17 @@ export function describePlazaPrice(pricing: PlazaPricing, lang: Language) {
   const amounts = plazaAmounts(pricing);
   const token = pricing.mode === "per_token";
   const request = pricing.mode === "per_request";
+  const video = pricing.video_policy;
+  const outputOnly =
+    !!video &&
+    token &&
+    amounts.input === undefined &&
+    amounts.output !== undefined;
+  const inputOnly =
+    !!video &&
+    token &&
+    amounts.output === undefined &&
+    amounts.input !== undefined;
   const hasAmount = token
     ? amounts.input !== undefined || amounts.output !== undefined
     : request && amounts.perRequest !== undefined;
@@ -61,32 +72,54 @@ export function describePlazaPrice(pricing: PlazaPricing, lang: Language) {
     mode: token
       ? text("按词元计价", "Token pricing", "تسعير الرموز")
       : request
-        ? text("按次计价", "Per request", "لكل طلب")
+        ? video
+          ? text("按任务计价", "Per task", "لكل مهمة")
+          : text("按次计价", "Per request", "لكل طلب")
         : text("条件计价", "Conditional pricing", "تسعير مشروط"),
     value: token
-      ? `${amounts.input === undefined ? "—" : `$${amounts.input}`} / ${amounts.output === undefined ? "—" : `$${amounts.output}`}`
+      ? outputOnly
+        ? `$${amounts.output}`
+        : inputOnly
+          ? `$${amounts.input}`
+          : `${amounts.input === undefined ? "—" : `$${amounts.input}`} / ${amounts.output === undefined ? "—" : `$${amounts.output}`}`
       : request
         ? amounts.perRequest === undefined
           ? "—"
           : `$${amounts.perRequest}`
         : text("按用量计价", "Usage-based pricing", "حسب الاستخدام"),
     unit: token
-      ? text(
-          "输入 / 输出 · 美元 / 百万词元",
-          "Input / output · USD / million tokens",
-          "إدخال / إخراج · دولار / مليون رمز",
-        )
+      ? outputOnly
+        ? text(
+            "输出 · 美元 / 百万词元",
+            "Output · USD / million tokens",
+            "إخراج · دولار / مليون رمز",
+          )
+        : inputOnly
+          ? text(
+              "输入 · 美元 / 百万词元",
+              "Input · USD / million tokens",
+              "إدخال · دولار / مليون رمز",
+            )
+          : text(
+              "输入 / 输出 · 美元 / 百万词元",
+              "Input / output · USD / million tokens",
+              "إدخال / إخراج · دولار / مليون رمز",
+            )
       : request
-        ? text("美元 / 次", "USD / request", "دولار / طلب")
+        ? video
+          ? text("美元 / 任务", "USD / task", "دولار / مهمة")
+          : text("美元 / 次", "USD / request", "دولار / طلب")
         : "",
     hasAmount,
     details:
       !token && !request
-        ? text(
-            "按实际条件计算，基础倍率不是固定报价。",
-            "Calculated from request conditions; the base ratio is not a fixed quote.",
-            "تحسب وفق شروط الطلب؛ المعامل الأساسي ليس سعرًا ثابتًا.",
-          )
+        ? video && pricing.expression
+          ? pricing.expression
+          : text(
+              "按实际条件计算，基础倍率不是固定报价。",
+              "Calculated from request conditions; the base ratio is not a fixed quote.",
+              "تحسب وفق شروط الطلب؛ المعامل الأساسي ليس سعرًا ثابتًا.",
+            )
         : pricing.explicit
           ? text(
               "后端报价，已包含分组倍率。",

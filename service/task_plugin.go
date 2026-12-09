@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
 	"starhub/model"
@@ -46,6 +47,9 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 		return task, errors.New("invalid plugin task request snapshot")
 	}
 	context := map[string]any{"request": request, "model": task.Model, "taskId": task.TaskID}
+	if task.BillingStatus != "" {
+		context["billingSchema"] = 1
+	}
 	var descriptor taskplugin.Request
 	if err := plugin.Call(ctx, "buildQuery", []any{context}, &descriptor); err != nil {
 		return task, err
@@ -91,6 +95,17 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 		}
 	}
 	result := &dto.TaskResult{Status: parsed.Status, Progress: parsed.Progress, FailReason: parsed.FailReason, Outputs: parsed.Outputs}
+	if task.BillingStatus != "" {
+		result.BillingFacts = parsed.BillingFacts
+		if parsed.Usage != nil && parsed.Usage.Seconds > 0 {
+			result.BillingFacts = mapCopyVideoFacts(parsed.BillingFacts)
+			result.BillingFacts["seconds"] = strconv.FormatFloat(parsed.Usage.Seconds, 'g', -1, 64)
+			result.BillingFacts["total_output_seconds"] = result.BillingFacts["seconds"]
+		}
+		if dto.IsTerminalTaskStatus(result.Status) || dto.IsTerminalTaskStatus(task.Status) {
+			return settleVideoContract(task, result, "")
+		}
+	}
 	if parsed.Status == dto.TaskStatusSucceeded {
 		if len(parsed.Outputs) == 0 {
 			return task, errors.New("plugin reports success without deliverable results; task remains pending")

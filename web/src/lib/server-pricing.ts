@@ -1,3 +1,5 @@
+import type { VideoPolicy } from "./video-pricing";
+
 export const pricingKeys = [
   "model_ratio",
   "completion_ratio",
@@ -9,6 +11,7 @@ export const pricingKeys = [
 export type PricingKey = (typeof pricingKeys)[number];
 export type PricingOption = { key: PricingKey; value: string };
 export interface ServerPricing {
+  videoPolicies?: Record<string, VideoPolicy>;
   version: number;
   loaded_version: number;
   atomic_batch: true;
@@ -82,7 +85,32 @@ export function readServerPricing(value: unknown): ServerPricing {
     )
       throw Error("Invalid detail ratio");
   }
+  let videoPolicies: Record<string, VideoPolicy> | undefined;
+  if (state.video_policies !== undefined) {
+    if (
+      !state.video_policies ||
+      typeof state.video_policies !== "object" ||
+      Array.isArray(state.video_policies)
+    )
+      throw Error("Invalid video pricing map");
+    videoPolicies = Object.create(null) as Record<string, VideoPolicy>;
+    for (const [id, value] of Object.entries(state.video_policies)) {
+      const policy = value as VideoPolicy | null;
+      if (
+        !id.trim() ||
+        !policy ||
+        typeof policy !== "object" ||
+        Array.isArray(policy) ||
+        policy.schema !== 1 ||
+        !["per_token", "per_request", "expression"].includes(policy.mode) ||
+        policy.currency !== "USD"
+      )
+        throw Error("Invalid video pricing policy");
+      videoPolicies[id] = policy;
+    }
+  }
   return {
+    ...(videoPolicies === undefined ? {} : { videoPolicies }),
     version: state.version,
     loaded_version: state.loaded_version,
     atomic_batch: true,
@@ -107,6 +135,7 @@ export function serverPricingMode(
   state: ServerPricing,
   id: string,
 ): "per_token" | "per_request" | "expression" {
+  if (state.videoPolicies?.[id]) return state.videoPolicies[id].mode;
   return ownPrice(state.expressions, id)?.trim()
     ? "expression"
     : (ownPrice(state.perRequest, id) ?? 0) > 0
@@ -117,6 +146,7 @@ export function hasServerModelPricing(
   state: ServerPricing,
   id: string,
 ): boolean {
+  if (state.videoPolicies?.[id]) return true;
   return [
     state.input,
     state.completion,

@@ -1,4 +1,11 @@
 export interface BillingDetails {
+  video?: {
+    facts: Record<string, string>;
+    sources?: Record<string, string>;
+    status: string;
+    refund_reason?: string;
+    capped_usd?: string;
+  };
   schema: "billing_details_v1";
   available: boolean;
   error?: string;

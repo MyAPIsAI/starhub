@@ -31,7 +31,7 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 	if task.Platform == model.ArkVideoProbePlatform {
 		return PollChannelVideoProbe(ctx, task)
 	}
-	if dto.IsTerminalTaskStatus(task.Status) {
+	if dto.IsTerminalTaskStatus(task.Status) && !model.TaskBillingPending(task) {
 		return task, nil
 	}
 	if err := model.TouchTaskPoll(task.ID); err != nil {
@@ -39,6 +39,9 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 	}
 	if task.PendingStatus != "" {
 		return settlePendingTask(task)
+	}
+	if task.BillingStatus == "awaiting_usage" && task.UsageDeadline > 0 && time.Now().Unix() >= task.UsageDeadline {
+		return refundExpiredVideo(task)
 	}
 	if task.Platform == "responses" {
 		return pollBackgroundResponse(ctx, task)
@@ -51,7 +54,7 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 			}
 			return task, nil
 		}
-		if age >= PluginTaskTimeout {
+		if age >= PluginTaskTimeout && !dto.IsTerminalTaskStatus(task.Status) {
 			return recordAndSettleTask(task, &dto.TaskResult{Status: dto.TaskStatusFailed,
 				FailReason: "Plugin task exceeded the 24-hour completion deadline"}, "", 0)
 		}
@@ -127,12 +130,25 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 		return task, fmt.Errorf("upstream task poll returned HTTP %d; task remains pending", resp.StatusCode)
 	}
 	result, err := adaptor.ParseTaskResult(resp.StatusCode, body)
+	if task.BillingStatus != "" {
+		if parser, ok := adaptor.(interface {
+			ParseTaskResultForPolicy(int, []byte) (*dto.TaskResult, error)
+		}); ok {
+			result, err = parser.ParseTaskResultForPolicy(resp.StatusCode, body)
+		}
+	}
 	if err != nil {
 		return task, err
 	}
 
 	resultMeta, _ := json.Marshal(result)
+	if task.BillingStatus != "" && (dto.IsTerminalTaskStatus(result.Status) || dto.IsTerminalTaskStatus(task.Status)) {
+		return settleVideoContract(task, result, "")
+	}
 	if dto.IsTerminalTaskStatus(result.Status) {
+		if task.BillingStatus != "" {
+			return settleVideoContract(task, result, "")
+		}
 		actual, err := taskFinalQuota(task, adaptor, result)
 		if err != nil {
 			return task, err
@@ -161,6 +177,7 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 	}
 	accepted := adaptor.EstimateBilling(task.Model, task.Group, &req)
 	priceData := relay.NewPriceDataWithUserGroup(task.Model, task.Group, task.UserGroup)
+	priceData.TaskPolicy = nil
 	// Tasks without a time-aware snapshot predate scheduled pricing. Do not
 	// apply a newly configured time window to their legacy billing contract.
 	priceData.TimeAdjustment.Multiplier = 1
@@ -184,6 +201,9 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 		return 0, fmt.Errorf("task monetary contract does not match its reservation")
 	}
 	pricing := adaptor.AdjustBillingOnComplete(task.Model, task.Group, &req, result, accepted)
+	if priceData.TaskPolicy != nil {
+		return 0, errors.New("explicit video contract is missing its billing lifecycle")
+	}
 	if priceData.HasIndependentTaskPricing() {
 		if result.UsageError != "" {
 			return 0, fmt.Errorf("invalid provider token usage: %s", result.UsageError)
@@ -220,6 +240,9 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 }
 
 func recordAndSettleTask(task *model.Task, result *dto.TaskResult, meta string, actual int64) (*model.Task, error) {
+	if task.BillingStatus != "" {
+		return settleVideoContract(task, result, "video_task_unavailable")
+	}
 	stored, err := model.RecordTaskSettlement(task.ID, result.Status, result.FailReason, meta, actual, result.Progress)
 	if err != nil {
 		return task, err
@@ -229,7 +252,7 @@ func recordAndSettleTask(task *model.Task, result *dto.TaskResult, meta string, 
 }
 
 func settlePendingTask(task *model.Task) (*model.Task, error) {
-	if dto.IsTerminalTaskStatus(task.Status) {
+	if dto.IsTerminalTaskStatus(task.Status) && !model.TaskBillingPending(task) {
 		return task, nil
 	}
 	if _, err := relay.FinalizeTaskQuota(task); err != nil {

@@ -10,6 +10,7 @@ import (
 	"starhub/common"
 	"starhub/pkg/billingexpr"
 	"starhub/pkg/pricingtime"
+	"starhub/pkg/taskpricing"
 	"starhub/setting"
 )
 
@@ -23,10 +24,11 @@ import (
 // resolution, video seconds, ...) via AddOtherRatio — the image / video
 // relays (P3) plug in here without touching the settlement core.
 type PriceData struct {
-	PriceVersion           int64  `json:"price_version"`
-	AmountUnit             string `json:"amount_unit,omitempty"`
-	OtherRatioExact        string `json:"other_ratio_exact,omitempty"`
-	QuotaReservationID     string `json:"-"`
+	TaskPolicy             *taskpricing.Policy `json:"task_policy,omitempty"`
+	PriceVersion           int64               `json:"price_version"`
+	AmountUnit             string              `json:"amount_unit,omitempty"`
+	OtherRatioExact        string              `json:"other_ratio_exact,omitempty"`
+	QuotaReservationID     string              `json:"-"`
 	ModelName              string
 	ModelRatio             float64
 	CompletionRatio        float64
@@ -93,6 +95,7 @@ func capturedPriceData(modelName, userGroup string, inputs map[string]setting.Pr
 
 func priceDataFromInputs(modelName, group, userGroup string, inputs setting.PricingInputs) *PriceData {
 	pd := &PriceData{
+		TaskPolicy:             inputs.TaskPolicy,
 		PriceVersion:           inputs.Version,
 		ModelName:              modelName,
 		ModelRatio:             inputs.ModelRatio,
@@ -202,6 +205,9 @@ func evalExpression(p *PriceData, vars map[string]float64) (int64, bool) {
 // Every float -> int conversion goes through common.QuotaFromFloat64
 // (saturating, audited). An invalid expression returns InvalidPricingQuota.
 func ComputeUsageQuota(p *PriceData, usage *Usage) int64 {
+	if p.TaskPolicy != nil {
+		return InvalidPricingQuota
+	}
 	if p.AmountUnit == common.MoneyUnitNano {
 		return ComputeUsageNano(p, usage)
 	}

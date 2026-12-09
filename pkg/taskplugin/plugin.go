@@ -29,12 +29,14 @@ var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,29}$`)
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
 type Meta struct {
-	Key        string   `json:"key"`
-	Name       string   `json:"name"`
-	Version    string   `json:"version"`
-	APIVersion int      `json:"apiVersion"`
-	Models     []string `json:"models"`
-	Auth       string   `json:"auth"`
+	BillingSchema int      `json:"billingSchema,omitempty"`
+	BillingFacts  []string `json:"billingFacts,omitempty"`
+	Key           string   `json:"key"`
+	Name          string   `json:"name"`
+	Version       string   `json:"version"`
+	APIVersion    int      `json:"apiVersion"`
+	Models        []string `json:"models"`
+	Auth          string   `json:"auth"`
 	// ModelsPath optionally overrides the OpenAI-compatible catalog path beneath the channel base URL.
 	ModelsPath string `json:"modelsPath,omitempty"`
 }
@@ -99,11 +101,12 @@ type Submitted struct {
 }
 
 type Result struct {
-	Status     string   `json:"status"`
-	Progress   int      `json:"progress"`
-	FailReason string   `json:"fail_reason,omitempty"`
-	Outputs    []string `json:"outputs,omitempty"`
-	Usage      *Usage   `json:"usage,omitempty"`
+	BillingFacts map[string]string `json:"billing_facts,omitempty"`
+	Status       string            `json:"status"`
+	Progress     int               `json:"progress"`
+	FailReason   string            `json:"fail_reason,omitempty"`
+	Outputs      []string          `json:"outputs,omitempty"`
+	Usage        *Usage            `json:"usage,omitempty"`
 }
 
 func Compile(ctx context.Context, source string) (*Plugin, error) {
@@ -119,6 +122,7 @@ func Compile(ctx context.Context, source string) (*Plugin, error) {
 		return nil, err
 	}
 	m := p.Meta
+	if m.BillingSchema<0||m.BillingSchema>1||len(m.BillingFacts)>16{return nil,errors.New("unsupported plugin billing schema")}
 	if !keyPattern.MatchString(m.Key) || !versionPattern.MatchString(m.Version) || m.APIVersion != 1 || len(m.Name) == 0 || len(m.Name) > 128 || len(m.Models) == 0 || len(m.Models) > 100 {
 		return nil, errors.New("invalid plugin metadata; apiVersion must be 1 and version must be x.y.z")
 	}

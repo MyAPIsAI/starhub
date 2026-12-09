@@ -13,6 +13,7 @@ import {
   replaceServerModelPricing,
   replaceServerDetailRatios,
 } from "../src/lib/server-pricing";
+import { newVideoPolicy } from "../src/lib/video-pricing";
 const fixture = {
   version: 3,
   loaded_version: 2,
@@ -27,6 +28,19 @@ const fixture = {
   ],
 };
 describe("server token pricing", () => {
+  it("reads explicit video contracts without inheriting prototype-like model IDs", () => {
+    const state = readServerPricing({
+      ...fixture,
+      video_policies: { video: { ...newVideoPolicy(), per_request_usd: "0" } },
+    });
+    expect(hasServerModelPricing(state, "video")).toBe(true);
+    expect(serverPricingMode(state, "video")).toBe("per_request");
+    expect(hasServerModelPricing(state, "constructor")).toBe(false);
+    for (const value of [null, [], { video: { mode: "unexpected" } }])
+      expect(() =>
+        readServerPricing({ ...fixture, video_policies: value }),
+      ).toThrow();
+  });
   it("distinguishes missing prices from explicit zero and inherited properties", () => {
     const state = readServerPricing(fixture);
     expect(hasServerModelPricing(state, "missing")).toBe(false);

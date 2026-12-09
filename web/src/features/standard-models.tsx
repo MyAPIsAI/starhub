@@ -19,6 +19,15 @@ import { formatTokenCount } from "../lib/token-count";
 import { ModelBasicFields } from "./model-basic-fields";
 import { ModelOfficialPriceFields } from "./model-official-price-fields";
 import { ModelPriceHistory } from "./model-price-history";
+import {
+  VideoPricingEditor,
+  type VideoPricingHandle,
+} from "./video-pricing-editor";
+import {
+  emptyVideoAction,
+  videoPolicyDraftDirty,
+  type VideoPricingDraft,
+} from "../lib/video-pricing";
 import { ModelBasePriceEstimate } from "./model-base-price-estimate";
 import { ServerTokenPricing } from "./server-token-pricing";
 import { StandardModelTable } from "./standard-model-table";
@@ -44,6 +53,9 @@ type Draft = {
 };
 export function StandardModels({ role: _role }: { role: number }) {
   const editorId = useId();
+  const videoEditor = useRef<VideoPricingHandle>(null);
+  const [videoDraft, setVideoDraft] = useState<VideoPricingDraft | null>(null);
+  const [videoAction, setVideoAction] = useState(emptyVideoAction);
   const [editorTab, setEditorTab] = useState("basic");
   const [historyCount, setHistoryCount] = useState<number | null>(null);
   const [discard, setDiscard] = useState(false);
@@ -63,6 +75,12 @@ export function StandardModels({ role: _role }: { role: number }) {
     [review, setReview] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const videoModel =
+    !!draft?.original &&
+    (draft.original.model_type === "video" ||
+      draft.original.tags.split(/[,\s]+/).includes("video"));
+  const videoTab =
+    videoModel && editorTab === "price" && !review && !draft?.remove;
   const selectModel = (id?: string) =>
     setParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -111,14 +129,15 @@ export function StandardModels({ role: _role }: { role: number }) {
   const rows = data?.models ?? [],
     current = rows.find((row) => row.model === selected);
   const readable = !!data && query.isSuccess && !query.isError,
-    pending = upsert.isPending || remove.isPending;
+    pending = upsert.isPending || remove.isPending || videoAction.pending;
   const writable =
     !!data && readable && data.revision < Number.MAX_SAFE_INTEGER;
   const conflict = !!draft && (!data || draft.revision !== data.revision);
-  const dirty =
+  const metadataDirty =
     !!draft &&
     JSON.stringify(draft.row) !==
       JSON.stringify(draft.original ?? emptyModelMetadata());
+  const dirty = metadataDirty || videoPolicyDraftDirty(videoDraft);
   const closeEditor = () => {
     if (pending) return;
     if (dirty && !draft?.remove) setDiscard(true);
@@ -158,6 +177,8 @@ export function StandardModels({ role: _role }: { role: number }) {
     setNotice("");
     setReview(deleting);
     setEditorTab("basic");
+    setVideoDraft(null);
+    setVideoAction(emptyVideoAction);
     setHistoryCount(null);
     setDiscard(false);
     setDraft({
@@ -197,6 +218,24 @@ export function StandardModels({ role: _role }: { role: number }) {
         )
           throw Error("Invalid metadata save acknowledgement");
         selectModel(result.meta.model);
+        if (videoPolicyDraftDirty(videoDraft)) {
+          setDraft({
+            original: result.meta,
+            row: result.meta,
+            remove: false,
+            revision: result.revision,
+          });
+          setReview(false);
+          setEditorTab("price");
+          setNotice(
+            text(
+              "资料已保存，价格草稿仍待发布。",
+              "Metadata saved; your pricing draft is still unpublished.",
+              "حُفظت البيانات؛ مسودة التسعير لم تُنشر بعد.",
+            ),
+          );
+          return;
+        }
       }
       setDraft(null);
       setNotice(
@@ -547,7 +586,7 @@ export function StandardModels({ role: _role }: { role: number }) {
       )}
 
       <Modal
-        className={`server-model-dialog ${draft?.remove ? "" : "sm-model-inspector"}`}
+        className={`server-model-dialog ${draft?.remove ? "" : "sm-model-inspector"} ${videoTab && videoAction.expanded ? "sm-model-inspector--expanded" : ""}`}
         open={!!draft}
         onOpenChange={(open) => {
           if (!open) closeEditor();
@@ -587,25 +626,35 @@ export function StandardModels({ role: _role }: { role: number }) {
             <Button
               variant="primary"
               disabled={
-                !valid ||
-                !writable ||
-                conflict ||
-                pending ||
-                (!draft?.remove && !dirty)
+                videoTab
+                  ? !videoAction.enabled
+                  : !valid ||
+                    !writable ||
+                    conflict ||
+                    pending ||
+                    (!draft?.remove && !metadataDirty)
               }
-              onClick={() => (review ? void save() : setReview(true))}
+              onClick={() =>
+                videoTab
+                  ? videoEditor.current?.commit()
+                  : review
+                    ? void save()
+                    : setReview(true)
+              }
             >
-              {review
-                ? text(
-                    "确认服务器元数据",
-                    "Confirm server metadata",
-                    "تأكيد بيانات الخادم",
-                  )
-                : text(
-                    "预览元数据变更",
-                    "Review metadata changes",
-                    "مراجعة تغييرات البيانات",
-                  )}
+              {videoTab
+                ? videoAction.label
+                : review
+                  ? text(
+                      "确认服务器元数据",
+                      "Confirm server metadata",
+                      "تأكيد بيانات الخادم",
+                    )
+                  : text(
+                      "预览元数据变更",
+                      "Review metadata changes",
+                      "مراجعة تغييرات البيانات",
+                    )}
             </Button>
           </>
         }
@@ -616,6 +665,7 @@ export function StandardModels({ role: _role }: { role: number }) {
             role="tablist"
             aria-label={text("模型设置", "Model settings", "إعدادات النموذج")}
             onKeyDown={(event) => {
+              if (pending) return;
               const keys = ["basic", "price", "reference", "history"];
               let index = keys.indexOf(editorTab);
               if (["ArrowLeft", "ArrowRight"].includes(event.key))
@@ -661,6 +711,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                 aria-selected={editorTab === key}
                 aria-controls={`${editorId}-panel`}
                 tabIndex={editorTab === key ? 0 : -1}
+                disabled={pending}
                 onClick={() => setEditorTab(key)}
               >
                 {label}
@@ -754,6 +805,17 @@ export function StandardModels({ role: _role }: { role: number }) {
               aria-labelledby={`${editorId}-${editorTab}`}
               tabIndex={0}
             >
+              {videoModel && draft.original && (
+                <div hidden={editorTab !== "price"}>
+                  <VideoPricingEditor
+                    ref={videoEditor}
+                    model={draft.original.model}
+                    draft={videoDraft}
+                    onDraft={setVideoDraft}
+                    onAction={setVideoAction}
+                  />
+                </div>
+              )}
               {editorTab === "basic" && (
                 <ModelBasicFields
                   row={draft.row}
@@ -766,6 +828,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                 />
               )}
               {editorTab === "price" &&
+                !videoModel &&
                 (draft.original ? (
                   <>
                     <ModelPriceSummary

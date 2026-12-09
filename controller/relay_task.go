@@ -52,6 +52,9 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		flow.begin(ch)
+		if !model.VideoPolicyChannelReady(ch,req.modelName, req.priceFor(flow.settleGroup()).TaskPolicy) {
+			continue
+		}
 		flow.unsupported++
 		if ch.Type == channel.ChannelTypeTaskPlugin {
 			if !submitPluginTask(flow, ch) {
@@ -89,6 +92,10 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 	//    reservation when no channel accepts the submit.
 	billingGroup := flow.settleGroup()
 	priceData := req.priceFor(billingGroup)
+	if err := relay.ValidateVideoPolicyRequest(priceData, taskReq); err != nil {
+		flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
+		return
+	}
 	pricing := selectedAdaptor.EstimateBillingWithOptions(req.modelName, billingGroup, taskReq, channel.TaskPricingOptions{ModelPriceUSD: priceData.ModelPriceUSD, ModelPriceSet: priceData.HasModelPrice, Expression: priceData.PriceExpr})
 	if priceData.HasIndependentTaskPricing() {
 		pricing = relay.TaskTokenEstimate(taskReq)
@@ -125,6 +132,9 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 			cause: fmt.Errorf("channel %d does not serve platform %q", ch.ID, platform)}
 	}
 	priceData := flow.req.priceFor(flow.settleGroup())
+	if !model.VideoPolicyChannelReady(ch,flow.req.modelName, priceData.TaskPolicy) {
+		return attemptResult{outcome: attemptUnsupported}
+	}
 	pricingMeta, err := json.Marshal(relay.TaskBillingSnapshot{PriceData: *priceData, Estimate: accepted})
 	if err != nil {
 		return attemptResult{outcome: attemptUpstreamError, cause: fmt.Errorf("encode task pricing: %v", err)}
@@ -166,6 +176,9 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 		Quota:          flow.preQuota,
 		RequestMeta:    string(requestMeta),
 		PricingMeta:    string(pricingMeta),
+	}
+	if priceData.TaskPolicy != nil {
+		task.BillingStatus = "reserved"
 	}
 	if ch.Type == channel.ChannelTypeArk {
 		err = model.InsertTaskForChannel(task, ch)
@@ -262,7 +275,7 @@ func RelayTaskGetVideo(w http.ResponseWriter, r *http.Request) {
 			"no such task")
 		return
 	}
-	if !dto.IsTerminalTaskStatus(task.Status) {
+	if !dto.IsTerminalTaskStatus(task.Status) || model.TaskBillingPending(task) {
 		if _, err := service.PollTask(r.Context(), task); err != nil {
 			log.Printf("poll task %d failed: %v", task.ID, err)
 		}
@@ -272,6 +285,7 @@ func RelayTaskGetVideo(w http.ResponseWriter, r *http.Request) {
 
 func writeTaskView(w http.ResponseWriter, task *model.Task) {
 	view := dto.TaskView{
+		BillingStatus: task.BillingStatus, BillingError: task.BillingError, UsageDeadline: task.UsageDeadline,
 		ID:           fmt.Sprintf("%d", task.ID),
 		Status:       task.Status,
 		Progress:     task.Progress,

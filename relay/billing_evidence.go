@@ -15,6 +15,7 @@ import (
 // BillingEvidence contains prices and classified meter facts, never content.
 // The whole document is frozen inside the durable settlement intent.
 type BillingEvidence struct {
+	Video   *VideoPolicyEvidence `json:"video,omitempty"`
 	Error   string               `json:"error,omitempty"`
 	Version int                  `json:"version"`
 	Kind    string               `json:"kind"`
@@ -90,6 +91,11 @@ func ApplyBillingEvidence(entry *model.Log, raw string) error {
 		entry.PromptTokens, entry.CompletionTokens = evidence.Usage.PromptTokens, evidence.Usage.CompletionTokens
 	}
 	entry.BillingEvidence = raw
+	if evidence.Kind == "video_policy" && evidence.Video != nil {
+		entry.PromptTokens, _ = strconv.ParseInt(evidence.Video.Facts["prompt_tokens"], 10, 64)
+		entry.CompletionTokens, _ = strconv.ParseInt(evidence.Video.Facts["completion_tokens"], 10, 64)
+		entry.ErrorCode = evidence.Video.RefundReason
+	}
 	if evidence.Error != "" {
 		if evidence.Error != "pricing_expression_failed" || entry.Quota != 0 {
 			return errors.New("invalid failed billing evidence")
@@ -143,6 +149,15 @@ func RecomputeBilledNano(entry *model.Log) (string, error) {
 	}
 	var quota int64
 	switch evidence.Kind {
+	case "video_policy":
+		if evidence.Video == nil {
+			return "", errors.New("video billing facts are missing")
+		}
+		var err error
+		quota, _, err = VideoPolicyCharge(&evidence.Price, evidence.Video.Facts, evidence.Video.Status, evidence.Video.RefundReason)
+		if err != nil {
+			return "", err
+		}
 	case "tokens", "image_per_call":
 		if evidence.Usage == nil {
 			return "", errors.New("missing classified token facts")

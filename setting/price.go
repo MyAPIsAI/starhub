@@ -9,6 +9,7 @@ import (
 	"starhub/config"
 	"starhub/pkg/billingexpr"
 	"starhub/pkg/pricingtime"
+	"starhub/pkg/taskpricing"
 )
 
 // Pricing option keys (stored in the option table, hot-updatable):
@@ -47,7 +48,7 @@ var (
 // and persistence.
 func OptionKeys() []string {
 	return append(append(append(append(append(append(append(RatioOptionKeys(),
-		OptionKeyModelPrice, OptionKeyModelPriceExpr,
+		OptionKeyModelPrice, OptionKeyModelPriceExpr, OptionKeyModelBillingPolicies,
 		OptionKeyCacheRatio, OptionKeyAudioRatio, OptionKeyModelTimePricing, OptionKeyModelTimeTokenPrices),
 		GroupGroupRatioKeys()...),
 		AffiliateOptionKeys()...),
@@ -66,7 +67,7 @@ func IsOptionKey(key string) bool {
 		return true
 	}
 	switch key {
-	case OptionKeyModelPrice, OptionKeyModelPriceExpr,
+	case OptionKeyModelPrice, OptionKeyModelPriceExpr, OptionKeyModelBillingPolicies,
 		OptionKeyCacheRatio, OptionKeyAudioRatio, OptionKeyModelTimePricing, OptionKeyModelTimeTokenPrices:
 		return true
 	}
@@ -220,6 +221,15 @@ func UpdatePricing(key, value string) error {
 
 func updatePricing(key, value string) error {
 	switch key {
+	case OptionKeyModelBillingPolicies:
+		policies, err := taskpricing.Decode(value)
+		if err != nil {
+			return err
+		}
+		priceMu.Lock()
+		taskPolicies = policies
+		priceMu.Unlock()
+		return nil
 	case OptionKeyModelTimeTokenPrices:
 		catalog, err := pricingtime.DecodeTokenPrices(value)
 		if err != nil {
@@ -280,6 +290,8 @@ func SnapshotPricing(key string) (string, error) {
 	priceMu.RLock()
 	defer priceMu.RUnlock()
 	switch key {
+	case OptionKeyModelBillingPolicies:
+		return marshalStable(taskPolicies)
 	case OptionKeyModelTimeTokenPrices:
 		return snapshotTokenTimePricing(), nil
 	case OptionKeyModelTimePricing:
@@ -399,6 +411,7 @@ func ResetPricingToDefaults() {
 	defer priceMu.Unlock()
 	modelPrice = map[string]float64{}
 	modelPriceExpr = map[string]string{}
+	taskPolicies = map[string]taskpricing.Policy{}
 	cacheRatio = FallbackCacheRatio
 	audioRatio = FallbackAudioRatio
 	timePricing.Store(nil)

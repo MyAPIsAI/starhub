@@ -10,6 +10,7 @@ import { apiGet } from "./http";
 import { formatTokenCount } from "../token-count";
 import { useSessionQueryIdentity } from "../system-access";
 import type { DirectoryModel } from "../../config/model-directory";
+import type { VideoPolicy } from "../video-pricing";
 import type { TierId } from "../../config/placeholders";
 import type { ServiceLevel } from "../service-level";
 import { timeQuoteRefreshDelay, type TimeQuote } from "../time-quote";
@@ -17,6 +18,7 @@ import { timeQuoteRefreshDelay, type TimeQuote } from "../time-quote";
 // --- Backend response types (mirror controller/plaza_pricing.go) ---
 
 export interface PlazaPricing {
+  video_policy?: VideoPolicy;
   mode: string;
   input_per_m: number | null;
   output_per_m: number | null;

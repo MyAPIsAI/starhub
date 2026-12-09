@@ -23,6 +23,35 @@ export function ModelPriceSummary({
   const input = data && ownPrice(data.input, model);
   const completion = data && ownPrice(data.completion, model);
   const mode = data && serverPricingMode(data, model);
+  const video = data?.videoPolicies?.[model];
+  if (video)
+    return (
+      <section>
+        <h3>
+          {text("平台计费基准价", "Platform base price", "سعر المنصة الأساسي")}
+        </h3>
+        <p>
+          {video.mode === "per_request"
+            ? `${video.per_request_usd} USD / ${text("任务", "task", "مهمة")}`
+            : video.mode === "expression"
+              ? text(
+                  "按规格表达式计价",
+                  "Expression pricing by specification",
+                  "تسعير التعبير حسب المواصفات",
+                )
+              : `${video.input_per_m === undefined ? text("输入不计费", "Input not billed", "الإدخال غير مفوتر") : `${video.input_per_m} USD/M input`} · ${video.output_per_m === undefined ? text("输出不计费", "Output not billed", "الإخراج غير مفوتر") : `${video.output_per_m} USD/M output`}`}
+        </p>
+        {video.expression && <code>{video.expression}</code>}
+        <p>v{video.revision}</p>
+        {showEditLink && (
+          <Link
+            to={`/console/model-pricing?model=${encodeURIComponent(model)}`}
+          >
+            {text("编辑视频定价", "Edit video pricing", "تحرير تسعير الفيديو")}
+          </Link>
+        )}
+      </section>
+    );
   if (["myapis-auto", "veyra-auto"].includes(model))
     return (
       <p className="sm-panel-note">

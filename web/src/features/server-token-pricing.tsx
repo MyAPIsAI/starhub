@@ -101,6 +101,16 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
         }[serverPricingMode(state, id)];
   const begin = (id = "") => {
     if (!data) return;
+    if (data.videoPolicies?.[id]) {
+      setError(
+        text(
+          "该模型使用视频计费契约，请在标准模型抽屉中编辑。",
+          "Edit this video contract in the standard model drawer.",
+          "حرّر عقد الفيديو في لوحة النموذج القياسي.",
+        ),
+      );
+      return;
+    }
     mutation.reset();
     setError("");
     setNotice("");
@@ -352,52 +362,71 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                           <td>{mode(data, id)}</td>
                           <td>
                             <bdi>
-                              {serverPricingMode(data, id) === "per_token"
+                              {!data.videoPolicies?.[id] &&
+                              serverPricingMode(data, id) === "per_token"
                                 ? (ownPrice(data.input, id) ?? "—")
                                 : "—"}
                             </bdi>
                           </td>
                           <td>
                             <bdi>
-                              {serverPricingMode(data, id) === "per_token"
+                              {!data.videoPolicies?.[id] &&
+                              serverPricingMode(data, id) === "per_token"
                                 ? (ownPrice(data.completion, id) ?? "—")
                                 : "—"}
                             </bdi>
                           </td>
                           <td>
                             <bdi>
-                              {serverPricingMode(data, id) === "per_request"
+                              {!data.videoPolicies?.[id] &&
+                              serverPricingMode(data, id) === "per_request"
                                 ? ownPrice(data.perRequest, id)
                                 : "—"}
                             </bdi>
                           </td>
                           <td>
-                            <Button
-                              size="small"
-                              disabled={!writable}
-                              onClick={() => begin(id)}
-                            >
-                              {!hasServerModelPricing(data, id)
-                                ? text("设置价格", "Set pricing", "تعيين السعر")
-                                : serverPricingMode(data, id) === "expression"
+                            {data.videoPolicies?.[id] ? (
+                              <Link
+                                to={`/console/model-pricing?model=${encodeURIComponent(id)}`}
+                              >
+                                {text(
+                                  "编辑视频定价",
+                                  "Edit video pricing",
+                                  "تحرير تسعير الفيديو",
+                                )}
+                              </Link>
+                            ) : (
+                              <Button
+                                size="small"
+                                disabled={!writable}
+                                onClick={() => begin(id)}
+                              >
+                                {!hasServerModelPricing(data, id)
                                   ? text(
-                                      "编辑计费表达式",
-                                      "Edit billing expression",
-                                      "تحرير تعبير الفوترة",
+                                      "设置价格",
+                                      "Set pricing",
+                                      "تعيين السعر",
                                     )
-                                  : serverPricingMode(data, id) ===
-                                      "per_request"
+                                  : serverPricingMode(data, id) === "expression"
                                     ? text(
-                                        "编辑按次价格",
-                                        "Edit request price",
-                                        "تحرير سعر الطلب",
+                                        "编辑计费表达式",
+                                        "Edit billing expression",
+                                        "تحرير تعبير الفوترة",
                                       )
-                                    : text(
-                                        "编辑服务器倍率",
-                                        "Edit server ratios",
-                                        "تحرير معاملات الخادم",
-                                      )}
-                            </Button>
+                                    : serverPricingMode(data, id) ===
+                                        "per_request"
+                                      ? text(
+                                          "编辑按次价格",
+                                          "Edit request price",
+                                          "تحرير سعر الطلب",
+                                        )
+                                      : text(
+                                          "编辑服务器倍率",
+                                          "Edit server ratios",
+                                          "تحرير معاملات الخادم",
+                                        )}
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}

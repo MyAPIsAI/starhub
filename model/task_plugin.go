@@ -108,14 +108,14 @@ func validateTaskPluginChannel(tx *gorm.DB, c *Channel) error {
 }
 
 func guardTaskPluginChannel(tx *gorm.DB, previous *Channel, next *Channel) error {
-	if previous.Type != channel.ChannelTypeTaskPlugin && previous.Type != channel.ChannelTypeArk && (next == nil || (next.Type != channel.ChannelTypeTaskPlugin && next.Type != channel.ChannelTypeArk)) {
+	if previous.Type != channel.ChannelTypeTaskPlugin && previous.Type != channel.ChannelTypeArk && previous.Type != channel.ChannelTypeOpenAI && (next == nil || (next.Type != channel.ChannelTypeTaskPlugin && next.Type != channel.ChannelTypeArk && next.Type != channel.ChannelTypeOpenAI)) {
 		return nil
 	}
 	if next != nil && previous.Type == next.Type && strings.TrimSpace(previous.Key) == strings.TrimSpace(next.Key) && previous.BaseURL == next.BaseURL {
 		return nil
 	}
 	var pending int64
-	if err := tx.Model(&Task{}).Where("channel_id = ? AND status NOT IN ?", previous.ID, []string{"succeeded", "failed", "cancelled"}).Count(&pending).Error; err != nil {
+	if err := tx.Model(&Task{}).Where("channel_id = ? AND "+PendingTaskSQL, previous.ID).Count(&pending).Error; err != nil {
 		return err
 	}
 	if pending != 0 {

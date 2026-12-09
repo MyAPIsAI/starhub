@@ -220,6 +220,20 @@ export function StandardModelTable({
                     >
                       {!pricing ? (
                         unknown
+                      ) : pricing.videoPolicies?.[row.model] ? (
+                        <bdi>
+                          {pricing.videoPolicies[row.model].mode ===
+                          "per_request"
+                            ? `${pricing.videoPolicies[row.model].per_request_usd} USD / ${text("任务", "task", "مهمة")}`
+                            : pricing.videoPolicies[row.model].mode ===
+                                "per_token"
+                              ? `${pricing.videoPolicies[row.model].input_per_m === undefined ? "" : `${pricing.videoPolicies[row.model].input_per_m} USD/M input · `}${pricing.videoPolicies[row.model].output_per_m === undefined ? "" : `${pricing.videoPolicies[row.model].output_per_m} USD/M output`}`
+                              : text(
+                                  "按规格计价",
+                                  "Specification pricing",
+                                  "تسعير حسب المواصفات",
+                                )}
+                        </bdi>
                       ) : mode === "expression" ? (
                         text("表达式计价", "Expression pricing", "تسعير بتعبير")
                       ) : mode === "per_request" ? (

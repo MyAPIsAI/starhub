@@ -93,7 +93,7 @@ func RollbackOption(w http.ResponseWriter, r *http.Request) {
 	version, err := model.RollbackOption(req.Version, req.ExpectedVersion, actorID)
 	if err != nil {
 		status := http.StatusBadRequest
-		if errors.Is(err, model.ErrOptionVersionConflict) {
+		if errors.Is(err, model.ErrOptionVersionConflict) || errors.Is(err, model.ErrVideoPolicyWrite) {
 			status = http.StatusConflict
 		}
 		common.ApiError(w, status, err.Error())
@@ -141,7 +141,7 @@ func UpdateOption(w http.ResponseWriter, r *http.Request) {
 	if req.ExpectedVersion != nil {
 		if _, err := model.SaveOptionIfVersion(req.Key, value, actorID, *req.ExpectedVersion); err != nil {
 			status := http.StatusInternalServerError
-			if errors.Is(err, model.ErrOptionVersionConflict) {
+			if errors.Is(err, model.ErrOptionVersionConflict) || errors.Is(err, model.ErrVideoPolicyWrite) {
 				status = http.StatusConflict
 			} else if errors.Is(err, setting.ErrTokenPriceMode) {
 				status = http.StatusBadRequest
@@ -151,7 +151,9 @@ func UpdateOption(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if _, err := model.SaveOption(req.Key, value, actorID); err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, setting.ErrTokenPriceMode) {
+		if errors.Is(err, model.ErrVideoPolicyWrite) {
+			status = http.StatusConflict
+		} else if errors.Is(err, setting.ErrTokenPriceMode) {
 			status = http.StatusBadRequest
 		}
 		common.ApiError(w, status, err.Error())

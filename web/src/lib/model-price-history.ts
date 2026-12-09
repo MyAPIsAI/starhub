@@ -12,6 +12,7 @@ const keys = new Set([
   "completion_ratio",
   "model_price",
   "model_price_expr",
+  "model_billing_policies",
 ]);
 
 export function modelPriceChanges(
@@ -40,6 +41,16 @@ export function modelPriceChanges(
         throw Error("Invalid price history map");
       if (!Object.prototype.hasOwnProperty.call(parsed, model)) return "—";
       const price = (parsed as Record<string, unknown>)[model];
+      if (row.key === "model_billing_policies") {
+        if (
+          !price ||
+          typeof price !== "object" ||
+          !("schema" in price) ||
+          price.schema !== 1
+        )
+          throw Error("Invalid video pricing history");
+        return JSON.stringify(price);
+      }
       if (
         typeof price !== "string" &&
         (typeof price !== "number" || !Number.isFinite(price))

@@ -124,7 +124,7 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 		return nil, nil, fmt.Errorf("target model already exists; merging model identities is not supported")
 	}
 	var pending int64
-	if err := tx.Model(&Task{}).Where("(model = ? OR requested_model = ?) AND status NOT IN ?", old, old, []string{"succeeded", "failed", "cancelled"}).Count(&pending).Error; err != nil {
+	if err := tx.Model(&Task{}).Where("(model = ? OR requested_model = ?) AND "+PendingTaskSQL, old, old).Count(&pending).Error; err != nil {
 		return nil, nil, err
 	}
 	if pending > 0 {
@@ -298,7 +298,7 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 		return nil, nil, err
 	}
 	preview.RoutingChains = int64(len(state.Chains))
-	keys := []string{setting.OptionKeyModelRatio, setting.OptionKeyCompletionRatio, setting.OptionKeyModelPrice, setting.OptionKeyModelPriceExpr, setting.OptionKeyModelTimePricing, setting.OptionKeyModelTimeTokenPrices, setting.OptionKeyRoutingAffinityRules}
+	keys := []string{setting.OptionKeyModelRatio, setting.OptionKeyCompletionRatio, setting.OptionKeyModelPrice, setting.OptionKeyModelPriceExpr, setting.OptionKeyModelTimePricing, setting.OptionKeyModelTimeTokenPrices, setting.OptionKeyRoutingAffinityRules, setting.OptionKeyModelBillingPolicies}
 	if err := tx.Where(productionQuote(tx, "key")+" IN ?", keys).Order(productionQuote(tx, "key")).Find(&state.Options).Error; err != nil {
 		return nil, nil, err
 	}

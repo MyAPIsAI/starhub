@@ -104,15 +104,17 @@ func ParseVideoTaskRequest(body []byte) (*TaskRequest, error) {
 
 // TaskResult is the normalized result of one upstream poll.
 type TaskResult struct {
-	Seconds            int      `json:"seconds,omitempty"`
-	BillingEvidence    string   `json:"billing_evidence,omitempty"`
-	UsageError         string   `json:"-"`
-	BillingUsageSource string   `json:"billing_usage_source,omitempty"`
-	Status             string   `json:"status"` // submitted / in_progress / succeeded / failed / cancelled
-	Progress           int      `json:"progress"`
-	FailReason         string   `json:"fail_reason,omitempty"`
-	Outputs            []string `json:"outputs,omitempty"` // video / music URLs
-	Usage              *Usage   `json:"usage,omitempty"`
+	BillingFacts       map[string]string `json:"billing_facts,omitempty"`
+	BillingFactError   string            `json:"billing_fact_error,omitempty"`
+	Seconds            int               `json:"seconds,omitempty"`
+	BillingEvidence    string            `json:"billing_evidence,omitempty"`
+	UsageError         string            `json:"-"`
+	BillingUsageSource string            `json:"billing_usage_source,omitempty"`
+	Status             string            `json:"status"` // submitted / in_progress / succeeded / failed / cancelled
+	Progress           int               `json:"progress"`
+	FailReason         string            `json:"fail_reason,omitempty"`
+	Outputs            []string          `json:"outputs,omitempty"` // video / music URLs
+	Usage              *Usage            `json:"usage,omitempty"`
 }
 
 // TaskSubmitResponse is the client-facing submit response.
@@ -124,6 +126,9 @@ type TaskSubmitResponse struct {
 
 // TaskView is the client-facing task status document.
 type TaskView struct {
+	BillingStatus      string   `json:"billing_status,omitempty"`
+	BillingError       string   `json:"billing_error,omitempty"`
+	UsageDeadline      int64    `json:"usage_deadline,omitempty"`
 	BillingUsageSource string   `json:"billing_usage_source,omitempty"`
 	Usage              *Usage   `json:"usage,omitempty"`
 	ID                 string   `json:"id"`
@@ -162,6 +167,7 @@ func ParseVideoTaskSubmitResponse(body []byte) (string, error) {
 // ParseVideoTaskResult normalizes an OpenAI Sora-style poll response.
 func ParseVideoTaskResult(body []byte) (*TaskResult, error) {
 	var resp struct {
+		Seconds  *int            `json:"seconds"`
 		Usage    json.RawMessage `json:"usage"`
 		ID       string          `json:"id"`
 		Status   string          `json:"status"`
@@ -177,10 +183,22 @@ func ParseVideoTaskResult(body []byte) (*TaskResult, error) {
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
 	}
-	usage, err := ParseTaskUsage(resp.Usage)
+	usage, usageErr := ParseTaskUsage(resp.Usage)
 	out := &TaskResult{Progress: resp.Progress, Usage: usage}
-	if err != nil {
-		out.UsageError = err.Error()
+	facts, factErr := VideoTokenFacts(resp.Usage)
+	out.BillingFacts = facts
+	if factErr != nil {
+		out.BillingFactError = factErr.Error()
+	}
+	if resp.Seconds != nil {
+		if *resp.Seconds < 0 || *resp.Seconds > MaxTaskSeconds {
+			out.BillingFactError = "invalid delivered video duration"
+		} else {
+			out.Seconds = *resp.Seconds
+		}
+	}
+	if usageErr != nil {
+		out.UsageError = usageErr.Error()
 	}
 	switch resp.Status {
 	case "queued", "pending":

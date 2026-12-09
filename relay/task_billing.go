@@ -17,7 +17,7 @@ type TaskBillingSnapshot struct {
 
 // Version two snapshots carry independent unit prices and complete token facts.
 func (s TaskBillingSnapshot) MarshalJSON() ([]byte, error) {
-	if s.Version < 0 || s.Version > 3 {
+	if s.Version < 0 || s.Version > 4 {
 		return nil, fmt.Errorf("unsupported task pricing snapshot version")
 	}
 	if s.PriceData.HasIndependentTaskPricing() {
@@ -28,6 +28,9 @@ func (s TaskBillingSnapshot) MarshalJSON() ([]byte, error) {
 	} else if s.PriceData.AmountUnit != "" {
 		return nil, fmt.Errorf("unsupported task monetary unit")
 	}
+	if s.PriceData.TaskPolicy != nil {
+		s.Version = 4
+	}
 	type snapshot TaskBillingSnapshot
 	return json.Marshal(snapshot(s))
 }
@@ -37,7 +40,7 @@ func (s *TaskBillingSnapshot) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return err
 	}
-	if value.Version < 0 || value.Version > 3 || (value.PriceData.TokenRates.Valid() && value.Version < 2) || ((value.Version == 3) != (value.PriceData.AmountUnit == common.MoneyUnitNano)) || (value.PriceData.AmountUnit != "" && value.PriceData.AmountUnit != common.MoneyUnitNano) {
+	if value.Version < 0 || value.Version > 4 || (value.PriceData.TokenRates.Valid() && value.Version < 2) || ((value.Version >= 3) != (value.PriceData.AmountUnit == common.MoneyUnitNano)) || ((value.Version == 4) != (value.PriceData.TaskPolicy != nil)) || (value.PriceData.AmountUnit != "" && value.PriceData.AmountUnit != common.MoneyUnitNano) {
 		return fmt.Errorf("unsupported task pricing snapshot version")
 	}
 	if value.Estimate.PromptTokens < 0 || value.Estimate.CompletionTokens < 0 {
@@ -77,6 +80,19 @@ func TaskPricingQuotaWithUserGroup(modelName, group, userGroup string, p channel
 // Configured expressions require their complete variable contract. Missing
 // facts and evaluation errors return InvalidPricingQuota without repricing.
 func TaskPricingQuotaWithPriceData(pd *PriceData, p channel.TaskPricing) int64 {
+	if pd.TaskPolicy != nil {
+		var value int64
+		var err error
+		if p.ContractStatus == "" {
+			value, err = VideoReservation(pd)
+		} else {
+			value, _, err = VideoPolicyCharge(pd, p.ContractFacts, p.ContractStatus, "")
+		}
+		if err != nil {
+			return InvalidPricingQuota
+		}
+		return value
+	}
 	if pd.HasIndependentTaskPricing() {
 		if p.Usage != nil {
 			return tokenUsageQuota(pd, p.Usage)

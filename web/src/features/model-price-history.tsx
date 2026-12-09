@@ -29,6 +29,11 @@ export function ModelPriceHistory({
     onCount?.(query.isError || !query.data ? null : query.data.length);
   }, [query.data, query.isError, onCount]);
   const labels: Record<string, string> = {
+    model_billing_policies: text(
+      "视频计费契约",
+      "Video billing contract",
+      "عقد فوترة الفيديو",
+    ),
     model_ratio: text(
       "输入基准 USD/百万词元",
       "Input base USD/M tokens",

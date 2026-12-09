@@ -134,11 +134,12 @@ const (
 )
 
 type node struct {
-	kind  nodeKind
-	num   float64
-	ident string
-	op    string
-	args  []*node // unary: 1, binary: 2, ternary: 3, call: n
+	kind    nodeKind
+	num     float64
+	literal string
+	ident   string
+	op      string
+	args    []*node // unary: 1, binary: 2, ternary: 3, call: n
 }
 
 // ---------------------------------------------------------------------------
@@ -410,7 +411,7 @@ func (p *parser) parsePrimary() (*node, error) {
 	t := p.next()
 	switch t.kind {
 	case tkNumber:
-		return &node{kind: ndNumber, num: t.num}, nil
+		return &node{kind: ndNumber, num: t.num, literal: t.text}, nil
 	case tkIdent:
 		if _, ok := p.acceptOp("("); ok {
 			call := &node{kind: ndCall, ident: t.text}

@@ -14,7 +14,7 @@ func GetPricingOptions(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusInternalServerError, "stored pricing configuration is unavailable")
 		return
 	}
-	common.ApiSuccess(w, map[string]any{"version": state.Version, "options": state.Options,
+	common.ApiSuccess(w, map[string]any{"version": state.Version, "options": state.Options, "video_policies": state.VideoPolicies,
 		"loaded_version": model.LoadedOptionVersion(), "atomic_batch": true})
 }
 
@@ -34,6 +34,8 @@ func UpdatePricingOptions(w http.ResponseWriter, r *http.Request) {
 	version, err := model.SavePricingOptionsIfVersion(r.Context(), req.Options, actor, *req.ExpectedVersion)
 	if err != nil {
 		switch {
+		case errors.Is(err,model.ErrVideoPolicyWrite):
+			common.ApiError(w,http.StatusConflict,err.Error())
 		case errors.Is(err, model.ErrInvalidPricingOptions):
 			common.ApiError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, model.ErrOptionVersionConflict):

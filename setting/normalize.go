@@ -8,6 +8,7 @@ import (
 
 	"starhub/config"
 	"starhub/pkg/pricingtime"
+	"starhub/pkg/taskpricing"
 )
 
 // NormalizeStoredOption permits only variable-name compatibility for old
@@ -29,6 +30,12 @@ func NormalizeOption(key, value string) (string, error) {
 		return config.NormalizeOption(key, value)
 	}
 	switch key {
+	case OptionKeyModelBillingPolicies:
+		policies, err := taskpricing.Decode(value)
+		if err != nil {
+			return "", err
+		}
+		return marshalStable(policies)
 	case OptionKeyModelTimeTokenPrices:
 		catalog, err := pricingtime.DecodeTokenPrices(value)
 		if err != nil {

@@ -114,6 +114,9 @@ func EstimatePreConsumeTokensWithPriceData(pd *PriceData, promptTokens int64) in
 // estimatePreConsume prices one prompt/budget estimate with the expression
 // / per-call / token priority chain.
 func estimatePreConsume(pd *PriceData, promptEstimate, completionBudget int64) int64 {
+	if pd.TaskPolicy != nil {
+		return InvalidPricingQuota
+	}
 	if pd.IsExpression() {
 		vars := map[string]float64{
 			"prompt_tokens":     float64(promptEstimate),

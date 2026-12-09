@@ -41,6 +41,8 @@ func UpdateTokenTimePricing(w http.ResponseWriter, r *http.Request) {
 	version, err := model.SaveTokenTimePricingIfVersion(r.Context(), string(request.Rules), actor, *request.ExpectedVersion)
 	if err != nil {
 		switch {
+		case errors.Is(err,model.ErrVideoPolicyWrite):
+			common.ApiError(w,409,err.Error())
 		case errors.Is(err, model.ErrInvalidTokenTimePricing):
 			common.ApiError(w, 400, err.Error())
 		case errors.Is(err, model.ErrOptionVersionConflict):

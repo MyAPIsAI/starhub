@@ -19,6 +19,10 @@ var ErrTaskNotFound = errors.New("task not found")
 // pre-charge reserved at submit; the terminal poll settles the difference.
 // n2 admission IDs store nano-USD; earlier IDs retain legacy quota ticks.
 type Task struct {
+	BillingStatus      string `gorm:"size:32;not null;default:'';index" json:"billing_status,omitempty"`
+	BillingError       string `gorm:"size:128;not null;default:''" json:"billing_error,omitempty"`
+	BillingRefund      bool   `gorm:"not null;default:false" json:"-"`
+	UsageDeadline      int64  `gorm:"not null;default:0;index" json:"usage_deadline,omitempty"`
 	RequestID          string `gorm:"size:128;not null;default:'';index" json:"-"`
 	QuotaReservationID string `gorm:"size:64;not null;default:''" json:"-"`
 	ID                 int64  `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -121,14 +125,13 @@ func ListPendingTasks(limit int) ([]Task, error) {
 		limit = 100
 	}
 	var tasks []Task
-	err := DB.Where("status NOT IN ?", []string{"succeeded", "failed", "cancelled"}).
+	err := DB.Where(PendingTaskSQL).
 		Order("last_poll_time ASC, id ASC").Limit(limit).Find(&tasks).Error
 	return tasks, err
 }
 
 func TouchTaskPoll(id int64) error {
-	return DB.Model(&Task{}).Where("id = ? AND status NOT IN ?", id,
-		[]string{"succeeded", "failed", "cancelled"}).UpdateColumn("last_poll_time", time.Now().UnixNano()).Error
+	return DB.Model(&Task{}).Where("id = ? AND "+PendingTaskSQL, id).UpdateColumn("last_poll_time", time.Now().UnixNano()).Error
 }
 
 // UpdateTaskProgress refreshes the mutable state of a still-active task.
@@ -143,8 +146,7 @@ func UpdateTaskProgress(id int64, status string, progress int, resultMeta string
 	if resultMeta != "" {
 		updates["result_meta"] = resultMeta
 	}
-	return DB.Model(&Task{}).Where("id = ? AND pending_status = '' AND status NOT IN ?",
-		id, []string{"succeeded", "failed", "cancelled"}).Updates(updates).Error
+	return DB.Model(&Task{}).Where("id = ? AND pending_status = '' AND status NOT IN ?", id, []string{"succeeded", "failed", "cancelled"}).Updates(updates).Error
 }
 
 // RecordTaskSettlement freezes the first terminal result and its price before
@@ -161,8 +163,7 @@ func RecordTaskSettlement(id int64, status, reason, result string, actual int64,
 	if len(progress) > 0 {
 		updates["progress"] = min(100, max(0, progress[0]))
 	}
-	err := DB.Model(&Task{}).Where("id = ? AND pending_status = '' AND status NOT IN ?",
-		id, []string{"succeeded", "failed", "cancelled"}).Updates(updates).Error
+	err := DB.Model(&Task{}).Where("id = ? AND pending_status = '' AND "+PendingTaskSQL, id).Updates(updates).Error
 	if err != nil {
 		return nil, err
 	}
@@ -184,10 +185,10 @@ func SettleTaskQuota(task *Task, entry *Log) (bool, error) {
 	}
 	err := settleQuota(task.UserID, task.TokenID, task.TokenUnlimited,
 		task.PendingQuota-task.Quota, task.PendingQuota, entry, func(tx *gorm.DB) error {
-			res := tx.Model(&Task{}).Where("id = ? AND pending_status = ? AND pending_quota = ? AND status NOT IN ?",
-				task.ID, task.PendingStatus, task.PendingQuota, []string{"succeeded", "failed", "cancelled"}).Updates(map[string]any{
+			res := tx.Model(&Task{}).Where("id = ? AND pending_status = ? AND pending_quota = ? AND "+PendingTaskSQL, task.ID, task.PendingStatus, task.PendingQuota).Updates(map[string]any{
 				"status": task.PendingStatus, "progress": task.Progress, "fail_reason": task.PendingFailReason,
-				"result_meta": task.PendingResultMeta, "complete_time": time.Now().Unix(), "update_time": time.Now().Unix(),
+				"billing_status": gorm.Expr("CASE WHEN billing_status = '' THEN '' WHEN billing_refund = ? OR (billing_status = 'reserved' AND pending_status <> 'succeeded') THEN 'refunded' ELSE 'settled' END", true),
+				"result_meta":    task.PendingResultMeta, "complete_time": gorm.Expr("CASE WHEN billing_status <> '' AND complete_time > 0 THEN complete_time ELSE ? END", time.Now().Unix()), "update_time": time.Now().Unix(),
 				"pending_status": "", "pending_quota": 0, "pending_fail_reason": "", "pending_result_meta": "",
 			})
 			if res.Error != nil {
@@ -285,7 +286,7 @@ func SumPendingTaskMoney(tx *gorm.DB, tokenID int64) (*big.Int, error) {
 	if tx == nil {
 		tx = DB
 	}
-	rows, err := tx.Model(&Task{}).Select("quota, quota_reservation_id").Where("token_id = ? AND status NOT IN ?", tokenID, []string{"succeeded", "failed", "cancelled"}).Rows()
+	rows, err := tx.Model(&Task{}).Select("quota, quota_reservation_id").Where("token_id = ? AND "+PendingTaskSQL, tokenID).Rows()
 	if err != nil {
 		return nil, err
 	}

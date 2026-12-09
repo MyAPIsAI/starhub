@@ -11,6 +11,7 @@ import (
 )
 
 type BillingDisplay struct {
+	Video         *VideoPolicyEvidence `json:"video,omitempty"`
 	Error         string               `json:"error,omitempty"`
 	Schema        string               `json:"schema"`
 	Available     bool                 `json:"available"`
@@ -58,7 +59,7 @@ func DescribeBilling(entry *model.Log) BillingDisplay {
 		return result
 	}
 	switch evidence.Kind {
-	case "tokens", "image_tokens", "image_per_call", "image_expression", "native", "plugin":
+	case "tokens", "image_tokens", "image_per_call", "image_expression", "native", "plugin", "video_policy":
 	default:
 		return result
 	}
@@ -92,6 +93,26 @@ func DescribeBilling(entry *model.Log) BillingDisplay {
 		result.Timezone = p.TokenTimeAdjustment.Timezone
 	}
 	switch {
+	case p.TaskPolicy != nil:
+		result.Video = evidence.Video
+		result.Mode = "tokens"
+		result.Rates = map[string]string{}
+		if p.TaskPolicy.InputPerM != nil {
+			result.Rates["input"] = *p.TaskPolicy.InputPerM
+		}
+		if p.TaskPolicy.OutputPerM != nil {
+			result.Rates["output"] = *p.TaskPolicy.OutputPerM
+		}
+		if p.TaskPolicy.Mode == "per_request" {
+			result.Mode = "per_call"
+			result.Unit = "USD/task"
+			result.Rates["per_call"] = p.TaskPolicy.PerRequestUSD
+		}
+		if p.TaskPolicy.Mode == "expression" {
+			result.Mode = "expression"
+			result.Unit = "USD"
+			result.Expression = p.TaskPolicy.Expression
+		}
 	case p.IsExpression():
 		result.Mode = "expression"
 		result.Unit = "USD"

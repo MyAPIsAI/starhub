@@ -4,11 +4,13 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"starhub/common"
 	"starhub/model"
+	"starhub/pkg/taskpricing"
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/setting"
@@ -39,8 +41,9 @@ var usdPer1MFromRatio = 1.0
 
 // priceModel is the plaza's per-model price view, in USD.
 type priceModel struct {
-	CacheWrite5mPerM *float64 `json:"cache_write_5m_per_m"`
-	CacheWrite1hPerM *float64 `json:"cache_write_1h_per_m"`
+	VideoPolicy      *taskpricing.Policy `json:"video_policy,omitempty"`
+	CacheWrite5mPerM *float64            `json:"cache_write_5m_per_m"`
+	CacheWrite1hPerM *float64            `json:"cache_write_1h_per_m"`
 	// PerM values are USD per 1M tokens; nil means the model is not billed
 	// on that axis (e.g. a per-call model has no input price).
 	InputPerM       *float64 `json:"input_per_m"`
@@ -121,6 +124,28 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 	}
 
 	switch {
+	case inputs.TaskPolicy != nil:
+		policy := inputs.TaskPolicy
+		out.VideoPolicy = policy
+		out.Mode = policy.Mode
+		out.Explicit = true
+		if policy.Mode == "expression" {
+			out.Mode = "tiered"
+		}
+		if policy.InputPerM != nil {
+			value, _ := strconv.ParseFloat(*policy.InputPerM, 64)
+			out.InputPerM = f64(value * ratio)
+		}
+		if policy.OutputPerM != nil {
+			value, _ := strconv.ParseFloat(*policy.OutputPerM, 64)
+			out.OutputPerM = f64(value * ratio)
+		}
+		if policy.Mode == "per_request" {
+			pd := &relay.PriceData{TaskPolicy: policy, AmountUnit: common.MoneyUnitNano, GroupRatio: ratio, OtherRatio: 1}
+			if amount, _, err := relay.VideoPolicyCharge(pd, map[string]string{}, "succeeded", ""); err == nil {
+				out.PerRequest = f64(float64(amount) / float64(common.NanoPerUSD))
+			}
+		}
 	case inputs.PriceExpr != "":
 		// A billing expression is opaque to this package by design: the
 		// expression engine lives in pkg/billingexpr and replicating its
@@ -204,25 +229,27 @@ type plazaRow struct {
 }
 
 type plazaPricingJSON struct {
-	CacheWrite5mPerM       *float64       `json:"cache_write_5m_per_m"`
-	CacheWrite1hPerM       *float64       `json:"cache_write_1h_per_m"`
-	Mode                   string         `json:"mode"`
-	InputPerM              *float64       `json:"input_per_m"`
-	OutputPerM             *float64       `json:"output_per_m"`
-	CacheReadPerM          *float64       `json:"cache_read_per_m"`
-	CacheWritePerM         *float64       `json:"cache_write_per_m"`
-	AudioInputPerM         *float64       `json:"audio_input_per_m"`
-	AudioOutputPerM        *float64       `json:"audio_output_per_m"`
-	PerRequest             *float64       `json:"per_request"`
-	OfficialInputPerM      *float64       `json:"official_input_per_m"`
-	OfficialOutputPerM     *float64       `json:"official_output_per_m"`
-	OfficialCacheReadPerM  *float64       `json:"official_cache_read_per_m"`
-	OfficialCacheWritePerM *float64       `json:"official_cache_write_per_m"`
-	OfficialPerRequest     *float64       `json:"official_per_request"`
-	GroupRatio             float64        `json:"group_ratio"`
-	Explicit               bool           `json:"explicit"`
-	Currency               string         `json:"currency"`
-	TimePricing            *timePriceView `json:"time_pricing,omitempty"`
+	Expression             string              `json:"expression,omitempty"`
+	VideoPolicy            *taskpricing.Policy `json:"video_policy,omitempty"`
+	CacheWrite5mPerM       *float64            `json:"cache_write_5m_per_m"`
+	CacheWrite1hPerM       *float64            `json:"cache_write_1h_per_m"`
+	Mode                   string              `json:"mode"`
+	InputPerM              *float64            `json:"input_per_m"`
+	OutputPerM             *float64            `json:"output_per_m"`
+	CacheReadPerM          *float64            `json:"cache_read_per_m"`
+	CacheWritePerM         *float64            `json:"cache_write_per_m"`
+	AudioInputPerM         *float64            `json:"audio_input_per_m"`
+	AudioOutputPerM        *float64            `json:"audio_output_per_m"`
+	PerRequest             *float64            `json:"per_request"`
+	OfficialInputPerM      *float64            `json:"official_input_per_m"`
+	OfficialOutputPerM     *float64            `json:"official_output_per_m"`
+	OfficialCacheReadPerM  *float64            `json:"official_cache_read_per_m"`
+	OfficialCacheWritePerM *float64            `json:"official_cache_write_per_m"`
+	OfficialPerRequest     *float64            `json:"official_per_request"`
+	GroupRatio             float64             `json:"group_ratio"`
+	Explicit               bool                `json:"explicit"`
+	Currency               string              `json:"currency"`
+	TimePricing            *timePriceView      `json:"time_pricing,omitempty"`
 }
 
 // buildPlazaRows joins the channel graph, the metadata catalog and the live
@@ -261,6 +288,15 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	// degrades the ranking, it must not fail the catalog.
 	calls, _ := model.ModelCallCounts()
 	prices := setting.ResolvePricingModels(names, group, userGroup)
+	var videoChannels []model.Channel
+	for _, price := range prices {
+		if price.TaskPolicy != nil {
+			if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&videoChannels).Error; err != nil {
+				return nil, err
+			}
+			break
+		}
+	}
 
 	rows := make([]plazaRow, 0, len(names))
 	for _, name := range names {
@@ -297,6 +333,9 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.VendorDisplay = inferVendorDisplay(name)
 		}
 
+		if prices[name].TaskPolicy != nil && !containsString(row.Tags, "video") {
+			row.Tags = append(row.Tags, "video")
+		}
 		if cov != nil {
 			for _, coveredGroup := range sortedUnique(cov.Groups) {
 				if setting.ContainsGroupRatio(coveredGroup) && access[coveredGroup] && m.AllowsGroup(coveredGroup) {
@@ -310,7 +349,13 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		p := plazaPriceFromInputs(prices[name], group, userGroup)
+		expression := ""
+		if p.VideoPolicy != nil {
+			expression = p.VideoPolicy.Expression
+		}
 		row.Pricing = plazaPricingJSON{
+			Expression:       expression,
+			VideoPolicy:      p.VideoPolicy,
 			Mode:             p.Mode,
 			InputPerM:        p.InputPerM,
 			OutputPerM:       p.OutputPerM,
@@ -334,7 +379,33 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		row.IsAvailable = containsString(row.AvailableGroups, group)
-		if !row.IsAvailable {
+		if prices[name].TaskPolicy != nil {
+			if !containsString(row.Tags, "video") {
+				row.Tags = append(row.Tags, "video")
+			}
+			compatibleGroups := map[string]bool{}
+			for i := range videoChannels {
+				ch := &videoChannels[i]
+				if containsString(model.SplitList(ch.Models), name) && model.VideoPolicyChannelReady(ch, name, prices[name].TaskPolicy) {
+					for _, g := range model.ChannelGroups(ch) {
+						compatibleGroups[g] = true
+					}
+				}
+			}
+			filtered := []string{}
+			for _, g := range row.AvailableGroups {
+				if compatibleGroups[g] {
+					filtered = append(filtered, g)
+				}
+			}
+			row.AvailableGroups = filtered
+			row.IsAvailable = containsString(filtered, group)
+			if !row.IsAvailable {
+				reason := "video_metering_unavailable"
+				row.UnavailableReason = &reason
+			}
+		}
+		if !row.IsAvailable && row.UnavailableReason == nil {
 			reason := "group_not_enabled"
 			if !setting.ContainsGroupRatio(group) {
 				reason = "group_not_configured"
@@ -367,7 +438,7 @@ func plazaProtocols(channelTypes []int, tags []string) []string {
 	}
 	for _, channelType := range channelTypes {
 		if nonChat {
-			if channelType == channel.ChannelTypeOpenAI {
+			if channelType == channel.ChannelTypeOpenAI || (containsString(tags, "video") && (channelType == channel.ChannelTypeArk || channelType == channel.ChannelTypeTaskPlugin)) {
 				return []string{"OpenAI"}
 			}
 			continue
@@ -416,6 +487,9 @@ func parseSort(s string) plazaSort {
 // normalised to a nominal 1K-token request so they do not dominate the cheap
 // end of a token-priced list.
 func comparableUnit(r *plazaRow) float64 {
+	if r.Pricing.VideoPolicy != nil {
+		return math.Inf(1)
+	}
 	if r.Pricing.Mode == "per_request" {
 		if r.Pricing.PerRequest != nil {
 			return *r.Pricing.PerRequest / 1000
@@ -451,6 +525,9 @@ const minDiscountRatio = 0.05
 // published list price, as a fraction. Zero means "no discount worth
 // showing" — callers must not read it as "no discount available".
 func discountRatio(r *plazaRow) float64 {
+	if r.Pricing.VideoPolicy != nil {
+		return 0
+	}
 	var platform, official *float64
 	if r.Pricing.Mode == "per_request" {
 		platform, official = r.Pricing.PerRequest, r.Pricing.OfficialPerRequest

@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"starhub/pkg/taskpricing"
 	"starhub/setting"
 )
 
@@ -23,8 +24,9 @@ const maxPricingOptionBytes = 1 << 20
 const maxPricingOptionVersion int64 = 1<<53 - 1
 
 type PricingOptions struct {
-	Version int64    `json:"version"`
-	Options []Option `json:"options"`
+	VideoPolicies map[string]taskpricing.Policy `json:"video_policies"`
+	Version       int64                         `json:"version"`
+	Options       []Option                      `json:"options"`
 }
 
 func isPricingOption(key string) bool {
@@ -49,6 +51,11 @@ func ReadPricingOptions(ctx context.Context) (*PricingOptions, error) {
 			return fmt.Errorf("pricing option version is unavailable")
 		}
 		result.Version = revision.Version
+		var policyErr error
+		result.VideoPolicies, policyErr = videoPoliciesTx(tx)
+		if policyErr != nil {
+			return policyErr
+		}
 		if err := tx.Where(productionQuote(tx, "key")+" IN ?", pricingOptionKeys).Order(productionQuote(tx, "key")).Find(&result.Options).Error; err != nil {
 			return err
 		}

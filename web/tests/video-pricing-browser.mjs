@@ -1,0 +1,329 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium, expect } from "playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+const base = "https://video-ui.test";
+const dist = path.resolve("dist");
+let browser;
+let checks = 0;
+try {
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  await mkdir("test-results/video-pricing", { recursive: true });
+  for (const language of ["zh", "en", "ar"])
+    for (const width of [1440, 390]) {
+      const context = await browser.newContext({
+        viewport: { width, height: 1000 },
+        reducedMotion: "reduce",
+      });
+      await context.addInitScript(
+        ({ language, width }) => {
+          localStorage.setItem("xy-language", language);
+          localStorage.setItem("xy-theme", width === 390 ? "dark" : "light");
+        },
+        { language, width },
+      );
+      const page = await context.newPage();
+      await page.route(`${base}/**`, async (route) => {
+        const pathname = new URL(route.request().url()).pathname;
+        const extension = path.extname(pathname);
+        const target = path.resolve(
+          dist,
+          extension ? `.${decodeURIComponent(pathname)}` : "index.html",
+        );
+        assert.ok(target.startsWith(dist + path.sep));
+        const types = {
+          ".html": "text/html",
+          ".js": "application/javascript",
+          ".css": "text/css",
+          ".svg": "image/svg+xml",
+          ".woff2": "font/woff2",
+          ".woff": "font/woff",
+          ".png": "image/png",
+          ".ico": "image/x-icon",
+        };
+        try {
+          await route.fulfill({
+            body: await readFile(target),
+            contentType: types[extension] ?? "text/html",
+          });
+        } catch {
+          await route.fulfill({ status: 404, body: "Missing fixture asset" });
+        }
+      });
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      let version = 1,
+        policy = null,
+        writes = 0,
+        previews = 0;
+      const model = {
+        model: "fixture-video",
+        display_name: "Video fixture",
+        model_type: "video",
+        tags: "video",
+        vendor: "openai",
+        vendor_display: "OpenAI",
+        description: "Fixture",
+        context_length: 0,
+        max_output: 0,
+        max_input: 0,
+        official_input_per_m: null,
+        official_output_per_m: null,
+        official_cache_read_per_m: null,
+        official_cache_write_per_m: null,
+        official_per_request: null,
+        per_request_usd: null,
+        score: null,
+        compatible_groups: "",
+        sort_weight: 0,
+        created_at: 0,
+        official_reference: "",
+      };
+      await page.route("**/api/**", async (route) => {
+        const req = route.request(),
+          path = new URL(req.url()).pathname;
+        let data = [];
+        if (path === "/api/user/self")
+          data = {
+            id: 1,
+            username: "video-fixture",
+            role: 100,
+            group: "default",
+            status: 1,
+            language,
+          };
+        else if (path === "/api/public/region")
+          data = {
+            id: "fixture",
+            revision: 1,
+            default_language: language,
+            supported_languages: ["zh", "en", "ar"],
+            feature_flags: {},
+            timezone: "UTC",
+            phone_login_enabled: false,
+            registration_enabled: false,
+            legal_version: "fixture",
+            country_code: "+86",
+          };
+        else if (path === "/api/plaza/meta/configuration")
+          data = { revision: 1, revision_guards: true, models: [model] };
+        else if (path === "/api/plaza/listings")
+          data = { schema: "model_listings_v1", items: [] };
+        else if (path === "/api/option/pricing")
+          data = {
+            version,
+            loaded_version: version,
+            atomic_batch: true,
+            video_policies: policy ? { "fixture-video": policy } : {},
+            options: Object.entries({
+              model_ratio: {},
+              completion_ratio: {},
+              model_price: {},
+              model_price_expr: {},
+              cache_ratio: 1,
+              audio_ratio: 1,
+            }).map(([key, value]) => ({ key, value: JSON.stringify(value) })),
+          };
+        else if (path === "/api/service-group/configuration")
+          data = {
+            revision_guards: true,
+            option_version_guard: true,
+            account_access_guard: true,
+            account_list_validation: true,
+            option_version: version,
+            loaded_option_version: version,
+            group_ratios: { default: 1 },
+            groups: [
+              {
+                id: 1,
+                revision: 1,
+                group_id: "default",
+                name: "Default",
+                description: "",
+                enabled: true,
+                visibility: "common",
+                account_ids: [],
+                multiplier: "1",
+                created_at: 0,
+                updated_at: 0,
+              },
+            ],
+          };
+        else if (
+          path === "/api/model-pricing/fixture-video" &&
+          req.method() === "GET"
+        )
+          data = {
+            model: "fixture-video",
+            version,
+            loaded_version: version,
+            policy,
+            eligible: true,
+            history: [],
+          };
+        else if (path === "/api/model-pricing/fixture-video/preview") {
+          previews++;
+          const input = req.postDataJSON();
+          assert.equal(input.group, "default");
+          const nano =
+            input.policy.mode === "per_request"
+              ? "200000000"
+              : input.policy.mode === "per_token"
+                ? "160000000"
+                : "200000000";
+          data = {
+            version,
+            schema: 1,
+            base_usd: "0.200000000",
+            final_nano: nano,
+            reserve_nano: "1000000000",
+            time_window: "",
+            evidence: {},
+          };
+        } else if (
+          path === "/api/model-pricing/fixture-video" &&
+          req.method() === "PUT"
+        ) {
+          const input = req.postDataJSON();
+          assert.equal(input.expected_version, version);
+          writes++;
+          version++;
+          policy = { ...input.policy, revision: version };
+          data = {
+            version,
+            loaded_version: version,
+            current_process_loaded: true,
+          };
+        } else if (path === "/api/resource")
+          data = {
+            revision: 1,
+            snapshot: null,
+            placements: {},
+            regions: {},
+            updated_at: 0,
+            affects_gateway_routing: false,
+          };
+        else if (path === "/api/plaza/models")
+          data = {
+            total: 1,
+            page: 1,
+            page_size: 100,
+            group: "default",
+            items: [
+              {
+                id: "fixture-video",
+                protocols: ["OpenAI"],
+                available_groups: ["default"],
+                is_available: true,
+                channel_count: 1,
+                pricing: {},
+              },
+            ],
+          };
+        else if (path === "/api/option/time-token-pricing")
+          data = {
+            version,
+            loaded_version: version,
+            schema: "weekly_token_prices_v1",
+            revision_guards: true,
+            billing_active: true,
+            token_only: true,
+            asynchronous_tasks: true,
+            multiplier_behavior: "stacked",
+            rules: {},
+          };
+        else if (path.startsWith("/api/plaza/models/"))
+          data = { model: { protocols: ["OpenAI"], pricing: {} } };
+        else if (req.method() !== "GET")
+          return route.fulfill({
+            status: 400,
+            json: { success: false, message: "Unexpected write" },
+          });
+        return route.fulfill({ json: { success: true, data } });
+      });
+      await page.goto(`${base}/console/system/models`);
+      await page
+        .locator('[data-server-model="fixture-video"]')
+        .getByRole("button")
+        .last()
+        .click();
+      const dialog = page.locator(".sm-model-inspector");
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("tab").nth(1).click();
+      const editor = dialog.locator(".video-pricing-editor");
+      await expect(editor).toBeVisible();
+      await expect(editor.locator(".vp-modes button")).toHaveCount(3);
+      await editor.locator(".vp-money input").first().fill("0.20");
+      await dialog.getByRole("tab").nth(0).click();
+      await dialog.getByRole("tab").nth(1).click();
+      await expect(editor.locator(".vp-money input").first()).toHaveValue(
+        "0.20",
+      );
+      assert.equal(await dialog.locator(".server-pricing-dialog").count(), 0);
+      const primary = dialog.locator(".task-dialog-footer .button-primary");
+      await expect(primary).toBeEnabled();
+      await primary.click();
+      await expect(editor.locator(".vp-review")).toBeVisible();
+      assert.equal(writes, 0);
+      assert.ok(previews > 0);
+      await primary.click();
+      await expect(editor.locator('[role="status"]')).toBeVisible();
+      assert.equal(writes, 1);
+      assert.equal(policy.mode, "per_request");
+      await editor.locator(".vp-modes button").nth(0).click();
+      await editor.locator(".vp-money input").nth(0).fill("8");
+      await editor.locator(".vp-money input").nth(1).fill("1");
+      await expect(primary).toBeEnabled();
+      await primary.click();
+      await expect(editor.locator(".vp-result")).toContainText("0.160000000");
+      await editor.locator(".vp-review button").click();
+      await editor.locator(".vp-modes button").nth(2).click();
+      await expect(editor.locator("textarea")).toHaveValue(
+        "total_output_seconds * 0.05",
+      );
+      await editor.locator(".vp-visual-fields input").first().fill("0.07");
+      await expect(editor.locator("textarea")).toHaveValue(
+        "total_output_seconds * 0.07",
+      );
+      await editor.locator("textarea").fill("max(0.10, total_output_seconds * 0.07)");
+      await expect(editor.locator(".vp-visual-fields")).toHaveCount(0);
+      await editor.locator("textarea").fill("total_output_seconds * 0.07");
+      await editor.locator(".vp-money input").nth(1).fill("1");
+      await editor.locator(".vp-heading button").click();
+      await expect(dialog).toHaveClass(/sm-model-inspector--expanded/);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      if (language === "ar")
+        assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+      const axe = await new AxeBuilder({ page })
+        .include(".sm-model-inspector")
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      assert.deepEqual(
+        axe.violations.filter((item) =>
+          ["serious", "critical"].includes(item.impact),
+        ),
+        [],
+      );
+      await page.screenshot({
+        path: `test-results/video-pricing/${language}-${width}.png`,
+        fullPage: true,
+      });
+      assert.deepEqual(errors, []);
+      checks += 14;
+      await context.close();
+    }
+  console.log(
+    JSON.stringify({
+      checks,
+      sizes: [1440, 390],
+      languages: ["zh", "en", "ar"],
+    }),
+  );
+} finally {
+  await browser?.close();
+}
