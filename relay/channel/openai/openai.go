@@ -176,6 +176,8 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			}
 			return counts.WithFallback(usage), content.String(), fmt.Errorf("upstream sent a stream error")
 		}
+		// Count output before writing: a client disconnect can prevent the
+		// upstream usage trailer from ever reaching settlement.
 		event, perr := counts.ParseStreamEvent([]byte(payload))
 		if perr != nil {
 			return counts.WithFallback(usage), content.String(), fmt.Errorf("invalid upstream stream frame")

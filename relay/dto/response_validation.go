@@ -22,7 +22,7 @@ func validateOpenAIResponseMessage(m *openAIWireMessage, finish string) error {
 			return invalid()
 		}
 	}
-	hasOutput := len(m.ToolCalls) > 0 || m.Refusal != nil && *m.Refusal != ""
+	hasOutput := len(m.ToolCalls) > 0 || m.Refusal != nil && *m.Refusal != "" || openAIReasoningRunes(m.ReasoningContent, m.Reasoning) > 0
 	content := bytes.TrimSpace(m.Content)
 	if len(content) > 0 && !bytes.Equal(content, []byte("null")) {
 		var text string

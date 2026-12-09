@@ -10,12 +10,18 @@ import (
 // openAIWireMessage mirrors the OpenAI message shape (content is either a
 // string or an array of typed parts).
 type openAIWireMessage struct {
-	Role       string               `json:"role"`
-	Content    json.RawMessage      `json:"content"`
-	Name       string               `json:"name,omitempty"`
-	ToolCalls  []openAIWireToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string               `json:"tool_call_id,omitempty"`
-	Refusal    *string              `json:"refusal,omitempty"`
+	Role             string               `json:"role"`
+	Content          json.RawMessage      `json:"content"`
+	Name             string               `json:"name,omitempty"`
+	ToolCalls        []openAIWireToolCall `json:"tool_calls,omitempty"`
+	ToolCallID       string               `json:"tool_call_id,omitempty"`
+	Refusal          *string              `json:"refusal,omitempty"`
+	ReasoningContent json.RawMessage      `json:"reasoning_content,omitempty"`
+	Reasoning        json.RawMessage      `json:"reasoning,omitempty"`
+}
+
+func openAIReasoningRunes(content, reasoning json.RawMessage) int {
+	return utf8.RuneCountInString(ContentText(content)) + utf8.RuneCountInString(ContentText(reasoning))
 }
 
 type openAIUsage struct {
@@ -316,7 +322,7 @@ func openAIImageURL(img ImageInput) string {
 	return "data:image/png;base64," + img.Base64
 }
 
-// OpenAIChoiceUsage totals text and tool fragments by choice before token rounding.
+// OpenAIChoiceUsage totals text, reasoning and tool fragments by choice before token rounding.
 type OpenAIChoiceUsage map[int]int64
 
 func (c OpenAIChoiceUsage) WithFallback(usage *Usage) *Usage {
@@ -381,7 +387,7 @@ func (counts OpenAIChoiceUsage) ParseResponse(body []byte) (*ChatResponse, error
 			ir.Text, ir.ToolCalls, ir.FinishReason = msg.Text, msg.ToolCalls, finish
 		}
 		if counts != nil && ir.Usage == nil {
-			counts[i] = int64(utf8.RuneCountInString(msg.Text))
+			counts[i] = int64(utf8.RuneCountInString(msg.Text) + openAIReasoningRunes(message.ReasoningContent, message.Reasoning))
 			for _, call := range msg.ToolCalls {
 				counts[i] += int64(utf8.RuneCountInString(call.Name) + utf8.RuneCountInString(call.Arguments))
 			}
@@ -433,9 +439,11 @@ func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEve
 		Choices []struct {
 			Index int `json:"index"`
 			Delta struct {
-				Refusal   string                 `json:"refusal"`
-				Content   json.RawMessage        `json:"content"`
-				ToolCalls []openAIWireStreamTool `json:"tool_calls"`
+				Refusal          string                 `json:"refusal"`
+				Content          json.RawMessage        `json:"content"`
+				ReasoningContent json.RawMessage        `json:"reasoning_content"`
+				Reasoning        json.RawMessage        `json:"reasoning"`
+				ToolCalls        []openAIWireStreamTool `json:"tool_calls"`
 			} `json:"delta"`
 			Finish *string      `json:"finish_reason"`
 			Usage  *openAIUsage `json:"usage"`
@@ -448,7 +456,7 @@ func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEve
 	if counts != nil {
 		for _, c := range chunk.Choices {
 			delta := c.Delta
-			counts[c.Index] += int64(utf8.RuneCountInString(ContentText(delta.Content)) + utf8.RuneCountInString(delta.Refusal))
+			counts[c.Index] += int64(utf8.RuneCountInString(ContentText(delta.Content)) + utf8.RuneCountInString(delta.Refusal) + openAIReasoningRunes(delta.ReasoningContent, delta.Reasoning))
 			for _, tc := range delta.ToolCalls {
 				counts[c.Index] += int64(utf8.RuneCountInString(tc.Function.Name) + utf8.RuneCountInString(tc.Function.Arguments))
 			}
