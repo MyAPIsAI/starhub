@@ -36,7 +36,7 @@ type Draft = {
   request: string;
   expression: string;
 };
-export function ServerTokenPricing() {
+export function ServerTokenPricing({ model }: { model?: string } = {}) {
   const { text } = useSettingsText();
   const role = useSystemAccess((s) => s.role),
     authenticated = useSystemAccess((s) => s.session.accountId !== null);
@@ -173,255 +173,284 @@ export function ServerTokenPricing() {
     }
   };
   return (
-    <section className="server-token-pricing">
-      <header>
-        <div>
-          <h2>
-            {text(
-              "服务器模型定价",
-              "Server model pricing",
-              "تسعير نماذج الخادم",
-            )}
-          </h2>
+    <section className={model ? "sm-scoped-pricing" : "server-token-pricing"}>
+      {!model && (
+        <>
+          <header>
+            <div>
+              <h2>
+                {text(
+                  "服务器模型定价",
+                  "Server model pricing",
+                  "تسعير نماذج الخادم",
+                )}
+              </h2>
+              <p>
+                {text(
+                  "这里读取并修改真实服务器计费配置，与浏览器演示价格独立。输入基准单位为美元/百万词元；输出倍率相对普通输入。分组、缓存、音频及其他计费规则仍会影响费用。",
+                  "Read and edit actual server billing configuration, independently of browser Demo prices. Input base is USD per million tokens; output ratio is relative to ordinary input. Group, cache, audio and other billing rules still affect charges.",
+                  "اقرأ إعدادات فوترة الخادم الفعلية وعدّلها مستقلة عن أسعار العرض التجريبي. أساس الإدخال بالدولار لكل مليون رمز ومعامل الإخراج نسبة إلى الإدخال العادي. تظل قواعد المجموعة والذاكرة والصوت وغيرها مؤثرة في الرسوم.",
+                )}
+              </p>
+            </div>
+            <div className="stp-actions">
+              <Button
+                disabled={query.isFetching || catalog.isFetching}
+                onClick={() => {
+                  setNotice("");
+                  void query.refetch();
+                  void catalog.refetch();
+                }}
+              >
+                {text("刷新定价", "Refresh pricing", "تحديث التسعير")}
+              </Button>
+              <Button
+                disabled={!writable || !models.length}
+                onClick={() => begin()}
+              >
+                {text(
+                  "登记模型定价",
+                  "Configure model pricing",
+                  "تعيين تسعير نموذج",
+                )}
+              </Button>
+            </div>
+          </header>
           <p>
             {text(
-              "这里读取并修改真实服务器计费配置，与浏览器演示价格独立。输入基准单位为美元/百万词元；输出倍率相对普通输入。分组、缓存、音频及其他计费规则仍会影响费用。",
-              "Read and edit actual server billing configuration, independently of browser Demo prices. Input base is USD per million tokens; output ratio is relative to ordinary input. Group, cache, audio and other billing rules still affect charges.",
-              "اقرأ إعدادات فوترة الخادم الفعلية وعدّلها مستقلة عن أسعار العرض التجريبي. أساس الإدخال بالدولار لكل مليون رمز ومعامل الإخراج نسبة إلى الإدخال العادي. تظل قواعد المجموعة والذاكرة والصوت وغيرها مؤثرة في الرسوم.",
+              "可登记、编辑或明确切换按词元、按次及表达式计价，周重复分时倍率在下方单独管理。所选模型的模式与价格同事务保存；变更不会创建渠道、投放资源或授予密钥权限。",
+              "Configure, edit or explicitly switch token, per-request and expression pricing. Manage weekly time multipliers separately below. The selected model's mode and prices are saved atomically; changes do not create channels, publish resources or grant key permissions.",
+              "اضبط أو عدّل أو بدّل التسعير لكل رمز أو طلب أو بالتعبير. أدر معاملات الوقت الأسبوعية منفصلة أدناه. يُحفظ نمط النموذج وأسعاره ذريًا دون إنشاء قنوات أو نشر موارد أو منح صلاحيات للمفاتيح.",
             )}
           </p>
-        </div>
-        <div className="stp-actions">
-          <Button
-            disabled={query.isFetching || catalog.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-              void catalog.refetch();
-            }}
-          >
-            {text("刷新定价", "Refresh pricing", "تحديث التسعير")}
-          </Button>
-          <Button
-            disabled={!writable || !models.length}
-            onClick={() => begin()}
-          >
+          {(query.isLoading || catalog.isLoading) && (
+            <p role="status">
+              {text(
+                "正在读取服务器定价…",
+                "Loading server pricing…",
+                "جارٍ تحميل تسعير الخادم…",
+              )}
+            </p>
+          )}
+          {query.isError && (
+            <p role="alert">
+              {text(
+                "无法确认服务器快照或原子版本保护，已隐藏缓存并暂停编辑。",
+                "Cannot verify the server snapshot or atomic version guard. Cached data is hidden and editing is paused.",
+                "تعذر التحقق من لقطة الخادم أو حماية الإصدار الذرية. أُخفيت البيانات السابقة وأُوقف التحرير.",
+              )}
+            </p>
+          )}
+          {notice && <p role="status">{notice}</p>}
+          {catalog.isError && (
+            <p role="alert">
+              {text(
+                "模型目录读取失败，已暂停模型定价展示与编辑；请刷新重试。",
+                "Model catalog unavailable; model pricing display and editing are paused. Refresh to retry.",
+                "تعذر تحميل فهرس النماذج؛ أُوقف عرض أسعار النماذج وتحريرها. حدّث للمحاولة مجددًا.",
+              )}
+            </p>
+          )}
+          <p>
             {text(
-              "登记模型定价",
-              "Configure model pricing",
-              "تعيين تسعير نموذج",
+              "仅展示平台已登记的模型，可稍后设置价格；待定价不代表免费，实际调用仍按现有计费规则执行。",
+              "Only registered platform models appear here and can be priced later. Awaiting pricing does not mean free; existing billing rules still apply to calls.",
+              "تُعرض نماذج المنصة المسجلة فقط ويمكن تسعيرها لاحقًا. انتظار التسعير لا يعني المجانية؛ تظل قواعد الفوترة الحالية مطبقة على الطلبات.",
             )}
-          </Button>
-        </div>
-      </header>
-      <p>
-        {text(
-          "可登记、编辑或明确切换按词元、按次及表达式计价，周重复分时倍率在下方单独管理。所选模型的模式与价格同事务保存；变更不会创建渠道、投放资源或授予密钥权限。",
-          "Configure, edit or explicitly switch token, per-request and expression pricing. Manage weekly time multipliers separately below. The selected model's mode and prices are saved atomically; changes do not create channels, publish resources or grant key permissions.",
-          "اضبط أو عدّل أو بدّل التسعير لكل رمز أو طلب أو بالتعبير. أدر معاملات الوقت الأسبوعية منفصلة أدناه. يُحفظ نمط النموذج وأسعاره ذريًا دون إنشاء قنوات أو نشر موارد أو منح صلاحيات للمفاتيح.",
-        )}
-      </p>
-      {(query.isLoading || catalog.isLoading) && (
-        <p role="status">
-          {text(
-            "正在读取服务器定价…",
-            "Loading server pricing…",
-            "جارٍ تحميل تسعير الخادم…",
-          )}
-        </p>
-      )}
-      {query.isError && (
-        <p role="alert">
-          {text(
-            "无法确认服务器快照或原子版本保护，已隐藏缓存并暂停编辑。",
-            "Cannot verify the server snapshot or atomic version guard. Cached data is hidden and editing is paused.",
-            "تعذر التحقق من لقطة الخادم أو حماية الإصدار الذرية. أُخفيت البيانات السابقة وأُوقف التحرير.",
-          )}
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {catalog.isError && (
-        <p role="alert">
-          {text(
-            "模型目录读取失败，已暂停模型定价展示与编辑；请刷新重试。",
-            "Model catalog unavailable; model pricing display and editing are paused. Refresh to retry.",
-            "تعذر تحميل فهرس النماذج؛ أُوقف عرض أسعار النماذج وتحريرها. حدّث للمحاولة مجددًا.",
-          )}
-        </p>
-      )}
-      <p>
-        {text(
-          "仅展示平台已登记的模型，可稍后设置价格；待定价不代表免费，实际调用仍按现有计费规则执行。",
-          "Only registered platform models appear here and can be priced later. Awaiting pricing does not mean free; existing billing rules still apply to calls.",
-          "تُعرض نماذج المنصة المسجلة فقط ويمكن تسعيرها لاحقًا. انتظار التسعير لا يعني المجانية؛ تظل قواعد الفوترة الحالية مطبقة على الطلبات.",
-        )}
-      </p>
-      <ServerDetailPricing data={data} />
-      {data && (
-        <>
-          <p className="stp-versions">
-            {text("数据库版本", "Database version", "إصدار قاعدة البيانات")}:{" "}
-            <bdi>v{data.version}</bdi> ·{" "}
-            {text(
-              "响应进程加载版本",
-              "Response process loaded version",
-              "الإصدار المحمّل في العملية المستجيبة",
-            )}
-            : <bdi>v{data.loaded_version}</bdi> ·{" "}
-            <Link to="/admin?tab=configuration">
-              {text("配置同步", "Configuration sync", "مزامنة الإعدادات")}
-            </Link>
           </p>
-          <label className="stp-search">
-            {text("搜索模型", "Search models", "البحث في النماذج")}
-            <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
-          <div
-            className="stp-table"
-            tabIndex={0}
-            role="region"
-            aria-label={text(
-              "服务器定价表，可横向滚动",
-              "Server pricing table, horizontally scrollable",
-              "جدول تسعير الخادم، قابل للتمرير أفقيًا",
-            )}
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th>{text("模型标识", "Model ID", "معرّف النموذج")}</th>
-                  <th>{text("计价方式", "Pricing mode", "نمط التسعير")}</th>
-                  <th>
-                    {text(
-                      "输入基准 USD/百万",
-                      "Input base USD/M",
-                      "أساس الإدخال دولار/مليون",
-                    )}
-                  </th>
-                  <th>
-                    {text(
-                      "输出/输入倍率",
-                      "Output/input ratio",
-                      "معامل الإخراج/الإدخال",
-                    )}
-                  </th>
-                  <th>
-                    {text(
-                      "按次 USD/请求",
-                      "Per request USD/request",
-                      "لكل طلب دولار/طلب",
-                    )}
-                  </th>
-                  <th>{text("操作", "Action", "الإجراء")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {catalog.isSuccess && !ids.length && (
-                  <tr>
-                    <td colSpan={6}>
-                      {text(
-                        "暂无匹配的已登记模型。新增渠道时会自动登记对应模型，也可前往标准模型目录登记。",
-                        "No matching registered models. Creating a channel registers its models, or register a model in the standard model catalog.",
-                        "لا توجد نماذج مسجلة مطابقة. يسجل إنشاء قناة نماذجها، أو سجّل نموذجًا في فهرس النماذج القياسية.",
-                      )}{" "}
-                      <Link to="/console/model-pricing">
-                        {text(
-                          "标准模型",
-                          "Standard models",
-                          "النماذج القياسية",
-                        )}
-                      </Link>
-                    </td>
-                  </tr>
+          <ServerDetailPricing data={data} />
+          {data && (
+            <>
+              <p className="stp-versions">
+                {text("数据库版本", "Database version", "إصدار قاعدة البيانات")}
+                : <bdi>v{data.version}</bdi> ·{" "}
+                {text(
+                  "响应进程加载版本",
+                  "Response process loaded version",
+                  "الإصدار المحمّل في العملية المستجيبة",
                 )}
-                {ids
-                  .slice(currentPage * 20, (currentPage + 1) * 20)
-                  .map((id) => (
-                    <tr key={id} data-server-priced-model={id}>
-                      <td>
-                        <bdi>{id}</bdi>
-                      </td>
-                      <td>{mode(data, id)}</td>
-                      <td>
-                        <bdi>
-                          {serverPricingMode(data, id) === "per_token"
-                            ? (ownPrice(data.input, id) ?? "—")
-                            : "—"}
-                        </bdi>
-                      </td>
-                      <td>
-                        <bdi>
-                          {serverPricingMode(data, id) === "per_token"
-                            ? (ownPrice(data.completion, id) ?? "—")
-                            : "—"}
-                        </bdi>
-                      </td>
-                      <td>
-                        <bdi>
-                          {serverPricingMode(data, id) === "per_request"
-                            ? ownPrice(data.perRequest, id)
-                            : "—"}
-                        </bdi>
-                      </td>
-                      <td>
-                        <Button
-                          size="small"
-                          disabled={!writable}
-                          onClick={() => begin(id)}
-                        >
-                          {!hasServerModelPricing(data, id)
-                            ? text("设置价格", "Set pricing", "تعيين السعر")
-                            : serverPricingMode(data, id) === "expression"
-                              ? text(
-                                  "编辑计费表达式",
-                                  "Edit billing expression",
-                                  "تحرير تعبير الفوترة",
-                                )
-                              : serverPricingMode(data, id) === "per_request"
-                                ? text(
-                                    "编辑按次价格",
-                                    "Edit request price",
-                                    "تحرير سعر الطلب",
-                                  )
-                                : text(
-                                    "编辑服务器倍率",
-                                    "Edit server ratios",
-                                    "تحرير معاملات الخادم",
-                                  )}
-                        </Button>
-                      </td>
+                : <bdi>v{data.loaded_version}</bdi> ·{" "}
+                <Link to="/admin?tab=configuration">
+                  {text("配置同步", "Configuration sync", "مزامنة الإعدادات")}
+                </Link>
+              </p>
+              <label className="stp-search">
+                {text("搜索模型", "Search models", "البحث في النماذج")}
+                <input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(0);
+                  }}
+                />
+              </label>
+              <div
+                className="stp-table"
+                tabIndex={0}
+                role="region"
+                aria-label={text(
+                  "服务器定价表，可横向滚动",
+                  "Server pricing table, horizontally scrollable",
+                  "جدول تسعير الخادم، قابل للتمرير أفقيًا",
+                )}
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{text("模型标识", "Model ID", "معرّف النموذج")}</th>
+                      <th>{text("计价方式", "Pricing mode", "نمط التسعير")}</th>
+                      <th>
+                        {text(
+                          "输入基准 USD/百万",
+                          "Input base USD/M",
+                          "أساس الإدخال دولار/مليون",
+                        )}
+                      </th>
+                      <th>
+                        {text(
+                          "输出/输入倍率",
+                          "Output/input ratio",
+                          "معامل الإخراج/الإدخال",
+                        )}
+                      </th>
+                      <th>
+                        {text(
+                          "按次 USD/请求",
+                          "Per request USD/request",
+                          "لكل طلب دولار/طلب",
+                        )}
+                      </th>
+                      <th>{text("操作", "Action", "الإجراء")}</th>
                     </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="stp-actions">
-            <Button
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              {text("上一页", "Previous", "السابق")}
-            </Button>
-            <span>
-              {currentPage + 1} / {pages} · {ids.length}
-            </span>
-            <Button
-              disabled={currentPage + 1 >= pages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              {text("下一页", "Next", "التالي")}
-            </Button>
-          </div>
+                  </thead>
+                  <tbody>
+                    {catalog.isSuccess && !ids.length && (
+                      <tr>
+                        <td colSpan={6}>
+                          {text(
+                            "暂无匹配的已登记模型。新增渠道时会自动登记对应模型，也可前往标准模型目录登记。",
+                            "No matching registered models. Creating a channel registers its models, or register a model in the standard model catalog.",
+                            "لا توجد نماذج مسجلة مطابقة. يسجل إنشاء قناة نماذجها، أو سجّل نموذجًا في فهرس النماذج القياسية.",
+                          )}{" "}
+                          <Link to="/console/model-pricing">
+                            {text(
+                              "标准模型",
+                              "Standard models",
+                              "النماذج القياسية",
+                            )}
+                          </Link>
+                        </td>
+                      </tr>
+                    )}
+                    {ids
+                      .slice(currentPage * 20, (currentPage + 1) * 20)
+                      .map((id) => (
+                        <tr key={id} data-server-priced-model={id}>
+                          <td>
+                            <bdi>{id}</bdi>
+                          </td>
+                          <td>{mode(data, id)}</td>
+                          <td>
+                            <bdi>
+                              {serverPricingMode(data, id) === "per_token"
+                                ? (ownPrice(data.input, id) ?? "—")
+                                : "—"}
+                            </bdi>
+                          </td>
+                          <td>
+                            <bdi>
+                              {serverPricingMode(data, id) === "per_token"
+                                ? (ownPrice(data.completion, id) ?? "—")
+                                : "—"}
+                            </bdi>
+                          </td>
+                          <td>
+                            <bdi>
+                              {serverPricingMode(data, id) === "per_request"
+                                ? ownPrice(data.perRequest, id)
+                                : "—"}
+                            </bdi>
+                          </td>
+                          <td>
+                            <Button
+                              size="small"
+                              disabled={!writable}
+                              onClick={() => begin(id)}
+                            >
+                              {!hasServerModelPricing(data, id)
+                                ? text("设置价格", "Set pricing", "تعيين السعر")
+                                : serverPricingMode(data, id) === "expression"
+                                  ? text(
+                                      "编辑计费表达式",
+                                      "Edit billing expression",
+                                      "تحرير تعبير الفوترة",
+                                    )
+                                  : serverPricingMode(data, id) ===
+                                      "per_request"
+                                    ? text(
+                                        "编辑按次价格",
+                                        "Edit request price",
+                                        "تحرير سعر الطلب",
+                                      )
+                                    : text(
+                                        "编辑服务器倍率",
+                                        "Edit server ratios",
+                                        "تحرير معاملات الخادم",
+                                      )}
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="stp-actions">
+                <Button
+                  disabled={currentPage === 0}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  {text("上一页", "Previous", "السابق")}
+                </Button>
+                <span>
+                  {currentPage + 1} / {pages} · {ids.length}
+                </span>
+                <Button
+                  disabled={currentPage + 1 >= pages}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  {text("下一页", "Next", "التالي")}
+                </Button>
+              </div>
+            </>
+          )}
+          <ServerTimePricingEditor />
+          <ServerTokenTimePricingEditor />
         </>
       )}
-      <ServerTimePricingEditor />
-      <ServerTokenTimePricingEditor />
+      {model && (
+        <>
+          {query.isError || catalog.isError ? (
+            <p role="alert">
+              {text("定价读取失败", "Pricing unavailable", "الأسعار غير متاحة")}
+            </p>
+          ) : null}
+          {notice && <p role="status">{notice}</p>}
+          <Button
+            disabled={
+              !writable ||
+              !models.some((row) => row.model === model) ||
+              ["myapis-auto", "veyra-auto"].includes(model)
+            }
+            onClick={() => begin(model)}
+          >
+            {text(
+              "编辑平台基准价",
+              "Edit platform base price",
+              "تحرير السعر الأساسي للمنصة",
+            )}
+          </Button>
+        </>
+      )}
       <Modal
         className="server-pricing-dialog"
         open={!!draft}

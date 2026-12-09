@@ -8,7 +8,13 @@ import {
   type TokenPriceKey,
 } from "../lib/server-time-token-pricing";
 
-export function ModelPriceSummary({ model }: { model: string }) {
+export function ModelPriceSummary({
+  model,
+  showEditLink = true,
+}: {
+  model: string;
+  showEditLink?: boolean;
+}) {
   const { text } = useSettingsText();
   const query = useServerPricing(true);
   const tariffs = useServerTokenTimePricing(true);
@@ -17,6 +23,16 @@ export function ModelPriceSummary({ model }: { model: string }) {
   const input = data && ownPrice(data.input, model);
   const completion = data && ownPrice(data.completion, model);
   const mode = data && serverPricingMode(data, model);
+  if (["myapis-auto", "veyra-auto"].includes(model))
+    return (
+      <p className="sm-panel-note">
+        {text(
+          "自动路由按实际执行的模型计费，没有独立基准价。",
+          "Auto routing is billed using the executed model and has no independent base price.",
+          "تُحسب رسوم التوجيه التلقائي حسب النموذج المنفذ ولا يوجد سعر أساسي مستقل.",
+        )}
+      </p>
+    );
   return (
     <section>
       <h3>
@@ -172,9 +188,11 @@ export function ModelPriceSummary({ model }: { model: string }) {
           "تُحسب الرسوم النهائية حسب مجموعة المفتاح والأسعار المطابقة وقت الطلب.",
         )}
       </p>
-      <Link to="/admin?tab=pricing">
-        {text("编辑平台定价", "Edit platform pricing", "تحرير أسعار المنصة")}
-      </Link>
+      {showEditLink && (
+        <Link to="/admin?tab=pricing">
+          {text("编辑平台定价", "Edit platform pricing", "تحرير أسعار المنصة")}
+        </Link>
+      )}
     </section>
   );
 }

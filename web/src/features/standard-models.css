@@ -82,6 +82,286 @@
 .server-model-dialog [data-overlay-body] {
   overflow-wrap: anywhere;
 }
+.sm-model-inspector.task-dialog {
+  top: 0;
+  left: auto;
+  inset-inline-end: 0;
+  transform: none;
+  width: min(720px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  animation: none;
+}
+.sm-model-inspector .task-dialog-header {
+  padding: 18px 24px 16px;
+}
+.sm-model-inspector .task-dialog-header h2 {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.sm-model-inspector .task-dialog-header p {
+  font: 11px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.sm-model-inspector .task-dialog-body {
+  flex: 1;
+  padding: 0 24px 24px;
+}
+.sm-scoped-pricing {
+  margin-block: 16px;
+}
+.sm-model-inspector [role="tabpanel"] > section > h3 {
+  font-size: 14px;
+}
+.sm-editor-tabs {
+  display: flex;
+  gap: 22px;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+  padding-top: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.sm-editor-tabs button {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sm-editor-tabs [aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--brand);
+}
+.sm-model-inspector [role="tabpanel"] {
+  font-size: 13px;
+  outline-offset: 4px;
+}
+.sm-model-inspector .cm-form {
+  gap: 20px 16px;
+}
+.sm-model-inspector .cm-form label {
+  font-size: 12px;
+  gap: 7px;
+}
+.sm-model-inspector .cm-form input,
+.sm-model-inspector .cm-form select,
+.sm-model-inspector .cm-form textarea {
+  padding: 8px 10px;
+  min-height: 34px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.sm-model-inspector .cm-form textarea {
+  min-height: 70px;
+}
+.sm-model-inspector input[readonly] {
+  background: var(--subtle);
+  color: var(--muted);
+}
+.sm-vendor-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sm-vendor-input input {
+  min-width: 0;
+  width: 100%;
+}
+.sm-vendor-input .vendor-mark {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.sm-protocols {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sm-protocols > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-block: 10px;
+}
+.sm-protocols > div label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.sm-protocols input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  accent-color: var(--brand);
+}
+.sm-panel-note,
+.sm-basic-fields small,
+.sm-editor-save-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.sm-panel-note {
+  padding: 14px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 20px;
+}
+.sm-listing-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  margin-top: 20px;
+}
+.sm-listing-card p {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+.sm-listing-card .sm-listing-control {
+  margin: 0;
+  flex-shrink: 0;
+}
+.sm-advanced-fields {
+  margin-top: 22px;
+}
+.sm-advanced-fields summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sm-advanced-fields .cm-form {
+  margin-top: 16px;
+}
+.sm-model-inspector .task-dialog-footer {
+  padding: 14px 24px;
+  gap: 10px;
+}
+.sm-model-inspector .task-dialog-footer .button {
+  min-height: 34px;
+  font-size: 12px;
+}
+.sm-editor-save-note {
+  margin-inline-end: auto;
+  max-width: 340px;
+}
+.sm-official-empty {
+  text-align: center;
+  padding: 48px 14px;
+}
+.sm-price-estimate {
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  margin-top: 20px;
+}
+.sm-price-estimate h3 {
+  margin-top: 0;
+  font-size: 13px;
+}
+.sm-price-estimate .cm-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sm-price-estimate output {
+  display: block;
+  margin-top: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sm-price-estimate p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+@media (max-width: 640px) {
+  .sm-price-estimate .cm-form {
+    grid-template-columns: 1fr;
+  }
+}
+.sm-official-empty p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 12px 0 22px;
+}
+.sm-price-history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sm-price-history li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sm-price-history li small,
+.sm-price-history li strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.sm-price-history li small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.sm-price-history li p {
+  overflow-wrap: anywhere;
+}
+.sm-history-count {
+  margin-inline-start: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 10px;
+}
+.sm-basic-impact {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+  margin-top: 18px;
+}
+@media (max-width: 640px) {
+  .sm-model-inspector.task-dialog {
+    width: 100vw;
+    border-radius: 0;
+  }
+  .sm-model-inspector .task-dialog-header {
+    padding: 16px;
+  }
+  .sm-model-inspector .task-dialog-body {
+    padding-inline: 16px;
+  }
+  .sm-model-inspector .task-dialog-footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+  .sm-editor-save-note {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .sm-editor-tabs {
+    gap: 18px;
+  }
+  .sm-model-inspector .cm-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .server-model-metadata [role="alert"],
 .server-model-dialog [role="alert"] {
   color: var(--danger);

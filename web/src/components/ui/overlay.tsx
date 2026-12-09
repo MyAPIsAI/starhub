@@ -148,6 +148,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   variant = "danger",
+  onAfterClose,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -157,6 +158,7 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "danger" | "primary";
+  onAfterClose?: () => void;
 }) {
   const { t } = useTranslation();
   const focusReturn = useFocusReturn();
@@ -167,6 +169,10 @@ export function ConfirmDialog({
         <AlertPrimitive.Content
           className="modal confirm-dialog"
           {...focusReturn}
+          onCloseAutoFocus={(event) => {
+            focusReturn.onCloseAutoFocus(event);
+            onAfterClose?.();
+          }}
         >
           <AlertPrimitive.Title>
             {title ?? t("confirmTitle")}

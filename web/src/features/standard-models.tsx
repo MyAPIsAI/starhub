@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
-import { Modal } from "../components/ui/overlay";
+import { ConfirmDialog, Modal } from "../components/ui/overlay";
 import {
   usePlazaModelMeta,
   useUpsertModelMeta,
@@ -16,7 +16,11 @@ import { useSettingsText } from "./settings-text";
 import "../components/catalog-management.css";
 import "./standard-models.css";
 import { formatTokenCount } from "../lib/token-count";
-import { TokenCountInput } from "../components/token-count-input";
+import { ModelBasicFields } from "./model-basic-fields";
+import { ModelOfficialPriceFields } from "./model-official-price-fields";
+import { ModelPriceHistory } from "./model-price-history";
+import { ModelBasePriceEstimate } from "./model-base-price-estimate";
+import { ServerTokenPricing } from "./server-token-pricing";
 import { StandardModelTable } from "./standard-model-table";
 import { ModelPriceSummary } from "./model-price-summary";
 import { ModelIdentifierCorrection } from "./model-identifier-correction";
@@ -39,6 +43,11 @@ type Draft = {
   revision: number;
 };
 export function StandardModels({ role: _role }: { role: number }) {
+  const editorId = useId();
+  const [editorTab, setEditorTab] = useState("basic");
+  const [historyCount, setHistoryCount] = useState<number | null>(null);
+  const [discard, setDiscard] = useState(false);
+  const discardConfirmed = useRef(false);
   const client = useQueryClient();
   const { text } = useSettingsText(),
     role = useSystemAccess((s) => s.role),
@@ -106,6 +115,15 @@ export function StandardModels({ role: _role }: { role: number }) {
   const writable =
     !!data && readable && data.revision < Number.MAX_SAFE_INTEGER;
   const conflict = !!draft && (!data || draft.revision !== data.revision);
+  const dirty =
+    !!draft &&
+    JSON.stringify(draft.row) !==
+      JSON.stringify(draft.original ?? emptyModelMetadata());
+  const closeEditor = () => {
+    if (pending) return;
+    if (dirty && !draft?.remove) setDiscard(true);
+    else setDraft(null);
+  };
   const valid =
     !!draft &&
     (draft.remove ||
@@ -119,6 +137,17 @@ export function StandardModels({ role: _role }: { role: number }) {
           draft.row.max_input ?? 0,
         ].every((v) => Number.isSafeInteger(v) && v >= 0) &&
         Number.isSafeInteger(draft.row.sort_weight) &&
+        [
+          draft.row.official_input_per_m,
+          draft.row.official_output_per_m,
+          draft.row.official_cache_read_per_m,
+          draft.row.official_cache_write_per_m,
+          draft.row.official_cache_write_5m_per_m,
+          draft.row.official_cache_write_1h_per_m,
+          draft.row.official_per_request,
+        ].every(
+          (value) => value == null || (Number.isFinite(value) && value >= 0),
+        ) &&
         (!!draft.original ||
           !rows.some((row) => row.model === draft.row.model))));
   const begin = (row: ModelMeta | null = null, deleting = false) => {
@@ -128,6 +157,9 @@ export function StandardModels({ role: _role }: { role: number }) {
     setError("");
     setNotice("");
     setReview(deleting);
+    setEditorTab("basic");
+    setHistoryCount(null);
+    setDiscard(false);
     setDraft({
       original: row,
       row: row ? structuredClone(row) : emptyModelMetadata(),
@@ -196,47 +228,6 @@ export function StandardModels({ role: _role }: { role: number }) {
       );
     }
   };
-  const fields: [
-    keyof Pick<
-      ModelMeta,
-      | "display_name"
-      | "vendor"
-      | "vendor_display"
-      | "tags"
-      | "compatible_groups"
-    >,
-    string,
-  ][] = [
-    [
-      "display_name",
-      text(
-        "模型显示名称（不改变API标识）",
-        "Display name (keeps API ID)",
-        "اسم العرض (لا يغير معرف API)",
-      ),
-    ],
-    ["vendor", text("厂商标识", "Vendor ID", "معرّف المورّد")],
-    [
-      "vendor_display",
-      text("厂商显示名称", "Vendor display name", "اسم المورّد المعروض"),
-    ],
-    [
-      "tags",
-      text(
-        "能力标签（逗号分隔）",
-        "Capability tags (comma separated)",
-        "وسوم القدرات (مفصولة بفواصل)",
-      ),
-    ],
-    [
-      "compatible_groups",
-      text(
-        "兼容分组元数据",
-        "Compatible group metadata",
-        "بيانات المجموعات المتوافقة",
-      ),
-    ],
-  ];
   const reference = (row: ModelMeta) => (
     <dl className="sm-references">
       {(
@@ -556,10 +547,10 @@ export function StandardModels({ role: _role }: { role: number }) {
       )}
 
       <Modal
-        className="server-model-dialog"
+        className={`server-model-dialog ${draft?.remove ? "" : "sm-model-inspector"}`}
         open={!!draft}
         onOpenChange={(open) => {
-          if (!open && !pending) setDraft(null);
+          if (!open) closeEditor();
         }}
         preventOutsideClose
         title={
@@ -569,25 +560,39 @@ export function StandardModels({ role: _role }: { role: number }) {
                 "Delete server model metadata",
                 "حذف بيانات نموذج الخادم",
               )
-            : text(
-                "编辑服务器模型元数据",
-                "Edit server model metadata",
-                "تحرير بيانات نموذج الخادم",
-              )
+            : draft?.original
+              ? draft.row.display_name || draft.row.model
+              : text("新建标准模型", "New standard model", "نموذج قياسي جديد")
         }
-        description={text(
-          "能力标签和上下文约束会影响智能候选筛选。此处不修改计费选项，不授予调用权限。",
-          "Capability tags and context constraints affect smart-routing candidates. These edits do not change billing options or grant calling rights.",
-          "تؤثر وسوم القدرات وقيود السياق في مرشحي التوجيه الذكي. لا تغيّر هذه التعديلات خيارات الفوترة ولا تمنح حق الاستدعاء.",
-        )}
+        description={
+          draft?.row.model ||
+          text(
+            "标准模型是对客的调用身份与计费基准。",
+            "A standard model defines the API identity and billing baseline.",
+            "يحدد النموذج القياسي هوية الاستدعاء وأساس الفوترة.",
+          )
+        }
         footer={
           <>
-            <Button disabled={pending} onClick={() => setDraft(null)}>
+            <small className="sm-editor-save-note">
+              {text(
+                "资料与参考价经审阅后保存；计费与上架操作单独确认生效。",
+                "Review to save metadata and references. Pricing and listing changes have separate confirmations.",
+                "راجع لحفظ البيانات والمراجع. تغييرات التسعير والإدراج لها تأكيدات منفصلة.",
+              )}
+            </small>
+            <Button disabled={pending} onClick={closeEditor}>
               {text("取消", "Cancel", "إلغاء")}
             </Button>
             <Button
               variant="primary"
-              disabled={!valid || !writable || conflict || pending}
+              disabled={
+                !valid ||
+                !writable ||
+                conflict ||
+                pending ||
+                (!draft?.remove && !dirty)
+              }
               onClick={() => (review ? void save() : setReview(true))}
             >
               {review
@@ -605,8 +610,71 @@ export function StandardModels({ role: _role }: { role: number }) {
           </>
         }
       >
-        {draft && (
-          <p>
+        {draft && !draft.remove && !review && (
+          <div
+            className="sm-editor-tabs"
+            role="tablist"
+            aria-label={text("模型设置", "Model settings", "إعدادات النموذج")}
+            onKeyDown={(event) => {
+              const keys = ["basic", "price", "reference", "history"];
+              let index = keys.indexOf(editorTab);
+              if (["ArrowLeft", "ArrowRight"].includes(event.key))
+                index =
+                  (index +
+                    (event.key === "ArrowRight" ? 1 : -1) +
+                    keys.length) %
+                  keys.length;
+              else if (event.key === "Home") index = 0;
+              else if (event.key === "End") index = keys.length - 1;
+              else return;
+              event.preventDefault();
+              setEditorTab(keys[index]);
+              document.getElementById(`${editorId}-${keys[index]}`)?.focus();
+            }}
+          >
+            {[
+              [
+                "basic",
+                text("基本信息", "Basic information", "المعلومات الأساسية"),
+              ],
+              [
+                "price",
+                text(
+                  "平台基准价",
+                  "Platform base price",
+                  "السعر الأساسي للمنصة",
+                ),
+              ],
+              [
+                "reference",
+                text("官方参考价", "Official reference", "المرجع الرسمي"),
+              ],
+              [
+                "history",
+                text("价格变更摘要", "Price changes", "تغييرات الأسعار"),
+              ],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                id={`${editorId}-${key}`}
+                role="tab"
+                aria-selected={editorTab === key}
+                aria-controls={`${editorId}-panel`}
+                tabIndex={editorTab === key ? 0 : -1}
+                onClick={() => setEditorTab(key)}
+              >
+                {label}
+                {key === "history" && (
+                  <span className="sm-history-count">
+                    {historyCount ?? "—"}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {draft && (review || draft.remove) && (
+          <p className="sm-draft-version">
             {text(
               "草稿目录版本",
               "Draft catalog version",
@@ -661,11 +729,12 @@ export function StandardModels({ role: _role }: { role: number }) {
                   </p>
                   <p>
                     {text(
-                      "现有官方参考价格、评分及其他未编辑元数据原样保留；未登记值保持未知。",
-                      "Existing official references, score and other unedited metadata are retained. Unregistered values remain unknown.",
-                      "تُحفظ المراجع الرسمية والتقييم والبيانات غير المعدلة، وتبقى القيم غير المسجلة غير معروفة.",
+                      "本次保存模型资料与下列官方参考价；未修改的字段保持原值，未知值不补造。实际计费基准与上架状态独立维护。",
+                      "Save this metadata and the official references below. Unedited fields retain their values and unknown values remain unknown. Billing base prices and listing status are maintained separately.",
+                      "تُحفظ البيانات والمراجع الرسمية أدناه. تبقى الحقول غير المعدلة كما هي والقيم المجهولة مجهولة. تُدار الأسعار الأساسية والإدراج منفصلة.",
                     )}
                   </p>
+                  {reference(draft.row)}
                   <Button
                     disabled={pending}
                     onClick={() => {
@@ -679,142 +748,60 @@ export function StandardModels({ role: _role }: { role: number }) {
               )}
             </div>
           ) : (
-            <div className="cm-form">
-              <label>
-                {text("模型类型", "Model type", "نوع النموذج")}
-                <select
-                  value={draft.row.model_type ?? ""}
-                  onChange={(e) => patch({ model_type: e.target.value })}
-                >
-                  <option value="">
+            <div
+              role="tabpanel"
+              id={`${editorId}-panel`}
+              aria-labelledby={`${editorId}-${editorTab}`}
+              tabIndex={0}
+            >
+              {editorTab === "basic" && (
+                <ModelBasicFields
+                  row={draft.row}
+                  existing={!!draft.original}
+                  vendors={[
+                    ...new Set(rows.map((row) => row.vendor).filter(Boolean)),
+                  ]}
+                  writable={writable && !conflict && !pending}
+                  patch={patch}
+                />
+              )}
+              {editorTab === "price" &&
+                (draft.original ? (
+                  <>
+                    <ModelPriceSummary
+                      model={draft.row.model}
+                      showEditLink={false}
+                    />
+                    <ServerTokenPricing model={draft.row.model} />
+                    <ModelBasePriceEstimate model={draft.row.model} />
+                  </>
+                ) : (
+                  <p>
                     {text(
-                      "未标注（兼容能力标签）",
-                      "Unspecified (use capability tags)",
-                      "غير محدد (استخدام وسوم القدرات)",
+                      "请先保存模型，再配置平台计费价格。",
+                      "Save the model before configuring its platform prices.",
+                      "احفظ النموذج قبل ضبط أسعاره على المنصة.",
                     )}
-                  </option>
-                  {[
-                    ["text", text("文本对话", "Text chat", "محادثة نصية")],
-                    ["embedding", text("向量", "Embedding", "تضمين")],
-                    ["rerank", text("重排序", "Reranking", "إعادة ترتيب")],
-                    [
-                      "image",
-                      text("图片生成", "Image generation", "توليد الصور"),
-                    ],
-                    ["audio", text("音频", "Audio", "صوت")],
-                    [
-                      "video",
-                      text("视频生成", "Video generation", "توليد الفيديو"),
-                    ],
-                  ].map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="cm-wide">
-                {text(
-                  "服务器模型标识",
-                  "Server model ID",
-                  "معرّف نموذج الخادم",
-                )}
-                <input
-                  dir="ltr"
-                  readOnly={!!draft.original}
-                  maxLength={128}
-                  value={draft.row.model}
-                  onChange={(e) => patch({ model: e.target.value })}
-                />
-              </label>
-              {fields.map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    value={draft.row[key] ?? ""}
-                    maxLength={
-                      key === "vendor"
-                        ? 64
-                        : key === "vendor_display"
-                          ? 128
-                          : 256
-                    }
-                    onChange={(e) => patch({ [key]: e.target.value })}
+                  </p>
+                ))}
+              {editorTab === "reference" && (
+                <ModelOfficialPriceFields row={draft.row} patch={patch} />
+              )}
+              {editorTab === "history" &&
+                (draft.original ? (
+                  <ModelPriceHistory
+                    model={draft.row.model}
+                    onCount={setHistoryCount}
                   />
-                  {key === "tags" && (
-                    <small>
-                      {text(
-                        "填写结构化标签，例如 code、vision、reasoning、function_call、responses；自然语言介绍请填写下方“模型说明”。协议标签仅声明能力，请另行测试验证。",
-                        "Use structured tags such as code, vision, reasoning, function_call, responses. Put prose in Description. Protocol tags declare capabilities and still need verification.",
-                        "استخدم وسومًا منظمة مثل code وvision وresponses. ضع الشرح في الوصف. يجب التحقق من قدرات البروتوكول بالاختبار.",
-                      )}
-                    </small>
-                  )}
-                </label>
-              ))}
-              {(
-                [
-                  [
-                    "context_length",
-                    text(
-                      "上下文上限（0 表示未知）",
-                      "Context limit (0 means unknown)",
-                      "حد السياق (الصفر يعني غير معروف)",
-                    ),
-                  ],
-                  [
-                    "max_input",
-                    text(
-                      "最大输入（0 表示未知）",
-                      "Max input (0 means unknown)",
-                      "أقصى إدخال (الصفر يعني غير معروف)",
-                    ),
-                  ],
-                  [
-                    "max_output",
-                    text(
-                      "最大输出（0 表示未知）",
-                      "Max output (0 means unknown)",
-                      "أقصى إخراج (الصفر يعني غير معروف)",
-                    ),
-                  ],
-                  [
-                    "sort_weight",
-                    text("排序权重", "Sort weight", "وزن الترتيب"),
-                  ],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  {label}
-                  {key === "sort_weight" ? (
-                    <input
-                      type="number"
-                      step="1"
-                      value={draft.row[key] ?? 0}
-                      onChange={(e) => patch({ [key]: Number(e.target.value) })}
-                    />
-                  ) : (
-                    <TokenCountInput
-                      value={draft.row[key] ?? 0}
-                      onChange={(value) => patch({ [key]: value })}
-                    />
-                  )}
-                </label>
-              ))}
-              <label className="cm-wide">
-                {text("模型说明", "Model description", "وصف النموذج")}
-                <textarea
-                  aria-label={text(
-                    "模型说明",
-                    "Model description",
-                    "وصف النموذج",
-                  )}
-                  maxLength={8192}
-                  value={draft.row.description}
-                  onChange={(e) => patch({ description: e.target.value })}
-                />
-              </label>
-              <div className="cm-wide">{reference(draft.row)}</div>
+                ) : (
+                  <p>
+                    {text(
+                      "新模型暂无价格记录。",
+                      "New models have no price records.",
+                      "لا توجد سجلات أسعار للنماذج الجديدة.",
+                    )}
+                  </p>
+                ))}
             </div>
           ))}
         {conflict && draft && (
@@ -837,6 +824,32 @@ export function StandardModels({ role: _role }: { role: number }) {
         )}
         {error && <p role="alert">{error}</p>}
       </Modal>
+      <ConfirmDialog
+        open={discard}
+        onOpenChange={setDiscard}
+        title={text(
+          "放弃未保存的修改？",
+          "Discard unsaved changes?",
+          "تجاهل التغييرات غير المحفوظة؟",
+        )}
+        description={text(
+          "关闭后本次模型资料和参考价草稿不会保存。已单独确认的计费或上架变更仍然有效。",
+          "Closing discards this metadata and reference draft. Separately confirmed pricing or listing changes remain effective.",
+          "يؤدي الإغلاق إلى تجاهل مسودة البيانات والمراجع. تظل تغييرات التسعير والإدراج المؤكدة منفصلة سارية.",
+        )}
+        confirmLabel={text("放弃修改", "Discard changes", "تجاهل التغييرات")}
+        cancelLabel={text("继续编辑", "Keep editing", "متابعة التحرير")}
+        onConfirm={() => {
+          discardConfirmed.current = true;
+          setDiscard(false);
+        }}
+        onAfterClose={() => {
+          if (discardConfirmed.current) {
+            discardConfirmed.current = false;
+            setDraft(null);
+          }
+        }}
+      />
     </div>
   );
 }

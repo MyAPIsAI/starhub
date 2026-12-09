@@ -92,6 +92,15 @@ try {
           if (path === "/api/plaza/meta") {
             const body = req.postDataJSON();
             assert.equal(body.expected_catalog_revision, revision);
+            if (mode === "save-metadata") {
+              assert.equal(body.model, "fixture-text");
+              assert.equal(body.official_input_per_m, 0);
+              assert.equal(body.official_reference, "");
+              const { expected_catalog_revision, ...saved } = body;
+              models[models.findIndex(row => row.model === saved.model)] = saved;
+              revision++;
+              return route.fulfill({ json: { success: true, data: { meta: saved, revision } } });
+            }
             assert.equal(body.official_input_per_m, 9876);
             return route.fulfill({
               status: 409,
@@ -173,6 +182,15 @@ try {
               value: JSON.stringify(value),
             })),
           };
+        } else if (path === "/api/option/history") {
+          if (mode === "history-error") return route.fulfill({ status: 503, json: { success: false, message: "Unavailable" } });
+          data = [{ id: 1, version: 1, key: "model_ratio", old_value: '{"fixture-text":0.5}', new_value: '{"fixture-text":1.25}', created_at: 1700000000 }];
+        } else if (path === "/api/service-group/configuration") {
+          data = { revision_guards: true, option_version_guard: true, account_access_guard: true, account_list_validation: true, option_version: 1, loaded_option_version: 1, group_ratios: { default: 1 }, groups: [{ id: 1, revision: 1, group_id: "default", name: "Default", description: "", enabled: true, visibility: "common", account_ids: [], multiplier: "1", created_at: 0, updated_at: 0 }] };
+        } else if (path === "/api/option/time-token-pricing") {
+          data = { version: 1, loaded_version: 1, atomic_batch: true, schema: "weekly_token_prices_v1", revision_guards: true, billing_active: true, token_only: true, asynchronous_tasks: true, multiplier_behavior: "stacked", rules: {} };
+        } else if (path.startsWith("/api/plaza/models/")) {
+          data = { model: { protocols: ["OpenAI Chat Completions", "OpenAI Responses"], pricing: {} } };
         } else if (path === "/api/resource") {
           if (mode === "resources-error")
             return route.fulfill({
@@ -278,6 +296,62 @@ try {
         fullPage: true,
       });
       checks++;
+      {
+        const edit = page.locator('[data-server-model="fixture-text"]').getByRole("button").last();
+        await edit.click();
+        const dialog = page.locator(".sm-model-inspector");
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole("tab")).toHaveCount(4);
+        await expect(dialog.locator('input[readonly]')).toHaveValue("fixture-text");
+        const rect = await dialog.boundingBox();
+        assert.ok(rect.y === 0 && rect.height === 1000 && rect.x >= 0 && rect.x + rect.width <= width + 1);
+        assert.ok(language === "ar" ? rect.x < 1 : rect.x + rect.width >= width - 1);
+        for (let tab = 0; tab < 4; tab++) {
+          await dialog.getByRole("tab").nth(tab).click();
+          await expect(dialog.getByRole("tabpanel")).toBeVisible();
+          if (tab === 0) await expect(dialog.locator(".sm-protocols input")).toHaveCount(2);
+          if (tab === 1) await expect(dialog.locator(".sm-price-estimate output")).toContainText("$0.019000000");
+          if (tab === 2) await expect(dialog.locator('.sm-official-editor input').first()).toHaveValue("9876");
+          if (tab === 3) await expect(dialog.locator(".sm-price-history li")).toHaveCount(1);
+          assert.ok(await dialog.locator("[data-overlay-body]").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+          const scan = await new AxeBuilder({ page }).include(".sm-model-inspector").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+          assert.deepEqual(scan.violations.map(row => ({id: row.id, targets: row.nodes.map(node => node.target)})), []);
+          await page.screenshot({ path: `test-results/standard-models-layout/editor-${language}-${width}-${tab}.png` });
+          checks++;
+        }
+        if (language === "en" && width === 1920) {
+          mode = "history-error";
+          await dialog.getByRole("tab").nth(0).click();
+          await dialog.getByRole("tab").nth(3).click();
+          await expect(dialog.locator(".sm-price-history [role=alert]")).toBeVisible();
+          await expect(dialog.locator(".sm-price-history li")).toHaveCount(0);
+          mode = "normal";
+          await dialog.getByRole("tab").nth(0).click();
+          await dialog.getByRole("textbox", {name: "Display name", exact: true}).fill("Edited model");
+          await dialog.getByRole("tab").nth(2).click();
+          await dialog.locator(".sm-official-editor input").first().fill("0");
+          await dialog.getByRole("tab").nth(0).click();
+          await expect(dialog.getByRole("textbox", {name: "Display name", exact: true})).toHaveValue("Edited model");
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("alertdialog")).toBeVisible();
+          await page.getByRole("button", {name: "Keep editing", exact: true}).click();
+          await dialog.getByRole("button", {name: "Review metadata changes", exact: true}).click();
+          await expect(dialog.locator(".sm-review .sm-references dd").first()).toHaveText("0");
+          mode = "save-metadata";
+          await dialog.getByRole("button", {name: "Confirm server metadata", exact: true}).click();
+          await expect(dialog).toHaveCount(0);
+          assert.deepEqual(writes, ["/api/plaza/meta"]);
+          assert.equal(models.find(row => row.model === "fixture-text").official_input_per_m, 0);
+          await page.getByRole("button", {name: "Back to server model list", exact: true}).click();
+          writes.splice(0);
+          mode = "normal";
+          checks += 3;
+        } else {
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(edit).toBeFocused();
+        }
+      }
       if (width === 390) {
         const edit = page
           .locator("[data-server-model]")
@@ -361,7 +435,7 @@ try {
           .click();
         await page
           .getByRole("textbox", {
-            name: "Display name (keeps API ID)",
+            name: "Display name",
             exact: true,
           })
           .fill("Updated fixture");
@@ -377,12 +451,13 @@ try {
           .click();
         await expect(
           page.getByRole("textbox", {
-            name: "Display name (keeps API ID)",
+            name: "Display name",
             exact: true,
           }),
         ).toHaveValue("Updated fixture");
         assert.deepEqual(writes, ["/api/plaza/listings", "/api/plaza/meta"]);
         await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await page.getByRole("button", { name: "Discard changes", exact: true }).click();
         await page.locator(".sm-model-identity").click();
         await page
           .getByRole("button", {
