@@ -103,7 +103,7 @@ try {
       `http://127.0.0.1:${vite.httpServer.address().port}/console/gateway-settings?model=fixture&group=default`,
     );
     await page.locator('#gateway-ip_rate_limit').waitFor();
-    await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=traffic"]').click();
     await page.locator("#gateway-ip_rate_limit").waitFor({state:"hidden"});
     assert.equal(await page.locator(".channel-traffic select").first().inputValue(), "fixture");
     const weight=page.locator('.channel-traffic input[type="number"]').last();
@@ -111,10 +111,10 @@ try {
     await page.locator('.channel-traffic .gateway-actions button').last().click();
     await page.waitForFunction(()=>document.querySelector('.channel-traffic .gateway-actions button:last-child')?.disabled);
     assert.equal(trafficRule.channels[0].weight,8);
-    await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=limits"]').click();
     await page.locator('#gateway-ip_rate_limit').waitFor();
     assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),"100");
-    await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=protection"]').click();
     const panel = page.locator(".upstream-panel");
     const toggle = panel.locator('input[type="checkbox"]').first();
     await toggle.waitFor({ timeout: 10000 }).catch(async (error) => {
@@ -126,7 +126,7 @@ try {
     await page.keyboard.press("Space");
     assert.equal(await toggle.isChecked(), false);
     await page.locator("#upstream-fallback_interval_seconds").fill("45");
-    await page.locator('.gateway-shortcuts a[href$="/sync"]').click();
+    await page.locator('.gateway-workspace > .extension-heading a[href$="/sync"]').click();
     await page.getByRole('alertdialog').waitFor();
     await page.getByRole('alertdialog').locator('button').first().click();
     await page.getByRole('alertdialog').waitFor({state:'hidden'});
@@ -160,13 +160,13 @@ try {
     await page.screenshot({ path: `${out}/${language}-${width}.png` });
     await panel.locator('button[type="submit"]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/${language}-${width}-actions.png` });
-    await page.locator('.gateway-tabs a[href*="tab=history"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=history"]').click();
     const historySelect=page.locator('.gateway-panel select:visible');
     await historySelect.selectOption('traffic');
     await page.waitForURL(/history=traffic/);
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('.gateway-panel select')).some(el=>el.value==='traffic'));
-    await page.locator('.gateway-tabs a[href*="tab=protection"]').click();
-    await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=protection"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=limits"]').click();
     await page.locator('#gateway-ip_rate_limit').fill('222');
     if(width===1440){
       await page.locator('#gateway-ip_rate_limit').evaluate(element=>window.gatewayDraftElement=element);
@@ -175,11 +175,11 @@ try {
       assert.equal(await page.locator('#gateway-ip_rate_limit').evaluate(element=>element===window.gatewayDraftElement),true);
       assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'222');
     }
-    await page.locator('.gateway-tabs a[href*="tab=traffic"]').click();
-    await page.locator('.gateway-tabs a[href*="tab=limits"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=traffic"]').click();
+    await page.locator('.gateway-workspace > .workspace-tabs a[href*="tab=limits"]').click();
     assert.equal(await page.locator('#gateway-ip_rate_limit').inputValue(),'222');
     assert.equal(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),true);
-    await page.locator('.gateway-shortcuts a[href$="/sync"]').click();
+    await page.locator('.gateway-workspace > .extension-heading a[href$="/sync"]').click();
     await page.getByRole('alertdialog').waitFor();
     await page.getByRole('alertdialog').locator('button').last().click();
     await page.waitForURL(/system\/sync$/);

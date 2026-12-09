@@ -1142,18 +1142,18 @@
   gap: 8px !important;
   padding: 18px 3px !important;
 }
-.admin-refined main.admin-content {
+.admin-refined main.admin-content:not([data-extension-page]) {
   max-width: 1336px;
   padding: 37px 28px 70px !important;
 }
-.admin-content > div {
+.admin-content:not([data-extension-page]) > div {
   min-width: 0;
 }
-.admin-content h1 {
+.admin-content:not([data-extension-page]) h1 {
   font-size: 26px !important;
   letter-spacing: -0.04em;
 }
-.admin-content h1 + p {
+.admin-content:not([data-extension-page]) h1 + p {
   font-size: 13px !important;
   line-height: 1.8;
   margin-top: 10px !important;
@@ -1169,39 +1169,39 @@
   height: 39px;
   font-size: 13px;
 }
-.admin-content h2 {
+.admin-content:not([data-extension-page]) h2 {
   font-size: 18px !important;
 }
-.admin-content table {
+.admin-content:not([data-extension-page]) table {
   min-width: 840px;
 }
-.admin-content table th {
+.admin-content:not([data-extension-page]) table th {
   color: var(--muted);
   font-weight: 500;
   font-size: 13px;
   padding: 17px 20px !important;
 }
-.admin-content table td {
+.admin-content:not([data-extension-page]) table td {
   font-size: 13px;
   padding: 20px !important;
 }
-.admin-content table tr {
+.admin-content:not([data-extension-page]) table tr {
   background: transparent !important;
 }
-.admin-content table tbody tr:hover {
+.admin-content:not([data-extension-page]) table tbody tr:hover {
   background: var(--canvas) !important;
 }
-.admin-content table .mono {
+.admin-content:not([data-extension-page]) table .mono {
   font-size: 13px !important;
 }
-.admin-content table td .button {
+.admin-content:not([data-extension-page]) table td .button {
   font-size: 13px;
 }
-.admin-content section > div:first-child {
+.admin-content:not([data-extension-page]) section > div:first-child {
   background: var(--surface) !important;
   padding: 20px !important;
 }
-.admin-content section > div:first-child h3 {
+.admin-content:not([data-extension-page]) section > div:first-child h3 {
   font-size: 14px !important;
 }
 @media (max-width: 950px) {
@@ -1243,7 +1243,7 @@
   .admin-refined .admin-tabbar > div {
     gap: 22px !important;
   }
-  .admin-refined main.admin-content {
+  .admin-refined main.admin-content:not([data-extension-page]) {
     padding: 28px 20px 65px !important;
   }
   .admin-section-heading {
@@ -1251,29 +1251,29 @@
     flex-direction: column;
     gap: 17px;
   }
-  .admin-content h1 {
+  .admin-content:not([data-extension-page]) h1 {
     font-size: 24px !important;
   }
-  .admin-content h2 {
+  .admin-content:not([data-extension-page]) h2 {
     font-size: 16px !important;
     overflow-wrap: anywhere;
   }
-  .admin-content h2 + span {
+  .admin-content:not([data-extension-page]) h2 + span {
     white-space: nowrap;
   }
-  .admin-content > div > div > div > div {
+  .admin-content:not([data-extension-page]) > div > div > div > div {
     min-width: 0;
   }
-  .admin-content > div > div > div > div > div {
+  .admin-content:not([data-extension-page]) > div > div > div > div > div {
     overflow-wrap: anywhere;
   }
-  .admin-content > div > div > div[style*="flex"] {
+  .admin-content:not([data-extension-page]) > div > div > div[style*="flex"] {
     flex-wrap: wrap;
   }
-  .admin-content table {
+  .admin-content:not([data-extension-page]) table {
     min-width: 760px;
   }
-  .admin-content table td {
+  .admin-content:not([data-extension-page]) table td {
     padding: 15px !important;
   }
 }

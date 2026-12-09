@@ -4,6 +4,11 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiDelete } from "./http";
+import {
+  isAdmin,
+  useSessionQueryIdentity,
+  useSystemAccess,
+} from "../system-access";
 
 // --- Types matching the backend Redemption struct ---
 
@@ -39,8 +44,12 @@ const REDEMPTION_KEY = ["redemptions"] as const;
 // --- Admin hooks ---
 
 export function useRedemptions() {
+  const identity = useSessionQueryIdentity();
+  const role = useSystemAccess((state) => state.role);
+  const accountId = useSystemAccess((state) => state.session.accountId);
   return useQuery({
-    queryKey: REDEMPTION_KEY,
+    queryKey: [...REDEMPTION_KEY, ...identity],
+    enabled: accountId !== null && isAdmin(role),
     queryFn: ({ signal }) => apiGet<Redemption[]>("/api/redemption", signal),
   });
 }

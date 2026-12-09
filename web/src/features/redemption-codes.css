@@ -1,0 +1,130 @@
+.redemption-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.redemption-search {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+}
+.redemption-search svg {
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.redemption-search .input {
+  width: 100%;
+  padding-inline-start: 34px;
+}
+.redemption-toolbar .select-trigger {
+  width: 170px;
+}
+.redemption-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+  overflow: hidden;
+}
+.redemption-table-scroll {
+  overflow-x: auto;
+}
+.redemption-table-scroll:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.redemption-card table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 13px;
+}
+.redemption-card th {
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 13px 16px;
+  white-space: nowrap;
+  text-align: start;
+}
+.redemption-card td {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.redemption-card small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.redemption-code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.redemption-code code {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.redemption-card .redemption-value,
+.redemption-card .redemption-actions-cell {
+  text-align: end;
+  white-space: nowrap;
+}
+.redemption-card .redemption-value {
+  font-variant-numeric: tabular-nums;
+}
+.redemption-pagination,
+.redemption-pagination nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.redemption-pagination {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+.redemption-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  background: var(--subtle);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.redemption-generated {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.9;
+}
+[dir="rtl"] .redemption-pagination svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 600px) {
+  .redemption-search {
+    width: 100%;
+  }
+}

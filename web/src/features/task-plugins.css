@@ -1,32 +1,32 @@
-.task-plugins {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-.task-plugins h1,
-.task-plugins p {
-  margin: 0;
-}
-.task-plugins p {
-  color: var(--secondary);
-  line-height: 1.6;
-}
 .task-plugin-native {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 16px;
+  gap: 20px;
+  padding: 22px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   background: var(--surface);
 }
 .task-plugin-native > div:first-child {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  flex: 1 1 240px;
+  flex: 1 1 280px;
+}
+.task-plugin-native-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 16px;
+}
+.task-plugin-native p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
 }
 .task-plugin-actions {
   display: flex;
@@ -37,6 +37,7 @@
   margin: 0;
   display: grid;
   gap: 8px;
+  font-size: 13px;
 }
 .task-plugin-native-channels > div {
   display: flex;
@@ -46,61 +47,104 @@
 }
 .task-plugin-native-channels dd {
   margin: 0;
-  color: var(--secondary);
+  color: var(--muted);
 }
-.task-plugins [role="alert"] {
-  color: var(--danger, #b42318);
+.task-plugin-native [role="alert"] {
+  color: var(--danger);
+  font-size: 13px;
 }
-.task-plugins label {
-  display: grid;
-  gap: 8px;
-  font-size: var(--text-sm);
+.task-plugin-native [role="alert"] .button {
+  margin-inline-start: 8px;
 }
-.task-plugins input,
-.task-plugins select,
-.task-plugins textarea {
-  max-width: 100%;
-  min-width: 0;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 10px;
-  border-radius: var(--radius-md);
-}
-.task-plugins ul {
+.task-plugin-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
 }
-.task-plugins li {
+.task-plugin-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
 }
-.task-plugins li > div {
+.task-plugin-list li:last-child {
+  padding-bottom: 0;
+}
+.task-plugin-identity {
   display: flex;
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
+  min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 13px;
 }
-.task-plugins code {
-  direction: ltr;
+.task-plugin-identity > svg {
+  color: var(--muted);
+  flex-shrink: 0;
 }
-.task-plugins pre {
-  max-height: 320px;
-  max-width: 100%;
-  overflow: auto;
-  padding: 12px;
+.task-plugin-identity > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.task-plugin-identity code {
+  color: var(--muted);
+  font-size: 12px;
+}
+.task-plugin-file-choice {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
   background: var(--subtle);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.task-plugin-file-choice > svg,
+.task-plugin-file-choice p {
+  margin: 0;
+  color: var(--muted);
+}
+.task-plugin-test textarea,
+.task-plugin-test pre {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--subtle);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.task-plugin-test textarea {
+  resize: vertical;
+}
+.task-plugin-test pre {
+  max-height: 320px;
+  overflow: auto;
+}
+.task-plugin-test > label {
+  margin-bottom: -10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (max-width: 680px) {
+  .task-plugin-native {
+    padding: 18px;
+  }
 }
 
 .task-plugin-channel-field {

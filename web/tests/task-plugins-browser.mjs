@@ -67,7 +67,7 @@ try {
     assert.equal(response.status(), 200, await response.text());
   }
   await page.goto(`${base}/admin?tab=plugins`);
-  await page.locator('.task-plugins input[type="file"]').waitFor();
+  await page.locator(".task-plugins").waitFor();
   const native = page.locator(".task-plugin-native");
   await native.getByText("豆包 Seedance", { exact: true }).waitFor();
   assert.equal(await native.getByRole("button").count(), 0);
@@ -135,7 +135,11 @@ try {
   await native.getByRole("button", { name: "重试", exact: true }).click();
   await native.locator(`[data-native-channel="${partial.id}"] dd`).getByText("部分启用", { exact: true }).waitFor();
   report.checks.push("native channel shortcut selects Ark once, saves only on confirmation, lists video availability, focuses channel management and retries failed reads");
-  await page.locator('.task-plugins input[type="file"]').setInputFiles(path.join(project, "plugins/tasks/openai-video.js"));
+  await page.locator(".extension-heading").getByRole("button", { name: "上传插件", exact: true }).click();
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(path.join(project, "plugins/tasks/openai-video.js"));
+  assert.deepEqual((await (await context.request.get(`${base}/api/task-plugin`)).json()).data, []);
+  await page.getByRole("dialog").getByRole("button", { name: "确认上传", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.locator(".task-plugins li").filter({ hasText: "openai-video" }).waitFor();
   report.checks.push("upload and list immutable plugin version");
   const listResponse = await context.request.get(`${base}/api/task-plugin`);
@@ -154,6 +158,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "解析测试", exact: true }).evaluate((el) => el === document.activeElement), true);
   report.checks.push("local transform preview and keyboard focus return");
   await page.getByRole("button", { name: "禁用", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "禁用", exact: true }).click();
   await page.getByRole("button", { name: "启用", exact: true }).waitFor();
   await page.getByRole("button", { name: "启用", exact: true }).click();
   await page.getByRole("button", { name: "禁用", exact: true }).waitFor();

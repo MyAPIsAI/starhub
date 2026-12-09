@@ -565,7 +565,22 @@ export function ChannelTrafficSettings() {
                   )}
                 </p>
               )}
-              <div className="gateway-actions">
+              <div className="gateway-actions gateway-form-actions">
+                <span role="status">
+                  {mutation.isPending
+                    ? text("正在保存…", "Saving…", "جارٍ الحفظ…")
+                    : draft
+                      ? text(
+                          "有未保存的更改",
+                          "Unsaved changes",
+                          "تغييرات غير محفوظة",
+                        )
+                      : text(
+                          "当前已保存的配置",
+                          "Saved configuration",
+                          "الإعدادات المحفوظة",
+                        )}
+                </span>
                 <Button
                   disabled={!saved || busy || query.isError || stale}
                   onClick={() =>

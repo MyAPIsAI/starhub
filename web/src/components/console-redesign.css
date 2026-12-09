@@ -1158,39 +1158,39 @@
   display: none;
 }
 /* The remaining product views retain their working forms and data. */
-.xy-main > div:not(.xy-overview) {
+.xy-main > div:not(.xy-overview):not(.extension-page) {
   min-width: 0;
 }
-.xy-main > div:not(.xy-overview) > div:has(> table) {
+.xy-main > div:not(.xy-overview):not(.extension-page) > div:has(> table) {
   overflow-x: auto !important;
 }
-.xy-main > div:not(.xy-overview) > div:first-child:has(h1) {
+.xy-main > div:not(.xy-overview):not(.extension-page) > div:first-child:has(h1) {
   gap: 18px;
   flex-wrap: wrap;
 }
-.xy-main > div:not(.xy-overview) h1 {
+.xy-main > div:not(.xy-overview):not(.extension-page) h1 {
   font-size: 26px !important;
   font-weight: 600 !important;
   letter-spacing: -0.035em;
 }
-.xy-main > div:not(.xy-overview) h1 + p {
+.xy-main > div:not(.xy-overview):not(.extension-page) h1 + p {
   max-width: 710px;
   line-height: 1.7;
   font-size: 13px !important;
 }
-.xy-main > div:not(.xy-overview) .glass-card {
+.xy-main > div:not(.xy-overview):not(.extension-page) .glass-card {
   box-shadow: none;
 }
-.xy-main > div:not(.xy-overview) table {
+.xy-main > div:not(.xy-overview):not(.extension-page) table {
   font-size: 13px !important;
 }
-.xy-main > div:not(.xy-overview) th {
+.xy-main > div:not(.xy-overview):not(.extension-page) th {
   color: var(--muted);
   font-weight: 500;
   font-size: 13px;
   white-space: nowrap;
 }
-.xy-main > div:not(.xy-overview) td {
+.xy-main > div:not(.xy-overview):not(.extension-page) td {
   white-space: nowrap;
 }
 .xy-main .button {
@@ -1629,14 +1629,14 @@
     height: 32px;
     flex-shrink: 0;
   }
-  .xy-main > div:not(.xy-overview) > div:first-child:has(h1) {
+  .xy-main > div:not(.xy-overview):not(.extension-page) > div:first-child:has(h1) {
     flex-direction: column;
     align-items: flex-start !important;
   }
-  .xy-main > div:not(.xy-overview) h1 {
+  .xy-main > div:not(.xy-overview):not(.extension-page) h1 {
     font-size: 24px !important;
   }
-  .xy-main > div:not(.xy-overview) > div[style*="grid-template-columns"] {
+  .xy-main > div:not(.xy-overview):not(.extension-page) > div[style*="grid-template-columns"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }

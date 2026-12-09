@@ -1,17 +1,15 @@
 import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { Input, Switch } from "../components/ui/primitives";
 import { ApiError, apiGet, apiPut } from "../lib/api/http";
 import {
   type Option,
   type OptionChange,
   useOptionStatus,
 } from "../lib/api/option";
-import {
-  useSessionQueryIdentity,
-} from "../lib/system-access";
+import { useSessionQueryIdentity } from "../lib/system-access";
 import { useSettingsText } from "./settings-text";
 import { ConfigurationSync } from "./configuration-sync";
 import "./gateway-settings.css";
@@ -33,8 +31,12 @@ type Draft = { version: number; values: Values; original: Values };
 
 function range(key: LimitKey): [number, number] {
   if (key === "routing_hard_failure_threshold") return [2, 100];
-  if (key === "routing_hard_failure_threshold_window_seconds") return [1, 86400];
-  return [key === "ip_rate_limit" || key === "user_rate_limit" ? 1 : 0, 1000000];
+  if (key === "routing_hard_failure_threshold_window_seconds")
+    return [1, 86400];
+  return [
+    key === "ip_rate_limit" || key === "user_rate_limit" ? 1 : 0,
+    1000000,
+  ];
 }
 
 function validValue(key: LimitKey, raw: string) {
@@ -97,18 +99,42 @@ export function GatewayLimits() {
     !!draft && keys.some((key) => draft.values[key] !== draft.original[key]);
   const conflict = !!draft && !!data && draft.version !== data.version;
   const labels: Record<LimitKey, string> = {
-    routing_hard_failure_threshold: text("连续硬故障次数", "Consecutive hard failures", "عدد الأعطال المتتالية"),
-    routing_hard_failure_threshold_window_seconds: text("硬故障统计窗口（秒）", "Hard failure window (seconds)", "نافذة الأعطال (بالثواني)"),
-    account_concurrency_limit: text("每账号最大并发请求数", "Concurrent requests per account", "الطلبات المتزامنة لكل حساب"),
-    global_concurrency_limit: text("当前网关副本最大并发请求数", "Concurrent requests per gateway replica", "الطلبات المتزامنة لكل نسخة بوابة"),
+    routing_hard_failure_threshold: text(
+      "连续硬故障次数",
+      "Consecutive hard failures",
+      "عدد الأعطال المتتالية",
+    ),
+    routing_hard_failure_threshold_window_seconds: text(
+      "硬故障统计窗口（秒）",
+      "Hard failure window (seconds)",
+      "نافذة الأعطال (بالثواني)",
+    ),
+    account_concurrency_limit: text(
+      "每账号最大并发请求数",
+      "Concurrent requests per account",
+      "الطلبات المتزامنة لكل حساب",
+    ),
+    global_concurrency_limit: text(
+      "当前网关副本最大并发请求数",
+      "Concurrent requests per gateway replica",
+      "الطلبات المتزامنة لكل نسخة بوابة",
+    ),
     ip_rate_limit: text("每个 IP", "Per IP address", "لكل عنوان IP"),
     user_rate_limit: text("每个用户", "Per user", "لكل مستخدم"),
     token_rate_limit: text("每个 API 密钥", "Per API key", "لكل مفتاح API"),
     model_rate_limit: text("每个模型", "Per model", "لكل نموذج"),
   };
   const descriptions: Record<LimitKey, string> = {
-    routing_hard_failure_threshold: text("阈值上报模式下，同一资源连续失败达到此次数时触发告警。", "In threshold mode, alert when a resource reaches this number of consecutive hard failures.", "في وضع العتبة، يصدر التنبيه عند بلوغ هذا العدد من الأعطال المتتالية للمورد."),
-    routing_hard_failure_threshold_window_seconds: text("从第一次到最后一次硬故障允许的最大间隔。300 秒为 5 分钟。", "Maximum span from the first to the last failure. 300 seconds is 5 minutes.", "أقصى مدة بين العطل الأول والأخير. 300 ثانية تساوي 5 دقائق."),
+    routing_hard_failure_threshold: text(
+      "阈值上报模式下，同一资源连续失败达到此次数时触发告警。",
+      "In threshold mode, alert when a resource reaches this number of consecutive hard failures.",
+      "في وضع العتبة، يصدر التنبيه عند بلوغ هذا العدد من الأعطال المتتالية للمورد.",
+    ),
+    routing_hard_failure_threshold_window_seconds: text(
+      "从第一次到最后一次硬故障允许的最大间隔。300 秒为 5 分钟。",
+      "Maximum span from the first to the last failure. 300 seconds is 5 minutes.",
+      "أقصى مدة بين العطل الأول والأخير. 300 ثانية تساوي 5 دقائق.",
+    ),
     account_concurrency_limit: text(
       "当前副本内，同一账号的全部密钥、模型与协议共享。流式请求完成或中断后释放槽位；0 表示不限制。",
       "All keys, models and protocols for one account share this replica's limit. Slots release when streaming requests finish or stop; 0 means unlimited.",
@@ -218,13 +244,8 @@ export function GatewayLimits() {
     }).format(new Date(seconds * 1000));
   return (
     <div className="gateway-settings">
-      <header className="gateway-heading">
+      <header className="gateway-limit-context">
         <div>
-          <span className="gateway-eyebrow">
-            <Settings size={15} />
-            {text("系统设置", "System settings", "إعدادات النظام")}
-          </span>
-          <h2>{text("请求限流", "Request limits", "حدود الطلبات")}</h2>
           <p>
             {text(
               "管理网关请求限额，保存后自动应用。仅超级管理员可修改。",
@@ -282,6 +303,7 @@ export function GatewayLimits() {
         <>
           <form
             className="gateway-panel"
+            aria-label={text("请求限流", "Request limits", "حدود الطلبات")}
             onSubmit={(event) => {
               event.preventDefault();
               if (
@@ -295,7 +317,6 @@ export function GatewayLimits() {
                 save.mutate(draft);
             }}
           >
-            <h2>{text("请求限流", "Request limits", "حدود الطلبات")}</h2>
             <p className="gateway-description">
               {text(
                 "以下限额分别应用于每个网关副本。副本间同步配置，不共享请求计数。",
@@ -304,103 +325,132 @@ export function GatewayLimits() {
               )}
             </p>
             {[
-              { keys: keys.slice(0, 4), title: text("每分钟请求数", "Requests per minute", "الطلبات في الدقيقة") },
-              { keys: keys.slice(4, 6), title: text("同时处理请求数", "Concurrent requests", "الطلبات المتزامنة") },
-              { keys: keys.slice(6), title: text("硬故障上报", "Hard failure alerts", "تنبيهات الأعطال") },
-            ].map((section, index) => <fieldset key={index}
-              disabled={save.isPending || query.isError}
-              className="gateway-fields"
-            >
-              <legend className="gateway-limit-legend">
-                {section.title}
-              </legend>
-              {section.keys.map((key) => {
-                const [min, max] = range(key);
-                const canDisable = min === 0;
-                const unlimited = canDisable && values[key] === "0";
-                const invalid = !validValue(key, values[key]);
-                return (
-                  <div className="gateway-field" key={key}>
-                    <div className="gateway-field-heading">
-                      <label htmlFor={`gateway-${key}`}>{labels[key]}</label>
-                      {canDisable && (
-                        <label className="gateway-toggle">
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            checked={unlimited}
-                            aria-label={`${labels[key]} · ${text("不限制", "Unlimited", "بلا حدود")}`}
-                            onChange={(event) => {
-                              if (event.target.checked) {
-                                setUnlimitedPrevious((current) => ({
-                                  ...current,
-                                  [key]: values[key],
-                                }));
-                                edit(key, "0");
-                              } else
-                                edit(
-                                  key,
-                                  unlimitedPrevious[key] &&
-                                    Number(unlimitedPrevious[key]) > 0
-                                    ? unlimitedPrevious[key]!
-                                    : "",
-                                );
-                            }}
-                          />
-                          {text("不限制", "Unlimited", "بلا حدود")}
-                        </label>
+              {
+                keys: keys.slice(0, 4),
+                title: text(
+                  "每分钟请求数",
+                  "Requests per minute",
+                  "الطلبات في الدقيقة",
+                ),
+              },
+              {
+                keys: keys.slice(4, 6),
+                title: text(
+                  "同时处理请求数",
+                  "Concurrent requests",
+                  "الطلبات المتزامنة",
+                ),
+              },
+              {
+                keys: keys.slice(6),
+                title: text(
+                  "硬故障上报",
+                  "Hard failure alerts",
+                  "تنبيهات الأعطال",
+                ),
+              },
+            ].map((section, index) => (
+              <fieldset
+                key={index}
+                disabled={save.isPending || query.isError}
+                className="gateway-fields"
+              >
+                <legend className="gateway-limit-legend">
+                  {section.title}
+                </legend>
+                {section.keys.map((key) => {
+                  const [min, max] = range(key);
+                  const canDisable = min === 0;
+                  const unlimited = canDisable && values[key] === "0";
+                  const invalid = !validValue(key, values[key]);
+                  return (
+                    <div className="gateway-field" key={key}>
+                      <div className="gateway-field-heading">
+                        <label htmlFor={`gateway-${key}`}>{labels[key]}</label>
+                        {canDisable && (
+                          <label className="gateway-toggle">
+                            <Switch
+                              id={`gateway-${key}-unlimited`}
+                              checked={unlimited}
+                              label={`${labels[key]} · ${text("不限制", "Unlimited", "بلا حدود")}`}
+                              disabled={save.isPending || query.isError}
+                              onChange={(checked) => {
+                                if (checked) {
+                                  setUnlimitedPrevious((current) => ({
+                                    ...current,
+                                    [key]: values[key],
+                                  }));
+                                  edit(key, "0");
+                                } else
+                                  edit(
+                                    key,
+                                    unlimitedPrevious[key] &&
+                                      Number(unlimitedPrevious[key]) > 0
+                                      ? unlimitedPrevious[key]!
+                                      : "",
+                                  );
+                              }}
+                            />
+                            {text("不限制", "Unlimited", "بلا حدود")}
+                          </label>
+                        )}
+                      </div>
+                      <div className="gateway-number">
+                        <Input
+                          id={`gateway-${key}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={min}
+                          max={max}
+                          step={1}
+                          required
+                          disabled={unlimited}
+                          value={unlimited ? "" : values[key]}
+                          placeholder={
+                            unlimited
+                              ? text("不限制", "Unlimited", "بلا حدود")
+                              : ""
+                          }
+                          aria-invalid={invalid}
+                          aria-describedby={`gateway-${key}-help${invalid ? ` gateway-${key}-error` : ""}`}
+                          onChange={(event) => edit(key, event.target.value)}
+                        />
+                        <span>
+                          {key ===
+                          "routing_hard_failure_threshold_window_seconds"
+                            ? text("秒", "seconds", "ثانية")
+                            : key === "routing_hard_failure_threshold"
+                              ? text("次", "failures", "أعطال")
+                              : key.endsWith("concurrency_limit")
+                                ? text("个请求", "requests", "طلبات")
+                                : text("次 / 分钟", "req / min", "طلب / دقيقة")}
+                        </span>
+                      </div>
+                      <p id={`gateway-${key}-help`}>{descriptions[key]}</p>
+                      {invalid && (
+                        <p
+                          className="gateway-error-text"
+                          id={`gateway-${key}-error`}
+                        >
+                          {text(
+                            `请输入 ${min}～${max} 的整数。`,
+                            `Enter an integer from ${min} to ${max}.`,
+                            `أدخل عددًا صحيحًا من ${min} إلى ${max}.`,
+                          )}
+                        </p>
                       )}
                     </div>
-                    <div className="gateway-number">
-                      <input
-                        id={`gateway-${key}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={min}
-                        max={max}
-                        step={1}
-                        required
-                        disabled={unlimited}
-                        value={unlimited ? "" : values[key]}
-                        placeholder={
-                          unlimited
-                            ? text("不限制", "Unlimited", "بلا حدود")
-                            : ""
-                        }
-                        aria-invalid={invalid}
-                        aria-describedby={`gateway-${key}-help${invalid ? ` gateway-${key}-error` : ""}`}
-                        onChange={(event) => edit(key, event.target.value)}
-                      />
-                      <span>
-                        {key === "routing_hard_failure_threshold_window_seconds" ? text("秒", "seconds", "ثانية")
-                          : key === "routing_hard_failure_threshold" ? text("次", "failures", "أعطال")
-                          : key.endsWith("concurrency_limit")
-                          ? text("个请求", "requests", "طلبات")
-                          : text("次 / 分钟", "req / min", "طلب / دقيقة")}
-                      </span>
-                    </div>
-                    <p id={`gateway-${key}-help`}>{descriptions[key]}</p>
-                    {invalid && (
-                      <p
-                        className="gateway-error-text"
-                        id={`gateway-${key}-error`}
-                      >
-                        {text(
-                          `请输入 ${min}～${max} 的整数。`,
-                          `Enter an integer from ${min} to ${max}.`,
-                          `أدخل عددًا صحيحًا من ${min} إلى ${max}.`,
-                        )}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </fieldset>)}
-            <p className="gateway-rule">{text(
-              "降低并发上限不会取消已有请求；在途数量降到新上限以下后才放行新请求。内部重试不重复占用槽位，异步任务提交结束后释放 HTTP 槽位。",
-              "Reducing concurrency does not cancel existing requests. New requests enter after in-flight work falls below the new limit. Internal retries reuse a slot; asynchronous submissions release the HTTP slot when submission ends.",
-              "خفض التزامن لا يلغي الطلبات الحالية؛ تُقبل طلبات جديدة بعد انخفاض العمل الجاري دون الحد الجديد. تعيد المحاولات استخدام الفتحة، وتحرر المهام غير المتزامنة فتحة HTTP عند انتهاء الإرسال.",
-            )}</p>
+                  );
+                })}
+              </fieldset>
+            ))}
+            <p className="gateway-rule">
+              {text(
+                "降低并发上限不会取消已有请求；在途数量降到新上限以下后才放行新请求。内部重试不重复占用槽位，异步任务提交结束后释放 HTTP 槽位。",
+                "Reducing concurrency does not cancel existing requests. New requests enter after in-flight work falls below the new limit. Internal retries reuse a slot; asynchronous submissions release the HTTP slot when submission ends.",
+                "خفض التزامن لا يلغي الطلبات الحالية؛ تُقبل طلبات جديدة بعد انخفاض العمل الجاري دون الحد الجديد. تعيد المحاولات استخدام الفتحة، وتحرر المهام غير المتزامنة فتحة HTTP عند انتهاء الإرسال.",
+              )}
+            </p>
             <p className="gateway-rule">
               {text(
                 "按整分钟重新计数，请求需依次通过各层限制。保存不会清空本分钟的累计请求数。",
@@ -426,19 +476,21 @@ export function GatewayLimits() {
                 )}
               </p>
             )}
-            <footer className="gateway-actions">
-              <span>
-                {dirty
-                  ? text(
-                      "有未保存的更改",
-                      "Unsaved changes",
-                      "تغييرات غير محفوظة",
-                    )
-                  : text(
-                      "当前已保存的配置",
-                      "Saved configuration",
-                      "الإعدادات المحفوظة",
-                    )}
+            <footer className="gateway-actions gateway-form-actions">
+              <span role="status">
+                {save.isPending
+                  ? text("正在保存…", "Saving…", "جارٍ الحفظ…")
+                  : dirty
+                    ? text(
+                        "有未保存的更改",
+                        "Unsaved changes",
+                        "تغييرات غير محفوظة",
+                      )
+                    : text(
+                        "当前已保存的配置",
+                        "Saved configuration",
+                        "الإعدادات المحفوظة",
+                      )}
               </span>
               <Button
                 disabled={

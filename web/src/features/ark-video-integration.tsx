@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import { Badge } from "../components/ui/primitives";
 import { useAdminChannels } from "../lib/api/admin";
 import { channelResourceStatus } from "../lib/channel-status";
 import { isArkVideoModel } from "./ark-video-models";
@@ -23,9 +24,12 @@ export function ArkVideoIntegration() {
   return (
     <article className="task-plugin-native">
       <div>
-        <strong>
-          {text("豆包 Seedance", "Doubao Seedance", "Doubao Seedance")}
-        </strong>
+        <div className="task-plugin-native-title">
+          <strong>
+            {text("豆包 Seedance", "Doubao Seedance", "Doubao Seedance")}
+          </strong>
+          <Badge tone="info">{text("内置接入", "Built-in", "مدمج")}</Badge>
+        </div>
         <p>
           {text(
             "内置适配，无需上传插件。通过火山方舟渠道接入视频生成。",

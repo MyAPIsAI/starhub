@@ -13,11 +13,11 @@ import {
   savePendingMoneyAdjustment,
   nanoAdjustmentInput,
 } from "../../lib/pending-money-adjustment";
-import { decimalUsdToNano, quotaMoneyNano, formatMoney } from "../../lib/money";
+import { decimalUsdToNano, quotaMoneyNano } from "../../lib/money";
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { RefreshCw, Plus, Copy } from "lucide-react";
+import { RefreshCw, Plus } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
@@ -52,20 +52,14 @@ import {
   useDeleteChannel,
   type ChannelInput,
 } from "../../lib/api/channel";
-import {
-  useRedemptions,
-  useCreateRedemption,
-  useDeleteRedemption,
-  type Redemption,
-} from "../../lib/api/redemption";
 import { TaskPlugins } from "../../features/task-plugins";
+import { RedemptionCodes } from "../../features/redemption-codes";
 import { TaskPluginChannel } from "../../features/task-plugin-channel";
 import {
   useTaskPlugins,
   TASK_PLUGIN_CHANNEL_TYPE,
 } from "../../lib/api/task-plugin";
 import { ApiError } from "../../lib/api/http";
-import { copyText } from "../../features/code-example";
 import { useAdminIncidents, useCreateIncident } from "../../lib/api/incident";
 import { IncidentList } from "../../features/incident-list";
 import { IncidentManagement } from "../../features/incident-management";
@@ -111,6 +105,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const restoredMoneyActor = useRef<number | null>(null);
   const tab = routeTab ?? legacyAdminTab(search, hash);
   const channelWorkspace = tab === "channels" || tab === "publication";
+  const extensionWorkspace = tab === "plugins" || tab === "redemption";
   const [modelCatalogVisited, setModelCatalogVisited] = useState(
     tab === "models",
   );
@@ -133,9 +128,6 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const createChannelMut = useCreateChannel();
   const updateChannelMut = useUpdateChannel();
   const deleteChannelMut = useDeleteChannel();
-  const redemptionsQuery = useRedemptions();
-  const createRedemptionMut = useCreateRedemption();
-  const deleteRedemptionMut = useDeleteRedemption();
   const incidentsQuery = useAdminIncidents(tab === "incidents");
   const createIncidentMut = useCreateIncident();
 
@@ -176,12 +168,6 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
       (plugin) => plugin.id === channelForm.task_plugin_id && plugin.enabled,
     );
 
-  // Redemption create modal state.
-  const [redeemModalOpen, setRedeemModalOpen] = useState(false);
-  const [redeemQuota, setRedeemQuota] = useState("10");
-  const [redeemCount, setRedeemCount] = useState("1");
-  const [redeemNotice, setRedeemNotice] = useState("");
-
   // Top-up modal state — targets a specific user.
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [topUpTarget, setTopUpTarget] = useState<AdminUser | null>(null);
@@ -190,9 +176,6 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   // is shareable and survives a refresh. Resolve the id against the loaded
   // users list; an invalid or missing id closes the modal.
   const users = usersQuery.isError ? undefined : usersQuery.data;
-  const redemptionData = redemptionsQuery.isError
-    ? undefined
-    : redemptionsQuery.data;
   useEffect(() => {
     const userId = searchParams.get("user");
     if (!userId) {
@@ -405,37 +388,52 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                       "Financial reconciliation",
                       "المطابقة المالية",
                     )
-                  : t(tab === "analytics" ? "adminAnalytics" : "adminPortal")
+                  : tab === "plugins"
+                    ? text("任务插件", "Task plugins", "إضافات المهام")
+                    : tab === "redemption"
+                      ? text(
+                          "兑换码管理",
+                          "Redemption codes",
+                          "أكواد الاسترداد",
+                        )
+                      : t(
+                          tab === "analytics"
+                            ? "adminAnalytics"
+                            : "adminPortal",
+                        )
       }
       navigation={<ManagementNavigation />}
     >
       <main
-        className={`admin-content${channelWorkspace ? " xy-channel-main" : ""}`}
+        className={`admin-content${channelWorkspace ? " xy-channel-main" : ""}${extensionWorkspace ? " extension-main" : ""}`}
+        data-extension-page={extensionWorkspace || undefined}
         data-admin-tab={tab}
         data-incident-management={routeTab === "incidents" || undefined}
         data-region-profile={routeTab === "region" || undefined}
         data-audit-log={routeTab === "audit" || undefined}
         style={{
-          maxWidth: channelWorkspace
-            ? undefined
-            : tab === "analytics" ||
-                tab === "customers" ||
-                routeTab === "incidents" ||
-                routeTab === "region" ||
-                routeTab === "audit"
-              ? 1524
-              : 1200,
+          maxWidth:
+            channelWorkspace || extensionWorkspace
+              ? undefined
+              : tab === "analytics" ||
+                  tab === "customers" ||
+                  routeTab === "incidents" ||
+                  routeTab === "region" ||
+                  routeTab === "audit"
+                ? 1524
+                : 1200,
           width: "100%",
           margin: "0 auto",
-          padding: channelWorkspace
-            ? undefined
-            : tab === "analytics" ||
-                tab === "customers" ||
-                routeTab === "incidents" ||
-                routeTab === "region" ||
-                routeTab === "audit"
-              ? "32px 32px 80px"
-              : "var(--space-6)",
+          padding:
+            channelWorkspace || extensionWorkspace
+              ? undefined
+              : tab === "analytics" ||
+                  tab === "customers" ||
+                  routeTab === "incidents" ||
+                  routeTab === "region" ||
+                  routeTab === "audit"
+                ? "32px 32px 80px"
+                : "var(--space-6)",
           flex: 1,
         }}
       >
@@ -895,277 +893,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
 
         {tab === "finance" && <FinanceOverview />}
 
-        {/* Tab: Redemption codes */}
-        {tab === "redemption" && (
-          <div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "var(--space-6)",
-              }}
-            >
-              <div>
-                <h1
-                  style={{
-                    fontSize: "var(--text-xl)",
-                    fontWeight: "var(--weight-bold)",
-                    margin: 0,
-                  }}
-                >
-                  {text("兑换码管理", "Redemption codes", "أكواد الاسترداد")}
-                </h1>
-                <p
-                  style={{
-                    color: "var(--muted)",
-                    fontSize: "var(--text-sm)",
-                    margin: "4px 0 0 0",
-                  }}
-                >
-                  {text(
-                    "创建、查看和删除预付费兑换码。",
-                    "Create, view and delete prepaid redemption codes.",
-                    "إنشاء وعرض وحذف أكواد الاسترداد المدفوعة مسبقاً.",
-                  )}
-                </p>
-              </div>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setRedeemQuota("10");
-                  setRedeemCount("1");
-                  setRedeemNotice("");
-                  setRedeemModalOpen(true);
-                }}
-              >
-                <Plus size={15} style={{ marginInlineEnd: 4 }} />
-                {text("创建兑换码", "Create codes", "إنشاء أكواد")}
-              </Button>
-            </div>
-            {redeemNotice && (
-              <div
-                style={{
-                  padding: "var(--space-3) var(--space-4)",
-                  background: "var(--success-soft)",
-                  color: "var(--success)",
-                  borderRadius: "var(--radius-md)",
-                  marginBottom: "var(--space-4)",
-                  fontSize: "var(--text-sm)",
-                }}
-              >
-                {redeemNotice}
-              </div>
-            )}
-            <section
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-lg)",
-                overflowX: "auto",
-              }}
-            >
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "var(--text-sm)",
-                }}
-              >
-                <thead>
-                  <tr
-                    style={{
-                      borderBottom: "1px solid var(--border)",
-                      background: "var(--subtle)",
-                    }}
-                  >
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("码", "Code", "الرمز")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("面值", "Value", "القيمة")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {t("status")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("使用人", "Used by", "استُخدم من")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      {text("创建时间", "Created", "أُنشئ")}
-                    </th>
-                    <th style={{ padding: "10px 14px", textAlign: "end" }}>
-                      {text("操作", "Actions", "الإجراءات")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {redemptionsQuery.isError && (
-                    <tr>
-                      <td colSpan={6} role="alert">
-                        {text(
-                          "读取失败，请重试。",
-                          "Could not load records. Retry.",
-                          "تعذر تحميل السجلات. أعد المحاولة.",
-                        )}{" "}
-                        <Button onClick={() => void redemptionsQuery.refetch()}>
-                          {text("重试", "Retry", "إعادة المحاولة")}
-                        </Button>
-                      </td>
-                    </tr>
-                  )}
-                  {redemptionsQuery.isLoading && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          padding: 24,
-                          textAlign: "center",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {text("加载中…", "Loading…", "جارٍ التحميل…")}
-                      </td>
-                    </tr>
-                  )}
-                  {redemptionData?.map((rd: Redemption) => (
-                    <tr
-                      key={rd.id}
-                      style={{ borderBottom: "1px solid var(--border)" }}
-                    >
-                      <td
-                        className="mono"
-                        style={{ padding: "10px 14px", fontWeight: 600 }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                          }}
-                        >
-                          <span dir="ltr">{rd.code}</span>
-                          <Button
-                            size="small"
-                            variant="ghost"
-                            style={{ flexShrink: 0 }}
-                            aria-label={text(
-                              `复制兑换码 ${rd.code}`,
-                              `Copy redemption code ${rd.code}`,
-                              `نسخ رمز الاسترداد ${rd.code}`,
-                            )}
-                            onClick={() =>
-                              void copyText(
-                                rd.code,
-                                t("copied"),
-                                t("copyFailed"),
-                              )
-                            }
-                          >
-                            <Copy size={14} aria-hidden="true" />
-                            {text("复制", "Copy", "نسخ")}
-                          </Button>
-                        </div>
-                      </td>
-                      <td
-                        className="mono"
-                        style={{ padding: "10px 14px", color: "var(--brand)" }}
-                      >
-                        {formatMoney(
-                          quotaMoneyNano(rd.quota_nano, rd.quota),
-                          "detail",
-                        )}
-                      </td>
-                      <td style={{ padding: "10px 14px" }}>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            padding: "2px 8px",
-                            borderRadius: 4,
-                            fontWeight: 600,
-                            background:
-                              rd.status === 1
-                                ? "var(--success-soft)"
-                                : "var(--subtle)",
-                            color:
-                              rd.status === 1
-                                ? "var(--success)"
-                                : "var(--muted)",
-                          }}
-                        >
-                          {rd.status === 1
-                            ? text("未使用", "Unused", "غير مستخدم")
-                            : text("已使用", "Used", "مستخدم")}
-                        </span>
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: 13,
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {rd.used_by ? `#${rd.used_by}` : "—"}
-                      </td>
-                      <td
-                        className="mono"
-                        style={{
-                          padding: "10px 14px",
-                          fontSize: 13,
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {new Date(rd.created_at * 1000).toLocaleString()}
-                      </td>
-                      <td style={{ padding: "10px 14px", textAlign: "end" }}>
-                        {rd.status === 1 && (
-                          <Button
-                            size="small"
-                            variant="danger"
-                            disabled={
-                              deleteRedemptionMut.isPending &&
-                              deleteRedemptionMut.variables === rd.id
-                            }
-                            onClick={() => {
-                              if (
-                                !confirm(
-                                  text(
-                                    "确认删除此兑换码？",
-                                    "Delete this code?",
-                                    "حذف هذا الرمز؟",
-                                  ),
-                                )
-                              )
-                                return;
-                              deleteRedemptionMut.mutate(rd.id);
-                            }}
-                          >
-                            {text("删除", "Delete", "حذف")}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {redemptionData && redemptionData.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          padding: 24,
-                          textAlign: "center",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {text("暂无兑换码", "No codes", "لا أكواد")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </section>
-          </div>
-        )}
+        {tab === "redemption" && <RedemptionCodes />}
       </main>
 
       {/* Manual Top-up Modal */}
@@ -1815,126 +1543,6 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               </p>
             </div>
           )}
-        </form>
-      </Modal>
-
-      {/* Redemption create modal */}
-      <Modal
-        size="default"
-        preventOutsideClose
-        open={redeemModalOpen}
-        onOpenChange={setRedeemModalOpen}
-        title={text(
-          "创建兑换码",
-          "Create redemption codes",
-          "إنشاء أكواد استرداد",
-        )}
-        description={text(
-          "指定面值和数量，系统将生成随机兑换码。",
-          "Specify value and count; the system will generate random codes.",
-          "حدد القيمة والعدد؛ سيقوم النظام بإنشاء أكواد عشوائية.",
-        )}
-        footer={
-          <>
-            <Button onClick={() => setRedeemModalOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              form="admin-redeem-form"
-              disabled={createRedemptionMut.isPending}
-            >
-              {text("创建", "Create", "إنشاء")}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="admin-redeem-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            let nano: string;
-            try {
-              nano = decimalUsdToNano(redeemQuota);
-              if (BigInt(nano) <= 0n) return;
-            } catch {
-              return;
-            }
-            const count = parseInt(redeemCount) || 1;
-            createRedemptionMut.mutate(
-              { quota_nano: nano, count },
-              {
-                onSuccess: (result) => {
-                  setRedeemNotice(
-                    text(
-                      `已创建 ${result.count} 个兑换码：${result.codes.join(", ")}`,
-                      `Created ${result.count} code(s): ${result.codes.join(", ")}`,
-                      `تم إنشاء ${result.count} رمز: ${result.codes.join(", ")}`,
-                    ),
-                  );
-                  setRedeemModalOpen(false);
-                },
-                onError: (err) => {
-                  setRedeemNotice(
-                    err instanceof ApiError
-                      ? err.message
-                      : text("创建失败", "Failed", "فشل"),
-                  );
-                },
-              },
-            );
-          }}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)",
-          }}
-        >
-          <div>
-            <label
-              htmlFor="redeem-quota"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("面值 (USD)", "Value (USD)", "القيمة (دولار)")}
-            </label>
-            <Input
-              id="redeem-quota"
-              type="number"
-              value={redeemQuota}
-              onChange={(e) => setRedeemQuota(e.target.value)}
-              placeholder="10"
-              required
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="redeem-count"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("数量", "Count", "العدد")}
-            </label>
-            <Input
-              id="redeem-count"
-              type="number"
-              value={redeemCount}
-              onChange={(e) => setRedeemCount(e.target.value)}
-              placeholder="1"
-              min="1"
-              max="100"
-              required
-            />
-          </div>
         </form>
       </Modal>
 
