@@ -52,7 +52,7 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		flow.begin(ch)
-		if !model.VideoPolicyChannelReady(ch,req.modelName, req.priceFor(flow.settleGroup()).TaskPolicy) {
+		if !model.VideoPolicyChannelReady(ch, req.modelName, req.priceFor(flow.settleGroup()).TaskPolicy) {
 			continue
 		}
 		flow.unsupported++
@@ -96,9 +96,22 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 		flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
 		return
 	}
+	if priceData.TaskPolicy != nil && priceData.TaskPolicy.Schema == 2 {
+		providerBody, err := selectedAdaptor.ConvertSubmitRequest(taskReq)
+		if err == nil {
+			err = relay.ValidateVideoProviderSpec(priceData, taskReq, providerBody)
+		}
+		if err != nil {
+			flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
+			return
+		}
+	}
 	pricing := selectedAdaptor.EstimateBillingWithOptions(req.modelName, billingGroup, taskReq, channel.TaskPricingOptions{ModelPriceUSD: priceData.ModelPriceUSD, ModelPriceSet: priceData.HasModelPrice, Expression: priceData.PriceExpr})
 	if priceData.HasIndependentTaskPricing() {
 		pricing = relay.TaskTokenEstimate(taskReq)
+	}
+	if priceData.TaskPolicy != nil && priceData.TaskPolicy.Schema == 2 {
+		pricing.ContractFacts = relay.VideoRequestFacts(priceData, taskReq)
 	}
 	pre, err := req.reserveQuota(relay.TaskPricingQuotaWithPriceData(priceData, pricing))
 	if err != nil {
@@ -132,7 +145,7 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 			cause: fmt.Errorf("channel %d does not serve platform %q", ch.ID, platform)}
 	}
 	priceData := flow.req.priceFor(flow.settleGroup())
-	if !model.VideoPolicyChannelReady(ch,flow.req.modelName, priceData.TaskPolicy) {
+	if !model.VideoPolicyChannelReady(ch, flow.req.modelName, priceData.TaskPolicy) {
 		return attemptResult{outcome: attemptUnsupported}
 	}
 	pricingMeta, err := json.Marshal(relay.TaskBillingSnapshot{PriceData: *priceData, Estimate: accepted})
@@ -148,6 +161,9 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 	if err != nil {
 		return attemptResult{outcome: attemptUpstreamError,
 			cause: fmt.Errorf("channel %d: build submit: %v", ch.ID, err)}
+	}
+	if err := relay.ValidateVideoProviderSpec(priceData, taskReq, body); err != nil {
+		return attemptResult{outcome: attemptUpstreamError, cause: err}
 	}
 	key, keyIdx := flow.selectKey(ch)
 

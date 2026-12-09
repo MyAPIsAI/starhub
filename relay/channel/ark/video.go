@@ -366,6 +366,29 @@ func (a VideoTaskAdaptor) ParseTaskResultForPolicy(status int, body []byte) (*dt
 	return result, err
 }
 
+// Matrix contracts explicitly bind output tokens; other totals do not reprice them.
+func (a VideoTaskAdaptor) ParseTaskResultForMatrix(status int, body []byte) (*dto.TaskResult, error) {
+	result, err := a.ParseTaskResultForPolicy(status, body)
+	if result == nil {
+		return nil, err
+	}
+	var raw struct {
+		Usage json.RawMessage `json:"usage"`
+	}
+	if json.Unmarshal(body, &raw) != nil {
+		return nil, errors.New("invalid Ark matrix response")
+	}
+	facts, factErr := dto.VideoTokenFacts(raw.Usage)
+	if factErr != nil {
+		result.BillingFactError = factErr.Error()
+		return result, nil
+	}
+	if _, exists := facts["completion_tokens"]; exists {
+		result.BillingFacts, result.BillingFactError, result.Usage = facts, "", nil
+	}
+	return result, err
+}
+
 func (a VideoTaskAdaptor) EstimateBilling(model, group string, req *dto.TaskRequest) channel.TaskPricing {
 	price, set := setting.ModelPriceValue(model)
 	expr, _ := setting.ModelPriceExpr(model)

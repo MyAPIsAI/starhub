@@ -14,7 +14,7 @@ import (
 	"starhub/pkg/billingexpr"
 )
 
-const Schema = 1
+const Schema = 2
 const Engine = "decimal-v1"
 
 var ErrMissingUsage = errors.New("required billing facts are missing")
@@ -31,6 +31,7 @@ type Policy struct {
 	OutputPerM       *string `json:"output_per_m,omitempty"`
 	Expression       string  `json:"expression,omitempty"`
 	Engine           string  `json:"engine,omitempty"`
+	Matrix           *Matrix `json:"matrix,omitempty"`
 	MaxChargeUSD     string  `json:"max_charge_usd,omitempty"`
 	DurationSource   string  `json:"duration_source"`
 	MaxSeconds       int     `json:"max_seconds"`
@@ -56,7 +57,7 @@ func Amount(raw string) (*big.Rat, error) {
 }
 
 func (p Policy) Validate() error {
-	if p.Schema != Schema || p.Revision < 0 || p.Revision > 1<<53-1 || p.Currency != "USD" || p.MaxSeconds < 1 || p.MaxSeconds > 60 || p.MaxOutputs != 1 || p.UsageWaitSeconds < 60 || p.UsageWaitSeconds > 86400 {
+	if (p.Schema != 1 && p.Schema != Schema) || p.Revision < 0 || p.Revision > 1<<53-1 || p.Currency != "USD" || p.MaxSeconds < 1 || p.MaxSeconds > 60 || p.MaxOutputs != 1 || p.UsageWaitSeconds < 60 || p.UsageWaitSeconds > 86400 {
 		return errors.New("unsupported video policy schema, currency, limits or usage deadline; this schema supports one output per task")
 	}
 	if p.DurationSource != "request" && p.DurationSource != "upstream" {
@@ -72,6 +73,26 @@ func (p Policy) Validate() error {
 		if err != nil || value.Cmp(big.NewRat(common.MaxNanoPerRequest, common.NanoPerUSD)) > 0 {
 			return errors.New("maximum final charge exceeds the request monetary limit")
 		}
+	}
+	if p.Schema == 2 {
+		if p.Mode != "expression" || p.Engine != MatrixEngine || p.MaxChargeUSD == "" || p.PerRequestUSD != "" || p.InputPerM != nil || p.OutputPerM != nil {
+			return errors.New("schema 2 requires a task matrix, an explicit final cap and no competing rates")
+		}
+		normalized, err := p.Normalized()
+		if err != nil {
+			return err
+		}
+		if p.OnFailure == "usage" || p.OnCancel == "usage" {
+			for _, row := range normalized.Matrix.Rows {
+				if row.Status == "priced" && !nonzeroRate(row.UnitPrices["tokens"]) {
+					return errors.New("terminal matrix usage charges require measured tokens in every priced row")
+				}
+			}
+		}
+		return nil
+	}
+	if p.Matrix != nil {
+		return errors.New("schema 1 cannot contain a matrix")
 	}
 	switch p.Mode {
 	case "per_request":
@@ -150,11 +171,27 @@ func Decode(raw string) (map[string]Policy, error) {
 		if err := policy.Validate(); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
+		policy, err := policy.Normalized()
+		if err != nil {
+			return nil, err
+		}
+		result[name] = policy
 	}
 	return result, nil
 }
 
 func (p Policy) RequiredFacts() ([]string, error) {
+	return p.RequiredFactsFor(nil)
+}
+
+func (p Policy) RequiredFactsFor(facts map[string]string) ([]string, error) {
+	if p.Schema == 2 {
+		normalized, err := p.Normalized()
+		if err != nil {
+			return nil, err
+		}
+		return normalized.Matrix.Required(facts)
+	}
 	switch p.Mode {
 	case "per_token":
 		var names []string
@@ -176,6 +213,10 @@ func (p Policy) RequiredFacts() ([]string, error) {
 func (p Policy) BaseUSD(facts map[string]string) (*big.Rat, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
+	}
+	if p.Schema == 2 {
+		value, _, err := p.MatrixCharge(facts)
+		return value, err
 	}
 	needed, err := p.RequiredFacts()
 	if err != nil {
@@ -237,3 +278,43 @@ func (p Policy) BaseUSD(facts map[string]string) (*big.Rat, error) {
 }
 
 func nonzeroRate(raw string) bool { value, err := Amount(raw); return err == nil && value.Sign() != 0 }
+
+// Normalized produces the single execution representation for a matrix policy.
+func (p Policy) Normalized() (Policy, error) {
+	if p.Schema != 2 {
+		return p, nil
+	}
+	if p.Matrix == nil {
+		matrix, err := ParseMatrixExpression(p.Expression)
+		if err != nil {
+			return p, err
+		}
+		p.Matrix = matrix
+	} else {
+		if err := p.Matrix.Validate(); err != nil {
+			return p, err
+		}
+		if p.Expression != "" && p.Expression != p.Matrix.Expression() {
+			return p, errors.New("matrix and expression disagree; submit one draft representation")
+		}
+	}
+	p.Expression = p.Matrix.Expression()
+	if len(p.Expression) > MaxMatrixText {
+		return p, errors.New("matrix expression exceeds its text budget")
+	}
+	return p, nil
+}
+
+func (p Policy) MatrixCharge(facts map[string]string) (*big.Rat, *MatrixTrace, error) {
+	if err := p.Validate(); err != nil {
+		return nil, nil, err
+	}
+	normalized, err := p.Normalized()
+	if err != nil {
+		return nil, nil, err
+	}
+	if normalized.Matrix == nil {
+		return nil, nil, errors.New("matrix contract is missing")
+	}
+	return normalized.Matrix.Charge(facts)
+}

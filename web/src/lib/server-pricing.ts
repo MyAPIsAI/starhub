@@ -101,7 +101,7 @@ export function readServerPricing(value: unknown): ServerPricing {
         !policy ||
         typeof policy !== "object" ||
         Array.isArray(policy) ||
-        policy.schema !== 1 ||
+        ![1, 2].includes(policy.schema) ||
         !["per_token", "per_request", "expression"].includes(policy.mode) ||
         policy.currency !== "USD"
       )

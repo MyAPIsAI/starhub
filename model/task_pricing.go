@@ -131,7 +131,7 @@ func videoPolicyChannelCompatibleDB(db *gorm.DB, ch *Channel, policy *taskpricin
 		BillingSchema int      `json:"billingSchema"`
 		BillingFacts  []string `json:"billingFacts"`
 	}
-	if json.Unmarshal([]byte(stored.MetaJSON), &meta) != nil || meta.BillingSchema != taskpricing.Schema {
+	if json.Unmarshal([]byte(stored.MetaJSON), &meta) != nil || meta.BillingSchema < policy.Schema || meta.BillingSchema > taskpricing.Schema {
 		return false
 	}
 	names, err := policy.RequiredFacts()
@@ -139,7 +139,7 @@ func videoPolicyChannelCompatibleDB(db *gorm.DB, ch *Channel, policy *taskpricin
 		return false
 	}
 	for _, name := range names {
-		if slices.Contains([]string{"n", "task_status", "output_count", "height"}, name) {
+		if slices.Contains([]string{"n", "task_status", "output_count", "height", "resolution", "video_input", "input_images"}, name) {
 			continue
 		}
 		if policy.DurationSource == "request" && (name == "seconds" || name == "total_output_seconds") {
@@ -160,8 +160,13 @@ func SaveVideoPolicy(ctx context.Context, name string, policy taskpricing.Policy
 	if err := policy.Validate(); err != nil {
 		return 0, err
 	}
+	var err error
+	policy, err = policy.Normalized()
+	if err != nil {
+		return 0, err
+	}
 	var version int64
-	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := lockOptionRevisionTx(tx); err != nil {
 			return err
 		}
@@ -180,7 +185,7 @@ func SaveVideoPolicy(ctx context.Context, name string, policy taskpricing.Policy
 			return errors.New("mark the standard model as video before publishing video pricing")
 		}
 		var incompatible int64
-		if err := tx.Model(&OptionInstance{}).Where("last_seen >= ? AND billing_schema < ?", time.Now().Add(-15*time.Second).Unix(), taskpricing.Schema).Count(&incompatible).Error; err != nil {
+		if err := tx.Model(&OptionInstance{}).Where("last_seen >= ? AND billing_schema < ?", time.Now().Add(-15*time.Second).Unix(), policy.Schema).Count(&incompatible).Error; err != nil {
 			return err
 		}
 		if incompatible > 0 {

@@ -16,11 +16,13 @@ import (
 )
 
 type VideoPolicyEvidence struct {
-	Sources      map[string]string `json:"sources,omitempty"`
-	Facts        map[string]string `json:"facts"`
-	Status       string            `json:"status"`
-	RefundReason string            `json:"refund_reason,omitempty"`
-	CappedUSD    string            `json:"capped_usd,omitempty"`
+	MatchedTier  string                   `json:"matched_tier,omitempty"`
+	Items        []taskpricing.ChargeItem `json:"items,omitempty"`
+	Sources      map[string]string        `json:"sources,omitempty"`
+	Facts        map[string]string        `json:"facts"`
+	Status       string                   `json:"status"`
+	RefundReason string                   `json:"refund_reason,omitempty"`
+	CappedUSD    string                   `json:"capped_usd,omitempty"`
 }
 
 func ValidateVideoPolicyRequest(pd *PriceData, request *dto.TaskRequest) error {
@@ -33,6 +35,18 @@ func ValidateVideoPolicyRequest(pd *PriceData, request *dto.TaskRequest) error {
 	}
 	if request.N != 1 || request.N > policy.MaxOutputs || request.Seconds < 1 || request.Seconds > policy.MaxSeconds {
 		return errors.New("video request exceeds this contract's duration or single-output limits")
+	}
+	if policy.Schema == 2 {
+		facts, err := VideoSpecFacts(request)
+		if err != nil {
+			return err
+		}
+		normalized, err := policy.Normalized()
+		if err != nil {
+			return err
+		}
+		_, err = normalized.Matrix.Select(facts)
+		return err
 	}
 	names, err := policy.RequiredFacts()
 	if err != nil {
@@ -48,6 +62,13 @@ func ValidateVideoPolicyRequest(pd *PriceData, request *dto.TaskRequest) error {
 
 func VideoRequestFacts(pd *PriceData, request *dto.TaskRequest) map[string]string {
 	facts := map[string]string{"n": strconv.Itoa(request.N), "task_status": "1"}
+	if pd.TaskPolicy.Schema == 2 {
+		if spec, err := VideoSpecFacts(request); err == nil {
+			for name, value := range spec {
+				facts[name] = value
+			}
+		}
+	}
 	if pd.TaskPolicy.DurationSource == "request" {
 		facts["seconds"] = strconv.Itoa(request.Seconds)
 		facts["total_output_seconds"] = strconv.Itoa(request.Seconds * request.N)
@@ -81,6 +102,29 @@ func VideoReservation(pd *PriceData) (int64, error) {
 	return amount.Int64(), nil
 }
 
+func VideoReservationForFacts(pd *PriceData, facts map[string]string) (int64, error) {
+	if pd.TaskPolicy != nil && pd.TaskPolicy.Schema == 2 {
+		if err := pd.TaskPolicy.Validate(); err != nil {
+			return 0, err
+		}
+		if pd.AmountUnit != common.MoneyUnitNano {
+			return 0, errors.New("matrix reservation requires nano-USD")
+		}
+		normalized, err := pd.TaskPolicy.Normalized()
+		if err != nil {
+			return 0, err
+		}
+		row, err := normalized.Matrix.Select(facts)
+		if err != nil {
+			return 0, err
+		}
+		if row.Status == "free" {
+			return 0, nil
+		}
+	}
+	return VideoReservation(pd)
+}
+
 func VideoPolicyCharge(pd *PriceData, facts map[string]string, status, refund string) (int64, *VideoPolicyEvidence, error) {
 	if pd.TaskPolicy == nil || pd.AmountUnit != common.MoneyUnitNano {
 		return 0, nil, errors.New("unsupported video monetary contract")
@@ -93,6 +137,12 @@ func VideoPolicyCharge(pd *PriceData, facts map[string]string, status, refund st
 		return 0, nil, errors.New("video settlement requires a terminal generation status")
 	}
 	evidence := &VideoPolicyEvidence{Facts: facts, Status: status, RefundReason: refund}
+	if policy.Schema == 2 {
+		normalized, _ := policy.Normalized()
+		if row, err := normalized.Matrix.Select(facts); err == nil {
+			evidence.MatchedTier = row.Label
+		}
+	}
 	if evidence.RefundReason == "" && status == "failed" && policy.OnFailure == "refund" {
 		evidence.RefundReason = "video_failed_refund"
 	}
@@ -103,7 +153,7 @@ func VideoPolicyCharge(pd *PriceData, facts map[string]string, status, refund st
 	for name := range facts {
 		source := "upstream"
 		switch name {
-		case "n", "height":
+		case "n", "height", "resolution", "video_input", "input_images":
 			source = "request"
 		case "task_status", "output_count":
 			source = "observed_outcome"
@@ -115,7 +165,17 @@ func VideoPolicyCharge(pd *PriceData, facts map[string]string, status, refund st
 	if refund != "" || (status == "failed" && policy.OnFailure == "refund") || (status == "cancelled" && policy.OnCancel == "refund") {
 		return 0, evidence, nil
 	}
-	usd, err := policy.BaseUSD(facts)
+	var usd *big.Rat
+	var err error
+	if policy.Schema == 2 {
+		var trace *taskpricing.MatrixTrace
+		usd, trace, err = policy.MatrixCharge(facts)
+		if err == nil {
+			evidence.MatchedTier, evidence.Items = trace.Label, trace.Items
+		}
+	} else {
+		usd, err = policy.BaseUSD(facts)
+	}
 	if err != nil {
 		return 0, nil, err
 	}
@@ -139,7 +199,7 @@ func VideoTaskPrice(task *model.Task) (*PriceData, error) {
 		Version   int       `json:"version"`
 		PriceData PriceData `json:"price_data"`
 	}
-	if json.Unmarshal([]byte(task.PricingMeta), &snapshot) != nil || snapshot.Version != 4 || snapshot.PriceData.TaskPolicy == nil || snapshot.PriceData.AmountUnit != common.MoneyUnitNano || !common.IsNanoReservationID(task.QuotaReservationID) {
+	if json.Unmarshal([]byte(task.PricingMeta), &snapshot) != nil || snapshot.PriceData.TaskPolicy == nil || (snapshot.Version != 4 && snapshot.Version != 5) || (snapshot.Version == 5) != (snapshot.PriceData.TaskPolicy.Schema == 2) || snapshot.PriceData.AmountUnit != common.MoneyUnitNano || !common.IsNanoReservationID(task.QuotaReservationID) {
 		return nil, errors.New("invalid frozen video pricing snapshot")
 	}
 	if err := snapshot.PriceData.TaskPolicy.Validate(); err != nil {
@@ -158,7 +218,7 @@ func EncodeVideoBillingEvidence(price *PriceData, video *VideoPolicyEvidence) (s
 
 func VideoResultFacts(pd *PriceData, request *dto.TaskRequest, result *dto.TaskResult) (map[string]string, error) {
 	facts := VideoRequestFacts(pd, request)
-	needed, err := pd.TaskPolicy.RequiredFacts()
+	needed, err := pd.TaskPolicy.RequiredFactsFor(facts)
 	if err != nil {
 		return facts, err
 	}

@@ -3,8 +3,8 @@ var meta = {
   apiVersion: 1,
   key: "openai-video",
   name: "OpenAI-compatible video",
-  version: "1.2.0",
-  billingSchema: 1,
+  version: "1.3.0",
+  billingSchema: 2,
   billingFacts: ["prompt_tokens", "completion_tokens", "total_tokens", "seconds", "total_output_seconds"],
   models: ["sora-2", "sora-2-pro"],
   auth: "bearer"
@@ -47,7 +47,7 @@ function parseQuery(ctx, response) {
       prompt_tokens_details: usage.prompt_tokens_details || usage.input_tokens_details,
       completion_tokens_details: usage.completion_tokens_details || usage.output_tokens_details
     };
-    if (ctx.billingSchema === 1) {
+    if (ctx.billingSchema >= 1) {
       result.billing_facts = {};
       if (result.usage.tokens.prompt_tokens != null)
         result.billing_facts.prompt_tokens = String(result.usage.tokens.prompt_tokens);
@@ -57,7 +57,7 @@ function parseQuery(ctx, response) {
     } else if (result.usage.tokens.prompt_tokens == null || result.usage.tokens.completion_tokens == null)
       throw new Error("Token usage requires explicit input and output totals");
   }
-  if (ctx.billingSchema === 1) {
+  if (ctx.billingSchema >= 1) {
     delete result.usage;
     if (body.seconds != null) {
       result.billing_facts = result.billing_facts || {};

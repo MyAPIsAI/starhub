@@ -122,7 +122,9 @@ func Compile(ctx context.Context, source string) (*Plugin, error) {
 		return nil, err
 	}
 	m := p.Meta
-	if m.BillingSchema<0||m.BillingSchema>1||len(m.BillingFacts)>16{return nil,errors.New("unsupported plugin billing schema")}
+	if m.BillingSchema < 0 || m.BillingSchema > 2 || len(m.BillingFacts) > 16 {
+		return nil, errors.New("unsupported plugin billing schema")
+	}
 	if !keyPattern.MatchString(m.Key) || !versionPattern.MatchString(m.Version) || m.APIVersion != 1 || len(m.Name) == 0 || len(m.Name) > 128 || len(m.Models) == 0 || len(m.Models) > 100 {
 		return nil, errors.New("invalid plugin metadata; apiVersion must be 1 and version must be x.y.z")
 	}

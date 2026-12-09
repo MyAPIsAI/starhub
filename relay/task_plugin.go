@@ -81,7 +81,7 @@ type PluginTaskPricingSnapshot struct {
 }
 
 func (s PluginTaskPricingSnapshot) MarshalJSON() ([]byte, error) {
-	if s.Version < 0 || s.Version > 4 {
+	if s.Version < 0 || s.Version > 5 {
 		return nil, errors.New("unsupported plugin task pricing snapshot")
 	}
 	if s.PriceData.HasIndependentTaskPricing() {
@@ -94,6 +94,9 @@ func (s PluginTaskPricingSnapshot) MarshalJSON() ([]byte, error) {
 	}
 	if s.PriceData.TaskPolicy != nil {
 		s.Version = 4
+		if s.PriceData.TaskPolicy.Schema == 2 {
+			s.Version = 5
+		}
 	}
 	type snapshot PluginTaskPricingSnapshot
 	return json.Marshal(snapshot(s))
@@ -145,7 +148,7 @@ func PluginTaskReservation(pd *PriceData, request *dto.TaskRequest, usage taskpl
 		if err := ValidateVideoPolicyRequest(pd, request); err != nil {
 			return 0, err
 		}
-		return VideoReservation(pd)
+		return VideoReservationForFacts(pd, VideoRequestFacts(pd, request))
 	}
 	if !pd.HasIndependentTaskPricing() {
 		return PluginTaskQuota(pd, usage, "succeeded")

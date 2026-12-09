@@ -215,6 +215,7 @@ func New() http.Handler {
 	mux.Handle("GET /api/model-pricing/{model}", middleware.AdminAuth(http.HandlerFunc(controller.GetVideoPricing)))
 	mux.Handle("PUT /api/model-pricing/{model}", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateVideoPricing))))
 	mux.Handle("POST /api/model-pricing/{model}/preview", middleware.AdminAuth(http.HandlerFunc(controller.PreviewVideoPricing)))
+	mux.Handle("POST /api/model-pricing/{model}/compile", middleware.AdminAuth(http.HandlerFunc(controller.CompileVideoPricing)))
 	mux.Handle("POST /api/option/pricing/expression/preview", middleware.AdminAuth(http.HandlerFunc(controller.PreviewPricingExpression)))
 	mux.Handle("PUT /api/option/pricing", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdatePricingOptions))))
 	mux.Handle("GET /api/option/time-pricing", middleware.AdminAuth(http.HandlerFunc(controller.GetTimePricing)))

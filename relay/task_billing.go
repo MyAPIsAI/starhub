@@ -17,7 +17,7 @@ type TaskBillingSnapshot struct {
 
 // Version two snapshots carry independent unit prices and complete token facts.
 func (s TaskBillingSnapshot) MarshalJSON() ([]byte, error) {
-	if s.Version < 0 || s.Version > 4 {
+	if s.Version < 0 || s.Version > 5 {
 		return nil, fmt.Errorf("unsupported task pricing snapshot version")
 	}
 	if s.PriceData.HasIndependentTaskPricing() {
@@ -30,6 +30,9 @@ func (s TaskBillingSnapshot) MarshalJSON() ([]byte, error) {
 	}
 	if s.PriceData.TaskPolicy != nil {
 		s.Version = 4
+		if s.PriceData.TaskPolicy.Schema == 2 {
+			s.Version = 5
+		}
 	}
 	type snapshot TaskBillingSnapshot
 	return json.Marshal(snapshot(s))
@@ -40,8 +43,11 @@ func (s *TaskBillingSnapshot) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return err
 	}
-	if value.Version < 0 || value.Version > 4 || (value.PriceData.TokenRates.Valid() && value.Version < 2) || ((value.Version >= 3) != (value.PriceData.AmountUnit == common.MoneyUnitNano)) || ((value.Version == 4) != (value.PriceData.TaskPolicy != nil)) || (value.PriceData.AmountUnit != "" && value.PriceData.AmountUnit != common.MoneyUnitNano) {
+	if value.Version < 0 || value.Version > 5 || (value.PriceData.TokenRates.Valid() && value.Version < 2) || ((value.Version >= 3) != (value.PriceData.AmountUnit == common.MoneyUnitNano)) || ((value.Version >= 4) != (value.PriceData.TaskPolicy != nil)) || (value.PriceData.AmountUnit != "" && value.PriceData.AmountUnit != common.MoneyUnitNano) {
 		return fmt.Errorf("unsupported task pricing snapshot version")
+	}
+	if value.PriceData.TaskPolicy != nil && ((value.Version == 5) != (value.PriceData.TaskPolicy.Schema == 2)) {
+		return fmt.Errorf("video schema does not match its frozen snapshot version")
 	}
 	if value.Estimate.PromptTokens < 0 || value.Estimate.CompletionTokens < 0 {
 		return fmt.Errorf("invalid task token estimate")
@@ -84,7 +90,11 @@ func TaskPricingQuotaWithPriceData(pd *PriceData, p channel.TaskPricing) int64 {
 		var value int64
 		var err error
 		if p.ContractStatus == "" {
-			value, err = VideoReservation(pd)
+			if p.ContractFacts != nil {
+				value, err = VideoReservationForFacts(pd, p.ContractFacts)
+			} else {
+				value, err = VideoReservation(pd)
+			}
 		} else {
 			value, _, err = VideoPolicyCharge(pd, p.ContractFacts, p.ContractStatus, "")
 		}

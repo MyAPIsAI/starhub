@@ -1,5 +1,13 @@
 export interface BillingDetails {
   video?: {
+    matched_tier?: string;
+    items?: {
+      field: string;
+      quantity: string;
+      unit: string;
+      unit_usd: string;
+      usd: string;
+    }[];
     facts: Record<string, string>;
     sources?: Record<string, string>;
     status: string;

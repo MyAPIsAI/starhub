@@ -113,13 +113,19 @@ export function describePlazaPrice(pricing: PlazaPricing, lang: Language) {
     hasAmount,
     details:
       !token && !request
-        ? video && pricing.expression
-          ? pricing.expression
-          : text(
-              "按实际条件计算，基础倍率不是固定报价。",
-              "Calculated from request conditions; the base ratio is not a fixed quote.",
-              "تحسب وفق شروط الطلب؛ المعامل الأساسي ليس سعرًا ثابتًا.",
+        ? video?.schema === 2 && video.matrix
+          ? text(
+              `${video.matrix.rows.length} 个组合档位，按分辨率与输入视频计价。`,
+              `${video.matrix.rows.length} pricing combinations by resolution and video input.`,
+              `${video.matrix.rows.length} تركيبات تسعير حسب الدقة والفيديو المرجعي.`,
             )
+          : video && pricing.expression
+            ? pricing.expression
+            : text(
+                "按实际条件计算，基础倍率不是固定报价。",
+                "Calculated from request conditions; the base ratio is not a fixed quote.",
+                "تحسب وفق شروط الطلب؛ المعامل الأساسي ليس سعرًا ثابتًا.",
+              )
         : pricing.explicit
           ? text(
               "后端报价，已包含分组倍率。",

@@ -192,6 +192,21 @@ export function FrozenBillingDetails({
                   {text("生成状态", "Generation status", "حالة التوليد")}:{" "}
                   {details.video.status}
                 </p>
+                {details.video.matched_tier && (
+                  <p>
+                    {text("命中档位", "Matched tier", "الشريحة المطابقة")}:{" "}
+                    <bdi>{details.video.matched_tier}</bdi>
+                  </p>
+                )}
+                {details.video.items?.map((item) => (
+                  <p key={item.field}>
+                    <code>{item.field}</code>:{" "}
+                    <bdi>
+                      {item.quantity} × {item.unit_usd} USD/{item.unit} ={" "}
+                      {item.usd} USD
+                    </bdi>
+                  </p>
+                ))}
                 {Object.entries(details.video.facts).map(([name, value]) => (
                   <p key={name}>
                     <code>{name}</code>: <bdi>{value}</bdi> ·{" "}

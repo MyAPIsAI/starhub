@@ -108,7 +108,7 @@ func WatchOptions(ctx context.Context, interval time.Duration) {
 }
 
 func recordOptionInstance(id string) error {
-	instance := OptionInstance{ID: id, Version: LoadedOptionVersion(), LastSeen: time.Now().Unix(), BillingSchema: 1}
+	instance := OptionInstance{ID: id, Version: LoadedOptionVersion(), LastSeen: time.Now().Unix(), BillingSchema: 2}
 	return DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&instance).Error
 }
 

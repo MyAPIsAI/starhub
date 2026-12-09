@@ -32,6 +32,12 @@ import {
 } from "../lib/video-pricing";
 import { useSettingsText } from "./settings-text";
 import "./video-pricing-editor.css";
+import { VideoMatrixEditor } from "./video-matrix-editor";
+import {
+  newVideoMatrixPolicy,
+  videoResolutions,
+  videoInputs,
+} from "../lib/video-pricing";
 
 export interface VideoPricingHandle {
   commit: () => void;
@@ -48,7 +54,17 @@ interface Quote {
   final_nano: string;
   reserve_nano: string;
   time_window: string;
-  evidence: { capped_usd?: string };
+  evidence: {
+    capped_usd?: string;
+    matched_tier?: string;
+    items?: {
+      field: string;
+      quantity: string;
+      unit: string;
+      unit_usd: string;
+      usd: string;
+    }[];
+  };
 }
 
 export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
@@ -89,6 +105,9 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
       : (groups.data?.groups.filter((group) => group.enabled) ?? []);
     useEffect(() => {
       if (query.data && !query.isError && !currentDraft) {
+        const sample = query.data.policy?.matrix?.rows.find(
+          (row) => row.status === "priced" || row.status === "free",
+        );
         onDraft({
           scope,
           version: query.data.version,
@@ -107,6 +126,13 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
             n: "1",
             task_status: "1",
             height: "720",
+            ...(query.data.policy?.schema === 2
+              ? {
+                  resolution: sample?.resolution ?? "720p",
+                  video_input: sample?.video_input ?? "none",
+                  input_images: "0",
+                }
+              : {}),
           },
           removeTokenSchedule: false,
         });
@@ -164,7 +190,17 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
         `/api/model-pricing/${encodeURIComponent(model)}/preview`,
         {
           policy: currentDraft.policy,
-          facts: currentDraft.facts,
+          facts:
+            currentDraft.policy.schema === 2
+              ? currentDraft.facts
+              : Object.fromEntries(
+                  Object.entries(currentDraft.facts).filter(
+                    ([name]) =>
+                      !["resolution", "video_input", "input_images"].includes(
+                        name,
+                      ),
+                  ),
+                ),
           group: currentDraft.group,
           status: currentDraft.status,
         },
@@ -255,8 +291,50 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
       onDraft({
         ...currentDraft,
         policy: { ...currentDraft.policy, ...change },
+        facts:
+          change.schema === 2
+            ? {
+                resolution: "720p",
+                video_input: "none",
+                input_images: "0",
+                ...currentDraft.facts,
+              }
+            : currentDraft.facts,
         rollbackVersion: undefined,
       });
+    };
+    const compileMatrix = async () => {
+      if (!currentDraft || busy) return false;
+      const attempt = signature;
+      setBusy(true);
+      setError("");
+      try {
+        authorized();
+        const result = await apiPost<{ policy: VideoPolicy }>(
+          `/api/model-pricing/${encodeURIComponent(model)}/compile`,
+          { policy: currentDraft.policy },
+        );
+        authorized();
+        if (
+          current.current !== attempt ||
+          result.policy.schema !== 2 ||
+          !result.policy.matrix
+        )
+          return false;
+        onDraft({
+          ...currentDraft,
+          policy: result.policy,
+          rollbackVersion: undefined,
+        });
+        setReview("");
+        setQuote(null);
+        return true;
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : String(caught));
+        return false;
+      } finally {
+        setBusy(false);
+      }
     };
     const modeLabel = (mode: VideoBillingMode) =>
       ({
@@ -273,9 +351,11 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
           )
         : policy.mode === "per_request"
           ? `${policy.per_request_usd} USD / ${text("任务", "task", "مهمة")}`
-          : policy.mode === "expression"
-            ? `${modeLabel(policy.mode)}: ${policy.expression}`
-            : `${policy.input_per_m === undefined ? text("输入不计费", "Input not billed", "الإدخال غير مفوتر") : `${policy.input_per_m} USD/M input`} · ${policy.output_per_m === undefined ? text("输出不计费", "Output not billed", "الإخراج غير مفوتر") : `${policy.output_per_m} USD/M output`}`;
+          : policy.schema === 2
+            ? `${text("任务计价矩阵", "Task pricing matrix", "مصفوفة تسعير المهام")} · ${policy.matrix?.rows.length ?? "—"} ${text("个组合", "combinations", "تركيبات")}`
+            : policy.mode === "expression"
+              ? `${modeLabel(policy.mode)}: ${policy.expression}`
+              : `${policy.input_per_m === undefined ? text("输入不计费", "Input not billed", "الإدخال غير مفوتر") : `${policy.input_per_m} USD/M input`} · ${policy.output_per_m === undefined ? text("输出不计费", "Output not billed", "الإخراج غير مفوتر") : `${policy.output_per_m} USD/M output`}`;
     if (query.isPending)
       return (
         <p role="status">
@@ -378,6 +458,33 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
                   )}
               </dd>
             </dl>
+            {p.schema === 2 && p.matrix && (
+              <ul className="vp-matrix-review">
+                {p.matrix.rows.map((row) => (
+                  <li key={`${row.resolution}/${row.video_input}`}>
+                    <bdi>{row.label}</bdi> ·{" "}
+                    {
+                      {
+                        priced: text("已定价", "Priced", "مسعّر"),
+                        free: text("确认免费", "Confirmed free", "مجاني مؤكد"),
+                        disabled: text("不支持", "Unsupported", "غير مدعوم"),
+                        unpriced: text("未定价", "Unpriced", "غير مسعّر"),
+                      }[row.status]
+                    }{" "}
+                    · Token: <bdi>{row.unit_prices.tokens ?? "—"} USD/M</bdi> ·{" "}
+                    {text("基础费", "Base", "أساسي")}:{" "}
+                    <bdi>{row.base_usd} USD</bdi>
+                    {row.unit_prices.input_images !== undefined && (
+                      <>
+                        {" "}
+                        · {text("参考图", "Reference", "مرجع")}:{" "}
+                        <bdi>{row.unit_prices.input_images} USD/image</bdi>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             <p>
               {text(
                 "仅影响发布后新任务；在途任务使用原价格。资料草稿单独保存。",
@@ -486,6 +593,66 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
                 </>
               )}
               {p.mode === "expression" && (
+                <label className="vp-field">
+                  <span>
+                    {text("表达式类型", "Expression type", "نوع التعبير")}
+                  </span>
+                  <select
+                    data-video-expression-type
+                    disabled={busy}
+                    value={p.schema === 2 ? "matrix" : "numeric"}
+                    onChange={(event) => {
+                      const format = event.target.value as "numeric" | "matrix";
+                      const next =
+                        currentDraft.expressionFormats?.[format] ??
+                        (format === "matrix"
+                          ? newVideoMatrixPolicy(p)
+                          : {
+                              ...newVideoPolicy("expression"),
+                              max_charge_usd: p.max_charge_usd,
+                              matrix: undefined,
+                            });
+                      onDraft({
+                        ...currentDraft,
+                        policy: next,
+                        expressionFormats: {
+                          ...currentDraft.expressionFormats,
+                          [p.schema === 2 ? "matrix" : "numeric"]: p,
+                        },
+                        facts: {
+                          resolution: "720p",
+                          video_input: "none",
+                          input_images: "0",
+                          ...currentDraft.facts,
+                        },
+                        rollbackVersion: undefined,
+                      });
+                      setReview("");
+                      setQuote(null);
+                    }}
+                  >
+                    <option value="numeric">
+                      {text("数值表达式", "Numeric expression", "تعبير رقمي")}
+                    </option>
+                    <option value="matrix">
+                      {text(
+                        "任务计价矩阵",
+                        "Task pricing matrix",
+                        "مصفوفة تسعير المهام",
+                      )}
+                    </option>
+                  </select>
+                </label>
+              )}
+              {p.mode === "expression" && p.schema === 2 && (
+                <VideoMatrixEditor
+                  policy={p}
+                  busy={busy}
+                  onChange={patch}
+                  onCompile={compileMatrix}
+                />
+              )}
+              {p.mode === "expression" && p.schema !== 2 && (
                 <>
                   <label className="vp-field">
                     <span>
@@ -757,6 +924,52 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
             </select>
           </label>
           <div className="vp-samples">
+            {p.schema === 2 && (
+              <>
+                {(["resolution", "video_input"] as const).map((name) => (
+                  <label className="vp-field" key={name}>
+                    <span>
+                      {name === "resolution"
+                        ? text("分辨率", "Resolution", "الدقة")
+                        : text("输入视频", "Video input", "إدخال فيديو")}
+                    </span>
+                    <select
+                      disabled={busy}
+                      value={
+                        currentDraft.facts[name] ??
+                        (name === "resolution" ? "720p" : "none")
+                      }
+                      onChange={(event) =>
+                        onDraft({
+                          ...currentDraft,
+                          facts: {
+                            ...currentDraft.facts,
+                            [name]: event.target.value,
+                          },
+                        })
+                      }
+                    >
+                      {(name === "resolution"
+                        ? videoResolutions
+                        : videoInputs
+                      ).map((value) => (
+                        <option key={value} value={value}>
+                          {value === "none"
+                            ? text("无输入视频", "No video input", "دون فيديو")
+                            : value === "video"
+                              ? text(
+                                  "有输入视频",
+                                  "With video input",
+                                  "مع فيديو",
+                                )
+                              : value}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </>
+            )}
             {(p.mode === "per_request"
               ? []
               : p.mode === "per_token"
@@ -764,11 +977,18 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
                     p.input_per_m === undefined ? null : "prompt_tokens",
                     p.output_per_m === undefined ? null : "completion_tokens",
                   ].filter(Boolean) as string[])
-                : ["seconds", "height", "prompt_tokens", "completion_tokens"]
+                : p.schema === 2
+                  ? ["completion_tokens", "input_images"]
+                  : ["seconds", "height", "prompt_tokens", "completion_tokens"]
             ).map((name) =>
               field(
                 (
                   {
+                    input_images: text(
+                      "参考图片数量",
+                      "Reference image count",
+                      "عدد الصور المرجعية",
+                    ),
                     seconds: text(
                       "单视频秒数",
                       "Seconds per video",
@@ -880,6 +1100,34 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
               <dd>
                 <bdi>${currentQuote.base_usd}</bdi>
               </dd>
+              {currentQuote.evidence.matched_tier && (
+                <>
+                  <dt>
+                    {text("命中档位", "Matched tier", "الشريحة المطابقة")}
+                  </dt>
+                  <dd>
+                    <bdi>{currentQuote.evidence.matched_tier}</bdi>
+                  </dd>
+                </>
+              )}
+              {currentQuote.evidence.items?.map((item) => (
+                <div className="vp-charge-item" key={item.field}>
+                  <dt>
+                    <code>{item.field}</code> ·{" "}
+                    <bdi>
+                      {item.quantity} × {item.unit_usd} USD/
+                      {item.unit === "million_tokens"
+                        ? text("百万词元", "million tokens", "مليون رمز")
+                        : item.unit === "image"
+                          ? text("张图片", "image", "صورة")
+                          : text("任务", "task", "مهمة")}
+                    </bdi>
+                  </dt>
+                  <dd>
+                    <bdi>${item.usd}</bdi>
+                  </dd>
+                </div>
+              ))}
               <dt>
                 {text(
                   "分组后最终费用",

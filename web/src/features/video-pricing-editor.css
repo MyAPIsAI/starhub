@@ -47,6 +47,8 @@
 .vp-form,
 .vp-field,
 .vp-visual-fields,
+.vp-matrix,
+.vp-matrix-fill,
 .vp-simulator,
 .vp-review {
   display: grid;
@@ -91,6 +93,78 @@
   border-radius: 6px;
   padding: 8px 10px;
   font: inherit;
+}
+.vp-matrix-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vp-matrix-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.vp-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.vp-matrix-table :is(th, td) {
+  padding: 10px 7px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.vp-matrix-table th {
+  font-weight: 500;
+}
+.vp-matrix-table th :is(span, small) {
+  display: block;
+  margin-top: 4px;
+}
+.vp-matrix-table small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.vp-matrix-table :is(input, select),
+.vp-matrix-fill input {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+.vp-matrix-table input {
+  min-width: 84px;
+}
+.vp-matrix-table select {
+  min-width: 96px;
+}
+.vp-matrix-table input:disabled {
+  opacity: 0.55;
+}
+.vp-matrix-expression {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  padding: 12px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.vp-matrix-review {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.vp-charge-item {
+  display: contents;
 }
 .vp-field textarea {
   min-height: 110px;
@@ -168,6 +242,35 @@
   outline-offset: 2px;
 }
 @media (max-width: 640px) {
+  .vp-matrix-table,
+  .vp-matrix-table tbody,
+  .vp-matrix-table tr {
+    display: block;
+  }
+  .vp-matrix-table thead {
+    display: none;
+  }
+  .vp-matrix-table tr {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 12px;
+  }
+  .vp-matrix-table th,
+  .vp-matrix-table td {
+    display: block;
+    border: none;
+    padding: 5px 0;
+  }
+  .vp-matrix-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+  }
+  .vp-matrix-table th small {
+    display: none;
+  }
   .vp-samples {
     grid-template-columns: minmax(0, 1fr);
   }

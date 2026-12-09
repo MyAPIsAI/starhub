@@ -131,9 +131,22 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 	}
 	result, err := adaptor.ParseTaskResult(resp.StatusCode, body)
 	if task.BillingStatus != "" {
+		matrixParsed := false
+		if parser, ok := adaptor.(interface {
+			ParseTaskResultForMatrix(int, []byte) (*dto.TaskResult, error)
+		}); ok {
+			pd, priceErr := relay.VideoTaskPrice(task)
+			if priceErr != nil {
+				return task, priceErr
+			}
+			if pd.TaskPolicy.Schema == 2 {
+				result, err = parser.ParseTaskResultForMatrix(resp.StatusCode, body)
+				matrixParsed = true
+			}
+		}
 		if parser, ok := adaptor.(interface {
 			ParseTaskResultForPolicy(int, []byte) (*dto.TaskResult, error)
-		}); ok {
+		}); ok && !matrixParsed {
 			result, err = parser.ParseTaskResultForPolicy(resp.StatusCode, body)
 		}
 	}

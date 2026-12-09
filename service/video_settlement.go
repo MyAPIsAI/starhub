@@ -39,7 +39,7 @@ func settleVideoContract(task *model.Task, result *dto.TaskResult, forcedRefund 
 		forcedRefund = "video_usage_timeout"
 	}
 	facts, factErr := relay.VideoResultFacts(pd, &request, result)
-	required, err := pd.TaskPolicy.RequiredFacts()
+	required, err := pd.TaskPolicy.RequiredFactsFor(facts)
 	if err != nil {
 		return task, err
 	}

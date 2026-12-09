@@ -126,12 +126,12 @@ func ValidateNonnegative(expression string, ceilings map[string]string) error {
 				}
 				return v, nil
 			}
-			call:=&node{kind:ndCall,ident:n.ident,args:[]*node{{kind:ndVar,ident:"x"}}}
-			low, err := (&decimalEvaluator{values:map[string]*big.Rat{"x":a.low}}).eval(call)
+			call := &node{kind: ndCall, ident: n.ident, args: []*node{{kind: ndVar, ident: "x"}}}
+			low, err := (&decimalEvaluator{values: map[string]*big.Rat{"x": a.low}}).eval(call)
 			if err != nil {
 				return result, err
 			}
-			high, err := (&decimalEvaluator{values:map[string]*big.Rat{"x":a.high}}).eval(call)
+			high, err := (&decimalEvaluator{values: map[string]*big.Rat{"x": a.high}}).eval(call)
 			if err != nil {
 				return result, err
 			}

@@ -123,14 +123,14 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	}
 	context := map[string]any{"request": taskReq, "model": flow.req.modelName}
 	if pd := flow.req.priceFor(flow.settleGroup()); pd.TaskPolicy != nil {
-		if !model.VideoPolicyChannelReady(ch,flow.req.modelName, pd.TaskPolicy) {
+		if !model.VideoPolicyChannelReady(ch, flow.req.modelName, pd.TaskPolicy) {
 			return false
 		}
 		if err := relay.ValidateVideoPolicyRequest(pd, taskReq); err != nil {
 			flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
 			return true
 		}
-		context["billingSchema"] = 1
+		context["billingSchema"] = pd.TaskPolicy.Schema
 	}
 	var prepared taskplugin.Prepared
 	if err := plugin.Call(flow.ctx, "prepareSubmit", []any{context}, &prepared); err != nil {
@@ -142,6 +142,10 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 		return true
 	}
 	pd := flow.req.priceFor(flow.settleGroup())
+	if err := relay.ValidateVideoProviderSpec(pd, taskReq, prepared.Request.Body); err != nil {
+		flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
+		return true
+	}
 	quota, err := relay.PluginTaskReservation(pd, taskReq, prepared.Usage)
 	if err != nil {
 		if errors.Is(err, relay.ErrPricingExpression) {

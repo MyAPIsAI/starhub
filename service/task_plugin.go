@@ -48,7 +48,11 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 	}
 	context := map[string]any{"request": request, "model": task.Model, "taskId": task.TaskID}
 	if task.BillingStatus != "" {
-		context["billingSchema"] = 1
+		pd, err := relay.VideoTaskPrice(task)
+		if err != nil {
+			return task, err
+		}
+		context["billingSchema"] = pd.TaskPolicy.Schema
 	}
 	var descriptor taskplugin.Request
 	if err := plugin.Call(ctx, "buildQuery", []any{context}, &descriptor); err != nil {

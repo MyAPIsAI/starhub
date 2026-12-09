@@ -72,6 +72,12 @@ func PreviewVideoPricing(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 400, err.Error())
 		return
 	}
+	normalized, err := input.Policy.Normalized()
+	if err != nil {
+		common.ApiError(w, 400, err.Error())
+		return
+	}
+	input.Policy = normalized
 	if !setting.ContainsGroupRatio(input.Group) {
 		common.ApiError(w, 400, "select a configured service group")
 		return
@@ -120,6 +126,9 @@ func PreviewVideoPricing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reserve, err := relay.VideoReservation(pd)
+	if input.Policy.Schema == 2 {
+		reserve, err = relay.VideoReservationForFacts(pd, input.Facts)
+	}
 	if err != nil {
 		common.ApiError(w, 400, err.Error())
 		return
@@ -133,5 +142,34 @@ func PreviewVideoPricing(w http.ResponseWriter, r *http.Request) {
 		}
 		base = amount.FloatString(9)
 	}
-	common.ApiSuccess(w, map[string]any{"schema": 1, "version": pd.PriceVersion, "base_usd": base, "final_nano": strconv.FormatInt(actual, 10), "reserve_nano": strconv.FormatInt(max(int64(1), reserve), 10), "evidence": evidence, "group": input.Group, "time_window": pd.TimeAdjustment.WindowID})
+	common.ApiSuccess(w, map[string]any{"schema": input.Policy.Schema, "policy": input.Policy, "version": pd.PriceVersion, "base_usd": base, "final_nano": strconv.FormatInt(actual, 10), "reserve_nano": strconv.FormatInt(max(int64(1), reserve), 10), "evidence": evidence, "group": input.Group, "time_window": pd.TimeAdjustment.WindowID})
+}
+
+// CompileVideoPricing validates and normalizes a draft without reserving money.
+func CompileVideoPricing(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var input struct {
+		Policy taskpricing.Policy `json:"policy"`
+	}
+	if !decodeResourceBody(w, r, &input) {
+		return
+	}
+	if _, err := model.ReadVideoPolicy(r.Context(), r.PathValue("model")); err != nil {
+		common.ApiError(w, 400, "model is unavailable")
+		return
+	}
+	validation := input.Policy
+	if validation.MaxChargeUSD == "" {
+		validation.MaxChargeUSD = "0"
+	}
+	if err := validation.Validate(); err != nil {
+		common.ApiError(w, 400, err.Error())
+		return
+	}
+	policy, err := input.Policy.Normalized()
+	if err != nil {
+		common.ApiError(w, 400, err.Error())
+		return
+	}
+	common.ApiSuccess(w, map[string]any{"policy": policy})
 }

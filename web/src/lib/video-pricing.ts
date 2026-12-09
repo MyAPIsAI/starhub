@@ -34,7 +34,7 @@ export function buildVideoExpression(
   return `${template.prices[0]} + total_output_seconds * ${template.prices[1]}`;
 }
 export interface VideoPolicy {
-  schema: 1;
+  schema: 1 | 2;
   revision: number;
   mode: VideoBillingMode;
   currency: "USD";
@@ -42,7 +42,8 @@ export interface VideoPolicy {
   input_per_m?: string;
   output_per_m?: string;
   expression?: string;
-  engine?: "decimal-v1";
+  engine?: "decimal-v1" | "task-matrix-v2";
+  matrix?: VideoMatrix;
   max_charge_usd?: string;
   duration_source: "request" | "upstream";
   max_seconds: number;
@@ -64,6 +65,7 @@ export interface VideoPolicyState {
   }[];
 }
 export interface VideoPricingDraft {
+  expressionFormats?: Partial<Record<"numeric" | "matrix", VideoPolicy>>;
   scope: string;
   version: number;
   policy: VideoPolicy;
@@ -128,7 +130,7 @@ export function readVideoPolicyState(
     typeof value.eligible !== "boolean" ||
     !Array.isArray(value.history) ||
     (value.policy !== null &&
-      (value.policy?.schema !== 1 ||
+      (![1, 2].includes(value.policy?.schema) ||
         !["per_token", "per_request", "expression"].includes(
           value.policy.mode,
         )))
@@ -160,6 +162,16 @@ export function videoPolicyFormValid(policy: VideoPolicy): boolean {
     return false;
   if (policy.max_charge_usd !== undefined && !amount(policy.max_charge_usd))
     return false;
+  if (policy.schema === 2) {
+    if (
+      policy.mode !== "expression" ||
+      policy.engine !== "task-matrix-v2" ||
+      !amount(policy.max_charge_usd)
+    )
+      return false;
+    if (policy.matrix) return validVideoMatrix(policy.matrix);
+    return false;
+  }
   if (policy.mode === "per_request") return amount(policy.per_request_usd);
   if (!amount(policy.max_charge_usd)) return false;
   if (policy.mode === "per_token")
@@ -182,5 +194,129 @@ export function videoPolicyFormValid(policy: VideoPolicy): boolean {
   return (
     !!policy.expression?.trim() &&
     new TextEncoder().encode(policy.expression).length <= 512
+  );
+}
+
+export const videoResolutions = ["480p", "720p", "1080p", "4k"] as const;
+export const videoInputs = ["none", "video"] as const;
+export type MatrixRowStatus = "priced" | "free" | "disabled" | "unpriced";
+export interface VideoMatrixRow {
+  resolution: string;
+  video_input: string;
+  label: string;
+  status: MatrixRowStatus;
+  unit_prices: Record<string, string>;
+  base_usd: string;
+}
+export interface VideoMatrix {
+  resolutions: string[];
+  video_inputs: string[];
+  token_source: "completion_tokens";
+  rows: VideoMatrixRow[];
+}
+export function newVideoMatrixPolicy(base: VideoPolicy): VideoPolicy {
+  return {
+    schema: 2,
+    revision: base.revision,
+    mode: "expression",
+    engine: "task-matrix-v2",
+    currency: "USD",
+    duration_source: base.duration_source,
+    max_seconds: base.max_seconds,
+    max_outputs: 1,
+    max_charge_usd: base.max_charge_usd ?? "",
+    usage_wait_seconds: base.usage_wait_seconds,
+    on_failure: base.on_failure,
+    on_cancel: base.on_cancel,
+    expression: "",
+    matrix: {
+      resolutions: [...videoResolutions],
+      video_inputs: [...videoInputs],
+      token_source: "completion_tokens",
+      rows: videoResolutions.flatMap((resolution) =>
+        videoInputs.map((video_input) => ({
+          resolution,
+          video_input,
+          label: `${resolution}-${video_input}`,
+          status: "unpriced" as const,
+          unit_prices: { tokens: "" },
+          base_usd: "0",
+        })),
+      ),
+    },
+  };
+}
+export function validVideoMatrix(matrix: VideoMatrix): boolean {
+  const amount = (raw: string) => /^(0|[1-9][0-9]*)(\.[0-9]{1,9})?$/.test(raw);
+  if (
+    matrix.token_source !== "completion_tokens" ||
+    matrix.resolutions.length < 1 ||
+    matrix.resolutions.length > 4 ||
+    matrix.video_inputs.length < 1 ||
+    matrix.video_inputs.length > 2 ||
+    matrix.rows.length !==
+      matrix.resolutions.length * matrix.video_inputs.length
+  )
+    return false;
+  const keys = new Set<string>(),
+    labels = new Set<string>();
+  for (const row of matrix.rows) {
+    const key = `${row.resolution}/${row.video_input}`;
+    if (
+      keys.has(key) ||
+      labels.has(row.label) ||
+      !row.label.trim() ||
+      !matrix.resolutions.includes(row.resolution) ||
+      !matrix.video_inputs.includes(row.video_input)
+    )
+      return false;
+    keys.add(key);
+    labels.add(row.label);
+    if (!["priced", "free", "disabled", "unpriced"].includes(row.status))
+      return false;
+    const values = [row.base_usd, ...Object.values(row.unit_prices)];
+    if (
+      values.some(
+        (raw) =>
+          !amount(raw) &&
+          !(["disabled", "unpriced"].includes(row.status) && raw === ""),
+      )
+    )
+      return false;
+    const positive = values.some((raw) => amount(raw) && /[1-9]/.test(raw));
+    if (
+      (row.status === "priced" && !positive) ||
+      (row.status === "free" && positive)
+    )
+      return false;
+  }
+  return true;
+}
+
+// This is a display serializer; the server validates and compiles every publish.
+export function videoMatrixExpression(matrix: VideoMatrix): string {
+  const positive = (raw: string) =>
+    /^(0|[1-9][0-9]*)(\.[0-9]{1,9})?$/.test(raw) && /[1-9]/.test(raw);
+  return (
+    matrix.rows
+      .map((row) => {
+        const condition = `u("resolution") == ${JSON.stringify(row.resolution)} && u("video_input") == ${JSON.stringify(row.video_input)}`;
+        let call: string;
+        if (row.status === "free") call = `free(${JSON.stringify(row.label)})`;
+        else if (row.status === "disabled" || row.status === "unpriced")
+          call = `deny(${JSON.stringify(row.label)}, ${JSON.stringify(row.status)})`;
+        else {
+          const terms = ["tokens", "input_images"]
+            .filter((field) => positive(row.unit_prices[field] ?? ""))
+            .map(
+              (field) =>
+                `u(${JSON.stringify(field)}) * ${row.unit_prices[field]}${field === "tokens" ? " / 1000000" : ""}`,
+            );
+          if (positive(row.base_usd)) terms.push(row.base_usd);
+          call = `tier(${JSON.stringify(row.label)}, ${terms.length ? terms.join(" + ") : "0"})`;
+        }
+        return `${condition} ? ${call}`;
+      })
+      .join(" : ") + " : reject()"
   );
 }

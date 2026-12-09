@@ -5,6 +5,31 @@ import { chromium, expect } from "playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 const base = "https://video-ui.test";
 const dist = path.resolve("dist");
+function quoteNano(raw) {
+  const [whole, fraction = ""] = raw.split(".");
+  return BigInt(whole) * 1000000000n + BigInt(fraction.padEnd(9, "0"));
+}
+function usd(value) {
+  const digits = value.toString().padStart(10, "0");
+  return digits.slice(0, -9) + "." + digits.slice(-9);
+}
+function uniformMatrix() {
+  return {
+    resolutions: ["480p", "720p", "1080p", "4k"],
+    video_inputs: ["none", "video"],
+    token_source: "completion_tokens",
+    rows: ["480p", "720p", "1080p", "4k"].flatMap((resolution) =>
+      ["none", "video"].map((video_input) => ({
+        resolution,
+        video_input,
+        label: `uniform (${resolution}/${video_input})`,
+        status: "priced",
+        unit_prices: { tokens: "37" },
+        base_usd: "0",
+      })),
+    ),
+  };
+}
 let browser;
 let checks = 0;
 try {
@@ -162,10 +187,87 @@ try {
             eligible: true,
             history: [],
           };
-        else if (path === "/api/model-pricing/fixture-video/preview") {
+        else if (path === "/api/model-pricing/fixture-video/compile") {
+          const input = req.postDataJSON();
+          if (input.policy.expression.includes("unknown"))
+            return route.fulfill({
+              status: 400,
+              json: {
+                success: false,
+                message: "Unsupported matrix usage field",
+              },
+            });
+          data = { policy: { ...input.policy, matrix: uniformMatrix() } };
+        } else if (path === "/api/model-pricing/fixture-video/preview") {
           previews++;
           const input = req.postDataJSON();
           assert.equal(input.group, "default");
+          if (input.policy.schema === 2) {
+            const row = input.policy.matrix.rows.find(
+              (row) =>
+                row.resolution === input.facts.resolution &&
+                row.video_input === input.facts.video_input,
+            );
+            if (!row || !["priced", "free"].includes(row.status))
+              return route.fulfill({
+                status: 400,
+                json: {
+                  success: false,
+                  message: "Video combination is unpriced or unsupported",
+                },
+              });
+            const items = [];
+            let charge = 0n;
+            if (row.status === "priced") {
+              charge = quoteNano(row.base_usd);
+              if (charge > 0n)
+                items.push({
+                  field: "base",
+                  quantity: "1",
+                  unit: "task",
+                  unit_usd: row.base_usd,
+                  usd: usd(charge),
+                });
+              for (const field of ["tokens", "input_images"]) {
+                if (
+                  !row.unit_prices[field] ||
+                  quoteNano(row.unit_prices[field]) === 0n
+                )
+                  continue;
+                const quantity =
+                  input.facts[field === "tokens" ? "completion_tokens" : field];
+                const amount =
+                  (BigInt(quantity) * quoteNano(row.unit_prices[field])) /
+                  (field === "tokens" ? 1000000n : 1n);
+                charge += amount;
+                items.push({
+                  field: field === "tokens" ? "completion_tokens" : field,
+                  quantity,
+                  unit: field === "tokens" ? "million_tokens" : "image",
+                  unit_usd: row.unit_prices[field],
+                  usd: usd(amount),
+                });
+              }
+            }
+            return route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  version,
+                  schema: 2,
+                  base_usd: usd(charge),
+                  final_nano: charge.toString(),
+                  reserve_nano: quoteNano(
+                    input.policy.max_charge_usd,
+                  ).toString(),
+                  time_window: "",
+                  evidence: { matched_tier: row.label, items },
+                },
+              },
+            });
+          }
+          assert.equal("resolution" in input.facts, false);
+          assert.equal("video_input" in input.facts, false);
           const nano =
             input.policy.mode === "per_request"
               ? "200000000"
@@ -286,12 +388,74 @@ try {
       await expect(editor.locator("textarea")).toHaveValue(
         "total_output_seconds * 0.07",
       );
-      await editor.locator("textarea").fill("max(0.10, total_output_seconds * 0.07)");
+      await editor
+        .locator("textarea")
+        .fill("max(0.10, total_output_seconds * 0.07)");
       await expect(editor.locator(".vp-visual-fields")).toHaveCount(0);
       await editor.locator("textarea").fill("total_output_seconds * 0.07");
       await editor.locator(".vp-money input").nth(1).fill("1");
       await editor.locator(".vp-heading button").click();
       await expect(dialog).toHaveClass(/sm-model-inspector--expanded/);
+      await editor
+        .locator("[data-video-expression-type]")
+        .selectOption("matrix");
+      const matrix = editor.locator(".vp-matrix");
+      await expect(matrix.locator("tbody tr")).toHaveCount(8);
+      const row = matrix.locator('[data-matrix-row="720p/none"]');
+      await row.locator("input").nth(0).fill("37");
+      await row.locator("input").nth(1).fill("0.1");
+      await row.locator("select").selectOption("priced");
+      await matrix.locator('input[type="checkbox"]').check();
+      await row.locator("input").nth(1).fill("0.02");
+      await editor.locator(".vp-samples .vp-money input").nth(1).fill("2");
+      await primary.click();
+      await expect(editor.locator(".vp-result")).toContainText("0.880000000");
+      await expect(editor.locator(".vp-result")).toContainText("720p-none");
+      await editor.locator(".vp-review button").click();
+      await editor
+        .locator("[data-video-expression-type]")
+        .selectOption("numeric");
+      await expect(editor.locator("textarea")).toHaveValue(
+        "total_output_seconds * 0.07",
+      );
+      await primary.click();
+      await expect(editor.locator(".vp-review")).toBeVisible();
+      await editor.locator(".vp-review button").click();
+      await editor
+        .locator("[data-video-expression-type]")
+        .selectOption("matrix");
+      await expect(row.locator("input").nth(0)).toHaveValue("37");
+      await dialog.getByRole("tab").nth(0).click();
+      await dialog.getByRole("tab").nth(1).click();
+      await expect(row.locator("input").nth(1)).toHaveValue("0.02");
+      const fill = matrix.locator(".vp-matrix-fill");
+      await matrix.locator("details").first().locator("summary").click();
+      await fill.locator("input").fill("0.08");
+      await fill.getByRole("button").click();
+      await fill.getByRole("button").click();
+      await expect(row.locator("input").nth(0)).toHaveValue("0.08");
+      await row.locator("input").nth(0).fill("37");
+      await matrix.locator(".vp-matrix-tools button").nth(1).click();
+      await matrix.locator("textarea").fill('tier("bad", u("unknown") * 1)');
+      await matrix.locator(".vp-form button").click();
+      await expect(editor.locator('[role="alert"]').last()).toBeVisible();
+      await expect(matrix.locator("textarea")).toHaveValue(
+        'tier("bad", u("unknown") * 1)',
+      );
+      await matrix
+        .locator("textarea")
+        .fill('tier("uniform", u("tokens") * 37 / 1000000)');
+      await matrix.locator(".vp-form button").click();
+      await expect(matrix.locator("tbody tr")).toHaveCount(8);
+      await primary.click();
+      await expect(editor.locator(".vp-review")).toBeVisible();
+      assert.equal(writes, 1);
+      await primary.click();
+      await expect(editor.locator('[role="status"]').first()).toBeVisible();
+      assert.equal(writes, 2);
+      assert.equal(policy.schema, 2);
+      await expect(matrix.locator("tbody tr")).toHaveCount(8);
+      await matrix.locator("tbody tr").first().scrollIntoViewIfNeeded();
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -314,7 +478,7 @@ try {
         fullPage: true,
       });
       assert.deepEqual(errors, []);
-      checks += 14;
+      checks += 27;
       await context.close();
     }
   console.log(
