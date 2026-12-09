@@ -43,6 +43,10 @@ try {
         failKeys = false,
         foreignKeys = false,
         empty = false;
+      let keyCount = 7,
+        failUsage = true,
+        foreignUsage = false;
+      const usageReads = new Set();
       const writes = [];
       await page.route(
         (url) => url.pathname.startsWith("/api/"),
@@ -85,7 +89,7 @@ try {
               });
             data = empty
               ? []
-              : [1, 2, 3, 4, 5, 6, 7].map((id) => ({
+              : Array.from({ length: keyCount }, (_, i) => i + 1).map((id) => ({
                   id,
                   last_used_at: id === 2 ? 1793443200 : null,
                   user_id: foreignKeys ? 2 : 1,
@@ -96,9 +100,15 @@ try {
                   expired_time: id === 2 ? 1794000000 : -1,
                   remain_quota: 4500000,
                   used_quota: 500000,
-                  remain_quota_nano: "9000000000",
-                  used_quota_nano: "1000000000",
-                  pending_quota_nano: "200000000",
+                  remain_quota_nano:
+                    id === 4 ? "800000000" : id === 5 ? "0" : "9000000000",
+                  used_quota_nano:
+                    id === 4
+                      ? "9200000000"
+                      : id === 5
+                        ? "10200000000"
+                        : "1000000000",
+                  pending_quota_nano: id === 5 ? "0" : "200000000",
                   unlimited_quota: id === 2,
                   quota_period: "never",
                   model_limits: "fixture",
@@ -108,6 +118,59 @@ try {
                   management_revision:
                     id === 1 ? tokenRevision : "a".repeat(64),
                 }));
+          } else if (/^\/api\/token\/\d+\/usage$/.test(path)) {
+            const id = Number(path.split("/")[3]);
+            usageReads.add(id);
+            if (id === 7 && failUsage)
+              return route.fulfill({
+                status: 503,
+                json: { success: false, message: "Fixture usage unavailable" },
+              });
+            const amounts = [1, 2, 0, 4, 5, 0, 7];
+            const spend = [1, 2, 0, 8, 1, 0, 7];
+            data = {
+              schema: "token_usage_v1",
+              user_id: foreignUsage ? 2 : 1,
+              token_id: id,
+              observed_at: 1796112000,
+              days: 30,
+              current: {
+                period: "never",
+                timezone: "UTC",
+                period_id: 0,
+                start: 0,
+                end: 0,
+                used_quota: 500000,
+                reserved_quota: 0,
+                quota_limit: null,
+                remaining_quota: null,
+                lifetime_used_quota: 500000,
+              },
+              trend: Array.from({ length: 30 }, (_, i) => ({
+                date: `2026-11-${String(i + 1).padStart(2, "0")}`,
+                requests: id === 3 ? 0 : i < 23 ? 999 : amounts[i - 23],
+                quota: 999,
+                quota_nano:
+                  id === 3
+                    ? "0"
+                    : String(
+                        BigInt(i < 23 ? 999 : spend[i - 23]) * 10_000_000n,
+                      ),
+                unfunded_quota: 123,
+                unfunded_quota_nano: "123000",
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                success_count: 0,
+                failed_count: 0,
+              })),
+              models: [],
+              periods: [],
+              model_page: 1,
+              model_total: 0,
+              period_page: 1,
+              period_total: 0,
+              page_size: 20,
+            };
           } else if (path === "/api/token/1/unlock") {
             const body = route.request().postDataJSON();
             assert.equal(body.expected_user_id, 1);
@@ -168,7 +231,6 @@ try {
         );
         assert.ok((await badge.innerText()).trim().length > 0);
         await expect(badge.locator("svg")).toBeVisible();
-        await expect(action(id, "debug")).toBeDisabled();
       };
       const action = (id, name) =>
         row(id).locator(`[data-key-action="${name}"]`);
@@ -192,22 +254,16 @@ try {
         await row(1).locator(".key-quota-values").innerText(),
         /10\.20/,
       );
-      assert.ok(await action(2, "debug").isDisabled());
-      assert.ok(await action(3, "debug").isDisabled());
       await expectDisabledStatus(3);
       assert.equal(await row(2).locator(".is-expired").count(), 1);
       assert.equal(await row(2).locator('[role="progressbar"]').count(), 0);
-      const grid = await page.locator(".key-card-grid").boundingBox(),
+      const grid = await page.locator(".key-list-table").boundingBox(),
         card = await row(1).boundingBox();
       assert.ok(Math.abs(grid.width - card.width) < 2);
       if (width === 1920) {
+        assert.ok(Math.abs(card.x - grid.x) < 2, `row x ${card.x}`);
         assert.ok(
-          Math.abs(card.x - (language === "ar" ? 118 : 342)) < 2,
-          `card x ${card.x}`,
-        );
-        assert.ok(Math.abs(card.y - 234) < 3, `card y ${card.y}`);
-        assert.ok(
-          Math.abs(card.height - 175) < 3,
+          card.height >= 80 && card.height <= 100,
           `card height ${card.height}`,
         );
         const quotaRect = await row(1).locator(".key-list-quota").boundingBox();
@@ -216,13 +272,74 @@ try {
             ? quotaRect.x < card.x + card.width / 2
             : quotaRect.x > card.x + card.width / 2,
         );
-        assert.ok((await row(2).boundingBox()).y > card.y + card.height);
+        assert.ok((await row(2).boundingBox()).y >= card.y + card.height - 1);
       }
+      await expect(
+        row(1).locator('[data-key-recent-state="ready"]'),
+      ).toBeVisible();
+      await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
+      await expect(row(1).locator(".key-recent-bars > span")).toHaveCount(7);
+      await expect(
+        row(3).locator(".key-status-pill.is-disabled"),
+      ).toBeVisible();
+      await expect(row(4).locator(".key-status-pill.is-warning")).toBeVisible();
+      await expect(
+        row(5).locator(".key-status-pill.is-exhausted"),
+      ).toBeVisible();
+      await page.locator(".key-metric-toggle button").first().click();
+      await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
+      assert.match(await action(1, "usage").getAttribute("aria-label"), /19/);
+      assert.equal(
+        await row(1)
+          .locator(".key-recent-bars > span")
+          .nth(3)
+          .evaluate((node) => node.style.height),
+        "57%",
+      );
+      await page.locator(".key-metric-toggle button").last().click();
+      await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
+      assert.equal(
+        await row(1)
+          .locator(".key-recent-bars > span")
+          .nth(3)
+          .evaluate((node) => node.style.height),
+        "100%",
+      );
+      await row(3).scrollIntoViewIfNeeded();
+      await expect(action(3, "usage").locator("bdi")).toHaveText("$0.00");
+      await row(7).scrollIntoViewIfNeeded();
+      await expect(
+        row(7).locator('[data-key-recent-state="error"]'),
+      ).toBeVisible();
+      assert.equal(await action(7, "usage").count(), 0);
+      failUsage = false;
+      await row(7).locator(".key-recent-retry").click();
+      await expect(action(7, "usage").locator("bdi")).toHaveText("$0.19");
+      await page.evaluate(() => scrollTo(0, 0));
       const noOverflow = () =>
         page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         );
       assert.ok(await noOverflow());
+      if (width === 1920) {
+        for (const narrowWidth of [320, 1024, 1440]) {
+          await page.setViewportSize({ width: narrowWidth, height: 911 });
+          await expect
+            .poll(noOverflow, {
+              message: `${language} ${narrowWidth}px page overflow`,
+            })
+            .toBe(true);
+          await action(1, "more").click();
+          const rect = await page.getByRole("menu").boundingBox();
+          assert.ok(rect.x >= 0 && rect.x + rect.width <= narrowWidth);
+          await page.keyboard.press("Escape");
+          if (narrowWidth === 320 || narrowWidth === 1440)
+            await page.screenshot({
+              path: `test-results/key-cards/${language}-${narrowWidth}.png`,
+            });
+        }
+        await page.setViewportSize({ width, height: 911 });
+      }
       await page.screenshot({
         path: `test-results/key-cards/${language}-${width}.png`,
       });
@@ -252,15 +369,10 @@ try {
       await page.locator(".key-card-filters input").fill("Fixture 1");
       await expect(page.locator("[data-key-id]")).toHaveCount(1);
       await page.locator(".key-card-filters input").fill("");
-      await action(1, "expand").focus();
-      await page.keyboard.press("Enter");
-      await expect(row(1).locator(".key-entry-extra")).toBeVisible();
-      assert.match(
-        await row(1).locator(".key-entry-extra").innerText(),
-        /\$1\.00/,
-      );
-      assert.ok(await noOverflow());
-      await action(1, "expand").click();
+      await page.locator(".key-card-filters input").fill("0002");
+      await expect(page.locator("[data-key-id]")).toHaveCount(1);
+      await expect(row(2)).toBeVisible();
+      await page.locator(".key-card-filters input").fill("");
       await action(1, "more").focus();
       await page.keyboard.press("ArrowDown");
       await expect(action(1, "edit")).toBeFocused();
@@ -291,7 +403,7 @@ try {
       await page.waitForURL("**/console/connect?key=1");
       await page.goBack();
       await row(1).waitFor();
-      await action(1, "debug").click();
+      await choose(1, "debug");
       await page.waitForURL("**/console/playground?key=1");
       await page.goBack();
       await row(1).waitFor();
@@ -330,10 +442,8 @@ try {
       await close();
       assert.deepEqual(writes, []);
       await choose(1, "toggle");
-      await expect(action(1, "debug")).toBeDisabled();
       await expectDisabledStatus(1);
       await choose(1, "toggle");
-      await expect(action(1, "debug")).toBeEnabled();
       await expect(row(1).locator(".key-status-pill.is-enabled")).toBeVisible();
       assert.deepEqual(
         writes.map((body) => body.payload.status),
@@ -349,6 +459,35 @@ try {
       await page.locator(".key-list-empty h2").waitFor();
       assert.equal(await page.locator(".key-manager").count(), 0);
       foreignKeys = false;
+      foreignUsage = true;
+      await page.reload();
+      await expect(
+        row(1).locator('[data-key-recent-state="error"]'),
+      ).toBeVisible();
+      assert.equal(await action(1, "usage").count(), 0);
+      foreignUsage = false;
+      if (language === "zh" && width === 1920) {
+        keyCount = 45;
+        usageReads.clear();
+        await page.reload();
+        await expect(page.locator("[data-key-id]")).toHaveCount(20);
+        await expect(
+          row(1).locator('[data-key-recent-state="ready"]'),
+        ).toBeVisible();
+        assert.ok([...usageReads].every((id) => id <= 20));
+        await page.locator(".key-table-pages button").last().click();
+        await expect(row(21)).toBeVisible();
+        await expect(page.locator("[data-key-id]")).toHaveCount(20);
+        await page.locator(".key-table-pages button").last().click();
+        await expect(row(41)).toBeVisible();
+        await expect(page.locator("[data-key-id]")).toHaveCount(5);
+        await page.locator(".key-card-filters input").fill("Fixture 1");
+        await expect(row(1)).toBeVisible();
+        await expect(page.locator(".key-table-pages")).toHaveCount(0);
+        await page.locator(".key-card-filters input").fill("");
+        await expect(page.locator("[data-key-id]")).toHaveCount(20);
+        await expect(row(1)).toBeVisible();
+      }
       empty = true;
       await page.reload();
       await page.locator(".key-manager .key-list-empty h2").waitFor();

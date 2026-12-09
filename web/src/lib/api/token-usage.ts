@@ -165,13 +165,18 @@ export function useOwnedTokenUsage(
   tokenID: number,
   periodPage: number,
   modelPage: number,
+  enabled = true,
 ) {
   const identity = useSessionQueryIdentity();
   return useQuery({
     queryKey: ["owned-token-usage", identity, tokenID, periodPage, modelPage],
     enabled:
-      identity[1] !== null && Number.isSafeInteger(tokenID) && tokenID > 0,
+      enabled &&
+      identity[1] !== null &&
+      Number.isSafeInteger(tokenID) &&
+      tokenID > 0,
     retry: false,
+    staleTime: 30_000,
     refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
       assertTokenSession(identity);

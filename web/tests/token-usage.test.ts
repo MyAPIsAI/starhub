@@ -66,6 +66,17 @@ beforeEach(() => {
   fake.get.mockReset();
 });
 describe("owned key usage", () => {
+  it("loads list trends only while visible and keeps the default details query enabled", () => {
+    expect(useOwnedTokenUsage(2, 1, 1, false)).toMatchObject({
+      enabled: false,
+    });
+    expect(useOwnedTokenUsage(2, 1, 1)).toMatchObject({
+      enabled: true,
+      staleTime: 30_000,
+    });
+    fake.identity = [2, null as unknown as number, "default", 1];
+    expect(useOwnedTokenUsage(2, 1, 1, true)).toMatchObject({ enabled: false });
+  });
   it("keeps a known empty 30-day window distinct from an error", () => {
     const value = usage();
     expect(validateTokenUsage(value, 7, 2)).toBe(value);

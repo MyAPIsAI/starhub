@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Check,
+  Circle,
   Copy,
   Eye,
   EyeOff,
@@ -13,10 +13,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  ChevronDown,
-  Clock3,
   Search,
-  ArrowUpRight,
   ArrowDownWideNarrow,
   Pencil,
   Plug,
@@ -37,6 +34,7 @@ import { useModelPricing } from "../lib/model-pricing";
 import { usePreferences } from "../lib/preferences";
 import { serviceGroupLabel } from "../lib/service-group-label";
 import TokenQuotaDetails from "./token-quota-details";
+import KeyRecentUsage from "./key-recent-usage";
 import "./key-list.css";
 
 type Text = (zh: string, en: string, ar: string) => string;
@@ -46,10 +44,10 @@ type KeyAction = (key: PreviewKey) => void;
 const MAX_KEYS_PER_ACCOUNT = 200;
 const periodName = (period: PreviewKey["quotaPeriod"], text: Text) =>
   period === "daily"
-    ? text("每日重置", "Resets daily", "إعادة يومية")
+    ? text("今日", "Today", "اليوم")
     : period === "monthly"
-      ? text("每月重置", "Resets monthly", "إعادة شهرية")
-      : text("不重置", "No reset", "دون إعادة");
+      ? text("本月", "This month", "هذا الشهر")
+      : text("累计", "Lifetime", "تراكمي");
 const money = (nano: string) =>
   formatMoney(
     nano,
@@ -89,38 +87,35 @@ function KeyStatus({
   const expired = Boolean(
     item.validUntil && Date.parse(item.validUntil) <= now,
   );
+  const state = expired
+    ? "expired"
+    : !item.active
+      ? "disabled"
+      : exhausted
+        ? "exhausted"
+        : nearLimit
+          ? "warning"
+          : "enabled";
   return (
     <div className="key-list-status" data-key-action="status">
-      <span
-        className={`key-status-pill ${expired ? "is-expired" : item.active ? "is-enabled" : "is-disabled"}`}
-      >
-        {expired ? null : item.active ? (
-          <Check size={12} />
-        ) : (
-          <Pause size={12} />
-        )}
+      <span className={`key-status-pill is-${state}`}>
+        <Circle size={7} fill="currentColor" aria-hidden="true" />
         {expired
           ? text("已过期", "Expired", "منتهي الصلاحية")
-          : item.active
-            ? text("启用中", "Enabled", "مفعّل")
-            : text("已停用", "Disabled", "معطّل")}
+          : !item.active
+            ? text("已停用", "Disabled", "معطّل")
+            : exhausted
+              ? exceeded
+                ? text(
+                    "已超当前额度",
+                    "Current limit exceeded",
+                    "تجاوز الحد الحالي",
+                  )
+                : text("额度已用尽", "Limit reached", "استُنفد الحد")
+              : nearLimit
+                ? text("额度预警", "Near limit", "قرب بلوغ الحد")
+                : text("启用中", "Enabled", "مفعّل")}
       </span>
-      {exhausted && (
-        <small className="key-quota-exhausted">
-          {exceeded
-            ? text(
-                "已超当前额度",
-                "Current limit exceeded",
-                "تجاوز الحد الحالي",
-              )
-            : text("额度已用尽", "Limit reached", "استُنفد الحد")}
-        </small>
-      )}
-      {!exhausted && nearLimit && (
-        <small className="key-quota-warning">
-          {text("额度将尽", "Near limit", "قرب بلوغ الحد")}
-        </small>
-      )}
     </div>
   );
 }
@@ -137,6 +132,7 @@ function KeyActionsMenu({
   onToggle,
   onRegenerate,
   onDelete,
+  onDebug,
 }: {
   item: PreviewKey;
   text: Text;
@@ -149,6 +145,7 @@ function KeyActionsMenu({
   onToggle: KeyAction;
   onRegenerate: KeyAction;
   onDelete: KeyAction;
+  onDebug: KeyAction;
 }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -277,6 +274,16 @@ function KeyActionsMenu({
           <button
             type="button"
             role="menuitem"
+            data-key-action="debug"
+            disabled={!usable}
+            onClick={() => choose(onDebug)}
+          >
+            <Play size={15} />
+            {text("调试", "Test", "اختبار")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
             data-key-action="details"
             onClick={() => choose(onDetails)}
           >
@@ -359,7 +366,9 @@ export default function KeyList({
   const [group, setGroup] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("default");
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [metric, setMetric] = useState<"requests" | "spend">("spend");
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
   const isExpired = (item: PreviewKey) =>
     Boolean(item.validUntil && Date.parse(item.validUntil) <= now);
   const visibleKeys = keys.filter((item) => {
@@ -367,7 +376,7 @@ export default function KeyList({
     return (
       (!group || item.tier === group) &&
       (status === "all" || active === (status === "active")) &&
-      `${item.name} ${item.id} ${item.tier} ${groupLabel(item.tier)}`
+      `${item.name} ${item.keyMasked.slice(-4)} ${item.id} ${item.tier} ${groupLabel(item.tier)}`
         .toLowerCase()
         .includes(query.trim().toLowerCase())
     );
@@ -378,6 +387,14 @@ export default function KeyList({
         (Date.parse(b.lastUsedAt ?? "") || 0) -
         (Date.parse(a.lastUsedAt ?? "") || 0),
     );
+  const pageCount = Math.max(1, Math.ceil(visibleKeys.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageKeys = visibleKeys.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  useEffect(() => setPage(1), [query, group, status, sort]);
+  useEffect(() => setPage(currentPage), [currentPage]);
   return (
     <section className="key-manager">
       <header className="key-manager-header">
@@ -404,9 +421,9 @@ export default function KeyList({
             className="input"
             aria-label={text("搜索密钥", "Search keys", "البحث في المفاتيح")}
             placeholder={text(
-              "搜索密钥名称",
-              "Search key names",
-              "البحث بأسماء المفاتيح",
+              "搜索名称或密钥末4位",
+              "Search names or last 4 characters",
+              "ابحث بالاسم أو آخر 4 أحرف",
             )}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -444,6 +461,29 @@ export default function KeyList({
           </select>
         </div>
         <div className="key-toolbar-end">
+          <div
+            className="key-metric-toggle"
+            role="group"
+            aria-label={text("近7天图示", "7-day chart", "رسم 7 أيام")}
+          >
+            <span>{text("近7天图示", "7-day chart", "رسم 7 أيام")}</span>
+            <div>
+              <button
+                type="button"
+                aria-pressed={metric === "requests"}
+                onClick={() => setMetric("requests")}
+              >
+                {text("调用次数", "Requests", "الطلبات")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={metric === "spend"}
+                onClick={() => setMetric("spend")}
+              >
+                {text("消费金额", "Spending", "الإنفاق")}
+              </button>
+            </div>
+          </div>
           <details className="key-sort">
             <summary
               aria-label={text("密钥排序", "Sort keys", "ترتيب المفاتيح")}
@@ -494,262 +534,228 @@ export default function KeyList({
           </Button>
         </div>
       ) : (
-        <div
-          className="key-list-table key-card-grid"
-          role="list"
-          aria-label={text(
-            "访问密钥列表",
-            "API key list",
-            "قائمة مفاتيح الوصول",
-          )}
-        >
-          {visibleKeys.map((item) => {
-            const quota = keyQuotaSummary(item, new Date(now).toISOString());
-            const visible = Boolean(
-              visibleKeyIds[item.id] && revealedKeyIds[item.id] > now,
-            );
-            const usable = item.active && !isExpired(item);
-            const showExtra = Boolean(expanded[item.id]);
-            return (
-              <article
-                className={`key-list-row${usable ? "" : " is-inactive"}`}
-                data-key-id={item.id}
-                key={item.id}
-                role="listitem"
-                aria-labelledby={`key-name-${item.id}`}
-              >
-                <div className="key-list-identity">
-                  <span className="key-entry-icon" aria-hidden="true">
-                    <KeyRound size={20} />
-                  </span>
-                  <div className="key-entry-heading">
-                    <div className="key-entry-title-line">
-                      <button
-                        type="button"
-                        id={`key-name-${item.id}`}
-                        className="key-name-button"
-                        data-key-action="details"
-                        onClick={() => onDetails(item)}
-                      >
-                        {item.name}
-                      </button>
-                      <KeyStatus
-                        item={item}
-                        exhausted={quota.exhausted}
-                        exceeded={quota.exceeded}
-                        nearLimit={quota.nearLimit}
-                        now={now}
-                        text={text}
-                      />
-                    </div>
-                    <div className="key-list-credential">
-                      <code dir="ltr">
-                        {visible ? item.keySecret : item.keyMasked}
-                      </code>
-                      <div className="key-secret-actions">
+        <>
+          <div className="key-table-frame">
+            <table
+              className="key-list-table"
+              aria-label={text(
+                "访问密钥列表",
+                "API key list",
+                "قائمة مفاتيح الوصول",
+              )}
+            >
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {text("密钥名称", "Key name", "اسم المفتاح")}
+                  </th>
+                  <th scope="col">
+                    {text("密钥标识", "Key identifier", "معرّف المفتاح")}
+                  </th>
+                  <th scope="col">
+                    {text("服务分组", "Service group", "مجموعة الخدمة")}
+                  </th>
+                  <th scope="col">{text("状态", "Status", "الحالة")}</th>
+                  <th scope="col">
+                    {text("近7天消费", "7-day spending", "إنفاق 7 أيام")}
+                  </th>
+                  <th scope="col">
+                    {text("额度占用", "Quota usage", "استخدام الحصة")}
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">
+                      {text("操作", "Actions", "الإجراءات")}
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageKeys.map((item) => {
+                  const quota = keyQuotaSummary(
+                    item,
+                    new Date(now).toISOString(),
+                  );
+                  const visible = Boolean(
+                    visibleKeyIds[item.id] && revealedKeyIds[item.id] > now,
+                  );
+                  const usable = item.active && !isExpired(item);
+                  return (
+                    <tr
+                      className={`key-list-row${usable ? "" : " is-inactive"}`}
+                      data-key-id={item.id}
+                      key={item.id}
+                    >
+                      <td className="key-list-name">
                         <button
                           type="button"
-                          data-key-action="copy"
-                          aria-label={text(
-                            `复制 ${item.name} 的密钥`,
-                            `Copy key for ${item.name}`,
-                            `نسخ مفتاح ${item.name}`,
-                          )}
-                          title={text("复制密钥", "Copy key", "نسخ المفتاح")}
-                          onClick={() => onSecret(item, "copy")}
+                          id={`key-name-${item.id}`}
+                          className="key-name-button"
+                          data-key-action="details"
+                          onClick={() => onDetails(item)}
                         >
-                          <Copy size={13} />
+                          {item.name}
                         </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="key-list-group">
-                  <span className="key-group-badge" data-group={item.tier}>
-                    {groupLabel(item.tier)}
-                  </span>
-                  <button
-                    type="button"
-                    className="key-expand"
-                    data-key-action="expand"
-                    aria-expanded={showExtra}
-                    aria-controls={`key-extra-${item.id}`}
-                    onClick={() =>
-                      setExpanded((current) => ({
-                        ...current,
-                        [item.id]: !current[item.id],
-                      }))
-                    }
-                  >
-                    {showExtra
-                      ? text("收起详情", "Less information", "معلومات أقل")
-                      : text(
-                          "更多信息",
-                          "More information",
-                          "مزيد من المعلومات",
+                      </td>
+                      <td className="key-list-secret">
+                        <div className="key-list-credential">
+                          <code dir="ltr">
+                            {visible ? item.keySecret : item.keyMasked}
+                          </code>
+                          <div className="key-secret-actions">
+                            <button
+                              type="button"
+                              data-key-action="copy"
+                              aria-label={text(
+                                `复制 ${item.name} 的密钥`,
+                                `Copy key for ${item.name}`,
+                                `نسخ مفتاح ${item.name}`,
+                              )}
+                              title={text(
+                                "复制密钥",
+                                "Copy key",
+                                "نسخ المفتاح",
+                              )}
+                              onClick={() => onSecret(item, "copy")}
+                            >
+                              <Copy size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="key-list-group">
+                        <span className="key-cell-label" aria-hidden="true">
+                          {text("服务分组", "Service group", "مجموعة الخدمة")}
+                        </span>
+                        <span className="key-group-label">
+                          {groupLabel(item.tier)}
+                        </span>
+                      </td>
+                      <td className="key-list-state">
+                        <span className="key-cell-label" aria-hidden="true">
+                          {text("状态", "Status", "الحالة")}
+                        </span>
+                        <KeyStatus
+                          item={item}
+                          exhausted={quota.exhausted}
+                          exceeded={quota.exceeded}
+                          nearLimit={quota.nearLimit}
+                          now={now}
+                          text={text}
+                        />
+                      </td>
+                      <td className="key-list-recent">
+                        <span className="key-cell-label" aria-hidden="true">
+                          {text("近7天消费", "7-day spending", "إنفاق 7 أيام")}
+                        </span>
+                        <KeyRecentUsage
+                          id={item.id}
+                          metric={metric}
+                          text={text}
+                          onDetails={() => onDetails(item)}
+                        />
+                      </td>
+                      <td className="key-list-quota" data-key-action="quota">
+                        <span className="key-cell-label" aria-hidden="true">
+                          {text("额度占用", "Quota usage", "استخدام الحصة")}
+                        </span>
+                        <div className="key-quota-values" dir="ltr">
+                          <strong
+                            dir="ltr"
+                            className={
+                              quota.exhausted
+                                ? "is-exhausted"
+                                : quota.nearLimit
+                                  ? "is-near"
+                                  : undefined
+                            }
+                          >
+                            {money(quota.usedNano)}
+                          </strong>
+                          <span>
+                            {quota.limitNano === null ? (
+                              text("不限额", "Unlimited", "بلا حد")
+                            ) : (
+                              <bdi dir="ltr">/ {money(quota.limitNano)}</bdi>
+                            )}
+                          </span>
+                        </div>
+                        {quota.percentage !== null && (
+                          <div
+                            className={`key-quota-track${quota.exhausted ? " is-exhausted" : quota.nearLimit ? " is-near" : ""}`}
+                            role="progressbar"
+                            aria-label={text(
+                              `${item.name} 的消费额度使用率`,
+                              `Spending limit used for ${item.name}`,
+                              `استخدام حد الإنفاق لـ ${item.name}`,
+                            )}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={quota.percentage}
+                            aria-valuetext={`${quota.percentage}%`}
+                          >
+                            <span style={{ width: `${quota.percentage}%` }} />
+                          </div>
                         )}
-                    <ChevronDown size={14} />
-                  </button>
-                </div>
-                <div className="key-list-quota" data-key-action="quota">
-                  <div className="key-quota-caption">
-                    <span>
-                      {text(
-                        "本周期用量",
-                        "Usage this period",
-                        "استخدام هذه الفترة",
-                      )}
-                    </span>
-                    <span>{periodName(quota.period, text)}</span>
-                  </div>
-                  <div className="key-quota-values" dir="ltr">
-                    <strong
-                      dir="ltr"
-                      className={
-                        quota.exhausted
-                          ? "is-exhausted"
-                          : quota.nearLimit
-                            ? "is-near"
-                            : undefined
-                      }
-                    >
-                      {money(quota.usedNano)}
-                    </strong>
-                    <span>
-                      {quota.limitNano === null ? (
-                        text("不限额", "Unlimited", "بلا حد")
-                      ) : (
-                        <bdi dir="ltr">/ {money(quota.limitNano)}</bdi>
-                      )}
-                    </span>
-                  </div>
-                  {quota.percentage !== null && (
-                    <div
-                      className={`key-quota-track${quota.exhausted ? " is-exhausted" : quota.nearLimit ? " is-near" : ""}`}
-                      role="progressbar"
-                      aria-label={text(
-                        `${item.name} 的消费额度使用率`,
-                        `Spending limit used for ${item.name}`,
-                        `استخدام حد الإنفاق لـ ${item.name}`,
-                      )}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={quota.percentage}
-                      aria-valuetext={`${quota.percentage}%`}
-                    >
-                      <span style={{ width: `${quota.percentage}%` }} />
-                    </div>
-                  )}
-                </div>
-                <div className="key-card-last-used">
-                  <Clock3 size={12} aria-hidden="true" />
-                  <span>{text("最后使用", "Last used", "آخر استخدام")}</span>
-                  <span title={item.lastUsedAt ?? undefined}>
-                    {item.lastUsedAt ? (
-                      <bdi dir="ltr">
-                        {new Date(item.lastUsedAt).toISOString().slice(0, 10)}
-                      </bdi>
-                    ) : (
-                      text("从未使用", "Never used", "لم يُستخدم")
-                    )}
-                  </span>
-                </div>
-                <div className="key-list-actions">
-                  <Button
-                    size="small"
-                    variant="ghost"
-                    data-key-action="usage"
-                    onClick={() => onDetails(item)}
-                  >
-                    {text("查看用量", "View usage", "عرض الاستخدام")}
-                    <ArrowUpRight size={14} />
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="secondary"
-                    data-key-action="debug"
-                    disabled={!usable}
-                    onClick={() =>
-                      navigate(
-                        `/console/playground?key=${encodeURIComponent(item.id)}`,
-                      )
-                    }
-                  >
-                    <Play size={12} />
-                    {text("调试", "Test", "اختبار")}
-                  </Button>
-                </div>
-                <KeyActionsMenu
-                  item={item}
-                  text={text}
-                  onDetails={onDetails}
-                  onEdit={onEdit}
-                  onConnect={onConnect}
-                  usable={usable}
-                  visible={visible}
-                  onReveal={() =>
-                    visible ? onHide(item.id) : onSecret(item, "view")
-                  }
-                  onToggle={onToggle}
-                  onRegenerate={onRegenerate}
-                  onDelete={onDelete}
-                />
-                <div
-                  className="key-entry-extra"
-                  id={`key-extra-${item.id}`}
-                  hidden={!showExtra}
-                >
-                  <span>
-                    {item.modelAccess === "all"
-                      ? text(
-                          "分组全部模型",
-                          "All group models",
-                          "جميع نماذج المجموعة",
-                        )
-                      : text(
-                          "模型白名单",
-                          "Model allowlist",
-                          "قائمة النماذج المسموحة",
-                        )}
-                  </span>
-                  <span>
-                    {text("累计用量", "Lifetime usage", "الاستخدام التراكمي")}{" "}
-                    <bdi dir="ltr">
-                      {item.totalUsed_nano === undefined
-                        ? "—"
-                        : money(item.totalUsed_nano)}
-                    </bdi>
-                  </span>
-                  <span>
-                    {item.validUntil
-                      ? text(
-                          `有效期至 ${item.validUntil.slice(0, 10)}`,
-                          `Expires ${item.validUntil.slice(0, 10)}`,
-                          `ينتهي ${item.validUntil.slice(0, 10)}`,
-                        )
-                      : text("长期有效", "No expiry", "دون انتهاء")}
-                  </span>
-                  {Boolean(item.ipWhitelist?.length) && (
-                    <span>
-                      {text(
-                        `来源地址白名单 ${item.ipWhitelist!.length} 条`,
-                        `${item.ipWhitelist!.length} allowed IP addresses`,
-                        `${item.ipWhitelist!.length} عناوين IP مسموحة`,
-                      )}
-                    </span>
-                  )}
-                  <button type="button" onClick={() => onDetails(item)}>
-                    {text(
-                      "查看完整详情",
-                      "View full details",
-                      "عرض التفاصيل الكاملة",
-                    )}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+
+                        <span className="key-quota-period">
+                          {periodName(quota.period, text)}
+                        </span>
+                      </td>
+                      <td className="key-list-menu">
+                        <KeyActionsMenu
+                          onDebug={() =>
+                            navigate(
+                              `/console/playground?key=${encodeURIComponent(item.id)}`,
+                            )
+                          }
+                          item={item}
+                          text={text}
+                          onDetails={onDetails}
+                          onEdit={onEdit}
+                          onConnect={onConnect}
+                          usable={usable}
+                          visible={visible}
+                          onReveal={() =>
+                            visible ? onHide(item.id) : onSecret(item, "view")
+                          }
+                          onToggle={onToggle}
+                          onRegenerate={onRegenerate}
+                          onDelete={onDelete}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {pageCount > 1 && (
+            <nav
+              className="key-table-pages"
+              aria-label={text("密钥分页", "Key pages", "صفحات المفاتيح")}
+            >
+              <Button
+                size="small"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                {text("上一页", "Previous", "السابق")}
+              </Button>
+              <span>
+                <bdi dir="ltr">
+                  {currentPage} / {pageCount}
+                </bdi>
+              </span>
+              <Button
+                size="small"
+                disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                {text("下一页", "Next", "التالي")}
+              </Button>
+            </nav>
+          )}
+        </>
       )}
       {keys.length > 0 && visibleKeys.length === 0 && (
         <div className="key-list-empty" role="status">
