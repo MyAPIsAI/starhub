@@ -56,6 +56,7 @@ func probeArkCatalog(ctx context.Context, ch *model.Channel, name, key string, k
 // ProbeChannelImage sends one explicitly requested generation; automatic checks never call it.
 func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (result ProbeResult) {
 	result.Scope = "image"
+	publicModel := name
 	if ch.Type != channel.ChannelTypeArk && ch.Type != channel.ChannelTypeOpenAI {
 		result.Message = "image_probe_unsupported"
 		return
@@ -71,7 +72,7 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 	if ch.RuntimeModel != "" {
 		name = ch.RuntimeModel
 	}
-	if domain := ch.ModelCapabilities[name]; (domain != "" && domain != "ImageGeneration") || IsChannelVideoModel(ch, name) {
+	if domain := channelMediaKind(ch, publicModel, name); domain != "" && domain != "ImageGeneration" {
 		result.Scope, result.Code, result.Message = "local", "image_probe_model_not_supported", "Selected model does not support an image generation probe"
 		return
 	}
@@ -109,7 +110,7 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 	_ = adaptor.PrepareRequest(req, key, body)
 	var images int64
 	if ch.ID > 0 {
-		entry, err := model.StartChannelImageProbe(ch, name)
+		entry, err := model.StartChannelImageProbe(ch, publicModel)
 		if err != nil {
 			result.Code, result.Message = "image_probe_usage_unavailable", "Local usage could not be recorded; no image test was sent"
 			return
@@ -118,10 +119,10 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 			state := "uncertain"
 			if result.OK {
 				state = "succeeded"
-			} else if result.HTTPStatus >= 400 && result.HTTPStatus < 500 {
+			} else if result.Code == "image_probe_upstream_failed" || (result.HTTPStatus >= 400 && result.HTTPStatus < 500) {
 				state = "failed"
 			}
-			if err := model.CompleteChannelImageProbe(entry.ID, state, images, result.ImageURL, result.ElapsedMs); err != nil {
+			if err := model.CompleteChannelImageProbe(entry.ID, state, images, result.ImageURL, result.ElapsedMs, result.PreviewStatus); err != nil {
 				result.Code, result.Message = "image_probe_usage_unavailable", "Image test finished; local usage confirmation failed"
 			}
 		}()
@@ -131,39 +132,40 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 	client := &http.Client{Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
+		result.Code = "image_probe_result_uncertain"
 		result.Message = "Image test request failed; upstream execution may be uncertain"
 		return
 	}
 	defer resp.Body.Close()
 	result.HTTPStatus = resp.StatusCode
 	if resp.StatusCode != http.StatusOK {
+		result.Code = "image_probe_result_uncertain"
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			result.Code = "image_probe_upstream_failed"
+		}
 		result.Message = "Upstream image generation failed"
 		return
 	}
-	const maxBytes = 2 << 20
+	const maxBytes = imageProbeResponseLimit
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil || len(data) > maxBytes {
-		result.Message = "Invalid image test response"
+		result.Code, result.Message, result.PreviewStatus = "image_probe_result_uncertain", "Image response incomplete or above the response limit; upstream may have charged", "response_limit"
 		return
 	}
-	urls, b64s, _, err := dto.WalkImageResponse(data, func(entry dto.ImageEntryRaw) error {
-		if result.ImageURL == "" {
-			var raw string
-			if json.Unmarshal(entry.URL, &raw) == nil && !strings.Contains(raw, key) {
-				result.ImageURL = ImageProbeURL(raw)
-			}
-		}
-		return nil
-	})
-	result.OK = err == nil && (urls > 0 || b64s > 0)
+	if dto.ParseProviderErrorBody(data) != nil {
+		result.Code, result.Message = "image_probe_upstream_failed", "Upstream rejected image generation"
+		return
+	}
+	images, err = parseImageProbeResponse(data, key, &result)
+	result.OK = err == nil
 	result.Message = "Image generation returned no valid image"
 	if result.OK {
-		images = int64(max(urls, b64s))
 		result.Message = "Image generated successfully"
-		if result.ImageURL == "" {
+		if result.ImageURL == "" && result.ImageData == "" {
 			result.Message = "Image generated; no usable preview URL was returned"
 		}
 	} else {
+		result.Code = "image_probe_result_uncertain"
 		result.ImageURL = ""
 	}
 	return

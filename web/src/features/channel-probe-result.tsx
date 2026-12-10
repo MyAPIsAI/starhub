@@ -4,6 +4,11 @@ import { useSettingsText } from "./settings-text";
 import "./channel-probe-result.css";
 
 const errors: Record<string, [string, string, string]> = {
+  image_probe_protocol_required: [
+    "这是图片模型，请选择媒体只读检查，或手动生成测试图片。",
+    "This is an image model. Choose the read-only media check or explicitly generate a test image.",
+    "هذا نموذج صور. اختر فحص الوسائط للقراءة فقط أو ولّد صورة اختبار يدويًا.",
+  ],
   video_probe_protocol_required: [
     "这是视频模型，请选择视频任务协议，或使用“生成视频”验证实际生成。",
     "This is a video model. Select the video task protocol or use Generate video to test generation.",
@@ -144,6 +149,15 @@ export function ChannelProbeResult({
     label = result.ok
       ? text("图片生成成功", "Image generated", "تم توليد الصورة")
       : text("图片生成失败", "Image generation failed", "فشل توليد الصورة");
+  if (
+    result.scope === "image" &&
+    result.code === "image_probe_result_uncertain"
+  )
+    label = text(
+      "图片结果未确认（上游可能已计费）",
+      "Image outcome unconfirmed (upstream may have charged)",
+      "نتيجة الصورة غير مؤكدة (قد يفرض المزود رسومًا)",
+    );
   if (result.scope === "video_api")
     label = result.ok
       ? text(

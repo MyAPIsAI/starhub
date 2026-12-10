@@ -100,6 +100,7 @@ export interface AdminChannel {
       http_status: number;
       elapsed_ms: number;
       checked_at: number;
+      code?: string;
     }
   >;
   resource_state?: ChannelResourceState;
@@ -137,6 +138,8 @@ export interface ChannelTestResult {
     request_id?: string;
   };
   image_url?: string;
+  image_data?: string;
+  preview_status?: string;
   code?: string;
   scope?: "catalog" | "video_api" | "image" | "local" | "protected_skip" | "";
   ok: boolean;
@@ -184,6 +187,7 @@ export interface ChannelProbeUsage {
 }
 
 export interface UpstreamUsageResult {
+  probe_usage_status?: "ok" | "unavailable";
   probe_usage?: ChannelProbeUsage;
   status?: "ok" | "partial" | "unsupported" | "failed";
   code?: string;
@@ -322,6 +326,8 @@ export function useAdminChannels() {
 export function useTestChannel() {
   const queryClient = useQueryClient();
   return useMutation({
+    // Release inline image bytes when the dialog resets its mutation observer.
+    gcTime: 0,
     mutationFn: ({
       id,
       model,

@@ -29,6 +29,7 @@ func GetChannelImageTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := channelTestResult{Scope: "image", Model: entry.Model, Status: ch.Status, ElapsedMs: entry.ElapsedMs, OK: entry.State == "succeeded"}
+	result.PreviewStatus = entry.PreviewStatus
 	switch entry.State {
 	case "succeeded":
 		result.ImageURL = service.ImageProbeURL(entry.PreviewURL)

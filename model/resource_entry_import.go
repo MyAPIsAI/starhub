@@ -134,33 +134,38 @@ func checkEntryMapping(tx *gorm.DB, mapping ResourceEntryChannelMapping) (*Chann
 // groups for diagnostic probes. It does not publish or admit customer traffic.
 func PrepareResourceEntryProbe(ctx context.Context, ch *Channel, name string) error {
 	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var mapping ResourceEntryChannelMapping
-		if err := tx.First(&mapping, "channel_id = ?", ch.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		} else if err != nil {
-			return err
-		}
-		if mapping.Archived || entryChannelFingerprint(*ch) != mapping.Fingerprint {
-			return ErrResourceConflict
-		}
-		catalog, err := readResourceCatalog(tx)
-		if err != nil {
-			return err
-		}
-		if catalog.Snapshot == nil {
-			return ErrResourceConflict
-		}
-		for _, instance := range catalog.Snapshot.Instances {
-			if instance.ChannelID == resourceEntrySourceID(mapping.Source, mapping.UpstreamID) && instance.CanonicalModel == name {
-				ch.RuntimeModel = instance.UpstreamModel
-				if instance.AllowedGroups != nil {
-					ch.Group = strings.Join(*instance.AllowedGroups, ",")
-				}
-				return nil
-			}
-		}
-		return ErrResourceConflict
+		return prepareResourceEntryProbeTx(tx, ch, name)
 	})
+}
+
+func prepareResourceEntryProbeTx(tx *gorm.DB, ch *Channel, name string) error {
+	var mapping ResourceEntryChannelMapping
+	if err := tx.First(&mapping, "channel_id = ?", ch.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if mapping.Archived || entryChannelFingerprint(*ch) != mapping.Fingerprint {
+		return ErrResourceConflict
+	}
+	catalog, err := readResourceCatalog(tx)
+	if err != nil {
+		return err
+	}
+	if catalog.Snapshot == nil {
+		return ErrResourceConflict
+	}
+	for _, instance := range catalog.Snapshot.Instances {
+		if instance.ChannelID == resourceEntrySourceID(mapping.Source, mapping.UpstreamID) && instance.CanonicalModel == name {
+			ch.RuntimeModel = instance.UpstreamModel
+			ch.RuntimeProbeContext = common.HashKey(fmt.Sprintf("resource-probe:%s:%s:%d:%s", mapping.Source, mapping.Fingerprint, catalog.Revision, instance.UpstreamModel))
+			if instance.AllowedGroups != nil {
+				ch.Group = strings.Join(*instance.AllowedGroups, ",")
+			}
+			return nil
+		}
+	}
+	return ErrResourceConflict
 }
 
 // ImportResourceEntries applies one complete export atomically. It stages
@@ -292,6 +297,18 @@ func importResourceEntries(ctx context.Context, source string, export ResourceEn
 					}
 				}
 				desired = *current
+				if len(plan.channels[i].ModelCapabilities) > 0 {
+					if desired.ModelCapabilities == nil {
+						desired.ModelCapabilities = map[string]string{}
+					}
+					for name, hint := range plan.channels[i].ModelCapabilities {
+						desired.ModelCapabilities[name] = hint
+					}
+					desired.pruneModelCapabilities()
+					if err := tx.Model(&Channel{}).Where("id = ?", desired.ID).Select("ModelCapabilities").Updates(&desired).Error; err != nil {
+						return err
+					}
+				}
 			}
 			mapping.Fingerprint, mapping.InputDigest, mapping.SourceEnabled, mapping.Archived = entryChannelFingerprint(desired), inputDigest, export.Channels[i].Enabled, false
 			if err := tx.Save(&mapping).Error; err != nil {

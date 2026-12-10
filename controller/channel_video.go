@@ -67,7 +67,7 @@ func GetChannelVideoTest(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "video_probe_unavailable")
 		return
 	}
-	updated, err := service.PollChannelVideoProbe(r.Context(), &task)
+	updated, err := service.PollChannelVideoProbe(r.Context(), &task, r.URL.Query().Get("refresh") == "1")
 	if err != nil {
 		common.ApiError(w, 502, videoProbeSafeError(err))
 		return
@@ -82,7 +82,8 @@ func writeVideoProbe(w http.ResponseWriter, task *model.Task) {
 	if task.Status == dto.TaskStatusSucceeded && len(result.Outputs) > 0 {
 		videoURL = result.Outputs[0]
 	}
-	common.ApiSuccess(w, map[string]any{"id": task.ID, "model": task.Model, "status": task.Status, "video_url": videoURL, "message": task.FailReason})
+	poll := model.VideoProbePollingState(task)
+	common.ApiSuccess(w, map[string]any{"id": task.ID, "model": task.Model, "status": task.Status, "video_url": videoURL, "message": task.FailReason, "poll_paused": poll.Paused, "retry_at": poll.RetryAt})
 }
 
 func videoProbeSafeError(err error) string {

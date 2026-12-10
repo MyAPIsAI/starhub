@@ -23,14 +23,9 @@ var channelVideoClient = &http.Client{Timeout: 30 * time.Second, CheckRedirect: 
 
 var videoProbeTaskID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
-// IsChannelVideoModel also recognizes video models behind a compatible gateway.
-func IsChannelVideoModel(ch *model.Channel, name string) bool {
-	return ch.ModelCapabilities[name] == "VideoGeneration" || ark.IsVideoModel(name) || name == "sora" || strings.HasPrefix(name, "sora-")
-}
-
 // Compatible gateways do not all expose a read-only video task list.
 // Catalog access must not be reported as a successful generation test.
-func probeOpenAIVideoCatalog(ctx context.Context, ch *model.Channel, name, key string, index int) ProbeResult {
+func probeOpenAIMediaCatalog(ctx context.Context, ch *model.Channel, name, key string, index int, video bool) ProbeResult {
 	start := time.Now()
 	result := ProbeResult{Scope: "catalog", KeyIdx: index, Message: "Video catalog check; generation was not tested"}
 	catalog, err := FetchChannelModelCatalogWithAuth(ctx, ch.BaseURL, key, "bearer")
@@ -50,6 +45,10 @@ func probeOpenAIVideoCatalog(ctx context.Context, ch *model.Channel, name, key s
 	for _, entry := range catalog {
 		if entry.ID == name {
 			result.OK, result.Code = true, "video_model_catalog_only"
+			if !video {
+				result.Code = "image_model_catalog_only"
+				result.Message = "Image model catalog accessible; generation was not tested"
+			}
 			return result
 		}
 	}
@@ -67,7 +66,11 @@ func (a gatewayVideoProbeAdaptor) FetchURL(base, id string) string {
 	return a.SubmitURL(base) + "/" + url.PathEscape(id)
 }
 func (a gatewayVideoProbeAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResult, error) {
-	result, err := a.VideoTaskAdaptor.ParseTaskResult(status, body)
+	normalized, err := normalizeVideoProbeResponse(body, true)
+	if err != nil {
+		return nil, err
+	}
+	result, err := a.VideoTaskAdaptor.ParseTaskResult(status, normalized)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +117,7 @@ func channelVideoProbeAdaptor(ch *model.Channel, name, protocol string) (channel
 			return gatewayVideoProbeAdaptor{}, protocol, nil
 		}
 		if protocol == "OpenAIVideos" {
-			return openai.VideoTaskAdaptor{}, protocol, nil
+			return openAIVideoProbeAdaptor{}, protocol, nil
 		}
 	}
 	return nil, "", errors.New("video_probe_invalid_request")
@@ -159,6 +162,11 @@ func probeArkVideoAPI(ctx context.Context, ch *model.Channel, key string, index 
 
 // SubmitChannelVideoProbe sends one small, explicitly requested admin generation.
 func SubmitChannelVideoProbe(ctx context.Context, ch *model.Channel, userID int64, requestID, name, prompt string, protocols ...string) (*model.Task, error) {
+	copy := *ch
+	ch = &copy
+	if err := model.PrepareResourceEntryProbe(ctx, ch, name); err != nil {
+		return nil, errors.New("video_probe_channel_changed")
+	}
 	if (ch.Type != channel.ChannelTypeArk && ch.Type != channel.ChannelTypeOpenAI) || (!IsChannelVideoModel(ch, name) && !(ch.Type == channel.ChannelTypeArk && ch.ModelCapabilities[name] == "" && strings.HasPrefix(name, "ep-"))) {
 		return nil, errors.New("video_probe_model_not_supported")
 	}
@@ -166,7 +174,11 @@ func SubmitChannelVideoProbe(ctx context.Context, ch *model.Channel, userID int6
 	if len(protocols) > 0 {
 		protocol = protocols[0]
 	}
-	adaptor, protocol, err := channelVideoProbeAdaptor(ch, name, protocol)
+	upstreamModel := name
+	if ch.RuntimeModel != "" {
+		upstreamModel = ch.RuntimeModel
+	}
+	adaptor, protocol, err := channelVideoProbeAdaptor(ch, upstreamModel, protocol)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +190,7 @@ func SubmitChannelVideoProbe(ctx context.Context, ch *model.Channel, userID int6
 	if ch.Type == channel.ChannelTypeOpenAI {
 		size = "1280x720"
 	}
-	raw, _ := json.Marshal(map[string]any{"model": name, "prompt": prompt, "seconds": 4, "size": size, "n": 1})
+	raw, _ := json.Marshal(map[string]any{"model": upstreamModel, "prompt": prompt, "seconds": 4, "size": size, "n": 1})
 	var parsed dto.TaskRequest
 	if adaptor.ValidateRequestAndSetAction(raw, &parsed) != nil {
 		return nil, errors.New("video_probe_invalid_request")
@@ -187,7 +199,11 @@ func SubmitChannelVideoProbe(ctx context.Context, ch *model.Channel, userID int6
 	if err != nil {
 		return nil, errors.New("video_probe_invalid_request")
 	}
-	meta, _ := json.Marshal(parsed)
+	parsed.Model = name
+	meta, _ := json.Marshal(struct {
+		dto.TaskRequest
+		Probe map[string]any `json:"_probe"`
+	}{parsed, map[string]any{"version": 1, "upstream_model": upstreamModel, "context": ch.RuntimeProbeContext}})
 	task := &model.Task{Platform: model.ArkVideoProbePlatform, Protocol: protocol, ChannelID: ch.ID, UserID: userID, KeyIndex: max(index, 0), Model: name, RequestedModel: name, Status: model.TaskStatusSubmitting, Action: dto.TaskActionVideo, RequestMeta: string(meta), QuotaReservationID: requestID}
 	task, created, err := model.ReserveVideoProbe(task, ch)
 	if err != nil || !created {
@@ -217,26 +233,41 @@ func SubmitChannelVideoProbe(ctx context.Context, ch *model.Channel, userID int6
 			}
 		}
 	}
-	if err := model.UpdateVideoProbe(task.ID, dto.TaskStatusFailed, reason, ""); err != nil {
+	status, failureMeta := dto.TaskStatusFailed, ""
+	if reason == "video_probe_submission_uncertain" {
+		status, failureMeta = model.TaskStatusSubmitting, `{"probe_poll":{"paused":true}}`
+	}
+	if err := model.UpdateVideoProbe(task.ID, status, reason, failureMeta); err != nil {
 		return task, err
 	}
 	return model.GetTaskByID(task.ID)
 }
 
 // PollChannelVideoProbe is shared by the admin UI and durable background worker.
-func PollChannelVideoProbe(ctx context.Context, task *model.Task) (*model.Task, error) {
+func PollChannelVideoProbe(ctx context.Context, task *model.Task, manual ...bool) (*model.Task, error) {
 	if task.Platform != model.ArkVideoProbePlatform {
 		return nil, errors.New("video_probe_not_found")
 	}
 	if dto.IsTerminalTaskStatus(task.Status) {
 		return task, nil
 	}
+	// Rotate paused admin probes as well so they cannot starve the polling batch.
 	if err := model.TouchTaskPoll(task.ID); err != nil {
 		return task, err
 	}
+	poll := model.VideoProbePollingState(task)
+	if (len(manual) == 0 || !manual[0]) && (poll.Paused || poll.RetryAt > time.Now().Unix()) {
+		return task, nil
+	}
+	pollFailure := func(code string) (*model.Task, error) {
+		if err := model.RecordVideoProbePollError(task.ID, code); err != nil {
+			return task, err
+		}
+		return model.GetTaskByID(task.ID)
+	}
 	if task.TaskID == "" {
 		if time.Since(time.Unix(task.SubmitTime, 0)) > PluginSubmissionTimeout {
-			if err := model.UpdateVideoProbe(task.ID, dto.TaskStatusFailed, "video_probe_submission_uncertain", ""); err != nil {
+			if err := model.UpdateVideoProbe(task.ID, model.TaskStatusSubmitting, "video_probe_submission_uncertain", `{"probe_poll":{"paused":true}}`); err != nil {
 				return task, err
 			}
 			return model.GetTaskByID(task.ID)
@@ -262,7 +293,7 @@ func PollChannelVideoProbe(ctx context.Context, task *model.Task) (*model.Task, 
 	_ = adaptor.PrepareRequest(req, keys[task.KeyIndex], nil)
 	resp, err := channelVideoClient.Do(req)
 	if err != nil {
-		return task, errors.New("upstream_video_network_error")
+		return pollFailure("upstream_video_network_error")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -273,23 +304,23 @@ func PollChannelVideoProbe(ctx context.Context, task *model.Task) (*model.Task, 
 			return model.GetTaskByID(task.ID)
 		}
 		failure := channelUpstreamError(resp, req, keys[task.KeyIndex])
-		return task, errors.New(strings.Replace(failure.Code, "upstream_models_", "upstream_video_", 1))
+		return pollFailure(strings.Replace(failure.Code, "upstream_models_", "upstream_video_", 1))
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 	if err != nil || len(body) > 1<<20 {
-		return task, errors.New("upstream_video_invalid_response")
+		return pollFailure("upstream_video_invalid_response")
 	}
 	result, err := adaptor.ParseTaskResult(resp.StatusCode, body)
 	if err != nil {
-		return task, errors.New("upstream_video_invalid_response")
+		return pollFailure("upstream_video_invalid_response")
 	}
 	for _, output := range result.Outputs {
 		if ImageProbeURL(output) == "" || strings.Contains(output, keys[task.KeyIndex]) {
-			return task, errors.New("upstream_video_invalid_response")
+			return pollFailure("upstream_video_invalid_response")
 		}
 	}
 	if strings.Contains(result.FailReason, keys[task.KeyIndex]) {
-		return task, errors.New("upstream_video_invalid_response")
+		return pollFailure("upstream_video_invalid_response")
 	}
 	encoded, _ := json.Marshal(result)
 	if err := model.UpdateVideoProbe(task.ID, result.Status, result.FailReason, string(encoded)); err != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ type Channel struct {
 	UsedQuotaRemainderNano int64              `gorm:"not null;default:0" json:"-"`
 	RuntimeRoute           *RoutingAttempt    `gorm:"-" json:"-"`
 	RuntimeModel           string             `gorm:"-" json:"-"`
+	RuntimeProbeContext    string             `gorm:"-" json:"-"`
 	RuntimeStage           RoutingStage       `gorm:"-" json:"-"`
 	runtimeFallback        *fallbackPermit
 	ID                     int64                              `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -90,12 +92,12 @@ func UpdateChannel(c *Channel) error {
 	c.ModelObservations = CleanChannelModelObservations(c.Models, c.ModelObservations)
 	return mutateChannelConfiguration(func(tx *gorm.DB) error {
 		var previous Channel
-		err := tx.Select("id", "type", "key", "base_url", "api_version", "task_plugin_id", "models").First(&previous, "id = ?", c.ID).Error
+		err := tx.Select("id", "type", "key", "base_url", "api_version", "task_plugin_id", "models", "model_capabilities").First(&previous, "id = ?", c.ID).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		if err == nil {
-			if previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.APIVersion != c.APIVersion || previous.Models != c.Models || previous.TaskPluginID != c.TaskPluginID {
+			if previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.APIVersion != c.APIVersion || previous.Models != c.Models || previous.TaskPluginID != c.TaskPluginID || !reflect.DeepEqual(previous.ModelCapabilities, c.ModelCapabilities) {
 				c.ProtocolProbes = nil
 				if previous.APIVersion != c.APIVersion {
 					c.ModelObservations = nil
@@ -172,10 +174,10 @@ func AppendChannelModel(channelID int64, name string) (bool, error) {
 	return added, err
 }
 
-// Capability hints belong only to explicitly configured Ark models, never to authorization or pricing.
+// Capability hints describe configured media models, never authorization or pricing.
 func (c *Channel) pruneModelCapabilities() {
 	var kept map[string]string
-	if c.Type == channel.ChannelTypeArk {
+	if c.Type == channel.ChannelTypeArk || c.Type == channel.ChannelTypeOpenAI {
 		for _, id := range SplitList(c.Models) {
 			switch domain := c.ModelCapabilities[id]; domain {
 			case "LLM", "VLM", "ImageGeneration", "VideoGeneration", "3DGeneration", "Audio", "Embedding":

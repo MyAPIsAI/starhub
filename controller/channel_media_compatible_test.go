@@ -107,9 +107,14 @@ func TestCompatibleChannelVideoProbeLifecycle(t *testing.T) {
 					submits++
 					var request struct {
 						Model, Size string
-						Seconds, N  int
+						Seconds     json.RawMessage
+						N           *int
 					}
-					if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Model != name || request.Size != "1280x720" || request.Seconds != 4 || request.N != 1 {
+					seconds := "4"
+					if protocol == "OpenAIVideos" {
+						seconds = `"4"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Model != name || request.Size != "1280x720" || string(request.Seconds) != seconds || (protocol == "VideoTasks" && (request.N == nil || *request.N != 1)) || (protocol == "OpenAIVideos" && request.N != nil) {
 						t.Errorf("unexpected video test body: %+v %v", request, err)
 					}
 					var count int64
@@ -123,7 +128,7 @@ func TestCompatibleChannelVideoProbeLifecycle(t *testing.T) {
 					if protocol == "VideoTasks" {
 						fmt.Fprint(w, `{"id":"video-fixture","status":"succeeded","video_url":"https://example.test/probe.mp4","outputs":["https://example.test/probe.mp4"]}`)
 					} else {
-						fmt.Fprint(w, `{"id":"video-fixture","status":"completed","video":{"url":"https://example.test/probe.mp4"}}`)
+						fmt.Fprint(w, `{"id":"video-fixture","status":"completed","seconds":"4","video":{"url":"https://example.test/probe.mp4"}}`)
 					}
 				default:
 					t.Errorf("wrong video endpoint: %s %s", r.Method, r.URL.Path)
@@ -151,6 +156,18 @@ func TestCompatibleChannelVideoProbeLifecycle(t *testing.T) {
 			decodeData(t, submit(protocol), &repeated)
 			if submits != 1 || first.ID != repeated.ID {
 				t.Fatal("repeated confirmation duplicated the paid task")
+			}
+			legacyTask, _ := model.GetTaskByID(first.ID)
+			var legacyFields map[string]json.RawMessage
+			_ = json.Unmarshal([]byte(legacyTask.RequestMeta), &legacyFields)
+			delete(legacyFields, "_probe")
+			legacyMeta, _ := json.Marshal(legacyFields)
+			if err := model.DB.Model(legacyTask).UpdateColumn("request_meta", string(legacyMeta)).Error; err != nil {
+				t.Fatal(err)
+			}
+			decodeData(t, submit(protocol), &repeated)
+			if submits != 1 || first.ID != repeated.ID {
+				t.Fatal("replaying a legacy confirmation duplicated the paid task")
 			}
 			other := "OpenAIVideos"
 			if protocol == other {

@@ -142,19 +142,21 @@ export function UpstreamUsageResultView({
             </strong>
           </div>
         ))}
-        {result.probe_usage && (
-          <div>
-            <span>
-              {text(
-                "生成测试费用",
-                "Generation test cost",
-                "تكلفة اختبارات التوليد",
-              )}{" "}
-              (USD)
-            </span>
-            <strong>{text("待确认", "Unconfirmed", "غير مؤكدة")}</strong>
-          </div>
-        )}
+        {result.probe_usage &&
+          result.probe_usage.image_tests + result.probe_usage.video_tests >
+            0 && (
+            <div>
+              <span>
+                {text(
+                  "生成测试费用",
+                  "Generation test cost",
+                  "تكلفة اختبارات التوليد",
+                )}{" "}
+                (USD)
+              </span>
+              <strong>{text("待确认", "Unconfirmed", "غير مؤكدة")}</strong>
+            </div>
+          )}
       </div>
       <details className="usage-exact">
         <summary>
@@ -173,6 +175,24 @@ export function UpstreamUsageResultView({
       </details>
       {result.probe_usage && (
         <ChannelProbeUsageView usage={result.probe_usage} />
+      )}
+      {result.probe_usage_status === "unavailable" && (
+        <p role="status">
+          {text(
+            "本地测试用量暂不可用；上游额度查询结果单独展示。",
+            "Local test usage is unavailable. Upstream usage is shown separately.",
+            "استخدام الاختبار المحلي غير متاح. يُعرض استخدام المزود بشكل منفصل.",
+          )}
+        </p>
+      )}
+      {result.probe_usage && (
+        <p>
+          {text(
+            "差异保留原始金额，可能包含管理员生成测试及其他上游消费。测试数量、时长和 Token 不直接抵扣金额。",
+            "The raw difference may include admin generation tests and other upstream activity. Test counts, duration and tokens are not subtracted as money.",
+            "قد يشمل الفرق اختبارات التوليد ونشاطًا آخر لدى المزود. لا تُطرح أعداد الاختبارات أو مدتها أو رموزها كمبالغ.",
+          )}
+        </p>
       )}
       {!complete && (
         <p role="status">

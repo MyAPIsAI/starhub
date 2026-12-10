@@ -82,6 +82,11 @@ try {
     imageSubmits = 0,
     catalogChecks = 0;
   let image = null;
+  let imageMode = "url",
+    previewLoads = 0,
+    imageCatalogChecks = 0;
+  const inlineData =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
   let currentLanguage = "en";
   await context.route("**/api/**", async (route) => {
     const request = route.request();
@@ -117,7 +122,16 @@ try {
           video_url: "https://fixture.invalid/probe.webm",
         };
       data = task;
-    } else if (/\/api\/channel\/image-test\//.test(endpoint)) data = image;
+    } else if (/\/api\/channel\/image-test\//.test(endpoint))
+      data = image
+        ? {
+            ...image,
+            image_data: undefined,
+            preview_status: image.image_data
+              ? "not_saved"
+              : image.preview_status,
+          }
+        : null;
     else if (/\/api\/channel\/test\//.test(endpoint)) {
       const name = url.searchParams.get("model");
       if (url.searchParams.get("mode") === "image") {
@@ -131,12 +145,32 @@ try {
           elapsed_ms: 2,
           status: 1,
           message: "Image generated",
-          image_url: "https://fixture.invalid/image.svg",
+          image_url:
+            imageMode === "url"
+              ? "https://fixture.invalid/image.svg"
+              : undefined,
+          image_data: imageMode === "inline" ? inlineData : undefined,
+          preview_status:
+            imageMode === "inline"
+              ? "inline"
+              : imageMode === "url"
+                ? "url"
+                : imageMode,
         };
+        if (imageMode === "response_limit")
+          Object.assign(data, {
+            ok: false,
+            code: "image_probe_result_uncertain",
+            message: "Upstream may have charged",
+          });
       } else {
-        assert.equal(name, "doubao-seedance-2.0");
-        assert.equal(url.searchParams.get("protocol"), "VideoTasks");
-        catalogChecks++;
+        const video = name === "doubao-seedance-2.0";
+        assert.equal(
+          url.searchParams.get("protocol"),
+          video ? "VideoTasks" : "ImageModels",
+        );
+        if (video) catalogChecks++;
+        else imageCatalogChecks++;
         data = {
           ok: true,
           scope: "catalog",
@@ -159,12 +193,13 @@ try {
       body: JSON.stringify({ success: true, data }),
     });
   });
-  await context.route("https://fixture.invalid/image.svg", (route) =>
-    route.fulfill({
+  await context.route("https://fixture.invalid/image.svg", (route) => {
+    previewLoads++;
+    return route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><circle cx="128" cy="128" r="80" fill="blue"/></svg>',
-    }),
-  );
+    });
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => report.errors.push(String(error)));
@@ -230,6 +265,21 @@ try {
   assert.equal(catalogChecks, 1);
   assert.equal(videoSubmits, 0);
   await dialog
+    .getByLabel("Test model", { exact: true })
+    .selectOption("doubao-seedream-4-0");
+  assert.equal(
+    await dialog.getByLabel("Test protocol", { exact: true }).inputValue(),
+    "ImageModels",
+  );
+  await dialog
+    .getByRole("button", { name: "Run connection test", exact: true })
+    .click();
+  await dialog
+    .getByText("Catalog accessible (generation not tested)", { exact: true })
+    .waitFor();
+  assert.equal(imageCatalogChecks, 1);
+  assert.equal(imageSubmits, 0);
+  await dialog
     .getByRole("button", { name: "Close", exact: true })
     .last()
     .click();
@@ -250,6 +300,15 @@ try {
     .click();
   await dialog.getByText("Image generated", { exact: true }).waitFor();
   assert.equal(imageSubmits, 1);
+  assert.equal(await dialog.locator("img").count(), 0);
+  assert.equal(previewLoads, 0);
+  await dialog
+    .getByRole("button", {
+      name: "Load preview (may download a large image)",
+      exact: true,
+    })
+    .click();
+  await dialog.locator("img").waitFor();
   await dialog
     .getByRole("button", { name: "Close", exact: true })
     .last()
@@ -298,6 +357,58 @@ try {
     .click();
   report.checks.push(
     "Image and video require explicit paid actions; video results reload without submitting another task",
+  );
+  for (const mode of ["inline", "too_large", "response_limit"]) {
+    imageMode = mode;
+    await media
+      .getByRole("button", {
+        name: "Test image generation (upstream charges)",
+        exact: true,
+      })
+      .click();
+    await dialog
+      .getByRole("button", {
+        name: "Generate test image (upstream charges)",
+        exact: true,
+      })
+      .click();
+    if (mode === "inline") {
+      await dialog.locator('img[src^="blob:"]').waitFor();
+    } else if (mode === "too_large") {
+      await dialog
+        .getByText(/The image was generated but exceeds the preview/)
+        .waitFor();
+      assert.equal(await dialog.locator("img").count(), 0);
+      await page.screenshot({
+        path: path.join(output, "image-too-large-en.png"),
+      });
+    } else {
+      await dialog
+        .getByText("Image outcome unconfirmed (upstream may have charged)", {
+          exact: true,
+        })
+        .waitFor();
+    }
+    const before = imageSubmits;
+    await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
+    if (mode === "inline") {
+      await media
+        .getByRole("button", { name: "View image result", exact: true })
+        .click();
+      await dialog.getByText(/Image data was not saved/).waitFor();
+      assert.equal(await dialog.locator("img").count(), 0);
+      await dialog
+        .getByRole("button", { name: "Close", exact: true })
+        .last()
+        .click();
+    }
+    assert.equal(imageSubmits, before);
+  }
+  report.checks.push(
+    "Image checks stay read-only; URL previews are opt-in; inline previews are released; large images and uncertain responses remain distinct without automatic generation",
   );
   for (const language of ["zh", "en", "ar"]) {
     for (const width of [1440, 390]) {

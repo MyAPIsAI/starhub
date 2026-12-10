@@ -19,7 +19,7 @@ func TestImageProbePreviewURL(t *testing.T) {
 		{"signed URL", `{"data":[{"url":"https://images.example/a.png?signature=fixture&expires=123"}]}`, "https://images.example/a.png?signature=fixture&expires=123", true},
 		{"local image", `{"data":[{"url":"http://127.0.0.1/image.png"}]}`, "http://127.0.0.1/image.png", true},
 		{"first usable", `{"data":[{"url":"javascript:alert(1)"},{"url":"https://images.example/b.png"}]}`, "https://images.example/b.png", true},
-		{"base64 only", `{"data":[{"b64_json":"fixture"}]}`, "", true},
+		{"base64 only", `{"data":[{"b64_json":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7n8AAAAASUVORK5CYII="}]}`, "", true},
 		{"credentials", `{"data":[{"url":"https://user:secret@images.example/a.png"}]}`, "", true},
 		{"data URL", `{"data":[{"url":"data:image/png;base64,fixture"}]}`, "", true},
 		{"relative", `{"data":[{"url":"//images.example/a.png"}]}`, "", true},

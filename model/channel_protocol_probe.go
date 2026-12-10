@@ -3,11 +3,14 @@ package model
 import (
 	"context"
 	"errors"
-	"gorm.io/gorm"
+	"reflect"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ChannelProtocolProbe struct {
+	Code       string `json:"code,omitempty"`
 	Model      string `json:"model"`
 	Protocol   string `json:"protocol"`
 	Scope      string `json:"scope,omitempty"`
@@ -26,7 +29,7 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 		if err := tx.First(&current, tested.ID).Error; err != nil {
 			return err
 		}
-		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.Key != tested.Key || current.Models != tested.Models {
+		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.Key != tested.Key || current.Models != tested.Models || !reflect.DeepEqual(current.ModelCapabilities, tested.ModelCapabilities) {
 			return errors.New("channel changed during probe")
 		}
 		// A deferred check is not a new wire result. Keep its original timestamp.

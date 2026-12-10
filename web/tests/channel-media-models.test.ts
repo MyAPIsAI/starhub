@@ -36,10 +36,19 @@ describe("compatible channel media tests", () => {
   it("offers image generation for image models and keeps chat models out of the paid picker", () => {
     for (const name of ["gpt-image-1", "doubao-seedream-4-0", "custom-image"]) {
       expect(isChannelImageModel(channel, name)).toBe(true);
+      expect(defaultChannelProbeProtocol(channel, name)).toBe("ImageModels");
     }
     for (const name of ["glm-5.3", "gpt-4.1", "unknown-chat"]) {
       expect(isChannelImageModel(channel, name)).toBe(false);
       expect(defaultChannelProbeProtocol(channel, name)).toBe("OpenAI");
     }
+  });
+  it("keeps explicit capability metadata authoritative", () => {
+    const configured = {
+      type: 1,
+      model_capabilities: { "sora-2": "LLM", "gpt-image-2": "Embedding" },
+    };
+    expect(isChannelVideoModel(configured, "sora-2")).toBe(false);
+    expect(isChannelImageModel(configured, "gpt-image-2")).toBe(false);
   });
 });

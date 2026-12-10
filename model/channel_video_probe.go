@@ -1,13 +1,16 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"time"
 
 	"gorm.io/gorm"
 	"starhub/common"
 	"starhub/relay/channel"
+	"starhub/relay/dto"
 )
 
 // Keep the persisted platform identifier shared by all admin video probes.
@@ -23,7 +26,7 @@ func ReserveVideoProbe(task *Task, expected *Channel) (*Task, bool, error) {
 		}
 		err := tx.Where("platform = ? AND channel_id = ? AND user_id = ? AND quota_reservation_id = ? AND id <> ?", ArkVideoProbePlatform, task.ChannelID, task.UserID, task.QuotaReservationID, task.ID).First(&prior).Error
 		if err == nil {
-			if prior.RequestMeta != task.RequestMeta || (prior.Protocol != "" && prior.Protocol != task.Protocol) {
+			if !sameVideoProbeRequest(&prior, task) || (prior.Protocol != "" && prior.Protocol != task.Protocol) {
 				return errors.New("video_probe_request_conflict")
 			}
 			return duplicate
@@ -36,6 +39,12 @@ func ReserveVideoProbe(task *Task, expected *Channel) (*Task, bool, error) {
 			return err
 		}
 		_, enabled := current.KeyAt(task.KeyIndex)
+		if !reflect.DeepEqual(current.ModelCapabilities, expected.ModelCapabilities) {
+			return errors.New("video_probe_channel_changed")
+		}
+		if err := prepareResourceEntryProbeTx(tx, &current, task.Model); err != nil || current.RuntimeProbeContext != expected.RuntimeProbeContext {
+			return errors.New("video_probe_channel_changed")
+		}
 		if (current.Type != channel.ChannelTypeArk && current.Type != channel.ChannelTypeOpenAI) || current.Type != expected.Type || current.Status != common.ChannelStatusEnabled || current.Key != expected.Key || current.BaseURL != expected.BaseURL || !enabled || !slices.Contains(SplitList(current.Models), task.Model) {
 			return errors.New("video_probe_channel_changed")
 		}
@@ -52,6 +61,56 @@ func ReserveVideoProbe(task *Task, expected *Channel) (*Task, bool, error) {
 		return &prior, false, nil
 	}
 	return task, err == nil, err
+}
+
+func sameVideoProbeRequest(a, b *Task) bool {
+	if a.RequestMeta == b.RequestMeta {
+		return true
+	}
+	var old, current struct {
+		dto.TaskRequest
+		Probe *struct {
+			UpstreamModel string `json:"upstream_model"`
+			Context       string `json:"context"`
+		} `json:"_probe"`
+	}
+	if json.Unmarshal([]byte(a.RequestMeta), &old) != nil || json.Unmarshal([]byte(b.RequestMeta), &current) != nil {
+		return false
+	}
+	return old.Probe == nil && current.Probe != nil && current.Probe.Context == "" && current.Probe.UpstreamModel == b.Model && reflect.DeepEqual(old.TaskRequest, current.TaskRequest)
+}
+
+type VideoProbePollState struct {
+	Failures int   `json:"failures"`
+	RetryAt  int64 `json:"retry_at"`
+	Paused   bool  `json:"paused"`
+}
+
+func VideoProbePollingState(task *Task) VideoProbePollState {
+	var envelope struct {
+		Poll VideoProbePollState `json:"probe_poll"`
+	}
+	_ = json.Unmarshal([]byte(task.ResultMeta), &envelope)
+	return envelope.Poll
+}
+
+// Query failures never claim that a paid generation failed or submit it again.
+func RecordVideoProbePollError(id int64, code string) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var task Task
+		if err := tx.First(&task, id).Error; err != nil {
+			return err
+		}
+		if task.Platform != ArkVideoProbePlatform || dto.IsTerminalTaskStatus(task.Status) {
+			return nil
+		}
+		state := VideoProbePollingState(&task)
+		state.Failures = min(state.Failures+1, 5)
+		state.Paused = state.Failures >= 5
+		state.RetryAt = time.Now().Unix() + int64(min(4<<state.Failures, 60))
+		meta, _ := json.Marshal(map[string]any{"probe_poll": state})
+		return tx.Model(&Task{}).Where("id = ? AND status NOT IN ?", id, []string{"succeeded", "failed", "cancelled"}).Updates(map[string]any{"fail_reason": code, "result_meta": string(meta)}).Error
+	})
 }
 
 // UpdateVideoProbe never settles customer quota; only the upstream charges for this admin test.

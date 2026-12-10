@@ -15,12 +15,14 @@ export function ArkImageProbe({
   pending,
   result,
   onProbe,
+  onRelease,
 }: {
   channel: AdminChannel;
   disabled: boolean;
   pending: boolean;
   result?: ChannelTestResult;
   onProbe: (model: string) => void;
+  onRelease: () => void;
 }) {
   const { text } = useSettingsText();
   const [open, setOpen] = useState(false);
@@ -38,11 +40,15 @@ export function ArkImageProbe({
     [],
   );
   const currentResult = result ?? saved;
+  useEffect(() => {
+    if (!open && result?.image_data && !pending) onRelease();
+  }, [open, result?.image_data, pending, onRelease]);
   const changeOpen = (next: boolean) => {
     if (!next) {
       request.current?.abort();
       request.current = null;
       setLoading(false);
+      onRelease();
     }
     setOpen(next);
   };
@@ -215,10 +221,12 @@ export function ArkImageProbe({
             {!pending && !loading && !loadError && currentResult && (
               <>
                 <ChannelProbeResult result={currentResult} />
-                {currentResult.ok && (
+                {currentResult.ok && open && (
                   <ImageProbePreview
                     key={currentResult.image_url}
                     url={currentResult.image_url}
+                    inlineData={currentResult.image_data}
+                    previewStatus={currentResult.preview_status}
                   />
                 )}
               </>

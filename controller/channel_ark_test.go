@@ -564,6 +564,11 @@ func TestArkCapabilityProbes(t *testing.T) {
 		t.Fatal("explicit image probe did not perform exactly one generation")
 	}
 	domain = "LLM"
+	// Explicit saved metadata overrides a name that otherwise identifies an image model.
+	ch.ModelCapabilities = map[string]string{modelID: "LLM"}
+	if err := model.UpdateChannel(ch); err != nil {
+		t.Fatal(err)
+	}
 	request.target = fmt.Sprintf("/api/channel/test/%d", ch.ID)
 	decodeData(t, call(TestChannel, request), &result)
 	if !result.OK || chats != 1 || catalogs < 3 {

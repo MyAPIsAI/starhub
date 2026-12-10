@@ -337,16 +337,18 @@ func DeleteChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 type channelTestResult struct {
-	Protocol   string                           `json:"protocol,omitempty"`
-	Diagnostic *service.ChannelModelsDiagnostic `json:"diagnostic,omitempty"`
-	ImageURL   string                           `json:"image_url,omitempty"`
-	Code       string                           `json:"code,omitempty"`
-	Scope      string                           `json:"scope"`
-	OK         bool                             `json:"ok"`
-	Model      string                           `json:"model"`
-	ElapsedMs  int64                            `json:"elapsed_ms"`
-	Message    string                           `json:"message"`
-	Status     int                              `json:"status"`
+	ImageData     string                           `json:"image_data,omitempty"`
+	PreviewStatus string                           `json:"preview_status,omitempty"`
+	Protocol      string                           `json:"protocol,omitempty"`
+	Diagnostic    *service.ChannelModelsDiagnostic `json:"diagnostic,omitempty"`
+	ImageURL      string                           `json:"image_url,omitempty"`
+	Code          string                           `json:"code,omitempty"`
+	Scope         string                           `json:"scope"`
+	OK            bool                             `json:"ok"`
+	Model         string                           `json:"model"`
+	ElapsedMs     int64                            `json:"elapsed_ms"`
+	Message       string                           `json:"message"`
+	Status        int                              `json:"status"`
 }
 
 func TestChannel(w http.ResponseWriter, r *http.Request) {
@@ -356,7 +358,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch protocol {
-	case "", "OpenAI", "Anthropic", "Gemini", "Responses", "VideoTasks":
+	case "", "OpenAI", "Anthropic", "Gemini", "Responses", "VideoTasks", "ImageModels":
 	default:
 		common.ApiError(w, 400, "unsupported channel probe protocol")
 		return
@@ -417,25 +419,30 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 	protocol = resolvedChannelProbeProtocol(ch, protocol, r.URL.Query().Get("mode"), res.Scope)
 	// Manual diagnostics never change channel or credential availability.
 	// Automatic health checks own their existing recovery transitions.
-	if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, Scope: res.Scope, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
+	if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, Scope: res.Scope, Code: res.Code, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
 		common.ApiError(w, 409, "probe finished but its connection changed or the result could not be saved")
 		return
 	}
 	common.ApiSuccess(w, channelTestResult{
-		Protocol:   protocol,
-		Diagnostic: res.Diagnostic,
-		ImageURL:   res.ImageURL,
-		Code:       res.Code,
-		Scope:      res.Scope,
-		OK:         res.OK,
-		Model:      modelName,
-		ElapsedMs:  res.ElapsedMs,
-		Message:    res.Message,
-		Status:     status,
+		ImageData:     res.ImageData,
+		PreviewStatus: res.PreviewStatus,
+		Protocol:      protocol,
+		Diagnostic:    res.Diagnostic,
+		ImageURL:      res.ImageURL,
+		Code:          res.Code,
+		Scope:         res.Scope,
+		OK:            res.OK,
+		Model:         modelName,
+		ElapsedMs:     res.ElapsedMs,
+		Message:       res.Message,
+		Status:        status,
 	})
 }
 
 func resolvedChannelProbeProtocol(ch *model.Channel, requested, mode, scope string) string {
+	if scope == "catalog" && ch.Type == channel.ChannelTypeArk {
+		return "ArkCatalog"
+	}
 	if scope == "catalog" && ch.Type == channel.ChannelTypeOpenAI {
 		return "OpenAIModels"
 	}

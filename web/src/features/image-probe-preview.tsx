@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../components/ui/button";
 import { copyText } from "./code-example";
 import { useSettingsText } from "./settings-text";
@@ -20,24 +20,71 @@ export function imagePreviewURL(raw?: string): string | undefined {
   }
 }
 
-export function ImageProbePreview({ url }: { url?: string }) {
+export function ImageProbePreview({
+  url,
+  inlineData,
+  previewStatus,
+}: {
+  url?: string;
+  inlineData?: string;
+  previewStatus?: string;
+}) {
   const { text } = useSettingsText();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const safeURL = imagePreviewURL(url);
+  const [requested, setRequested] = useState(false);
+  const [inlineURL, setInlineURL] = useState<string>();
+  useEffect(() => {
+    if (
+      !inlineData ||
+      inlineData.length > 2800000 ||
+      !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(inlineData)
+    )
+      return;
+    let objectURL: string | undefined;
+    try {
+      const [header, encoded] = inlineData.split(",");
+      const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+      objectURL = URL.createObjectURL(
+        new Blob([bytes], { type: header.slice(5).split(";")[0] }),
+      );
+      setInlineURL(objectURL);
+    } catch {
+      setInlineURL(undefined);
+    }
+    return () => {
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      setInlineURL(undefined);
+    };
+  }, [inlineData]);
+  const safeURL = inlineURL || imagePreviewURL(url);
   if (!safeURL)
     return (
       <p className="image-probe-note" role="status">
         {text(
-          "图片已生成，但此记录未保存可用的预览地址，可能是旧记录或仅返回图片数据的响应。",
-          "The image was generated, but no usable preview URL was saved. Older records or responses containing only image data cannot be previewed here.",
-          "تم توليد الصورة لكن لم يُحفظ رابط معاينة صالح. لا يمكن معاينة السجلات القديمة أو الاستجابات التي تتضمن بيانات الصورة فقط هنا.",
+          previewStatus === "too_large"
+            ? "图片已生成，但超过预览大小或像素上限，本次不展示。请在上游查看结果，不会自动重新生成。"
+            : "图片已生成，图片正文未保存或格式不支持预览。刷新后仅恢复测试状态。",
+          previewStatus === "too_large"
+            ? "The image was generated but exceeds the preview size or pixel limit. View it upstream; no generation will be retried."
+            : "The image was generated. Image data was not saved or cannot be previewed. Reload restores the test status only.",
+          previewStatus === "too_large"
+            ? "تم توليد الصورة لكنها تتجاوز حد حجم المعاينة. اعرضها لدى المزود؛ لن يُعاد التوليد."
+            : "تم توليد الصورة. لم تُحفظ بياناتها أو لا تدعم المعاينة. يعيد التحديث حالة الاختبار فقط.",
         )}
       </p>
     );
   return (
     <div className="image-probe-preview">
-      {failed ? (
+      {!requested && !inlineURL ? (
+        <Button size="small" onClick={() => setRequested(true)}>
+          {text(
+            "加载预览（可能下载大图）",
+            "Load preview (may download a large image)",
+            "تحميل المعاينة (قد تكون الصورة كبيرة)",
+          )}
+        </Button>
+      ) : failed ? (
         <div role="alert" className="image-probe-note">
           <p>
             {text(

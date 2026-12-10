@@ -88,15 +88,17 @@ func enableChannel(channelID int64, reason string) error {
 
 // ProbeResult is the outcome of one health probe against a channel.
 type ProbeResult struct {
-	Diagnostic *ChannelModelsDiagnostic
-	ImageURL   string // temporary preview URL; never persisted in channel health
-	Code       string // controlled diagnostic code, separate from display text
-	Scope      string // catalog checks do not establish inference health
-	OK         bool   // true when the upstream answered with a success status
-	ElapsedMs  int64  // round-trip latency in milliseconds
-	Message    string // human-readable outcome, includes the upstream error snippet
-	HTTPStatus int    // upstream status code, 0 when the request never got a response
-	KeyIdx     int    // index of the upstream key used, -1 on single-key channels
+	Diagnostic    *ChannelModelsDiagnostic
+	ImageURL      string // temporary preview URL; never persisted in channel health
+	ImageData     string // bounded inline preview; never persisted
+	PreviewStatus string
+	Code          string // controlled diagnostic code, separate from display text
+	Scope         string // catalog checks do not establish inference health
+	OK            bool   // true when the upstream answered with a success status
+	ElapsedMs     int64  // round-trip latency in milliseconds
+	Message       string // human-readable outcome, includes the upstream error snippet
+	HTTPStatus    int    // upstream status code, 0 when the request never got a response
+	KeyIdx        int    // index of the upstream key used, -1 on single-key channels
 }
 
 // ProbeChannel checks Ark capabilities before selecting a catalog-only or chat probe.
@@ -106,7 +108,18 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 }
 
 func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, protocol string) ProbeResult {
-	video := IsChannelVideoModel(ch, modelName)
+	copy := *ch
+	ch = &copy
+	if ch.ID > 0 && model.DB != nil {
+		if err := model.PrepareResourceEntryProbe(ctx, ch, modelName); err != nil {
+			return ProbeResult{Scope: "protected_skip", Code: "probe_context_changed", Message: "resource probe context changed"}
+		}
+	}
+	kind := channelMediaKind(ch, modelName, ch.RuntimeModel)
+	video, image := kind == "VideoGeneration", kind == "ImageGeneration"
+	if protocol == "ImageModels" && kind == "" && ch.Type == channel.ChannelTypeArk {
+		image = true
+	}
 	if video && protocol != "" && protocol != "VideoTasks" {
 		return ProbeResult{Scope: "local", Code: "video_probe_protocol_required", Message: "Select the video task protocol for this model; chat protocols cannot test video generation"}
 	}
@@ -116,16 +129,20 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	if ch.Type == channel.ChannelTypeAzure && protocol != "" && protocol != "OpenAI" {
 		return ProbeResult{Code: "probe_protocol_unsupported", Message: "Azure supports the OpenAI chat protocol only"}
 	}
-	capability := map[string]string{"Responses": "responses", "Anthropic": "claude", "Gemini": "gemini"}[protocol]
+	if image && protocol != "" && protocol != "ImageModels" {
+		return ProbeResult{Scope: "local", Code: "image_probe_protocol_required", Message: "Select the read-only image model check or explicitly generate an image"}
+	}
+	if protocol == "ImageModels" && (!image || (ch.Type != channel.ChannelTypeOpenAI && ch.Type != channel.ChannelTypeArk)) {
+		return ProbeResult{Scope: "local", Code: "image_probe_model_not_supported", Message: "This channel has no image model check"}
+	}
+	capability := map[string]string{"Responses": "responses", "Anthropic": "claude", "Gemini": "gemini", "VideoTasks": "task", "ImageModels": "image"}[protocol]
+	if protocol == "" && video {
+		capability = "task"
+	} else if protocol == "" && image {
+		capability = "image"
+	}
 	if capability == "" {
 		capability = "chat"
-	}
-	copy := *ch
-	ch = &copy
-	if ch.ID > 0 && model.DB != nil {
-		if err := model.PrepareResourceEntryProbe(ctx, ch, modelName); err != nil {
-			return ProbeResult{Scope: "protected_skip", Code: "probe_context_changed", Message: "resource probe context changed"}
-		}
 	}
 	upstreamKey, keyIdx := ch.SelectKey()
 	p := upstream.CurrentPolicy()
@@ -165,15 +182,19 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	if ch.RuntimeModel != "" {
 		modelName = ch.RuntimeModel
 	}
-	if video {
+	if video || image {
 		if upstreamKey == "" {
 			return ProbeResult{Scope: "catalog", KeyIdx: keyIdx, Code: "models_key_required"}
 		}
 		if ch.Type == channel.ChannelTypeArk {
+			if image {
+				result, _ := probeArkCatalog(ctx, ch, modelName, upstreamKey, keyIdx)
+				return result
+			}
 			return probeArkVideoAPI(ctx, ch, upstreamKey, keyIdx)
 		}
 		if ch.Type == channel.ChannelTypeOpenAI {
-			return probeOpenAIVideoCatalog(ctx, ch, modelName, upstreamKey, keyIdx)
+			return probeOpenAIMediaCatalog(ctx, ch, modelName, upstreamKey, keyIdx, video)
 		}
 		return ProbeResult{Scope: "local", Code: "video_probe_model_not_supported", Message: "This channel has no video task probe"}
 	}
@@ -347,6 +368,7 @@ type UpstreamKeyUsage struct {
 
 // UpstreamUsageResult is the aggregated response for all keys of a channel.
 type UpstreamUsageResult struct {
+	ProbeUsageStatus   string                   `json:"probe_usage_status,omitempty"`
 	ProbeUsage         *model.ChannelProbeUsage `json:"probe_usage,omitempty"`
 	Status             string                   `json:"status"`
 	Code               string                   `json:"code,omitempty"`
@@ -375,12 +397,18 @@ func FetchUpstreamTokenUsage(ctx context.Context, ch *model.Channel) (*UpstreamU
 		Keys:      []UpstreamKeyUsage{},
 		Supported: false, Status: "failed",
 	}
-	if ch.Type == channel.ChannelTypeArk {
-		var err error
-		result.ProbeUsage, err = model.GetChannelProbeUsage(ctx, ch.ID)
-		if err != nil {
-			return nil, errors.New("local probe usage is unavailable")
+	if model.DB != nil {
+		var usageErr error
+		result.ProbeUsage, usageErr = model.GetChannelProbeUsage(ctx, ch.ID)
+		if usageErr != nil {
+			result.ProbeUsageStatus = "unavailable"
+		} else {
+			result.ProbeUsageStatus = "ok"
 		}
+	} else {
+		result.ProbeUsageStatus = "unavailable"
+	}
+	if ch.Type == channel.ChannelTypeArk {
 		result.Status = "unsupported"
 		result.Code = "ark_usage_not_supported"
 		return result, nil

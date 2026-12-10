@@ -19,6 +19,8 @@ type VideoTest = {
   status: string;
   video_url?: string;
   message?: string;
+  poll_paused?: boolean;
+  retry_at?: number;
 };
 const terminal = (task?: VideoTest) =>
   !task || ["succeeded", "failed", "cancelled"].includes(task.status);
@@ -111,11 +113,23 @@ export function ArkVideoProbe({
           signal: abort.signal,
         });
         if (abort.signal.aborted) return;
-        if (result) setTask(result);
-        if (result && !terminal(result)) timer = setTimeout(load, 4000);
+        if (result) {
+          setTask(result);
+          setError("");
+        }
+        if (result && !terminal(result) && !result.poll_paused)
+          timer = setTimeout(
+            load,
+            Math.min(
+              60000,
+              Math.max(4000, (result.retry_at || 0) * 1000 - Date.now()),
+            ),
+          );
       } catch (e) {
-        if (!abort.signal.aborted)
+        if (!abort.signal.aborted) {
           setError(e instanceof Error ? e.message : "video_probe_unavailable");
+          timer = setTimeout(load, 8000);
+        }
       }
     };
     void load();
@@ -123,7 +137,7 @@ export function ArkVideoProbe({
       abort.abort();
       clearTimeout(timer);
     };
-  }, [endpoint, task?.id, active, channel.type]);
+  }, [endpoint, task?.id, active, task?.poll_paused, channel.type]);
   if ((channel.type !== 32 && channel.type !== 1) || candidates.length === 0)
     return null;
   const label = text(
@@ -251,7 +265,9 @@ export function ArkVideoProbe({
                 onClick={async () => {
                   setError("");
                   try {
-                    const result = await apiRequest<VideoTest | null>(endpoint);
+                    const result = await apiRequest<VideoTest | null>(
+                      endpoint + "?refresh=1",
+                    );
                     if (result && mounted.current) setTask(result);
                   } catch (e) {
                     if (mounted.current)
@@ -368,6 +384,24 @@ export function ArkVideoProbe({
                   <bdi>{task.model}</bdi> ·{" "}
                   {text("测试记录", "Test record", "سجل الاختبار")} {task.id}
                 </small>
+              </p>
+            )}
+            {task?.poll_paused && (
+              <p role="status">
+                {text(
+                  "自动查询已暂停，生成结果未确认。点击“刷新结果”查询原任务，不会再次生成。",
+                  "Automatic polling is paused; generation is unconfirmed. Refresh result queries the same task without generating again.",
+                  "توقفت المتابعة التلقائية والنتيجة غير مؤكدة. حدّث النتيجة للاستعلام عن المهمة نفسها دون توليد جديد.",
+                )}
+              </p>
+            )}
+            {task?.status === "succeeded" && !url && (
+              <p>
+                {text(
+                  "上游已完成，但未提供可直接预览的链接，请在上游查看。",
+                  "Generation completed without a direct preview URL. View the result upstream.",
+                  "اكتمل التوليد دون رابط معاينة مباشر. اعرض النتيجة لدى المزود.",
+                )}
               </p>
             )}
             {(error || (!pending && task?.message)) && (

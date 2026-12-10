@@ -20,7 +20,7 @@ func TestImageProbePersistsUsageBeforeHTTP(t *testing.T) {
 			t.Error("paid image request was not recorded before HTTP")
 		}
 		w.WriteHeader(status)
-		fmt.Fprint(w, `{"data":[{"url":"https://example.test/image.png","b64_json":"fixture"}]}`)
+		fmt.Fprint(w, `{"data":[{"url":"https://example.test/image.png","b64_json":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7n8AAAAASUVORK5CYII="}]}`)
 	}))
 	defer upstream.Close()
 	ch := &model.Channel{ID: 1, Type: 32, BaseURL: upstream.URL, Key: "fixture-key"}

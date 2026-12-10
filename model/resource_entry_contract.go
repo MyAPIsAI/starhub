@@ -314,6 +314,15 @@ func prepareResourceEntry(source string, export ResourceEntryExport, now time.Ti
 			if err != nil {
 				return nil, invalid(err.Error())
 			}
+			if (kind == channel.ChannelTypeOpenAI || kind == channel.ChannelTypeArk) && len(caps) == 1 {
+				hint := map[string]string{"video": "VideoGeneration", "image": "ImageGeneration", "text": "LLM", "embedding": "Embedding"}[caps[0]]
+				if hint != "" {
+					if ch.ModelCapabilities == nil {
+						ch.ModelCapabilities = map[string]string{}
+					}
+					ch.ModelCapabilities[resource.ModelName] = hint
+				}
+			}
 			state := "unavailable"
 			if input.Enabled && resource.Enabled {
 				state = "available"

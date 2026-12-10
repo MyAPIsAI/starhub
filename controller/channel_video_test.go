@@ -147,7 +147,11 @@ func TestChannelVideoProbeRejectsAuthenticationAndUncertainRetries(t *testing.T)
 				if uncertain {
 					want = "video_probe_submission_uncertain"
 				}
-				if result.Status != "failed" || result.Message != want || strings.Contains(response.Body.String(), "video-secret") {
+				wantStatus := "failed"
+				if uncertain {
+					wantStatus = model.TaskStatusSubmitting
+				}
+				if result.Status != wantStatus || result.Message != want || strings.Contains(response.Body.String(), "video-secret") {
 					t.Fatal("unsafe or misleading video failure")
 				}
 			}

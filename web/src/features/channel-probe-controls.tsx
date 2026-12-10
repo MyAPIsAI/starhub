@@ -14,6 +14,7 @@ import { useSettingsText } from "./settings-text";
 import {
   defaultChannelProbeProtocol,
   isChannelVideoModel,
+  isChannelImageModel,
 } from "./channel-media-models";
 import "./channel-probe-controls.css";
 import { Modal } from "../components/ui/overlay";
@@ -64,7 +65,8 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
     setResult(undefined);
     if (mode === "image") setImage(undefined);
     const finish = (response: ChannelTestResult) => {
-      setResult(response);
+      const { image_data: _inline, ...summary } = response;
+      setResult(summary);
       if (mode === "image") setImage(response);
     };
     test.mutate(
@@ -76,6 +78,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
             ok: false,
             model: model || channel.models.split(",")[0],
             scope: mode === "image" ? "image" : "",
+            code: mode === "image" ? "image_probe_result_uncertain" : undefined,
             elapsed_ms: 0,
             status: channel.status,
             message:
@@ -110,6 +113,18 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           disabled={test.isPending}
           pending={imagePending}
           result={image}
+          onRelease={() => {
+            setImage((previous) =>
+              previous?.image_data
+                ? {
+                    ...previous,
+                    image_data: undefined,
+                    preview_status: "not_saved",
+                  }
+                : previous,
+            );
+            if (!test.isPending) test.reset();
+          }}
           onProbe={(model) => run(model, "image")}
         />
         <ArkVideoProbe channel={channel} disabled={test.isPending} />
@@ -186,12 +201,20 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
               disabled={test.isPending}
               onChange={(event) => setProtocol(event.target.value)}
             >
-              {isChannelVideoModel(channel, probeModel) ? (
-                <option value="VideoTasks">
+              {(isChannelVideoModel(channel, probeModel) ||
+                isChannelImageModel(channel, probeModel)) &&
+              (channel.type === 1 || channel.type === 32) ? (
+                <option
+                  value={
+                    isChannelVideoModel(channel, probeModel)
+                      ? "VideoTasks"
+                      : "ImageModels"
+                  }
+                >
                   {text(
-                    "视频任务（只读检查）",
-                    "Video tasks (read-only check)",
-                    "مهام الفيديو (فحص للقراءة فقط)",
+                    "媒体模型（只读检查）",
+                    "Media model (read-only check)",
+                    "نموذج وسائط (فحص للقراءة فقط)",
                   )}
                 </option>
               ) : (
@@ -251,11 +274,13 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
                     {entry.model} · {entry.protocol}
                   </bdi>{" "}
                   ·{" "}
-                  {entry.scope === "protected_skip"
-                    ? text("未执行", "Not run", "لم يُنفذ")
-                    : entry.ok
-                      ? text("成功", "Passed", "نجح")
-                      : text("失败", "Failed", "فشل")}{" "}
+                  {entry.code === "image_probe_result_uncertain"
+                    ? text("未确认", "Unconfirmed", "غير مؤكدة")
+                    : entry.scope === "protected_skip"
+                      ? text("未执行", "Not run", "لم يُنفذ")
+                      : entry.ok
+                        ? text("成功", "Passed", "نجح")
+                        : text("失败", "Failed", "فشل")}{" "}
                   · {entry.elapsed_ms} ms ·{" "}
                   <time>
                     {new Date(entry.checked_at * 1000).toLocaleString()}

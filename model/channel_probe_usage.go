@@ -21,6 +21,7 @@ type ChannelImageProbe struct {
 	State          string `gorm:"size:16;not null;default:'uncertain'"`
 	Images         int64  `gorm:"not null;default:0"`
 	PreviewURL     string `gorm:"type:text;not null;default:''" json:"-"`
+	PreviewStatus  string `gorm:"size:32;not null;default:''" json:"-"`
 	ElapsedMs      int64  `gorm:"not null;default:0"`
 	ConnectionHash string `gorm:"size:64;not null;default:''" json:"-"`
 	CreatedAt      int64  `gorm:"autoCreateTime"`
@@ -50,9 +51,16 @@ func StartChannelImageProbe(ch *Channel, name string) (*ChannelImageProbe, error
 	return entry, DB.Create(entry).Error
 }
 
-func CompleteChannelImageProbe(id int64, state string, images int64, previewURL string, elapsedMs int64) error {
+func CompleteChannelImageProbe(id int64, state string, images int64, previewURL string, elapsedMs int64, previews ...string) error {
+	previewStatus := ""
+	if len(previews) > 0 {
+		previewStatus = previews[0]
+	}
+	if previewStatus == "inline" {
+		previewStatus = "not_saved"
+	}
 	// Signed preview URLs must never appear in SQL error logs.
-	return DB.Session(&gorm.Session{Logger: DB.Logger.LogMode(logger.Silent)}).Model(&ChannelImageProbe{}).Where("id = ? AND state = ?", id, "uncertain").Updates(map[string]any{"state": state, "images": images, "preview_url": previewURL, "elapsed_ms": elapsedMs}).Error
+	return DB.Session(&gorm.Session{Logger: DB.Logger.LogMode(logger.Silent)}).Model(&ChannelImageProbe{}).Where("id = ? AND state = ?", id, "uncertain").Updates(map[string]any{"state": state, "images": images, "preview_url": previewURL, "preview_status": previewStatus, "elapsed_ms": elapsedMs}).Error
 }
 
 // Results belong to the saved connection and configured model, not channel health.

@@ -7,11 +7,9 @@ export function isChannelVideoModel(
   channel: MediaChannel,
   id: string,
 ): boolean {
-  return (
-    channel.model_capabilities?.[id] === "VideoGeneration" ||
-    isArkVideoModel(id) ||
-    /^sora(?:-|$)/.test(id)
-  );
+  return channel.model_capabilities?.[id]
+    ? channel.model_capabilities[id] === "VideoGeneration"
+    : isArkVideoModel(id) || /^sora(?:-|$)/.test(id);
 }
 
 export function isChannelImageModel(
@@ -36,9 +34,12 @@ export function defaultChannelProbeProtocol(
   return isChannelVideoModel(channel, id) &&
     (channel.type === 1 || channel.type === 32)
     ? "VideoTasks"
-    : channel.type === 1 || channel.type === 3
-      ? "OpenAI"
-      : "";
+    : isChannelImageModel(channel, id) &&
+        (channel.type === 1 || channel.type === 32)
+      ? "ImageModels"
+      : channel.type === 1 || channel.type === 3
+        ? "OpenAI"
+        : "";
 }
 
 export function defaultVideoGenerationProtocol(
