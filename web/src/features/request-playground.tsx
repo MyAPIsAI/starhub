@@ -32,6 +32,7 @@ import { keyQuotaSummary } from "../lib/key-quota-summary";
 import type { PreviewRequest } from "../lib/product-preview";
 import { useBackendKeys } from "../lib/api/key-adapter";
 import { useTokenChoices } from "../lib/api/token-choices";
+import { useSpendableWallet } from "../lib/api/money-wallet";
 import {
   sessionQueryIdentity,
   useSessionQueryIdentity,
@@ -123,6 +124,8 @@ function PlaygroundView({
   );
   const { keys, loading: keysLoading, error: keysError } = useBackendKeys();
   const choicesQuery = useTokenChoices();
+  const walletQuery = useSpendableWallet();
+  const availableBalance = balanceNano ?? (walletQuery.isError ? undefined : walletQuery.data?.balance_nano);
   const [keyId, setKeyId] = useState(
     initialKey || params.get("key") || draft.keyId || "",
   );
@@ -202,7 +205,7 @@ function PlaygroundView({
   const operation = useRef(0);
   const pending = useRef(false);
   const controller = useRef<AbortController>();
-  const currentKey = keys.find((k) => k.id === keyId);
+  const currentKey = keys.find((k) => k.id === keyId) ?? (!keyId ? keys.find((key) => key.active) ?? keys[0] : undefined);
   const options: { id: string; name: string; kind: "specified" | "smart" }[] =
     [];
   if (currentKey && !choicesQuery.isError) {
@@ -233,10 +236,10 @@ function PlaygroundView({
   const isCurrentSession = () =>
     scope === JSON.stringify(sessionQueryIdentity(useSystemAccess.getState()));
   useEffect(() => {
-    if (!keyId && keys.length)
-      setKeyId((keys.find((key) => key.active) ?? keys[0]).id);
+    if (!keyId && currentKey)
+      setKeyId(currentKey.id);
     if (!model && options.length) setModel(options[0].id);
-  }, [keyId, model, keys, options]);
+  }, [keyId, model, currentKey, options]);
   useEffect(() => {
     operation.current++;
     setPassword("");
@@ -1155,7 +1158,9 @@ function PlaygroundView({
             <strong>
               {selectedModel?.name ||
                 model ||
-                c("选择模型", "Select a model", "اختر نموذجًا")}
+                (keysLoading || choicesQuery.isPending
+                  ? c("正在读取模型…", "Loading models…", "جارٍ تحميل النماذج…")
+                  : c("选择模型", "Select a model", "اختر نموذجًا"))}
             </strong>
             <code dir="ltr">{model}</code>
           </div>
@@ -1292,9 +1297,11 @@ function PlaygroundView({
               <span>
                 {c("可用余额", "Available balance", "الرصيد المتاح")}{" "}
                 <bdi dir="ltr">
-                  {balanceNano === undefined
-                    ? "—"
-                    : formatMoney(balanceNano, "call")}
+                  {availableBalance === undefined
+                    ? walletQuery.isPending
+                      ? c("读取中…", "Loading…", "جارٍ التحميل…")
+                      : "—"
+                    : formatMoney(availableBalance, "call")}
                 </bdi>
               </span>
               <span>

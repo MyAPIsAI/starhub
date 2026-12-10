@@ -57,6 +57,9 @@ vi.mock("../lib/api/playground", () => ({
   unlockPlaygroundKey: vi.fn(),
   sendPlaygroundRequest: vi.fn(),
 }));
+vi.mock("../lib/api/money-wallet", () => ({
+  useSpendableWallet: () => ({ data: { balance_nano: "128400000000" }, isError: false, isPending: false }),
+}));
 vi.mock("../lib/api/key-adapter", () => ({
   useBackendKeys: () => ({
     keys: [

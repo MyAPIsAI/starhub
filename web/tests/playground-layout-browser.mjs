@@ -219,9 +219,19 @@ try {
         await expect(sendButton).toBeEnabled();
       };
       await page.goto(
-        `http://127.0.0.1:${port}/console/playground?key=1&model=gpt-4.1&protocol=OpenAI`,
+        `http://127.0.0.1:${port}/console/playground`,
       );
       await page.locator("#verify-prompt").waitFor();
+	  await expect(page.locator(".playground-chat")).toContainText("gpt-4.1");
+	  await expect(page.locator(".playground-chat")).toContainText("$128.40");
+	  assert.equal(await settings.getAttribute("aria-expanded"), "false");
+	  if (process.env.PLAYGROUND_INITIALIZATION_ONLY === "1") {
+	    await page.screenshot({ path: `test-results/playground-layout/initial-${language}-${width}.png`, fullPage: true });
+	    assert.deepEqual(errors, []);
+	    console.log(`PASS collapsed playground initialization ${language} ${width}`);
+	    await context.close();
+	    continue;
+	  }
       await openSettings();
       await page.locator("#verify-password").fill("wrong-fixture-password");
       await page.locator(".verify-unlock button").click();
