@@ -63,8 +63,14 @@ func SetRequestFailure(ctx context.Context, stage, code, message string) {
 }
 
 func observesRelay(r *http.Request) bool {
+	playgroundRelay := false
+	if suffix, ok := strings.CutPrefix(r.URL.Path, "/api/playground/"); ok {
+		_, action, found := strings.Cut(suffix, "/")
+		playgroundRelay = found && (action == "chat/completions" || action == "responses" || action == "messages" ||
+			action == "gemini/generateContent" || action == "gemini/streamGenerateContent")
+	}
 	return r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/v1/") ||
-		strings.HasPrefix(r.URL.Path, "/v1beta/models/") || strings.HasPrefix(r.URL.Path, "/api/playground/")) &&
+		strings.HasPrefix(r.URL.Path, "/v1beta/models/") || playgroundRelay) &&
 		!strings.HasPrefix(r.URL.Path, "/v1/conversations") && !strings.HasSuffix(r.URL.Path, "/cancel")
 }
 

@@ -130,7 +130,7 @@ func ReadFinanceSummary(ctx context.Context, since, until int64) (*FinanceSummar
 		}); err != nil {
 			return err
 		}
-		return readFinanceRows(tx.Model(&Log{}).Select("quota, quota_remainder_nano, unfunded_quota, unfunded_quota_remainder_nano, status").Where("created_at >= ? AND created_at < ?", since, until), func(rows *sql.Rows) error {
+		return readFinanceRows(relayLogScope(tx.Model(&Log{})).Select("quota, quota_remainder_nano, unfunded_quota, unfunded_quota_remainder_nano, status").Where("created_at >= ? AND created_at < ?", since, until), func(rows *sql.Rows) error {
 			var quota, quotaRemainder, shortfall, shortfallRemainder int64
 			var status int
 			if err := rows.Scan(&quota, &quotaRemainder, &shortfall, &shortfallRemainder, &status); err != nil {

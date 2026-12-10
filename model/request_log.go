@@ -219,7 +219,7 @@ func persistSettlementLog(tx *gorm.DB, entry *Log) error {
 }
 
 func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
-	q := db.Model(&Log{})
+	q := relayLogScope(db.Model(&Log{}))
 	if filters.HTTPStatus > 0 {
 		q = q.Where("http_status = ?", filters.HTTPStatus)
 	}
@@ -272,4 +272,15 @@ func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
 		}
 	}
 	return q
+}
+
+// relayLogScope excludes historical Playground control requests recorded before
+// admission logging distinguished management actions from model invocations.
+func relayLogScope(db *gorm.DB) *gorm.DB {
+	return db.Where(`(request_path NOT LIKE '/api/playground/%' OR
+		request_path LIKE '/api/playground/%/chat/completions' OR
+		request_path LIKE '/api/playground/%/responses' OR
+		request_path LIKE '/api/playground/%/messages' OR
+		request_path LIKE '/api/playground/%/gemini/generateContent' OR
+		request_path LIKE '/api/playground/%/gemini/streamGenerateContent')`)
 }

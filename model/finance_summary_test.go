@@ -6,6 +6,28 @@ import (
 	"testing"
 )
 
+func TestHistoricalPlaygroundControlsExcludedFromRequestsAndFinance(t *testing.T) {
+	newTestDB(t)
+	for _, path := range []string{"/api/playground/3/unlock", "/api/playground/3/chat/completions", "/v1/chat/completions", ""} {
+		if err := DB.Create(&Log{RequestPath: path, Status: 1, CreatedAt: 2000}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, total, _, err := ListFilteredLogs(context.Background(), LogFilters{}, 1, 20)
+	if err != nil || total != 3 || len(rows) != 3 {
+		t.Fatalf("request list includes management controls: %d %d %v", total, len(rows), err)
+	}
+	summary, err := ReadFinanceSummary(context.Background(), 1000, 3000)
+	if err != nil || summary.APIRequestCount != 3 {
+		t.Fatalf("financial request count includes management controls: %+v %v", summary, err)
+	}
+	var count int64
+	DB.Model(&Log{}).Count(&count)
+	if count != 4 {
+		t.Fatal("historical records were modified")
+	}
+}
+
 func TestFinanceSummaryKeepsExactIndependentLedgersAndWindow(t *testing.T) {
 	newTestDB(t)
 	for _, wallet := range []Wallet{{UserID: 1, Balance: math.MaxInt64}, {UserID: 2, Balance: math.MaxInt64}} {
