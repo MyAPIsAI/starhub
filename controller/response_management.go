@@ -68,6 +68,10 @@ func manageStoredResponse(w http.ResponseWriter, r *http.Request, deleting bool)
 		return
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone {
+		responseNotFound(w)
+		return
+	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		writeModeError(w, 502, "server_error", "response_management_uncertain", "provider did not confirm response management")
 		return
