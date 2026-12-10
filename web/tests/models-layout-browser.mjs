@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { assertSingleSelectIndicator } from "./select-indicator.mjs";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
@@ -242,6 +243,7 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
+      await assertSingleSelectIndicator(page);
       await page.screenshot({
         path: `test-results/models-layout/${language}-${width}.png`,
         fullPage: true,
