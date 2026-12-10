@@ -30,6 +30,9 @@ func UserAuth(next http.Handler) http.Handler {
 			common.ApiError(w, http.StatusUnauthorized, "session security state changed; sign in again")
 			return
 		}
+		if observation := RequestObservation(r.Context()); observation != nil {
+			observation.Entry.UserID = user.ID
+		}
 		if !guardSessionOwner(w, r, user.ID) {
 			return
 		}

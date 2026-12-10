@@ -1,10 +1,13 @@
 package router
 
 import (
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"starhub/common"
 	"starhub/model"
 )
 
@@ -43,5 +46,56 @@ func TestRequestDiagnosticsSurviveProtocolEncoding(t *testing.T) {
 	}
 	if w.Code != 403 || entry.ErrorCode != "playground_unlock_required" || f.hits.Load() != 0 {
 		t.Fatalf("Playground diagnostics: %d %+v", w.Code, entry)
+	}
+}
+
+func TestPlaygroundRejectedCallsRetainOnlyAuthenticatedOwnership(t *testing.T) {
+	f := newPlaygroundFixture(t)
+	other := &model.User{Username: "private-owner", Password: f.user.Password, Role: 1, Status: 1, Group: "default", AffCode: common.GenerateAffCode()}
+	if err := model.CreateUser(other); err != nil {
+		t.Fatal(err)
+	}
+	foreign := &model.Token{UserID: other.ID, Name: "private-key-name", Status: 1, RemainQuota: 1000, ExpiredTime: -1}
+	if err := model.InsertToken(foreign); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, path, session, expectedOwner string
+		status                             int
+		userID, tokenID                    int64
+	}{
+		{"locked", f.path("chat/completions"), f.session, "", 403, f.user.ID, f.token.ID},
+		{"foreign", fmt.Sprintf("/api/playground/%d/chat/completions", foreign.ID), f.session, "", 404, f.user.ID, 0},
+		{"missing", "/api/playground/999999/chat/completions", f.session, "", 404, f.user.ID, 0},
+		{"anonymous", f.path("chat/completions"), "", "", 401, 0, 0},
+		{"invalid-session", f.path("chat/completions"), "invalid", "", 401, 0, 0},
+		{"owner-guard", f.path("chat/completions"), f.session, fmt.Sprint(other.ID), 409, f.user.ID, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", "http://example.test"+tc.path, strings.NewReader(playgroundChatBody))
+			r.Header.Set("Origin", "http://example.test")
+			r.Header.Set("Content-Type", "application/json")
+			if tc.session != "" {
+				r.AddCookie(&http.Cookie{Name: "session", Value: tc.session})
+			}
+			if tc.expectedOwner != "" {
+				r.Header.Set("X-StarHub-Expected-User-ID", tc.expectedOwner)
+			}
+			w := httptest.NewRecorder()
+			f.handler.ServeHTTP(w, r)
+			var entry model.Log
+			if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
+				t.Fatal(err)
+			}
+			if w.Code != tc.status || entry.UserID != tc.userID || entry.TokenID != tc.tokenID || entry.UpstreamAttempts != 0 || entry.Quota != 0 {
+				t.Fatalf("ownership: %d %+v", w.Code, entry)
+			}
+			if strings.Contains(entry.TokenName+entry.ErrorMessage+w.Body.String(), foreign.Name) {
+				t.Fatal("foreign key identity disclosed")
+			}
+		})
+	}
+	if f.hits.Load() != 0 {
+		t.Fatal("rejected request reached upstream")
 	}
 }
