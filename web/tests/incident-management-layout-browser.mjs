@@ -368,7 +368,7 @@ try {
               "Earlier saved handling message.",
             );
           } else if (next === "empty") {
-            await expect(main.locator(".im-empty")).toHaveCount(2);
+            await expect(main.locator(".im-empty")).toHaveCount(3);
             await expect(main.getByRole("alert")).toHaveCount(0);
           } else {
             await expect(main.getByRole("alert")).toBeVisible();

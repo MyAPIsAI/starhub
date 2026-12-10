@@ -21,6 +21,7 @@ const (
 	IncidentStatusIdentified    = "identified"
 	IncidentStatusMonitoring    = "monitoring"
 	IncidentStatusResolved      = "resolved"
+	IncidentStatusPublished     = "published"
 )
 
 // ServiceIncident records a service event visible on the public status page.
@@ -40,6 +41,7 @@ type ServiceIncident struct {
 
 // ServiceIncidentUpdate records a status update on an incident.
 type ServiceIncidentUpdate struct {
+	Severity   string `gorm:"size:32;not null;default:''" json:"severity,omitempty"`
 	ID         int64  `gorm:"primaryKey;autoIncrement" json:"id"`
 	IncidentID int64  `gorm:"index;not null" json:"incident_id"`
 	Status     string `gorm:"size:32;not null" json:"status"`
@@ -57,10 +59,21 @@ func CreateIncident(incident *ServiceIncident) error {
 	if incident.Severity == "" {
 		incident.Severity = IncidentSeverityInfo
 	}
+	if !validIncidentSeverity(incident.Severity) {
+		return errors.New("invalid incident severity")
+	}
 	if incident.Status == "" {
 		incident.Status = IncidentStatusInvestigating
+		if incident.Severity == IncidentSeverityInfo {
+			incident.Status = IncidentStatusPublished
+			incident.Component = ""
+		}
 	}
 	return DB.Create(incident).Error
+}
+
+func validIncidentSeverity(value string) bool {
+	return value == IncidentSeverityInfo || value == IncidentSeverityWarning || value == IncidentSeverityCritical || value == IncidentSeverityMaintenance
 }
 
 // AddIncidentUpdate adds a status update to an incident and updates its
@@ -81,7 +94,7 @@ func addIncidentUpdate(update *ServiceIncidentUpdate, expected *int64) error {
 		return errors.New("incident_id is required")
 	}
 	switch update.Status {
-	case IncidentStatusInvestigating, IncidentStatusIdentified, IncidentStatusMonitoring, IncidentStatusResolved:
+	case IncidentStatusInvestigating, IncidentStatusIdentified, IncidentStatusMonitoring, IncidentStatusResolved, IncidentStatusPublished:
 	default:
 		return errors.New("invalid incident status")
 	}
@@ -96,10 +109,26 @@ func addIncidentUpdate(update *ServiceIncidentUpdate, expected *int64) error {
 		if expected != nil && incident.Revision != *expected {
 			return ErrIncidentConflict
 		}
+		severity := incident.Severity
+		if update.Severity != "" {
+			if !validIncidentSeverity(update.Severity) {
+				return errors.New("invalid incident severity")
+			}
+			severity = update.Severity
+		}
+		if update.Status == IncidentStatusPublished && severity != IncidentSeverityInfo {
+			return errors.New("published status requires an informational announcement")
+		}
 		if err := tx.Create(update).Error; err != nil {
 			return err
 		}
 		updates := map[string]any{"status": update.Status, "revision": incident.Revision + 1}
+		if update.Severity != "" {
+			updates["severity"] = severity
+			if severity == IncidentSeverityInfo {
+				updates["component"] = ""
+			}
+		}
 		if update.Status == IncidentStatusResolved && (incident.Status != IncidentStatusResolved || incident.ResolvedAt == nil) {
 			now := time.Now().Unix()
 			updates["resolved_at"] = now

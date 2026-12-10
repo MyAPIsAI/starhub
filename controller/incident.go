@@ -16,6 +16,7 @@ type createIncidentRequest struct {
 }
 
 type addIncidentUpdateRequest struct {
+	Severity         string `json:"severity"`
 	Status           string `json:"status"`
 	Message          string `json:"message"`
 	ExpectedRevision *int64 `json:"expected_revision"`
@@ -57,6 +58,7 @@ func AddIncidentUpdateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	update := &model.ServiceIncidentUpdate{
+		Severity:   req.Severity,
 		IncidentID: id,
 		Status:     req.Status,
 		Message:    req.Message,

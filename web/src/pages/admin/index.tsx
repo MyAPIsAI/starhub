@@ -248,7 +248,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   // Incident modal state
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [incTitle, setIncTitle] = useState("");
-  const [incVendor, setIncVendor] = useState("OpenAI");
+  const [incVendor, setIncVendor] = useState("");
+  const [incSeverity, setIncSeverity] = useState("info");
   const [incContent, setIncContent] = useState("");
 
   const handleTopUpSubmit = (e: React.FormEvent) => {
@@ -358,7 +359,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
       {
         title: incTitle.trim(),
         description: incContent.trim(),
-        component: incVendor,
+        component: incSeverity === "info" ? "" : incVendor,
+        severity: incSeverity,
       },
       {
         onSuccess: () => {
@@ -1096,9 +1098,9 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
         }}
         title={t("publishIncident")}
         description={text(
-          "向公开服务状态页发布服务异常公告。",
-          "Publish service incident notices to the status page.",
-          "انشر إشعارات حوادث الخدمة في صفحة الحالة.",
+          "普通公告用于上新与通知，不影响服务状态；实际故障请选择对应影响级别。",
+          "Use informational announcements for releases and news. Select an impact level for actual service incidents.",
+          "استخدم الإعلانات المعلوماتية للإصدارات والأخبار، وحدد مستوى التأثير لحوادث الخدمة الفعلية.",
         )}
         footer={
           <>
@@ -1169,6 +1171,15 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
           </div>
 
           <div>
+            <label htmlFor="admin-incident-severity">{text("公告类型", "Notice type", "نوع الإشعار")}</label>
+            <select id="admin-incident-severity" className="select-trigger" value={incSeverity} disabled={createIncidentMut.isPending} onChange={(event) => setIncSeverity(event.target.value)}>
+              <option value="info">{text("普通公告（不影响服务）", "Information (no service impact)", "معلومات (دون تأثير على الخدمة)")}</option>
+              <option value="warning">{text("服务降级", "Service degradation", "تراجع الخدمة")}</option>
+              <option value="critical">{text("严重故障", "Critical incident", "حادث حرج")}</option>
+              <option value="maintenance">{text("维护", "Maintenance", "صيانة")}</option>
+            </select>
+          </div>
+          <div>
             <label
               htmlFor="admin-incident-vendor"
               style={{
@@ -1182,12 +1193,13 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
             </label>
             <select
               id="admin-incident-vendor"
-              disabled={createIncidentMut.isPending}
+              disabled={createIncidentMut.isPending || incSeverity === "info"}
               value={incVendor}
               onChange={(e) => setIncVendor(e.target.value)}
               className="select-trigger"
               style={{ width: "100%" }}
             >
+              <option value="">{text("未指定", "Unspecified", "غير محدد")}</option>
               <option value="OpenAI">OpenAI</option>
               <option value="Anthropic">Anthropic</option>
               <option value="Google">Google</option>

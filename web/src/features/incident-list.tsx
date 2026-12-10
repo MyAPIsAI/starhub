@@ -25,6 +25,7 @@ export function IncidentList({
     identified: text("已定位", "Identified", "تم تحديد السبب"),
     monitoring: text("监测中", "Monitoring", "قيد المراقبة"),
     resolved: text("已解决", "Resolved", "تم الحل"),
+    published: text("普通公告", "Announcement", "إعلان"),
   };
   return (
     <div className="incident-list" aria-busy={loading || refreshing}>
@@ -61,7 +62,9 @@ export function IncidentList({
                   className="incident-status"
                   data-incident-status={incident.status}
                 >
-                  {labels[incident.status] ?? incident.status}
+                  {incident.severity === "info"
+                    ? labels.published
+                    : (labels[incident.status] ?? incident.status)}
                 </span>
               </header>
               <p className="incident-description">
@@ -70,10 +73,12 @@ export function IncidentList({
                   : incident.description}
               </p>
               <div className="incident-meta">
-                <span>
-                  {text("受影响供应商", "Impacted vendor", "المزوّد المتأثر")}:{" "}
-                  {incident.component || "—"}
-                </span>
+                {incident.severity !== "info" && (
+                  <span>
+                    {text("受影响供应商", "Impacted vendor", "المزوّد المتأثر")}
+                    : {incident.component || "—"}
+                  </span>
+                )}
                 <span>
                   {text("更新于", "Updated", "آخر تحديث")}{" "}
                   <time

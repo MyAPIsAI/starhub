@@ -30,6 +30,7 @@ const statuses = [
   "identified",
   "monitoring",
   "resolved",
+  "published",
 ] as const;
 function useIncidentLabels() {
   const { text } = useSettingsText();
@@ -38,6 +39,7 @@ function useIncidentLabels() {
     identified: text("已定位", "Identified", "تم تحديد السبب"),
     monitoring: text("监控中", "Monitoring", "قيد المراقبة"),
     resolved: text("已解决", "Resolved", "تم الحل"),
+    published: text("普通公告", "Announcement", "إعلان"),
   };
 }
 function timestamp(value: number) {
@@ -69,8 +71,11 @@ function IncidentCard({
         <header>
           <h3>{incident.title}</h3>
           <span className="im-status" data-incident-status={incident.status}>
-            {labels[incident.status as keyof typeof labels] ??
-              text("未知状态", "Unknown status", "حالة غير معروفة")}
+            {labels[
+              (incident.severity === "info"
+                ? "published"
+                : incident.status) as keyof typeof labels
+            ] ?? text("未知状态", "Unknown status", "حالة غير معروفة")}
           </span>
         </header>
         <div className="im-meta">
@@ -265,6 +270,7 @@ function IncidentManagementView({
   const busy = useRef(false);
   const [editing, setEditing] = useState<ServiceIncident | null>(null);
   const [status, setStatus] = useState("investigating");
+  const [severity, setSeverity] = useState("warning");
   const [message, setMessage] = useState("");
   const [publicMessage, setPublicMessage] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -281,14 +287,20 @@ function IncidentManagementView({
   const open = (incident: ServiceIncident) => {
     mutation.reset();
     setEditing(incident);
-    setStatus(incident.status);
+    setStatus(incident.severity === "info" ? "published" : incident.status);
+    setSeverity(incident.severity);
     setMessage("");
     setPublicMessage(false);
     setNotice("");
   };
   const close = () => {
     if (mutation.isPending || busy.current) return;
-    if (message || publicMessage || status !== editing?.status)
+    if (
+      message ||
+      publicMessage ||
+      status !== editing?.status ||
+      severity !== editing?.severity
+    )
       setDiscard(true);
     else setEditing(null);
   };
@@ -363,20 +375,36 @@ function IncidentManagementView({
           </Button>
         </div>
       ) : (
-        [false, true].map((resolved) => (
+        ["active", "resolved", "announcements"].map((section) => (
           <section
-            key={String(resolved)}
+            key={section}
             className="im-section"
-            data-incident-section={resolved ? "resolved" : "active"}
+            data-incident-section={section}
           >
             <h2>
-              {resolved
-                ? text("已解决", "Resolved", "تم الحل")
-                : text("进行中", "Ongoing", "جارٍ المعالجة")}
+              {section === "announcements"
+                ? labels.published
+                : section === "resolved"
+                  ? text("已解决", "Resolved", "تم الحل")
+                  : text("进行中", "Ongoing", "جارٍ المعالجة")}
             </h2>
-            {rows.some((row) => (row.status === "resolved") === resolved) ? (
+            {rows.some(
+              (row) =>
+                (row.severity === "info"
+                  ? "announcements"
+                  : row.status === "resolved"
+                    ? "resolved"
+                    : "active") === section,
+            ) ? (
               rows
-                .filter((row) => (row.status === "resolved") === resolved)
+                .filter(
+                  (row) =>
+                    (row.severity === "info"
+                      ? "announcements"
+                      : row.status === "resolved"
+                        ? "resolved"
+                        : "active") === section,
+                )
                 .map((row) => (
                   <IncidentCard
                     key={row.id}
@@ -386,17 +414,19 @@ function IncidentManagementView({
                 ))
             ) : (
               <div className="im-empty">
-                {resolved
-                  ? text(
-                      "暂无已解决事件",
-                      "No resolved incidents",
-                      "لا توجد حوادث محلولة",
-                    )
-                  : text(
-                      "没有进行中的事件",
-                      "No ongoing incidents",
-                      "لا توجد حوادث جارية",
-                    )}
+                {section === "announcements"
+                  ? text("暂无普通公告", "No announcements", "لا توجد إعلانات")
+                  : section === "resolved"
+                    ? text(
+                        "暂无已解决事件",
+                        "No resolved incidents",
+                        "لا توجد حوادث محلولة",
+                      )
+                    : text(
+                        "没有进行中的事件",
+                        "No ongoing incidents",
+                        "لا توجد حوادث جارية",
+                      )}
               </div>
             )}
           </section>
@@ -463,6 +493,7 @@ function IncidentManagementView({
                 message: message.trim(),
                 expected_revision: editing.revision!,
                 public: publicMessage,
+                ...(severity === editing.severity ? {} : { severity }),
               });
               setEditing(null);
               setNotice(
@@ -497,6 +528,7 @@ function IncidentManagementView({
                   if (!current.data) return;
                   setEditing(current.data.incident);
                   setStatus(current.data.incident.status);
+                  setSeverity(current.data.incident.severity);
                   mutation.reset();
                 }}
               >
@@ -518,6 +550,37 @@ function IncidentManagementView({
             </p>
           )}
           {mutation.error && editing && <UpdateResultCheck id={editing.id} />}
+          <label htmlFor="incident-update-severity">
+            {text("公告类型", "Notice type", "نوع الإشعار")}
+          </label>
+          <select
+            id="incident-update-severity"
+            value={severity}
+            disabled={mutation.isPending}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSeverity(value);
+              if (value === "info") setStatus("published");
+              else if (status === "published") setStatus("investigating");
+            }}
+          >
+            <option value="info">
+              {text(
+                "普通公告（不影响服务）",
+                "Information (no service impact)",
+                "معلومات (دون تأثير على الخدمة)",
+              )}
+            </option>
+            <option value="warning">
+              {text("服务降级", "Service degradation", "تراجع الخدمة")}
+            </option>
+            <option value="critical">
+              {text("严重故障", "Critical incident", "حادث حرج")}
+            </option>
+            <option value="maintenance">
+              {text("维护", "Maintenance", "صيانة")}
+            </option>
+          </select>
           <label htmlFor="incident-update-status">
             {text("状态", "Status", "الحالة")}
           </label>
@@ -527,11 +590,17 @@ function IncidentManagementView({
             onChange={(event) => setStatus(event.target.value)}
             disabled={mutation.isPending}
           >
-            {statuses.map((value) => (
-              <option key={value} value={value}>
-                {labels[value]}
-              </option>
-            ))}
+            {statuses
+              .filter((value) =>
+                severity === "info"
+                  ? value === "published"
+                  : value !== "published",
+              )
+              .map((value) => (
+                <option key={value} value={value}>
+                  {labels[value]}
+                </option>
+              ))}
           </select>
           <label htmlFor="incident-update-message">
             {text("更新说明", "Update message", "رسالة التحديث")}

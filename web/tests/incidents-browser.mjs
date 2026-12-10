@@ -77,6 +77,7 @@ try {
   const description = "Description & workaround from the database.";
   await page.locator("#admin-incident-title").fill(` ${title} `);
   await page.locator("#admin-incident-content").fill(` ${description} `);
+  await page.locator("#admin-incident-severity").selectOption("warning");
   await page.locator("#admin-incident-vendor").selectOption("Google");
   const submit = page.locator('button[form="admin-incident-form"]');
   let mode = "failure", writes = 0, release;
@@ -128,7 +129,7 @@ try {
   };
   for (const status of ["identified", "monitoring", "resolved"]) {
     const entry = await api("POST", "/api/incident", {
-      title: `${status} announcement`, description: "First line.\nSecond line & workaround.", component: "OpenAI",
+      title: `${status} announcement`, description: "First line.\nSecond line & workaround.", component: "OpenAI", severity: "warning",
     });
     await api("PUT", `/api/incident/${entry.id}`, { status, message: "Fixture status", expected_revision: entry.revision });
   }
@@ -186,7 +187,7 @@ try {
     await card().waitFor();
     readMode = "empty";
     await page.reload();
-    if (view === "admin") await page.waitForFunction(() => document.querySelectorAll(".im-empty").length === 2);
+    if (view === "admin") await page.waitForFunction(() => document.querySelectorAll(".im-empty").length === 3);
     else await list.getByRole("status").getByText("暂无公告。", { exact: true }).waitFor();
     assert.equal(await list.getByRole("alert").count(), 0);
     await page.screenshot({ path: path.join(out, `${view}-empty.png`), animations: "disabled", timeout: 30000 });
@@ -265,6 +266,24 @@ try {
   report.checks.push(
     "the management page persists updates and reopening, clears stale resolution time, reads real history and updates anonymous notices",
   );
+  await managed.locator(".im-item-actions button").click();
+  await page.locator("#incident-update-severity").selectOption("info");
+  assert.equal(await page.locator("#incident-update-status").inputValue(), "published");
+  await page.locator("#incident-update-message").fill("Corrected release announcement classification.");
+  await page.locator('button[form="incident-update-form"]').click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  const corrected = await api("GET", `/api/incident/${incident.id}`);
+  assert.equal(corrected.incident.severity, "info");
+  assert.equal(corrected.incident.status, "published");
+  assert.equal(corrected.incident.component, "");
+  assert.equal(corrected.updates.at(-1).severity, "info");
+  await page.locator(`[data-incident-section="announcements"] [data-managed-incident="${incident.id}"]`).waitFor();
+  await publicPage.reload();
+  await publicPage.locator(`[data-incident-id="${incident.id}"]`).getByText("Announcement", { exact: true }).waitFor();
+  const releaseNotice = await api("POST", "/api/incident", { title: "New model release", description: "Informational release only", severity: "info", component: "OpenAI" });
+  assert.equal(releaseNotice.status, "published");
+  assert.equal(releaseNotice.component, "");
+  report.checks.push("release announcements persist without outage status or vendor attribution; administrators can reclassify a mistaken incident with guarded history");
   assert.deepEqual(report.errors, []);
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {

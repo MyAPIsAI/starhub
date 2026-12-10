@@ -65,6 +65,7 @@ export function useAddIncidentUpdate() {
       message: string;
       expected_revision: number;
       public: boolean;
+      severity?: string;
     }) =>
       parseIncidentUpdate(
         await apiPut<unknown>(`/api/incident/${input.id}`, {
@@ -72,6 +73,7 @@ export function useAddIncidentUpdate() {
           message: input.message,
           expected_revision: input.expected_revision,
           public: input.public,
+          ...(input.severity === undefined ? {} : { severity: input.severity }),
         }),
         input,
       ),
@@ -117,6 +119,7 @@ export function useCreateIncident() {
       title: string;
       description: string;
       component: string;
+      severity?: string;
     }) => apiPost<ServiceIncident>("/api/incident", input),
     onSuccess: (incident) => {
       client.setQueryData<ServiceIncident[]>(

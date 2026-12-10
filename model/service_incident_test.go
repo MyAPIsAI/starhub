@@ -216,7 +216,7 @@ func TestPublicIncidentSummariesNeverPublishLegacyOrInternalMessages(t *testing.
 
 func TestIncidentRejectsUnknownStatusWithoutHistoryWrite(t *testing.T) {
 	newTestDB(t)
-	incident := &ServiceIncident{Title: "Validated state"}
+	incident := &ServiceIncident{Title: "Validated state", Severity: IncidentSeverityWarning}
 	if err := CreateIncident(incident); err != nil {
 		t.Fatal(err)
 	}

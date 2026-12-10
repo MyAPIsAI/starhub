@@ -22,6 +22,30 @@ func TestIncidentUpdateRequiresRevisionAndRejectsStaleClients(t *testing.T) {
 	expectStatus(t, call(AddIncidentUpdateHandler, request), 409)
 }
 
+func TestInformationalAnnouncementsDoNotCreateOutageState(t *testing.T) {
+	newTestDB(t)
+	created := call(CreateIncidentHandler, testRequest{method: "POST", target: "/api/incident", body: `{"title":"New model release","description":"Release announcement","severity":"info","component":"OpenAI"}`})
+	expectStatus(t, created, 200)
+	var announcement model.ServiceIncident
+	decodeData(t, created, &announcement)
+	if announcement.Status != "published" || announcement.Component != "" || announcement.Severity != "info" {
+		t.Fatalf("release classified as an incident: %+v", announcement)
+	}
+	incident := &model.ServiceIncident{Title: "Misclassified release", Severity: "warning", Component: "OpenAI"}
+	if err := model.CreateIncident(incident); err != nil {
+		t.Fatal(err)
+	}
+	request := testRequest{method: "PUT", target: "/api/incident/2", path: map[string]string{"id": "2"}, body: `{"status":"published","severity":"info","message":"Corrected announcement classification","expected_revision":0,"public":true}`}
+	expectStatus(t, call(AddIncidentUpdateHandler, request), 200)
+	got, history, err := model.GetIncident(incident.ID)
+	if err != nil || got.Severity != "info" || got.Status != "published" || got.Component != "" || got.Revision != 1 || len(history) != 1 || history[0].Severity != "info" {
+		t.Fatalf("classification repair not persisted: %+v %+v %v", got, history, err)
+	}
+	expectStatus(t, call(AddIncidentUpdateHandler, request), 409)
+	invalid := call(CreateIncidentHandler, testRequest{method: "POST", target: "/api/incident", body: `{"title":"Invalid","severity":"bogus"}`})
+	expectStatus(t, invalid, 400)
+}
+
 func TestIncidentManagementSummaryAndHistoryFailures(t *testing.T) {
 	newTestDB(t)
 	incident := &model.ServiceIncident{Title: "Saved incident", Description: "Initial message"}
