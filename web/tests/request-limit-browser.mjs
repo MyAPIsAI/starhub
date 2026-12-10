@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import net from "node:net";
+import { assertSingleSelectIndicator } from "./select-indicator.mjs";
 
 const probe = net.createServer();
 await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
@@ -34,7 +35,7 @@ try {
       else if (path === "/api/wallet/v2") data = { schema: "wallet_v2", user_id: 7, amount_unit: "usd_nano", balance_nano: "0", reserved_nano: "0", total_nano: "0", spent_nano: "0", revision: 0, api_quota_linked: true, simulation_conversion_available: false };
       else if (path === "/api/token") data = { items: [], total: 0, page: 1, page_size: 20 };
       else if (path === "/api/log") data = {
-        filtering_supported: true, items: [], total: 0, page: 1, page_size: 20,
+        filtering_supported: true, items: [{ id: 101, user_id: 7, token_id: 1, model: "gpt-4o", actual_model: "gpt-4o", channel_id: 4, request_id: "fixture-request-101", created_at: Date.parse("2026-12-09T23:30:00Z") / 1000, status: 2, http_status: 429, request_observed: true, admission_rejected: true, upstream_attempts: 0, prompt_tokens: 0, completion_tokens: 0, quota: 0, quota_nano: "0", duration_ms: 1 }], total: 1, page: 1, page_size: 20,
         summary: { observed_requests: 1655, rejected_requests: 219, upstream_attempts: 1450, historical_requests: 1, success_count: 1432, failed_count: 224, cancelled_count: 0, client_429_count: 219, account_concurrency_rejected: 219, replica_concurrency_rejected: 0, upstream_429_attempts: 13, retried_success_requests: 10, unlogged_requests: 7 },
       };
       else if (path.includes("usage")) data = { items: [], by_model: [], by_token: [] };
@@ -42,9 +43,18 @@ try {
       await route.fulfill({ json: { success: true, data } });
     });
     const base = `http://127.0.0.1:${vite.httpServer.address().port}`;
-    await page.goto(`${base}/console/requests?range=all`);
+    await page.goto(`${base}/console/requests?from=1796774400&until=1796860800`);
     try { await page.getByLabel(admissionLabel, { exact: true }).waitFor({ timeout: 15000 }); }
     catch (error) { console.log("Browser state", page.url(), errors, (await page.locator("body").innerText()).slice(0, 1800)); throw error; }
+	await page.locator(".request-history-table tbody tr").waitFor();
+	if (language === "zh") assert.ok((await page.locator(".request-history-table th").first().innerText()).includes("时间（UTC）"));
+	const rowTime = await page.locator(".request-history-table tbody td").first().innerText();
+	await page.locator(".request-trace-button").click();
+	await page.getByRole("dialog").waitFor();
+	assert.equal(await page.getByRole("dialog").locator("time").last().innerText(), rowTime);
+	await page.keyboard.press("Escape");
+	assert.equal(Math.round((await page.getByLabel(httpLabel, { exact: true }).boundingBox()).height), 36);
+	await assertSingleSelectIndicator(page);
     await Promise.all([
       page.waitForResponse((response) => response.url().includes("/api/log?") && new URL(response.url()).searchParams.get("admission") === "rejected"),
       page.getByLabel(admissionLabel, { exact: true }).selectOption("rejected"),

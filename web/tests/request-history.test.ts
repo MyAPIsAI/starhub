@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   dubaiDate,
+  formatRequestTimestamp,
+  requestDisplayTimeZone,
   filterRequestHistory,
   requestTimeBounds,
   type RequestHistoryFilters,
 } from "../src/lib/request-history";
+
+it("uses the same explicit timezone for log rows and billing details", () => {
+  const instant = "2026-12-09T23:30:00Z";
+  const reportZone = requestDisplayTimeZone(new URLSearchParams("from=1&until=2"));
+  const regularZone = requestDisplayTimeZone(new URLSearchParams());
+  expect(reportZone).toBe("UTC");
+  expect(regularZone).toBe("Asia/Dubai");
+  expect(formatRequestTimestamp(instant, "en", reportZone)).toContain("09/12/2026, 23:30:00 UTC");
+  expect(formatRequestTimestamp(instant, "en", regularZone)).toContain("10/12/2026, 03:30:00 UTC+4");
+  expect(formatRequestTimestamp("invalid", "zh", "UTC")).toBe("—");
+});
 import type { PreviewRequest } from "../src/lib/product-preview";
 const now = Date.parse("2026-09-27T10:30:00.000Z");
 const defaults: RequestHistoryFilters = {

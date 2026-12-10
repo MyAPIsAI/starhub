@@ -97,7 +97,12 @@
 }
 .request-history-toolbar .select-trigger {
   min-height: 36px;
+  height: 36px;
+  white-space: nowrap;
   font-size: 13px;
+}
+.request-history-toolbar select[aria-label] {
+  min-width: 156px;
 }
 .request-clear-button {
   display: inline-flex;

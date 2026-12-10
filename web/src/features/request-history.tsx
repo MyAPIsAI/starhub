@@ -16,6 +16,8 @@ import { formatMoney } from "../lib/money";
 import type { PreviewRequest } from "../lib/product-preview";
 import {
   dubaiDate,
+  formatRequestTimestamp,
+  requestDisplayTimeZone,
   explicitRequestBounds,
   filterRequestHistory,
   type RequestTimeRange,
@@ -386,7 +388,7 @@ export default function RequestHistory({
               <thead>
                 <tr>
                   <th>
-                    {reportUTC ? "Time (UTC)" : c("时间（迪拜时区）", "Time (UTC+4)", "الوقت (UTC+4)")}
+                    {reportUTC ? c("时间（UTC）", "Time (UTC)", "الوقت (UTC)") : c("时间（迪拜时区 UTC+4）", "Time (UTC+4)", "الوقت (UTC+4)")}
                   </th>
                   <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
                   <th>
@@ -414,10 +416,7 @@ export default function RequestHistory({
                 {visibleRows.map((row) => (
                   <tr key={row.trace_id} onClick={() => onSelect(row)}>
                     <td className="mono">
-                      {new Date(row.time).toLocaleString("en-GB", {
-                        timeZone: reportUTC ? "UTC" : "Asia/Dubai",
-                        hour12: false,
-                      })}
+                      {formatRequestTimestamp(row.time, i18n.language, requestDisplayTimeZone(params))}
                     </td>
                     <td className="mono">
                       <button

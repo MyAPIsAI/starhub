@@ -2,6 +2,19 @@ import type { PreviewRequest } from "./product-preview";
 
 export type RequestTimeRange = "today" | "7d" | "30d" | "custom" | "all";
 export type RequestHistoryStatus = "all" | "success" | "failed" | "cancelled";
+
+export function requestDisplayTimeZone(params: URLSearchParams): "UTC" | "Asia/Dubai" {
+  return explicitRequestBounds(params) ? "UTC" : "Asia/Dubai";
+}
+
+export function formatRequestTimestamp(value: string | number, language: string, timeZone: "UTC" | "Asia/Dubai") {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const formatted = date.toLocaleString(language.startsWith("zh") ? "zh-CN" : language === "ar" ? "ar" : "en-GB", {
+    timeZone, hour12: false,
+  });
+  return `${formatted} ${timeZone === "UTC" ? "UTC" : "UTC+4"}`;
+}
 export type RequestHistoryFilters = {
   range: RequestTimeRange;
   start: string;

@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { formatRequestTimestamp, requestDisplayTimeZone } from "../lib/request-history";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
@@ -119,6 +120,7 @@ export default function RequestInspector({
   onClose: () => void;
   onRetry: () => void;
 }) {
+  const displayTimeZone = requestDisplayTimeZone(new URLSearchParams(useLocation().search));
   const { i18n, t } = useTranslation();
   const lang = i18n.language.startsWith("zh")
     ? "zh"
@@ -665,9 +667,7 @@ export default function RequestInspector({
             <div>
               <dt>{text("时间", "Time", "الوقت")}</dt>
               <dd>
-                {new Date(record.time).toLocaleString(
-                  lang === "zh" ? "zh-CN" : lang === "ar" ? "ar" : "en-GB",
-                )}
+                <time dateTime={new Date(record.time).toISOString()}>{formatRequestTimestamp(record.time, lang, displayTimeZone)}</time>
               </dd>
             </div>
           </dl>
