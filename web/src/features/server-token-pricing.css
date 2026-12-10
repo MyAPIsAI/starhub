@@ -89,6 +89,9 @@
   text-align: start;
   border-block-end: 1px solid var(--border);
 }
+.stp-table th {
+  white-space: nowrap;
+}
 .stp-table td:first-child {
   max-width: 280px;
   overflow-wrap: anywhere;
