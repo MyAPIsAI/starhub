@@ -314,10 +314,6 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 						flow.attempt.MarkContentTimingUnknown()
 					}
 				}
-				if parsed, err := dto.ParseResponsesUsage(frame.Data); err == nil && parsed != nil {
-					usage = parsed
-					flow.attempt.RecordUsage(parsed.PromptTokens, parsed.CompletionTokens)
-				}
 				switch event.Type {
 				case "response.completed", "response.incomplete", "response.failed", "response.cancelled":
 					status, terminal = responseOutcome(event.Response.Status)
@@ -333,6 +329,12 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 					if terminalResponse.Error == nil {
 						terminalResponse.Error = &responseFailure{Code: event.Code}
 					}
+				}
+				// Nonterminal zero totals are placeholders. Only a valid terminal
+				// event can establish an authoritative zero usage report.
+				if parsed, err := dto.ParseResponsesUsage(frame.Data); err == nil && parsed != nil && (parsed.TotalTokens() > 0 || terminal) {
+					usage = parsed
+					flow.attempt.RecordUsage(parsed.PromptTokens, parsed.CompletionTokens)
 				}
 				if terminal {
 					flow.attempt.RecordResourceResult(responsesResourceResult(terminalResponse))
@@ -380,7 +382,7 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 	if terminal && streamErr == nil {
 		flow.sw.RecordResponseComplete()
 	}
-	if usage == nil {
+	if usage == nil || !terminal && usage.TotalTokens() == 0 {
 		usage = responsesFallbackUsage(req, output, text.String())
 		if status != 1 && usage.CompletionTokens == 0 {
 			usage = &relay.Usage{}
