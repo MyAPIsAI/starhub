@@ -14,6 +14,9 @@ func TestPlazaAvailabilityMatchesMetadataGroupScope(t *testing.T) {
 	newTestDB(t)
 	setting.ResetAllToDefaults()
 	t.Cleanup(setting.ResetAllToDefaults)
+	if err := setting.UpdateRatio(setting.OptionKeyModelRatio, `{"restricted":1}`); err != nil {
+		t.Fatal(err)
+	}
 	if err := setting.UpdateRatio(setting.OptionKeyGroupRatio, `{"default":1,"premium":1}`); err != nil {
 		t.Fatal(err)
 	}

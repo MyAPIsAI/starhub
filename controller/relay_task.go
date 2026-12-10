@@ -33,6 +33,11 @@ func RelayTaskSubmitVideo(w http.ResponseWriter, r *http.Request) {
 		writeModeError(w, http.StatusInternalServerError, "server_error", "internal_error", "request model is missing")
 		return
 	}
+	price := req.priceFor(req.billingGroup())
+	if !price.HasExplicitPricing() {
+		writeModeError(w, http.StatusServiceUnavailable, "server_error", "model_pricing_not_configured", "video generation requires explicit model pricing")
+		return
+	}
 	flow := newRelayFlow(r.Context(), w, req, "", "task")
 	defer flow.finish()
 

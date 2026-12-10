@@ -58,6 +58,10 @@ type PriceData struct {
 	UsingGroup string
 }
 
+func (p *PriceData) HasExplicitPricing() bool {
+	return p.TaskPolicy != nil || p.PriceExpr != "" || p.ModelPriceUSD > 0 || p.TokenRates.Valid() || !p.missingModelRatio
+}
+
 // NewPriceData resolves all billing inputs for a model / group from the
 // current settings. The user group (for the group x group matrix) defaults
 // to empty; use NewPriceDataWithUserGroup when the matrix should apply.

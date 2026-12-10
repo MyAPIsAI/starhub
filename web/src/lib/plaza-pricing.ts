@@ -52,6 +52,18 @@ export function describePlazaPrice(pricing: PlazaPricing, lang: Language) {
   const text = (zh: string, en: string, ar: string) =>
     lang === "zh" ? zh : lang === "ar" ? ar : en;
   const amounts = plazaAmounts(pricing);
+  if (pricing.mode === "unpriced")
+    return {
+      mode: text("待定价", "Awaiting pricing", "بانتظار التسعير"),
+      value: "—",
+      unit: "",
+      hasAmount: false,
+      details: text(
+        "尚未配置平台价格，暂不可调用。",
+        "Platform pricing is not configured; requests are unavailable.",
+        "لم يتم ضبط سعر المنصة؛ الطلبات غير متاحة حاليًا.",
+      ),
+    };
   const token = pricing.mode === "per_token";
   const request = pricing.mode === "per_request";
   const video = pricing.video_policy;
@@ -152,7 +164,12 @@ export function plazaCatalogOffer({
       : model.pricing.mode === "per_request" &&
         amounts.perRequest !== undefined);
   return {
-    status: ready ? "ready" : "quote-error",
+    status:
+      model.pricing.mode === "unpriced"
+        ? "unknown"
+        : ready
+          ? "ready"
+          : "quote-error",
     mode:
       model.pricing.mode === "per_token"
         ? "tokens"

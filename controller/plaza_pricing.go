@@ -13,6 +13,7 @@ import (
 	"starhub/pkg/taskpricing"
 	"starhub/relay"
 	"starhub/relay/channel"
+	"starhub/relay/channel/ark"
 	"starhub/setting"
 )
 
@@ -157,7 +158,7 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 		comp := inputs.CompletionRatio
 		out.InputPerM = f64(in)
 		out.OutputPerM = f64(in * comp)
-		out.Explicit = inputs.HasModelRatio
+		out.Explicit = true
 
 	case inputs.ModelPriceUSD > 0:
 		out.Mode = "per_request"
@@ -177,6 +178,10 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 		out.Explicit = true
 
 	default:
+		if !inputs.HasModelRatio {
+			out.Mode = "unpriced"
+			break
+		}
 		out.Mode = "per_token"
 		in := inputs.ModelRatio * usdPer1MFromRatio * ratio
 		comp := inputs.CompletionRatio
@@ -289,13 +294,8 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	calls, _ := model.ModelCallCounts()
 	prices := setting.ResolvePricingModels(names, group, userGroup)
 	var videoChannels []model.Channel
-	for _, price := range prices {
-		if price.TaskPolicy != nil {
-			if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&videoChannels).Error; err != nil {
-				return nil, err
-			}
-			break
-		}
+	if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&videoChannels).Error; err != nil {
+		return nil, err
 	}
 
 	rows := make([]plazaRow, 0, len(names))
@@ -333,8 +333,17 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.VendorDisplay = inferVendorDisplay(name)
 		}
 
-		if prices[name].TaskPolicy != nil && !containsString(row.Tags, "video") {
+		video := prices[name].TaskPolicy != nil || ark.IsVideoModel(name) || name == "sora" || strings.HasPrefix(name, "sora-") || m != nil && m.ModelType == "video"
+		for _, ch := range videoChannels {
+			if containsString(model.SplitList(ch.Models), name) && ch.ModelCapabilities[name] == "VideoGeneration" {
+				video = true
+			}
+		}
+		if video && !containsString(row.Tags, "video") {
 			row.Tags = append(row.Tags, "video")
+		}
+		if m != nil && m.ModelType != "" && !containsString(row.Tags, m.ModelType) {
+			row.Tags = append(row.Tags, m.ModelType)
 		}
 		if cov != nil {
 			for _, coveredGroup := range sortedUnique(cov.Groups) {
@@ -379,6 +388,11 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		row.IsAvailable = containsString(row.AvailableGroups, group)
+		if p.Mode == "unpriced" && row.IsAvailable {
+			row.IsAvailable = false
+			reason := "pricing_not_configured"
+			row.UnavailableReason = &reason
+		}
 		if prices[name].TaskPolicy != nil {
 			if !containsString(row.Tags, "video") {
 				row.Tags = append(row.Tags, "video")
