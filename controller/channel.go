@@ -356,7 +356,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch protocol {
-	case "", "OpenAI", "Anthropic", "Gemini", "Responses":
+	case "", "OpenAI", "Anthropic", "Gemini", "Responses", "VideoTasks":
 	default:
 		common.ApiError(w, 400, "unsupported channel probe protocol")
 		return
@@ -404,8 +404,8 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 	case "":
 		res = service.ProbeChannelProtocol(r.Context(), ch, modelName, protocol)
 	case "image":
-		if ch.Type != channel.ChannelTypeArk {
-			common.ApiError(w, http.StatusBadRequest, "image probe requires an Ark channel")
+		if ch.Type != channel.ChannelTypeArk && ch.Type != channel.ChannelTypeOpenAI {
+			common.ApiError(w, http.StatusBadRequest, "image probe requires an Ark or OpenAI-compatible channel")
 			return
 		}
 		res = service.ProbeChannelImage(r.Context(), ch, modelName)
@@ -436,6 +436,12 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 func resolvedChannelProbeProtocol(ch *model.Channel, requested, mode, scope string) string {
+	if scope == "catalog" && ch.Type == channel.ChannelTypeOpenAI {
+		return "OpenAIModels"
+	}
+	if requested == "VideoTasks" && scope == "video_api" {
+		return "ArkVideoTasks"
+	}
 	if requested != "" {
 		return requested
 	}

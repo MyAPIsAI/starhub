@@ -24,6 +24,7 @@ func SubmitChannelVideoTest(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Model     string `json:"model"`
 		Prompt    string `json:"prompt"`
+		Protocol  string `json:"protocol"`
 		RequestID string `json:"request_id"`
 		Confirmed bool   `json:"confirm_upstream_charge"`
 	}
@@ -43,7 +44,7 @@ func SubmitChannelVideoTest(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 400, "model does not belong to this channel")
 		return
 	}
-	task, err := service.SubmitChannelVideoProbe(r.Context(), ch, requestUserID(r), input.RequestID, input.Model, input.Prompt)
+	task, err := service.SubmitChannelVideoProbe(r.Context(), ch, requestUserID(r), input.RequestID, input.Model, input.Prompt, input.Protocol)
 	if err != nil {
 		common.ApiError(w, 400, videoProbeSafeError(err))
 		return

@@ -11,7 +11,10 @@ import { ArkImageProbe } from "./ark-image-probe";
 import { ArkVideoProbe } from "./ark-video-probe";
 import { ChannelProbeResult } from "./channel-probe-result";
 import { useSettingsText } from "./settings-text";
-import { isArkVideoModel } from "./ark-video-models";
+import {
+  defaultChannelProbeProtocol,
+  isChannelVideoModel,
+} from "./channel-media-models";
 import "./channel-probe-controls.css";
 import { Modal } from "../components/ui/overlay";
 
@@ -40,7 +43,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
     channel.models.split(",")[0]?.trim() ?? "",
   );
   const [protocol, setProtocol] = useState(
-    channel.type === 1 || channel.type === 3 ? "OpenAI" : "",
+    defaultChannelProbeProtocol(channel, probeModel),
   );
   const hasPreviousResult =
     !!result &&
@@ -52,14 +55,10 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
     );
   const imagePending = test.isPending && test.variables?.mode === "image";
   const hasVideo =
-    channel.type === 32 &&
+    (channel.type === 32 || channel.type === 1) &&
     channel.models
       .split(",")
-      .some(
-        (id) =>
-          channel.model_capabilities?.[id.trim()] === "VideoGeneration" ||
-          isArkVideoModel(id.trim()),
-      );
+      .some((id) => isChannelVideoModel(channel, id.trim()));
   const run = (model?: string, mode?: "image", selectedProtocol?: string) => {
     if (test.isPending) return;
     setResult(undefined);
@@ -157,7 +156,12 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
               aria-label={text("测试模型", "Test model", "نموذج الاختبار")}
               value={probeModel}
               disabled={test.isPending}
-              onChange={(event) => setProbeModel(event.target.value)}
+              onChange={(event) => {
+                const model = event.target.value;
+                setProbeModel(model);
+                setProtocol(defaultChannelProbeProtocol(channel, model));
+                setResult(undefined);
+              }}
             >
               {channel.models
                 .split(",")
@@ -182,21 +186,37 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
               disabled={test.isPending}
               onChange={(event) => setProtocol(event.target.value)}
             >
-              <option value="">
-                {text(
-                  "渠道原生协议",
-                  "Channel native protocol",
-                  "بروتوكول القناة الأصلي",
-                )}
-              </option>
-              <option value="OpenAI">OpenAI Chat (/v1/chat/completions)</option>
-              {channel.type !== 3 && (
+              {isChannelVideoModel(channel, probeModel) ? (
+                <option value="VideoTasks">
+                  {text(
+                    "视频任务（只读检查）",
+                    "Video tasks (read-only check)",
+                    "مهام الفيديو (فحص للقراءة فقط)",
+                  )}
+                </option>
+              ) : (
                 <>
-                  <option value="Responses">
-                    OpenAI Responses (/v1/responses)
+                  <option value="">
+                    {text(
+                      "渠道原生协议",
+                      "Channel native protocol",
+                      "بروتوكول القناة الأصلي",
+                    )}
                   </option>
-                  <option value="Anthropic">Anthropic (/v1/messages)</option>
-                  <option value="Gemini">Gemini (generateContent)</option>
+                  <option value="OpenAI">
+                    OpenAI Chat (/v1/chat/completions)
+                  </option>
+                  {channel.type !== 3 && (
+                    <>
+                      <option value="Responses">
+                        OpenAI Responses (/v1/responses)
+                      </option>
+                      <option value="Anthropic">
+                        Anthropic (/v1/messages)
+                      </option>
+                      <option value="Gemini">Gemini (generateContent)</option>
+                    </>
+                  )}
                 </>
               )}
             </select>
@@ -267,9 +287,9 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           </summary>
           <p>
             {text(
-              "测试连通只读取视频任务接口，不生成视频。“生成视频”会提交计费测试任务，并自动查询结果。也可通过任务 API 接入。",
-              "Connectivity tests read the video task API without generating video. Generate video submits a paid test task and polls its result. The task API is also available for integration.",
-              "يقرأ اختبار الاتصال واجهة المهام دون توليد فيديو. يرسل توليد الفيديو اختبارًا مدفوعًا ويتابع نتيجته. تتوفر واجهة المهام للربط أيضًا.",
+              "测试连通只读取视频任务接口或模型目录，不生成视频。“生成视频”会按所选协议提交计费测试任务，并自动查询结果。",
+              "Connectivity tests read the video task API or model catalog without generating video. Generate video submits a paid test task using the selected protocol and polls its result.",
+              "يقرأ اختبار الاتصال واجهة مهام الفيديو أو دليل النماذج دون توليد فيديو. يرسل توليد الفيديو مهمة مدفوعة بالبروتوكول المحدد ويتابع نتيجتها.",
             )}
           </p>
           <code dir="ltr">POST /v1/video/generations</code>

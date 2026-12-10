@@ -7,8 +7,10 @@ import (
 
 	"gorm.io/gorm"
 	"starhub/common"
+	"starhub/relay/channel"
 )
 
+// Keep the persisted platform identifier shared by all admin video probes.
 const ArkVideoProbePlatform = "ark-video-probe"
 
 // ReserveVideoProbe persists admission before HTTP and serializes duplicate submissions.
@@ -21,7 +23,7 @@ func ReserveVideoProbe(task *Task, expected *Channel) (*Task, bool, error) {
 		}
 		err := tx.Where("platform = ? AND channel_id = ? AND user_id = ? AND quota_reservation_id = ? AND id <> ?", ArkVideoProbePlatform, task.ChannelID, task.UserID, task.QuotaReservationID, task.ID).First(&prior).Error
 		if err == nil {
-			if prior.RequestMeta != task.RequestMeta {
+			if prior.RequestMeta != task.RequestMeta || (prior.Protocol != "" && prior.Protocol != task.Protocol) {
 				return errors.New("video_probe_request_conflict")
 			}
 			return duplicate
@@ -34,7 +36,7 @@ func ReserveVideoProbe(task *Task, expected *Channel) (*Task, bool, error) {
 			return err
 		}
 		_, enabled := current.KeyAt(task.KeyIndex)
-		if current.Type != 32 || current.Status != common.ChannelStatusEnabled || current.Key != expected.Key || current.BaseURL != expected.BaseURL || !enabled || !slices.Contains(SplitList(current.Models), task.Model) {
+		if (current.Type != channel.ChannelTypeArk && current.Type != channel.ChannelTypeOpenAI) || current.Type != expected.Type || current.Status != common.ChannelStatusEnabled || current.Key != expected.Key || current.BaseURL != expected.BaseURL || !enabled || !slices.Contains(SplitList(current.Models), task.Model) {
 			return errors.New("video_probe_channel_changed")
 		}
 		var active int64

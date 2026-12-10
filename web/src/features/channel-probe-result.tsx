@@ -4,6 +4,16 @@ import { useSettingsText } from "./settings-text";
 import "./channel-probe-result.css";
 
 const errors: Record<string, [string, string, string]> = {
+  video_probe_protocol_required: [
+    "这是视频模型，请选择视频任务协议，或使用“生成视频”验证实际生成。",
+    "This is a video model. Select the video task protocol or use Generate video to test generation.",
+    "هذا نموذج فيديو. اختر بروتوكول مهام الفيديو أو استخدم توليد فيديو لاختبار التوليد.",
+  ],
+  video_probe_model_not_supported: [
+    "所选模型或渠道不支持视频任务测试。",
+    "The selected model or channel does not support video task testing.",
+    "النموذج أو القناة المحددة لا تدعم اختبار مهام الفيديو.",
+  ],
   image_probe_upstream_failed: [
     "上次图片测试失败，请检查上游配置。",
     "The last image test failed. Check the upstream configuration.",
@@ -20,9 +30,9 @@ const errors: Record<string, [string, string, string]> = {
     "تعذر تسجيل استخدام اختبار الصور محليًا. تحقق من قاعدة البيانات وتنفيذ المزود قبل إعادة المحاولة.",
   ],
   upstream_video_authentication_failed: [
-    "上游返回 401：视频接口认证失败，请更新有效的方舟 API Key。",
-    "Upstream returned 401: video API authentication failed. Update the Ark API key.",
-    "أعاد المزود 401: فشلت مصادقة واجهة الفيديو. حدّث مفتاح Ark.",
+    "上游返回 401：视频接口认证失败，请更新有效的渠道 API Key。",
+    "Upstream returned 401: video API authentication failed. Update the channel API key.",
+    "أعاد المزود 401: فشلت مصادقة واجهة الفيديو. حدّث مفتاح القناة.",
   ],
   upstream_video_permission_denied: [
     "上游返回 403：无权访问视频任务接口，请检查账号权限。",
@@ -30,9 +40,9 @@ const errors: Record<string, [string, string, string]> = {
     "أعاد المزود 403: الوصول لمهام الفيديو مرفوض. تحقق من صلاحيات الحساب.",
   ],
   upstream_video_not_found: [
-    "上游未提供方舟视频任务接口，请检查地址和渠道类型。",
-    "The upstream does not provide the Ark video task API. Check the URL and channel type.",
-    "لا يوفر المزود واجهة مهام Ark. تحقق من العنوان ونوع القناة.",
+    "上游未提供所选视频任务接口，请检查地址、视频协议和渠道类型。",
+    "The upstream does not provide the selected video task API. Check the URL, video protocol and channel type.",
+    "لا يوفر المزود واجهة مهام الفيديو المحددة. تحقق من العنوان وبروتوكول الفيديو ونوع القناة.",
   ],
   upstream_video_network_error: [
     "无法连接视频任务接口，请检查地址和网络。",

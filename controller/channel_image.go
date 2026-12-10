@@ -15,7 +15,7 @@ func GetChannelImageTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch, err := model.GetChannelByID(id)
-	if err != nil || ch.Type != channel.ChannelTypeArk {
+	if err != nil || (ch.Type != channel.ChannelTypeArk && ch.Type != channel.ChannelTypeOpenAI) {
 		common.ApiError(w, 404, "image test channel not found")
 		return
 	}

@@ -106,6 +106,13 @@ func ProbeChannel(ctx context.Context, ch *model.Channel, modelName string) Prob
 }
 
 func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, protocol string) ProbeResult {
+	video := IsChannelVideoModel(ch, modelName)
+	if video && protocol != "" && protocol != "VideoTasks" {
+		return ProbeResult{Scope: "local", Code: "video_probe_protocol_required", Message: "Select the video task protocol for this model; chat protocols cannot test video generation"}
+	}
+	if protocol == "VideoTasks" && (!video || (ch.Type != channel.ChannelTypeOpenAI && ch.Type != channel.ChannelTypeArk)) {
+		return ProbeResult{Scope: "local", Code: "video_probe_model_not_supported", Message: "Selected model or channel does not support a video task probe"}
+	}
 	if ch.Type == channel.ChannelTypeAzure && protocol != "" && protocol != "OpenAI" {
 		return ProbeResult{Code: "probe_protocol_unsupported", Message: "Azure supports the OpenAI chat protocol only"}
 	}
@@ -157,6 +164,18 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	}
 	if ch.RuntimeModel != "" {
 		modelName = ch.RuntimeModel
+	}
+	if video {
+		if upstreamKey == "" {
+			return ProbeResult{Scope: "catalog", KeyIdx: keyIdx, Code: "models_key_required"}
+		}
+		if ch.Type == channel.ChannelTypeArk {
+			return probeArkVideoAPI(ctx, ch, upstreamKey, keyIdx)
+		}
+		if ch.Type == channel.ChannelTypeOpenAI {
+			return probeOpenAIVideoCatalog(ctx, ch, modelName, upstreamKey, keyIdx)
+		}
+		return ProbeResult{Scope: "local", Code: "video_probe_model_not_supported", Message: "This channel has no video task probe"}
 	}
 	if ch.Type == channel.ChannelTypeArk && protocol == "" {
 		if upstreamKey == "" {

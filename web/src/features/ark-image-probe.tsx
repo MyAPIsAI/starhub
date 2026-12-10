@@ -7,7 +7,7 @@ import { ChannelProbeResult } from "./channel-probe-result";
 import { ImageProbePreview } from "./image-probe-preview";
 import { apiRequest } from "../lib/api/http";
 import { useSettingsText } from "./settings-text";
-import { isArkVideoModel } from "./ark-video-models";
+import { isChannelImageModel } from "./channel-media-models";
 
 export function ArkImageProbe({
   channel,
@@ -80,12 +80,9 @@ export function ArkImageProbe({
         .map((id) => id.trim())
         .filter(Boolean),
     ),
-  ].filter(
-    (id) =>
-      (!channel.model_capabilities?.[id] && !isArkVideoModel(id)) ||
-      channel.model_capabilities?.[id] === "ImageGeneration",
-  );
-  if (channel.type !== 32 || candidates.length === 0) return null;
+  ].filter((id) => isChannelImageModel(channel, id));
+  if ((channel.type !== 32 && channel.type !== 1) || candidates.length === 0)
+    return null;
   const label = text(
     "图片生成测试（上游计费）",
     "Test image generation (upstream charges)",

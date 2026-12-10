@@ -7,7 +7,10 @@ import { apiRequest } from "../lib/api/http";
 import type { AdminChannel } from "../lib/api/admin";
 import { imagePreviewURL } from "./image-probe-preview";
 import { useSettingsText } from "./settings-text";
-import { isArkVideoModel } from "./ark-video-models";
+import {
+  defaultVideoGenerationProtocol,
+  isChannelVideoModel,
+} from "./channel-media-models";
 import "./channel-model-discovery.css";
 
 type VideoTest = {
@@ -20,10 +23,15 @@ type VideoTest = {
 const terminal = (task?: VideoTest) =>
   !task || ["succeeded", "failed", "cancelled"].includes(task.status);
 const failures: Record<string, [string, string, string]> = {
+  upstream_video_not_found: [
+    "上游未提供所选视频接口，请检查视频协议和渠道地址。",
+    "The selected video API was not found. Check the video protocol and channel URL.",
+    "واجهة الفيديو المحددة غير موجودة. تحقق من بروتوكول الفيديو وعنوان القناة.",
+  ],
   upstream_video_authentication_failed: [
-    "视频接口认证失败（401），请更新有效的方舟 API Key。",
-    "Video API authentication failed (401). Update the Ark API key.",
-    "فشلت مصادقة واجهة الفيديو (401). حدّث مفتاح Ark.",
+    "视频接口认证失败（401），请更新有效的渠道 API Key。",
+    "Video API authentication failed (401). Update the channel API key.",
+    "فشلت مصادقة واجهة الفيديو (401). حدّث مفتاح القناة.",
   ],
   upstream_video_permission_denied: [
     "视频接口拒绝访问（403），请检查账号权限。",
@@ -41,9 +49,9 @@ const failures: Record<string, [string, string, string]> = {
     "تغيرت القناة أو تعطّلت. حدّث وأعد المحاولة.",
   ],
   video_probe_submission_uncertain: [
-    "无法确认上游是否接受了任务。不会自动重试，请先到方舟控制台核对，避免重复计费。",
-    "Submission is uncertain. No automatic retry. Check the Ark console before another paid test.",
-    "إرسال المهمة غير مؤكد. لن يُعاد تلقائيًا. تحقق من لوحة Ark قبل اختبار مدفوع آخر.",
+    "无法确认上游是否接受了任务。不会自动重试，请先到上游控制台核对，避免重复计费。",
+    "Submission is uncertain. No automatic retry. Check the upstream console before another paid test.",
+    "إرسال المهمة غير مؤكد. لن يُعاد تلقائيًا. تحقق من لوحة المزود قبل اختبار مدفوع آخر.",
   ],
   video_probe_result_expired: [
     "上游任务已不存在或过期。",
@@ -65,13 +73,15 @@ export function ArkVideoProbe({
     .map((id) => id.trim())
     .filter(
       (id) =>
-        channel.model_capabilities?.[id] === "VideoGeneration" ||
-        isArkVideoModel(id) ||
-        (!channel.model_capabilities?.[id] && id.startsWith("ep-")),
+        isChannelVideoModel(channel, id) ||
+        (channel.type === 32 &&
+          !channel.model_capabilities?.[id] &&
+          id.startsWith("ep-")),
     );
   const [open, setOpen] = useState(false),
     [view, setView] = useState(false),
     [selected, setSelected] = useState("");
+  const [protocol, setProtocol] = useState("");
   const [prompt, setPrompt] = useState(
     "A red ball rolling slowly on a plain white background, fixed camera.",
   );
@@ -91,7 +101,8 @@ export function ArkVideoProbe({
     };
   }, []);
   useEffect(() => {
-    if (channel.type !== 32 || candidates.length === 0) return;
+    if ((channel.type !== 32 && channel.type !== 1) || candidates.length === 0)
+      return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
@@ -113,7 +124,8 @@ export function ArkVideoProbe({
       clearTimeout(timer);
     };
   }, [endpoint, task?.id, active, channel.type]);
-  if (channel.type !== 32 || candidates.length === 0) return null;
+  if ((channel.type !== 32 && channel.type !== 1) || candidates.length === 0)
+    return null;
   const label = text(
     "视频生成测试（上游计费）",
     "Test video generation (upstream charges)",
@@ -138,6 +150,7 @@ export function ArkVideoProbe({
         method: "POST",
         body: JSON.stringify({
           model: selected,
+          protocol,
           prompt,
           request_id: nonce.current,
           confirm_upstream_charge: true,
@@ -161,7 +174,9 @@ export function ArkVideoProbe({
         aria-label={label}
         disabled={disabled || pending || active}
         onClick={() => {
-          setSelected(candidates.length === 1 ? candidates[0] : "");
+          const model = candidates.length === 1 ? candidates[0] : "";
+          setSelected(model);
+          setProtocol(defaultVideoGenerationProtocol(channel, model));
           setView(false);
           setError("");
           nonce.current = crypto.randomUUID();
@@ -198,11 +213,19 @@ export function ArkVideoProbe({
             ? text("视频测试结果", "Video test result", "نتيجة اختبار الفيديو")
             : label
         }
-        description={text(
-          "生成一个 4 秒、480p 测试视频，由上游计费，不扣本站用户额度。关闭弹窗后任务继续，可重新打开查看。",
-          "Generate one 4-second 480p video. Upstream charges apply; customer quota is not charged. The task continues after closing this dialog.",
-          "توليد فيديو واحد مدته 4 ثوانٍ بدقة 480p برسوم المزود دون خصم حصة العميل. تستمر المهمة بعد إغلاق النافذة.",
-        )}
+        description={
+          channel.type === 32
+            ? text(
+                "生成一个 4 秒、480p 测试视频，由上游计费，不扣本站用户额度。关闭弹窗后任务继续，可重新打开查看。",
+                "Generate one 4-second 480p video. Upstream charges apply; customer quota is not charged. The task continues after closing this dialog.",
+                "توليد فيديو واحد مدته 4 ثوانٍ بدقة 480p برسوم المزود دون خصم حصة العميل. تستمر المهمة بعد إغلاق النافذة.",
+              )
+            : text(
+                "生成一个 4 秒、720p 测试视频，由上游计费，不扣本站用户额度。关闭弹窗后任务继续，可重新打开查看。",
+                "Generate one 4-second 720p video. Upstream charges apply; customer quota is not charged. The task continues after closing this dialog.",
+                "توليد فيديو واحد مدته 4 ثوانٍ بدقة 720p برسوم المزود دون خصم حصة العميل. تستمر المهمة بعد إغلاق النافذة.",
+              )
+        }
         footer={
           <>
             <Button onClick={() => setOpen(false)}>
@@ -255,7 +278,12 @@ export function ArkVideoProbe({
               id={`video-model-${channel.id}`}
               className="input"
               value={selected}
-              onChange={(e) => setSelected(e.target.value)}
+              onChange={(e) => {
+                setSelected(e.target.value);
+                setProtocol(
+                  defaultVideoGenerationProtocol(channel, e.target.value),
+                );
+              }}
             >
               <option value="">
                 {text("请选择模型", "Select a model", "اختر نموذجًا")}
@@ -266,6 +294,34 @@ export function ArkVideoProbe({
                 </option>
               ))}
             </select>
+            {channel.type === 1 && (
+              <>
+                <label htmlFor={`video-protocol-${channel.id}`}>
+                  {text("视频协议", "Video protocol", "بروتوكول الفيديو")}
+                </label>
+                <select
+                  id={`video-protocol-${channel.id}`}
+                  className="input"
+                  value={protocol}
+                  onChange={(e) => setProtocol(e.target.value)}
+                >
+                  <option value="VideoTasks">
+                    {text(
+                      "视频任务 (/v1/video/generations)",
+                      "Video Tasks (/v1/video/generations)",
+                      "مهام الفيديو (/v1/video/generations)",
+                    )}
+                  </option>
+                  <option value="OpenAIVideos">
+                    {text(
+                      "OpenAI 视频 (/v1/videos)",
+                      "OpenAI Videos (/v1/videos)",
+                      "فيديو OpenAI (/v1/videos)",
+                    )}
+                  </option>
+                </select>
+              </>
+            )}
             <label htmlFor={`video-prompt-${channel.id}`}>
               {text("测试提示词", "Test prompt", "نص الاختبار")}
             </label>

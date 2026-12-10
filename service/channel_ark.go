@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"starhub/model"
+	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/channel/ark"
 	"starhub/relay/dto"
@@ -55,7 +56,7 @@ func probeArkCatalog(ctx context.Context, ch *model.Channel, name, key string, k
 // ProbeChannelImage sends one explicitly requested generation; automatic checks never call it.
 func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (result ProbeResult) {
 	result.Scope = "image"
-	if ch.Type != channel.ChannelTypeArk {
+	if ch.Type != channel.ChannelTypeArk && ch.Type != channel.ChannelTypeOpenAI {
 		result.Message = "image_probe_unsupported"
 		return
 	}
@@ -70,7 +71,7 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 	if ch.RuntimeModel != "" {
 		name = ch.RuntimeModel
 	}
-	if domain := ch.ModelCapabilities[name]; (domain != "" && domain != "ImageGeneration") || ark.IsVideoModel(name) {
+	if domain := ch.ModelCapabilities[name]; (domain != "" && domain != "ImageGeneration") || IsChannelVideoModel(ch, name) {
 		result.Scope, result.Code, result.Message = "local", "image_probe_model_not_supported", "Selected model does not support an image generation probe"
 		return
 	}
@@ -80,19 +81,32 @@ func ProbeChannelImage(ctx context.Context, ch *model.Channel, name string) (res
 		result.Message = "models_key_required"
 		return
 	}
-	endpoint, err := (ark.Adaptor{}).ModeURL(ch.BaseURL, channel.RelayModeImageGeneration)
+	adaptor, err := relay.GetChatAdaptor(ch.Type)
 	if err != nil {
 		result.Message = "image_probe_unsupported"
 		return
 	}
-	body, _ := json.Marshal(map[string]string{"model": name, "prompt": "A blue circle on a white background", "size": "2048x2048", "response_format": "url"})
+	endpoint, err := relay.ModeEndpoint(adaptor, ch.BaseURL, name, channel.RelayModeImageGeneration)
+	if err != nil {
+		result.Message = "image_probe_unsupported"
+		return
+	}
+	size := "2048x2048"
+	if ch.Type == channel.ChannelTypeOpenAI && !strings.HasPrefix(name, "doubao-seedream-") && !strings.HasPrefix(name, "seedream-") {
+		size = "1024x1024"
+	}
+	params := map[string]any{"model": name, "prompt": "A blue circle on a white background", "size": size, "n": 1}
+	if ch.Type == channel.ChannelTypeArk || strings.HasPrefix(name, "dall-e-") {
+		params["response_format"] = "url"
+	}
+	body, _ := json.Marshal(params)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		result.Message = "invalid_image_probe_url"
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	_ = (ark.Adaptor{}).PrepareRequest(req, key, body)
+	_ = adaptor.PrepareRequest(req, key, body)
 	var images int64
 	if ch.ID > 0 {
 		entry, err := model.StartChannelImageProbe(ch, name)
