@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -28,8 +29,12 @@ func playgroundIdentity(w http.ResponseWriter, r *http.Request) (*model.User, *m
 		return nil, nil, false
 	}
 	token, err := model.GetTokenByID(id)
-	if err != nil || token.UserID != user.ID {
+	if errors.Is(err, model.ErrTokenNotFound) || err == nil && token.UserID != user.ID {
 		playgroundError(w, http.StatusNotFound, "token_not_found", "token not found")
+		return nil, nil, false
+	}
+	if err != nil {
+		playgroundError(w, http.StatusServiceUnavailable, "token_lookup_failed", "API key could not be checked")
 		return nil, nil, false
 	}
 	if observation := middleware.RequestObservation(r.Context()); observation != nil {

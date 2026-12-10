@@ -260,6 +260,8 @@ func gatewayFailureMessage(code string) string {
 		return "The account or API key is unavailable."
 	case "key_decryption_failed":
 		return "The API key could not be prepared for this request."
+	case "token_lookup_failed":
+		return "The API key could not be checked. Please retry later."
 	default:
 		return "The gateway could not complete the request (" + code + ")."
 	}

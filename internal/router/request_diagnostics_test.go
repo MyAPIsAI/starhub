@@ -1,12 +1,14 @@
 package router
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
 	"starhub/common"
 	"starhub/model"
 )
@@ -46,6 +48,30 @@ func TestRequestDiagnosticsSurviveProtocolEncoding(t *testing.T) {
 	}
 	if w.Code != 403 || entry.ErrorCode != "playground_unlock_required" || f.hits.Load() != 0 {
 		t.Fatalf("Playground diagnostics: %d %+v", w.Code, entry)
+	}
+}
+
+func TestPlaygroundStorageFailureDoesNotBecomeNotFound(t *testing.T) {
+	f := newPlaygroundFixture(t)
+	const callback = "test:playground-token-lookup"
+	if err := model.DB.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if tx.Statement.Table == "tokens" {
+			tx.AddError(errors.New("private database failure with fixture credentials"))
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { model.DB.Callback().Query().Remove(callback) })
+	w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session)
+	var entry model.Log
+	if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 503 || entry.ErrorCode != "token_lookup_failed" || entry.UserID != f.user.ID || entry.TokenID != 0 || entry.UpstreamAttempts != 0 || entry.Quota != 0 || f.hits.Load() != 0 {
+		t.Fatalf("storage failure: %d %+v", w.Code, entry)
+	}
+	if strings.Contains(entry.ErrorMessage+w.Body.String(), "private database") {
+		t.Fatal("storage diagnostics disclosed internal details")
 	}
 }
 
