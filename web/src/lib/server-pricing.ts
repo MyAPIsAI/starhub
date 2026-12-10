@@ -1,4 +1,40 @@
 import type { VideoPolicy } from "./video-pricing";
+import { multiplyDecimalPrice } from "../config/models";
+
+export function serverOutputUnitPrice(
+  input: number | string | undefined,
+  completion: number | string | undefined,
+): string | undefined {
+  if (
+    input === undefined ||
+    completion === undefined ||
+    !validServerRatio(String(input)) ||
+    !validServerRatio(String(completion))
+  )
+    return undefined;
+  const plain = (value: number | string) => {
+    const [mantissa, exponent = "0"] = Number(value).toString().split("e");
+    const [whole, fraction = ""] = mantissa.split(".");
+    const digits = whole + fraction;
+    const point = whole.length + Number(exponent);
+    return point <= 0
+      ? `0.${"0".repeat(-point)}${digits}`
+      : point >= digits.length
+        ? digits + "0".repeat(point - digits.length)
+        : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  };
+  return multiplyDecimalPrice(plain(input), plain(completion));
+}
+
+export function completionRatioForOutputPrice(
+  input: string,
+  output: string,
+): string {
+  if (!validServerRatio(input) || !validServerRatio(output)) return "";
+  if (Number(input) === 0) return Number(output) === 0 ? "0" : "";
+  const ratio = String(Number(output) / Number(input));
+  return validServerRatio(ratio) ? ratio : "";
+}
 
 export const pricingKeys = [
   "model_ratio",

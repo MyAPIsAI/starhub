@@ -11,6 +11,8 @@ import {
 import { isAdmin, useSystemAccess } from "../lib/system-access";
 import {
   ownPrice,
+  serverOutputUnitPrice,
+  completionRatioForOutputPrice,
   hasServerModelPricing,
   serverPricingMode,
   validServerRatio,
@@ -51,6 +53,7 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [validatedExpression, setValidatedExpression] = useState("");
+  const [outputDraft, setOutputDraft] = useState<string | null>(null);
   if (!allowed) return null;
   const data = query.isError ? undefined : query.data;
   const models = catalog.isError ? [] : (catalog.data?.models ?? []);
@@ -116,6 +119,7 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
     setNotice("");
     setReview(false);
     setValidatedExpression("");
+    setOutputDraft(null);
     setDraft({
       base: data,
       id,
@@ -330,13 +334,20 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                           "لكل طلب دولار/طلب",
                         )}
                       </th>
+                      <th>
+                        {text(
+                          "输出单价 USD/百万",
+                          "Output price USD/M",
+                          "سعر الإخراج دولار/مليون",
+                        )}
+                      </th>
                       <th>{text("操作", "Action", "الإجراء")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {catalog.isSuccess && !ids.length && (
                       <tr>
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           {text(
                             "暂无匹配的已登记模型。新增渠道时会自动登记对应模型，也可前往标准模型目录登记。",
                             "No matching registered models. Creating a channel registers its models, or register a model in the standard model catalog.",
@@ -381,6 +392,17 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                               {!data.videoPolicies?.[id] &&
                               serverPricingMode(data, id) === "per_request"
                                 ? ownPrice(data.perRequest, id)
+                                : "—"}
+                            </bdi>
+                          </td>
+                          <td>
+                            <bdi>
+                              {!data.videoPolicies?.[id] &&
+                              serverPricingMode(data, id) === "per_token"
+                                ? (serverOutputUnitPrice(
+                                    ownPrice(data.input, id),
+                                    ownPrice(data.completion, id),
+                                  ) ?? "—")
                                 : "—"}
                             </bdi>
                           </td>
@@ -629,6 +651,23 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                         {draft.completion}
                       </bdi>
                     </p>
+                    <p>
+                      {text(
+                        "实际输出单价 USD/百万",
+                        "Actual output price USD/M",
+                        "سعر الإخراج الفعلي دولار/مليون",
+                      )}
+                      :{" "}
+                      <bdi>
+                        {serverOutputUnitPrice(
+                          ownPrice(draft.base.input, draft.id),
+                          ownPrice(draft.base.completion, draft.id),
+                        ) ?? "—"}{" "}
+                        →{" "}
+                        {serverOutputUnitPrice(draft.input, draft.completion) ??
+                          "—"}
+                      </bdi>
+                    </p>
                   </>
                 )}
                 <p>
@@ -780,27 +819,66 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                         inputMode="decimal"
                         maxLength={32}
                         value={draft.input}
-                        onChange={(e) =>
-                          setDraft({ ...draft, input: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setOutputDraft(null);
+                          setDraft({ ...draft, input: e.target.value });
+                        }}
                       />
                     </label>
                     <label>
                       {text(
-                        "输出/输入倍率",
-                        "Output/input ratio",
-                        "معامل الإخراج/الإدخال",
+                        "输出/输入倍率（非美元单价）",
+                        "Output/input ratio (not a USD price)",
+                        "معامل الإخراج/الإدخال (ليس سعرًا بالدولار)",
                       )}
                       <input
                         dir="ltr"
                         inputMode="decimal"
                         maxLength={32}
                         value={draft.completion}
-                        onChange={(e) =>
-                          setDraft({ ...draft, completion: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setOutputDraft(null);
+                          setDraft({ ...draft, completion: e.target.value });
+                        }}
                       />
                     </label>
+                    <label>
+                      {text(
+                        "输出单价 USD/百万词元（自动换算倍率）",
+                        "Output USD/million tokens (converts to ratio)",
+                        "الإخراج دولار/مليون رمز (يحوّل إلى معامل)",
+                      )}
+                      <input
+                        dir="ltr"
+                        inputMode="decimal"
+                        maxLength={32}
+                        value={
+                          outputDraft ??
+                          serverOutputUnitPrice(
+                            draft.input,
+                            draft.completion,
+                          ) ??
+                          ""
+                        }
+                        onChange={(event) => {
+                          setOutputDraft(event.target.value);
+                          setDraft({
+                            ...draft,
+                            completion: completionRatioForOutputPrice(
+                              draft.input,
+                              event.target.value,
+                            ),
+                          });
+                        }}
+                      />
+                    </label>
+                    <p role="status">
+                      {text(
+                        "输出单价 = 输入单价 × 输出/输入倍率。输入 8、倍率 28 表示输出 224 美元/百万词元；若目标输出为 28，请在输出单价框填写 28。",
+                        "Output price = input price × output/input ratio. Input 8 and ratio 28 mean output 224 USD/M; enter 28 in the output price field to charge 28 USD/M.",
+                        "سعر الإخراج = سعر الإدخال × المعامل. إدخال 8 ومعامل 28 يعني إخراج 224 دولار/مليون؛ أدخل 28 في حقل السعر لاحتساب 28 دولار/مليون.",
+                      )}
+                    </p>
                     <small>
                       {text(
                         "两项均为 0–10 亿的有限非负数。未配置值保持空白；不从演示价格或其他模型推断。",

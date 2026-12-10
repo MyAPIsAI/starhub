@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ownPrice,
+  serverOutputUnitPrice,
+  completionRatioForOutputPrice,
   hasServerModelPricing,
   readServerPricing,
   replaceServerModelRatios,
@@ -28,6 +30,19 @@ const fixture = {
   ],
 };
 describe("server token pricing", () => {
+  it("separates output USD prices from completion ratios", () => {
+    expect(serverOutputUnitPrice(8, 28)).toBe("224");
+    expect(serverOutputUnitPrice(20, 100)).toBe("2000");
+    expect(completionRatioForOutputPrice("8", "28")).toBe("3.5");
+    expect(completionRatioForOutputPrice("20", "100")).toBe("5");
+    expect(serverOutputUnitPrice(8, "3.5")).toBe("28");
+    expect(serverOutputUnitPrice("0.1", "0.2")).toBe("0.02");
+    expect(serverOutputUnitPrice(1e-8, 0.5)).toBe("0.000000005");
+    expect(serverOutputUnitPrice(undefined, 28)).toBeUndefined();
+    expect(serverOutputUnitPrice("", 28)).toBeUndefined();
+    expect(completionRatioForOutputPrice("0", "28")).toBe("");
+    expect(completionRatioForOutputPrice("0", "0")).toBe("0");
+  });
   it("reads explicit video contracts without inheriting prototype-like model IDs", () => {
     const state = readServerPricing({
       ...fixture,
