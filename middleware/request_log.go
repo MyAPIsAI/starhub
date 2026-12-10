@@ -213,6 +213,57 @@ type requestLogWriter struct {
 }
 
 func (w *requestLogWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *requestLogWriter) RecordGatewayFailure(code string) {
+	entry := &w.observation.Entry
+	if entry.ErrorCode != "" || !requestErrorCode.MatchString(code) {
+		return
+	}
+	entry.FailureStage = w.observation.Stage
+	entry.ErrorCode = code
+	entry.ErrorMessage = gatewayFailureMessage(code)
+}
+
+func gatewayFailureMessage(code string) string {
+	switch code {
+	case "invalid_json":
+		return "The request body is not valid JSON."
+	case "invalid_request_body":
+		return "The request body does not satisfy the API requirements."
+	case "model_required":
+		return "The model field is required."
+	case "model_not_allowed":
+		return "The model is not in the API key's model whitelist."
+	case "unsupported_stream_format":
+		return "Native Gemini streaming requires alt=sse."
+	case "invalid_api_key":
+		return "The API key is missing or invalid."
+	case "token_disabled":
+		return "The API key is disabled."
+	case "token_expired":
+		return "The API key has expired."
+	case "ip_not_allowed":
+		return "The client IP is not in the API key's allow-list."
+	case "insufficient_balance":
+		return "The available account balance cannot cover the estimated reservation."
+	case "token_quota_exhausted":
+		return "The API key's available quota cannot cover this request."
+	case "model_pricing_not_configured":
+		return "The model requires explicit pricing before it can be called."
+	case "token_not_found":
+		return "The API key is unavailable to the authenticated account."
+	case "playground_unlock_required":
+		return "The API key must be unlocked for this Playground session."
+	case "user_unavailable":
+		return "The authenticated account is unavailable."
+	case "key_unavailable":
+		return "The account or API key is unavailable."
+	case "key_decryption_failed":
+		return "The API key could not be prepared for this request."
+	default:
+		return "The gateway could not complete the request (" + code + ")."
+	}
+}
 func (w *requestLogWriter) WriteHeader(status int) {
 	if w.status != 0 {
 		return

@@ -36,5 +36,6 @@ func ApiError(w http.ResponseWriter, status int, message string) {
 }
 
 func RelayError(w http.ResponseWriter, status int, errType, code, message string) {
+	ObserveGatewayFailure(w, status, code)
 	WriteJSON(w, status, OpenAIErrorBody{Error: OpenAIError{Message: message, Type: errType, Code: code}})
 }

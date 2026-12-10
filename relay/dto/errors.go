@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"starhub/common"
 )
 
 // ErrorEnvelope is the normalized error the relay shows clients. Upstream
@@ -84,6 +86,7 @@ func BuildClaudeErrorBody(env *ErrorEnvelope) []byte {
 
 // WriteRelayError writes a gateway-generated error in the inbound format.
 func WriteRelayError(w http.ResponseWriter, status int, inbound InboundFormat, errType, code, message string) {
+	common.ObserveGatewayFailure(w, status, code)
 	if inbound == InboundGemini {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)

@@ -24,16 +24,16 @@ func playgroundIdentity(w http.ResponseWriter, r *http.Request) (*model.User, *m
 	}
 	user, err := model.GetUserByID(requestUserID(r))
 	if err != nil || user.Status != common.StatusEnabled {
-		common.ApiError(w, http.StatusUnauthorized, "user unavailable")
+		playgroundError(w, http.StatusUnauthorized, "user_unavailable", "user unavailable")
 		return nil, nil, false
 	}
 	token, err := model.GetTokenByID(id)
 	if err != nil || token.UserID != user.ID {
-		common.ApiError(w, http.StatusNotFound, "token not found")
+		playgroundError(w, http.StatusNotFound, "token_not_found", "token not found")
 		return nil, nil, false
 	}
 	if !tokenReadable(token, time.Now()) {
-		common.ApiError(w, http.StatusForbidden, "account or key unavailable")
+		playgroundError(w, http.StatusForbidden, "key_unavailable", "account or key unavailable")
 		return nil, nil, false
 	}
 	return user, token, true
@@ -57,12 +57,12 @@ func PlaygroundRelay(next http.Handler, relayPath string) http.Handler {
 			return
 		}
 		if !middleware.Sessions.PlaygroundTokenUnlocked(middleware.SessionToken(r), user, token.ID, playgroundTokenFingerprint(token), time.Now()) {
-			common.ApiError(w, http.StatusForbidden, "playground_unlock_required")
+			playgroundError(w, http.StatusForbidden, "playground_unlock_required", "playground_unlock_required")
 			return
 		}
 		secret, err := common.Decrypt(token.Key)
 		if err != nil || secret == "" {
-			common.ApiError(w, http.StatusInternalServerError, "key could not be decrypted")
+			playgroundError(w, http.StatusInternalServerError, "key_decryption_failed", "key could not be decrypted")
 			return
 		}
 		forward := r.Clone(r.Context())
@@ -78,4 +78,9 @@ func PlaygroundRelay(next http.Handler, relayPath string) http.Handler {
 		forward.RequestURI = forward.URL.RequestURI()
 		next.ServeHTTP(w, forward)
 	})
+}
+
+func playgroundError(w http.ResponseWriter, status int, code, message string) {
+	common.ObserveGatewayFailure(w, status, code)
+	common.ApiError(w, status, message)
 }
