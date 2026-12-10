@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -339,8 +340,13 @@ export function BusinessReport() {
                 "تحديث كل 5 دقائق",
                 "5분마다 업데이트",
               )}
-              {query.dataUpdatedAt > 0 &&
-                ` · ${new Date(query.dataUpdatedAt).toISOString().slice(11, 16)} UTC`}
+              {query.dataUpdatedAt > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <ConsoleTime value={query.dataUpdatedAt} precision="minute" />
+                </>
+              )}
             </span>
           </Button>
           <div

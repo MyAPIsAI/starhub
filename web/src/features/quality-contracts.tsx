@@ -4,6 +4,7 @@ import { apiGet, apiPost } from "../lib/api/http";
 import { assertTokenSession } from "../lib/api/tokens";
 import { ROLE_ROOT, useSessionQueryIdentity } from "../lib/system-access";
 import { Button } from "../components/ui/button";
+import { ConsoleTime } from "../components/console-time";
 import { useSettingsText } from "./settings-text";
 import "./quality-contracts.css";
 type Contract = {
@@ -370,9 +371,9 @@ function ContractView() {
                     {r.contract.request_mode || "*"}
                   </td>
                   <td>
-                    {new Date(r.contract.effective_from * 1000).toISOString()}
+                    <ConsoleTime seconds={r.contract.effective_from} />
                     <br />
-                    {new Date(r.contract.effective_until * 1000).toISOString()}
+                    <ConsoleTime seconds={r.contract.effective_until} />
                   </td>
                   <td>
                     {r.contract.success_rate_ppm === null

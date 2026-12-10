@@ -60,8 +60,10 @@ export function SessionRestoreProvider({ children }: { children: ReactNode }) {
           }
         })
         .catch(() => {
-          if (!abort.signal.aborted)
+          if (!abort.signal.aborted) {
+            usePreferences.getState().markTimeZoneUnavailable();
             useRegionRuntime.getState().apply(undefined);
+          }
         });
     void refreshPolicy();
     const timer = window.setInterval(() => void refreshPolicy(), 60000);

@@ -1,4 +1,6 @@
 import { SidebarCollapsedContext, useDesktopSidebar } from "./sidebar-context";
+import { ConsoleTimeZone } from "./console-time";
+import "./console-time.css";
 import { useSidebarPreferences } from "../lib/sidebar-preferences";
 import { ManagementSectionNavigation } from "./management-section-navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -266,6 +268,9 @@ export function WorkspaceLayout({
             </div>
           </header>
           <ManagementSectionNavigation />
+          <div className="console-time-context">
+            <ConsoleTimeZone />
+          </div>
           {children}
         </div>
       </div>

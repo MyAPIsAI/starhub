@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { displayTimeZone, validTimeZone } from "./console-time";
 import type { Language } from "../config/placeholders";
 import {
   projectLanguages,
@@ -40,6 +41,10 @@ export const usePreferences = create<{
   accountLanguage: string;
   regionDefaultLanguage: Language;
   supportedLanguages: Language[];
+  displayTimeZone: string;
+  timeZoneResolved: boolean;
+  timeZoneFallback: boolean;
+  markTimeZoneUnavailable: () => void;
   applyRegionPolicy: (policy: PublicRegionPolicy) => void;
   applyAccountLanguage: (language?: string) => void;
   setLanguage: (language: Language) => void;
@@ -49,7 +54,26 @@ export const usePreferences = create<{
   accountLanguage: "",
   regionDefaultLanguage: "en",
   supportedLanguages: [...projectLanguages],
+  displayTimeZone: "UTC",
+  timeZoneResolved: false,
+  timeZoneFallback: true,
+  // Retain a confirmed zone during a temporary policy refresh failure.
+  markTimeZoneUnavailable: () =>
+    set((state) =>
+      state.timeZoneResolved && !state.timeZoneFallback
+        ? {}
+        : {
+            displayTimeZone: "UTC",
+            timeZoneResolved: true,
+            timeZoneFallback: true,
+          },
+    ),
   applyRegionPolicy: (policy) => {
+    set({
+      displayTimeZone: displayTimeZone(policy.timezone),
+      timeZoneResolved: true,
+      timeZoneFallback: !validTimeZone(policy.timezone),
+    });
     const supported = policy.supported_languages.filter((tag) =>
       projectLanguages.includes(tag),
     );

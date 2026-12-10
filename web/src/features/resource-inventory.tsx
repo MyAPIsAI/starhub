@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
@@ -31,13 +32,18 @@ export function ResourceInventory() {
 }
 
 function ResourceInventoryView() {
-  const { text, lang } = useSettingsText();
+  const consoleClock = useConsoleClock();
+  const { text } = useSettingsText();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const requestedView = params.get("view");
-  const view = requestedView && ["inventory", "publication", "health"].includes(requestedView)
-    ? requestedView
-    : (location.hash === "#gateway-publication" ? "publication" : "inventory");
+  const view =
+    requestedView &&
+    ["inventory", "publication", "health"].includes(requestedView)
+      ? requestedView
+      : location.hash === "#gateway-publication"
+        ? "publication"
+        : "inventory";
   const chooseView = (next: string) =>
     setParams((previous) => {
       const result = new URLSearchParams(previous);
@@ -53,7 +59,10 @@ function ResourceInventoryView() {
   const [region, setRegion] = useState("");
   const [status, setStatus] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [manager, setManager] = useState<{ id: string; mode: "groups" | "mapping" } | null>(null);
+  const [manager, setManager] = useState<{
+    id: string;
+    mode: "groups" | "mapping";
+  } | null>(null);
   const [review, setReview] = useState(false);
   const returnToGuide = useRef(false);
   const [error, setError] = useState("");
@@ -64,14 +73,7 @@ function ResourceInventoryView() {
   const publishedAt = snapshot ? new Date(snapshot.publishedAt) : null;
   const publishedAtLabel =
     publishedAt && Number.isFinite(publishedAt.getTime())
-      ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          hourCycle: "h23",
-        }).format(publishedAt)
+      ? consoleClock.format(publishedAt)
       : "—";
   const channelNames = new Map(
     snapshot?.channels.map((row) => [row.id, row.name]),
@@ -442,68 +444,76 @@ function ResourceInventoryView() {
         open={!!detailID}
         onOpenChange={(open) => !open && setDetailID("")}
         title={text("资源详情", "Resource details", "تفاصيل المورد")}
-        description={detail ? channelNames.get(detail.channelId) || detail.canonicalModel : detailID}
+        description={
+          detail
+            ? channelNames.get(detail.channelId) || detail.canonicalModel
+            : detailID
+        }
       >
         {detail ? (
           <>
-          <dl className="ri-detail">
-            {[
-              [
-                text("渠道名称", "Channel name", "اسم القناة"),
-                channelNames.get(detail.channelId) || detail.canonicalModel,
-              ],
-              [
-                text("资源标识", "Resource ID", "معرف المورد"),
-                detail.id,
-              ],
-              [
-                text("上游模型", "Upstream model", "نموذج المنبع"),
-                detail.upstreamModel,
-              ],
-              [
-                text("标准模型", "Standard model", "النموذج القياسي"),
-                detail.canonicalModel,
-              ],
-              [
-                text("请求协议", "Protocols", "البروتوكولات"),
-                detail.protocols.join(", "),
-              ],
-              [
-                text("能力标签", "Capability tags", "وسوم القدرات"),
-                detail.capabilities.join(", "),
-              ],
-              [
-                text("上下文词元", "Context tokens", "رموز السياق"),
-                String(detail.contextLength),
-              ],
-              [
-                text("来源状态", "Source status", "حالة المصدر"),
-                statusLabel(detail.status),
-              ],
-              [
-                text("投放分组", "Placement groups", "مجموعات النشر"),
-                data?.placements[detail.id]?.groupIds.join(", ") || "—",
-              ],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <bdi>{value}</bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {role >= ROLE_ROOT && data?.placements[detail.id]?.modelId && (
-            <div className="rp-actions">
-              {data.placements[detail.id].groupIds.map((group) => (
-                <Button asChild key={group}>
-                  <Link to={`/console/system/gateway?${new URLSearchParams({tab: "traffic", model: data.placements[detail.id].modelId ?? "", group})}`}>
-                    {text("配置渠道流量", "Configure channel traffic", "ضبط حركة القنوات")} · {group}
-                  </Link>
-                </Button>
+            <dl className="ri-detail">
+              {[
+                [
+                  text("渠道名称", "Channel name", "اسم القناة"),
+                  channelNames.get(detail.channelId) || detail.canonicalModel,
+                ],
+                [text("资源标识", "Resource ID", "معرف المورد"), detail.id],
+                [
+                  text("上游模型", "Upstream model", "نموذج المنبع"),
+                  detail.upstreamModel,
+                ],
+                [
+                  text("标准模型", "Standard model", "النموذج القياسي"),
+                  detail.canonicalModel,
+                ],
+                [
+                  text("请求协议", "Protocols", "البروتوكولات"),
+                  detail.protocols.join(", "),
+                ],
+                [
+                  text("能力标签", "Capability tags", "وسوم القدرات"),
+                  detail.capabilities.join(", "),
+                ],
+                [
+                  text("上下文词元", "Context tokens", "رموز السياق"),
+                  String(detail.contextLength),
+                ],
+                [
+                  text("来源状态", "Source status", "حالة المصدر"),
+                  statusLabel(detail.status),
+                ],
+                [
+                  text("投放分组", "Placement groups", "مجموعات النشر"),
+                  data?.placements[detail.id]?.groupIds.join(", ") || "—",
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <bdi>{value}</bdi>
+                  </dd>
+                </div>
               ))}
-            </div>
-          )}
+            </dl>
+            {role >= ROLE_ROOT && data?.placements[detail.id]?.modelId && (
+              <div className="rp-actions">
+                {data.placements[detail.id].groupIds.map((group) => (
+                  <Button asChild key={group}>
+                    <Link
+                      to={`/console/system/gateway?${new URLSearchParams({ tab: "traffic", model: data.placements[detail.id].modelId ?? "", group })}`}
+                    >
+                      {text(
+                        "配置渠道流量",
+                        "Configure channel traffic",
+                        "ضبط حركة القنوات",
+                      )}{" "}
+                      · {group}
+                    </Link>
+                  </Button>
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <p>
@@ -515,13 +525,23 @@ function ResourceInventoryView() {
           </p>
         )}
       </Drawer>
-      {manager && data && <ResourcePlacementManager
-        key={`${manager.id}:${manager.mode}`}
-        {...manager}
-        catalog={data}
-        onClose={() => setManager(null)}
-        onSaved={(revision) => setNotice(text(`已保存资源配置 v${revision}。`, `Inventory saved as v${revision}.`, `حُفظ المخزون بالإصدار v${revision}.`))}
-      />}
+      {manager && data && (
+        <ResourcePlacementManager
+          key={`${manager.id}:${manager.mode}`}
+          {...manager}
+          catalog={data}
+          onClose={() => setManager(null)}
+          onSaved={(revision) =>
+            setNotice(
+              text(
+                `已保存资源配置 v${revision}。`,
+                `Inventory saved as v${revision}.`,
+                `حُفظ المخزون بالإصدار v${revision}.`,
+              ),
+            )
+          }
+        />
+      )}
       <Modal
         open={Boolean(draft)}
         onAfterClose={() => {

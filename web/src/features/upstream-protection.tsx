@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -324,16 +325,38 @@ function validStatusCodes(value: string) {
 }
 
 export function readUpstreamSnapshot(data: Snapshot) {
-  if (!data || !Number.isSafeInteger(data.version) || data.version < 0 || !Array.isArray(data.history))
+  if (
+    !data ||
+    !Number.isSafeInteger(data.version) ||
+    data.version < 0 ||
+    !Array.isArray(data.history)
+  )
     throw new Error("Invalid upstream policy response");
-  const policy = {retry_status_codes: "", no_retry_status_codes: "400", ordinary_fallback: true, fallback_interval_seconds: 30, ...JSON.parse(data.value)} as Policy;
-  if (!["enabled", "retry", "ordinary_fallback"].every(key => typeof policy[key] === "boolean") ||
-      !fields.every(([key,,,,min,max]) => Number.isInteger(policy[key]) && Number(policy[key]) >= min && Number(policy[key]) <= max) ||
-      typeof policy.retry_status_codes !== "string" || typeof policy.no_retry_status_codes !== "string" ||
-      !validStatusCodes(policy.retry_status_codes) || !validStatusCodes(policy.no_retry_status_codes) ||
-      Number(policy.max_open_seconds) < Number(policy.open_seconds))
+  const policy = {
+    retry_status_codes: "",
+    no_retry_status_codes: "400",
+    ordinary_fallback: true,
+    fallback_interval_seconds: 30,
+    ...JSON.parse(data.value),
+  } as Policy;
+  if (
+    !["enabled", "retry", "ordinary_fallback"].every(
+      (key) => typeof policy[key] === "boolean",
+    ) ||
+    !fields.every(
+      ([key, , , , min, max]) =>
+        Number.isInteger(policy[key]) &&
+        Number(policy[key]) >= min &&
+        Number(policy[key]) <= max,
+    ) ||
+    typeof policy.retry_status_codes !== "string" ||
+    typeof policy.no_retry_status_codes !== "string" ||
+    !validStatusCodes(policy.retry_status_codes) ||
+    !validStatusCodes(policy.no_retry_status_codes) ||
+    Number(policy.max_open_seconds) < Number(policy.open_seconds)
+  )
     throw new Error("Invalid upstream policy values");
-  return {...data, policy};
+  return { ...data, policy };
 }
 
 export function UpstreamProtectionSettings() {
@@ -341,7 +364,10 @@ export function UpstreamProtectionSettings() {
   const identity = useSessionQueryIdentity();
   const query = useQuery({
     queryKey: ["upstream-policy", ...identity],
-    queryFn: async ({ signal }) => readUpstreamSnapshot(await apiGet<Snapshot>("/api/option/upstream", signal)),
+    queryFn: async ({ signal }) =>
+      readUpstreamSnapshot(
+        await apiGet<Snapshot>("/api/option/upstream", signal),
+      ),
     retry: false,
   });
   const client = useQueryClient();
@@ -491,41 +517,67 @@ export function UpstreamProtectionSettings() {
               </label>
             ))}
             {[
-              {title: text("兜底与重试", "Fallback and retry", "الاحتياط وإعادة المحاولة"), start: 0, end: 3},
-              {title: text("熔断与冷却", "Circuit protection and cooldown", "الحماية والتبريد"), start: 3, end: 8},
-              {title: text("恢复探测", "Recovery probes", "فحوص التعافي"), start: 8, end: 10},
-            ].map(({title, start, end}) => (
+              {
+                title: text(
+                  "兜底与重试",
+                  "Fallback and retry",
+                  "الاحتياط وإعادة المحاولة",
+                ),
+                start: 0,
+                end: 3,
+              },
+              {
+                title: text(
+                  "熔断与冷却",
+                  "Circuit protection and cooldown",
+                  "الحماية والتبريد",
+                ),
+                start: 3,
+                end: 8,
+              },
+              {
+                title: text("恢复探测", "Recovery probes", "فحوص التعافي"),
+                start: 8,
+                end: 10,
+              },
+            ].map(({ title, start, end }) => (
               <div className="upstream-field-group" key={start}>
                 <h3>{title}</h3>
                 {fields.slice(start, end).map(([key, zh, en, ar, min, max]) => (
-              <div className="gateway-field" key={key}>
-                <label htmlFor={`upstream-${key}`}>{text(zh, en, ar)}</label>
-                <div className="gateway-number">
-                  <input
-                    id={`upstream-${key}`}
-                    type="number"
-                    min={min}
-                    max={max}
-                    step={1}
-                    required
-                    value={
-                      Number.isFinite(values[key]) ? String(values[key]) : ""
-                    }
-                    onChange={(event) =>
-                      edit(
-                        key,
-                        event.target.value === ""
-                          ? NaN
-                          : Number(event.target.value),
-                      )
-                    }
-                  />
-                </div>
+                  <div className="gateway-field" key={key}>
+                    <label htmlFor={`upstream-${key}`}>
+                      {text(zh, en, ar)}
+                    </label>
+                    <div className="gateway-number">
+                      <input
+                        id={`upstream-${key}`}
+                        type="number"
+                        min={min}
+                        max={max}
+                        step={1}
+                        required
+                        value={
+                          Number.isFinite(values[key])
+                            ? String(values[key])
+                            : ""
+                        }
+                        onChange={(event) =>
+                          edit(
+                            key,
+                            event.target.value === ""
+                              ? NaN
+                              : Number(event.target.value),
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             ))}
-              </div>
-            ))}
-            <h3 className="upstream-status-heading">{text("状态码规则", "Status code rules", "قواعد رموز الحالة")}</h3>
+            <h3 className="upstream-status-heading">
+              {text("状态码规则", "Status code rules", "قواعد رموز الحالة")}
+            </h3>
             {(
               [
                 [
@@ -668,13 +720,9 @@ export function UpstreamProtectionSettings() {
           <ul>
             {data.history.map((entry) => (
               <li key={entry.id}>
-                <time>
-                  {new Date(entry.created_at * 1000).toLocaleString()}
-                </time>{" "}
-                · {text("操作人", "Actor", "المنفذ")} {entry.actor_id}
-                <pre className="upstream-history">
-                  {entry.new_value}
-                </pre>
+                <ConsoleTimestamp value={entry.created_at * 1000} /> ·{" "}
+                {text("操作人", "Actor", "المنفذ")} {entry.actor_id}
+                <pre className="upstream-history">{entry.new_value}</pre>
               </li>
             ))}
           </ul>
@@ -760,7 +808,7 @@ export function UpstreamEvents({
               {query.data.map((event) => (
                 <tr key={event.id}>
                   <td>
-                    {new Date(event.created_at * 1000).toLocaleString()}
+                    <ConsoleTimestamp value={event.created_at * 1000} />
                     <small>
                       {event.kind === "recovery"
                         ? text(
@@ -885,9 +933,9 @@ export function UpstreamHealth() {
           {query.data.diagnostics.persistence_failures}
           {" · "}
           {text("最近一次：", "Last failure: ", "آخر إخفاق: ")}
-          {new Date(
-            query.data.diagnostics.last_persistence_failure * 1000,
-          ).toLocaleString()}
+          <ConsoleTimestamp
+            value={query.data.diagnostics.last_persistence_failure * 1000}
+          />
         </p>
       )}
       {query.data && !query.data.enabled && (
@@ -979,9 +1027,11 @@ export function UpstreamHealth() {
                     {label(s.reason) || "—"} / {s.failures}
                   </td>
                   <td>
-                    {s.open_until
-                      ? new Date(s.open_until * 1000).toLocaleString()
-                      : "—"}
+                    {s.open_until ? (
+                      <ConsoleTimestamp value={s.open_until * 1000} />
+                    ) : (
+                      "—"
+                    )}
                     <small>{label(s.probe_result) || "—"}</small>
                   </td>
                   <td>

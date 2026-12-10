@@ -6,6 +6,7 @@ import { apiGet } from "../lib/api/http";
 import { useSessionQueryIdentity } from "../lib/system-access";
 import { formatMoney } from "../lib/money";
 import { Button } from "../components/ui/button";
+import { ConsoleTime } from "../components/console-time";
 import "./usage-report.css";
 
 type Balance = {
@@ -138,7 +139,10 @@ export function FinanceHistory() {
           ? text("证据不完整", "Incomplete evidence", "أدلة غير مكتملة")
           : text("未知", "Unknown", "غير معروف");
   return (
-    <section className="usage-report finance-history" id="finance-history-archive">
+    <section
+      className="usage-report finance-history"
+      id="finance-history-archive"
+    >
       <h2>
         {text(
           "逐日余额与对账",
@@ -218,7 +222,7 @@ export function FinanceHistory() {
               "Read time / current journal sequence",
               "وقت القراءة / تسلسل الدفتر الحالي",
             )}
-            : {stamp(data.read_at)} / {data.current_sequence}
+            : <ConsoleTime seconds={data.read_at} /> / {data.current_sequence}
           </p>
           {(!data.ledger_available ||
             !data.current_ledger_verified ||
@@ -447,7 +451,8 @@ export function FinanceHistory() {
                   {data.entries.map((row) => (
                     <tr key={row.sequence}>
                       <td>
-                        {row.sequence} / {stamp(row.created_at)}
+                        {row.sequence} /{" "}
+                        <ConsoleTime seconds={row.created_at} />
                       </td>
                       <td>{row.type}</td>
                       <td>

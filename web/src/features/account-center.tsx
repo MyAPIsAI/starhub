@@ -1,3 +1,5 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageTabs } from "../components/page-tabs";
 import { useRef, useState } from "react";
@@ -47,6 +49,7 @@ export default function AccountCenter(props: { onDeactivate: () => void }) {
 }
 
 function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
+  const consoleClock = useConsoleClock();
   const sessionsQuery = useSessions();
   const logoutCurrent = useLogoutCurrent();
   const scope = useSessionQueryIdentity();
@@ -95,17 +98,7 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
   const accountId =
     session.accountId === null ? null : String(session.accountId);
   const otherSessions = backendSessions.some((item) => !item.is_current);
-  const formatDate = (value: string) =>
-    new Intl.DateTimeFormat(
-      language === "zh" ? "zh-CN" : language === "ar" ? "ar" : "en",
-      {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      },
-    ).format(new Date(value));
+  const formatDate = (value: string) => consoleClock.format(value);
   const roleLabel =
     profile?.role === 100
       ? c("超级管理员", "Root", "المسؤول الأعلى")
@@ -524,17 +517,13 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
                       </div>
                       <p dir="ltr">
                         {c("创建于", "Created", "أُنشئت")}{" "}
-                        {new Date(session.created_at * 1000).toLocaleString(
-                          language === "zh" ? "zh-CN" : "en-GB",
-                        )}
+                        <ConsoleTimestamp value={session.created_at * 1000} />
                       </p>
                     </div>
                     <small className="ac-device-expiry">
                       {c("过期于", "Expires", "تنتهي")}{" "}
                       <bdi dir="ltr">
-                        {new Date(session.expires_at * 1000).toLocaleString(
-                          language === "zh" ? "zh-CN" : "en-GB",
-                        )}
+                        <ConsoleTimestamp value={session.expires_at * 1000} />
                       </bdi>
                     </small>
                   </div>

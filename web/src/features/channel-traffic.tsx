@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -74,8 +75,12 @@ export function ChannelTrafficSettings() {
         await apiGet<Snapshot>("/api/option/channel-traffic", signal),
       ),
   });
-  const [modelChoice, setModelChoice] = useState(() => params.get("model") ?? "");
-  const [groupChoice, setGroupChoice] = useState(() => params.get("group") ?? "");
+  const [modelChoice, setModelChoice] = useState(
+    () => params.get("model") ?? "",
+  );
+  const [groupChoice, setGroupChoice] = useState(
+    () => params.get("group") ?? "",
+  );
   const [draft, setDraft] = useState<Draft>();
   const [notice, setNotice] = useState("");
   const data = query.data;
@@ -141,7 +146,8 @@ export function ChannelTrafficSettings() {
   const validPriority = (value: string) =>
     /^-?\d+$/.test(value) && Math.abs(Number(value)) <= 1000000;
   const valid =
-    models.includes(model) && groups.includes(group) &&
+    models.includes(model) &&
+    groups.includes(group) &&
     rows.length <= 500 &&
     rows.every((row) => validWeight(weights[row.channel_id] ?? "0")) &&
     rows.every((row) => validPriority(priorities[row.channel_id] ?? "")) &&
@@ -338,7 +344,12 @@ export function ChannelTrafficSettings() {
                       mutation.reset();
                     }}
                   >
-                    {modelChoice && !models.includes(modelChoice) && <option value={modelChoice}>{modelChoice} — {text("不可用", "Unavailable", "غير متاح")}</option>}
+                    {modelChoice && !models.includes(modelChoice) && (
+                      <option value={modelChoice}>
+                        {modelChoice} —{" "}
+                        {text("不可用", "Unavailable", "غير متاح")}
+                      </option>
+                    )}
                     {models.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -357,7 +368,12 @@ export function ChannelTrafficSettings() {
                       mutation.reset();
                     }}
                   >
-                    {groupChoice && !groups.includes(groupChoice) && <option value={groupChoice}>{groupChoice} — {text("不可用", "Unavailable", "غير متاح")}</option>}
+                    {groupChoice && !groups.includes(groupChoice) && (
+                      <option value={groupChoice}>
+                        {groupChoice} —{" "}
+                        {text("不可用", "Unavailable", "غير متاح")}
+                      </option>
+                    )}
                     {groups.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -637,7 +653,7 @@ export function ChannelTrafficSettings() {
                 {data.history.map((entry) => (
                   <li key={entry.version}>
                     v{entry.version} ·{" "}
-                    {new Date(entry.created_at * 1000).toLocaleString(lang)} ·{" "}
+                    <ConsoleTimestamp value={entry.created_at * 1000} /> ·{" "}
                     {text("操作用户", "Actor", "المستخدم")}: {entry.actor_id}
                   </li>
                 ))}

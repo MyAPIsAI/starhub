@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -41,10 +42,7 @@ const list = (value: string) =>
     .map((value) => value.trim())
     .filter(Boolean);
 const date = (value: number) => {
-  const date = new Date(value * 1000);
-  return value > 0 && Number.isFinite(date.getTime())
-    ? date.toISOString().replace("T", " ").slice(0, 19) + " UTC"
-    : "—";
+  return <ConsoleTime seconds={value} />;
 };
 export function RegionProfileDashboard() {
   const identity = useSessionQueryIdentity();

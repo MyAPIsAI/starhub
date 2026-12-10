@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -282,9 +283,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
                         ? text("成功", "Passed", "نجح")
                         : text("失败", "Failed", "فشل")}{" "}
                   · {entry.elapsed_ms} ms ·{" "}
-                  <time>
-                    {new Date(entry.checked_at * 1000).toLocaleString()}
-                  </time>
+                  <ConsoleTimestamp value={entry.checked_at * 1000} />
                 </li>
               ))}
             </ul>

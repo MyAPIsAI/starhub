@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, RefreshCw, Search } from "lucide-react";
@@ -29,6 +30,7 @@ export function SynchronizationDashboard() {
 }
 
 function SynchronizationView() {
+  const consoleClock = useConsoleClock();
   const { text } = useSettingsText();
   const role = useSystemAccess((s) => s.role);
   const routing = useRoutingSyncStatus();
@@ -87,10 +89,9 @@ function SynchronizationView() {
   const date = (value?: string | number) => {
     if (!value || (typeof value === "string" && value.startsWith("0001-")))
       return "—";
-    const parsed = new Date(typeof value === "number" ? value * 1000 : value);
-    return Number.isFinite(parsed.getTime())
-      ? parsed.toISOString().replace("T", " ").slice(0, 19) + " UTC"
-      : "—";
+    return typeof value === "number"
+      ? consoleClock.seconds(value)
+      : consoleClock.format(value);
   };
   const stateLabel = (value?: string) =>
     ({
@@ -343,13 +344,7 @@ function SynchronizationView() {
               </dd>
             </div>
             <div>
-              <dt>
-                {text(
-                  "最近接收（UTC）",
-                  "Last received (UTC)",
-                  "آخر استلام (UTC)",
-                )}
-              </dt>
+              <dt>{text("最近接收", "Last received", "آخر استلام")}</dt>
               <dd>{date(directory?.received_at)}</dd>
             </div>
           </dl>

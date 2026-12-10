@@ -1,15 +1,24 @@
 import type { LedgerEntry, RechargeOrder } from "./product-preview";
 import { fundingSource } from "./funding-source";
+import {
+  calendarDate,
+  calendarRange,
+  displayTimeZone,
+  zonedISOString,
+} from "./console-time";
 
 type BillingLanguage = "zh" | "en" | "ar";
-type DateRange = { from: string; to: string; query?: string };
+type DateRange = {
+  from: string;
+  to: string;
+  query?: string;
+  timeZone?: string;
+};
 
 const DAY_MS = 86_400_000;
-const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1_000;
 const NANOS_PER_DOLLAR = 1_000_000_000n;
 
-// Dubai has no daylight-saving transitions. Date-only ranges are interpreted
-// as Dubai calendar days, independently of the browser or server time zone.
+// Date-only validation is independent of both the browser and the display zone.
 function dateOnlyMs(value: string): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return NaN;
@@ -46,17 +55,15 @@ function instantMs(iso: string): number {
   return Date.parse(iso);
 }
 
-function dubaiIso(iso: string): string {
+function billingIso(iso: string, timeZone: string): string {
   const ms = instantMs(iso);
   if (!Number.isFinite(ms)) return "";
-  const date = new Date(ms + DUBAI_OFFSET_MS);
-  if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return "";
-  return date.toISOString().replace("Z", "+04:00");
+  return zonedISOString(ms, timeZone);
 }
 
-/** Returns a Dubai calendar date, or an empty string for an invalid instant. */
-export function billingDate(iso: string): string {
-  return dubaiIso(iso).slice(0, 10);
+/** Returns the selected calendar date; the default preserves legacy demo data. */
+export function billingDate(iso: string, timeZone = "Asia/Dubai"): string {
+  return Number.isFinite(instantMs(iso)) ? calendarDate(iso, timeZone) : "";
 }
 
 /** Both boundary days count toward the 31-day maximum. */
@@ -73,10 +80,12 @@ export function validateBillingRange(from: string, to: string): boolean {
 
 function bounds(filters: DateRange): [number, number] | null {
   if (!validateBillingRange(filters.from, filters.to)) return null;
-  return [
-    dateOnlyMs(filters.from) - DUBAI_OFFSET_MS,
-    dateOnlyMs(filters.to) + DAY_MS - DUBAI_OFFSET_MS,
-  ];
+  const range = calendarRange(
+    filters.from,
+    filters.to,
+    filters.timeZone ?? "Asia/Dubai",
+  );
+  return range ? [range.from, range.until] : null;
 }
 
 function matchesQuery(values: (string | undefined)[], query?: string): boolean {
@@ -265,15 +274,22 @@ const rechargeHeaders: Record<BillingLanguage, string[]> = {
 export function serializeLedgerCsv(
   entries: LedgerEntry[],
   language: BillingLanguage,
+  timeZone = "Asia/Dubai",
 ): string {
+  timeZone = displayTimeZone(timeZone);
   return csv(
-    ledgerHeaders[language],
+    ledgerHeaders[language].map((label) =>
+      label.replace(
+        "UTC+04:00",
+        timeZone === "Asia/Dubai" ? "UTC+04:00" : timeZone,
+      ),
+    ),
     entries.map((entry) => {
       const amount = nanoValue(entry.amount_nano);
       const balance = nanoValue(entry.balance_after_nano);
       return [
         entry.id,
-        dubaiIso(entry.time),
+        billingIso(entry.time, timeZone),
         entry.type,
         dollarValue(amount),
         amount.toString(),
@@ -293,19 +309,26 @@ export function serializeLedgerCsv(
 export function serializeRechargeCsv(
   orders: RechargeOrder[],
   language: BillingLanguage,
+  timeZone = "Asia/Dubai",
 ): string {
+  timeZone = displayTimeZone(timeZone);
   return csv(
-    rechargeHeaders[language],
+    rechargeHeaders[language].map((label) =>
+      label.replace(
+        "UTC+04:00",
+        timeZone === "Asia/Dubai" ? "UTC+04:00" : timeZone,
+      ),
+    ),
     orders.map((order) => {
       const amount = nanoValue(order.amount_nano);
       return [
         order.id,
-        dubaiIso(order.created_at),
+        billingIso(order.created_at, timeZone),
         order.status,
         dollarValue(amount),
         amount.toString(),
-        order.paid_at ? dubaiIso(order.paid_at) : "",
-        order.expires_at ? dubaiIso(order.expires_at) : "",
+        order.paid_at ? billingIso(order.paid_at, timeZone) : "",
+        order.expires_at ? billingIso(order.expires_at, timeZone) : "",
         order.late_payment === undefined ? "" : String(order.late_payment),
         fundingSource(order.funding_source),
         "false",

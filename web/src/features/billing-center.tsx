@@ -1,4 +1,5 @@
 import MoneyLedger from "./money-ledger";
+import { ConsoleTimeZone, useConsoleTime } from "../components/console-time";
 import {
   BillingBalanceHistory,
   useBillingOverview,
@@ -120,6 +121,7 @@ function BillingCenterView({
 }) {
   const identity = useSessionQueryIdentity();
   const language = usePreferences((s) => s.language);
+  const time = useConsoleTime();
   const c: CopyFn = (zh, en, ar) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
@@ -194,10 +196,12 @@ function BillingCenterView({
       walletQuery.refetch(),
     ]);
   }, [ordersQuery.refetch, ledgerQuery.refetch, walletQuery.refetch]);
-  const today = billingDate(new Date().toISOString());
+  const today = billingDate(new Date().toISOString(), time.zone);
   const month = today.slice(0, 7);
-  const [from, setFrom] = useState(`${month}-01`);
-  const [to, setTo] = useState(today);
+  const [selectedFrom, setFrom] = useState<string | null>(null);
+  const [selectedTo, setTo] = useState<string | null>(null);
+  const from = selectedFrom ?? `${month}-01`,
+    to = selectedTo ?? today;
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [page, setPage] = useState(1);
@@ -229,49 +233,51 @@ function BillingCenterView({
       (order) => order.id === location.state?.billingOrder,
     );
     if (tab !== "orders" || !selected) return;
-    const created = billingDate(selected.created_at);
+    const created = billingDate(selected.created_at, time.zone);
     setFrom(created);
     setTo(created);
     setKind("all");
     setQuery(selected.id);
     setPage(1);
-  }, [location.key]);
+  }, [location.key, time.zone]);
   useEffect(() => {
     const trace = params.get("trace");
     if (!trace) return;
     const matched = ledger.find((row) => row.trace_id === trace);
     if (matched) {
-      setFrom(billingDate(matched.time));
-      setTo(billingDate(matched.time));
+      setFrom(billingDate(matched.time, time.zone));
+      setTo(billingDate(matched.time, time.zone));
       setQuery(trace);
       setEntry(matched);
       setKind("all");
     }
-  }, [location.search, ledger]);
+  }, [location.search, ledger, time.zone]);
   const validRange = validateBillingRange(from, to);
   const filteredOrders = useMemo(
     () =>
       validRange
         ? filterRechargeOrders(orders, {
+            timeZone: time.zone,
             from,
             to,
             status: kind === "all" ? undefined : kind,
             query,
           })
         : [],
-    [orders, from, to, kind, query, validRange],
+    [orders, from, to, kind, query, validRange, time.zone],
   );
   const filteredLedger = useMemo(
     () =>
       validRange
         ? filterLedger(ledger, {
+            timeZone: time.zone,
             from,
             to,
             type: kind === "all" ? undefined : kind,
             query,
           })
         : [],
-    [ledger, from, to, kind, query, validRange],
+    [ledger, from, to, kind, query, validRange, time.zone],
   );
   const count =
     tab === "orders" ? filteredOrders.length : filteredLedger.length;
@@ -283,19 +289,7 @@ function BillingCenterView({
   );
   const isLow = balanceKnown && BigInt(balance) < 5_000_000_000n;
   const isEmpty = balanceKnown && BigInt(balance) <= 0n;
-  const date = (value: string) =>
-    new Intl.DateTimeFormat(
-      language === "zh" ? "zh-CN" : language === "ar" ? "ar-AE" : "en-GB",
-      {
-        timeZone: "Asia/Dubai",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      },
-    ).format(new Date(value));
+  const date = time.format;
   const changeTab = (next: string) => {
     setKind("all");
     setQuery("");
@@ -314,8 +308,16 @@ function BillingCenterView({
     if (!validRange || !count) return;
     downloadCsv(
       tab === "orders"
-        ? serializeRechargeCsv(filteredOrders, writtenLanguage(language))
-        : serializeLedgerCsv(filteredLedger, writtenLanguage(language)),
+        ? serializeRechargeCsv(
+            filteredOrders,
+            writtenLanguage(language),
+            time.zone,
+          )
+        : serializeLedgerCsv(
+            filteredLedger,
+            writtenLanguage(language),
+            time.zone,
+          ),
       `veyra-${tab}-${from}-${to}.csv`,
     );
     setMessage(
@@ -370,9 +372,18 @@ function BillingCenterView({
           <Button
             disabled={exportLedger.isPending || foreignLedger}
             onClick={() => exportLedger.mutate()}
+            title={c(
+              "独立导出最近 31 天的 UTC 账本，不使用页面筛选。",
+              "Exports the last 31 days of the UTC ledger, independently of page filters.",
+              "تصدير دفتر UTC لآخر 31 يومًا بشكل مستقل عن مرشحات الصفحة.",
+            )}
           >
             <ArrowDownToLine size={14} />
-            {c("导出流水", "Export ledger", "تصدير الدفتر")}
+            {c(
+              "导出近 31 天 · UTC",
+              "Export 31 days · UTC",
+              "تصدير 31 يومًا · UTC",
+            )}
           </Button>
           <Button className="bc-help-button" onClick={() => setGuide("help")}>
             <CircleHelp size={15} />
@@ -936,10 +947,11 @@ function BillingCenterView({
             </div>
             <div className="bc-filter-note">
               <span>
+                <ConsoleTimeZone /> ·{" "}
                 {c(
-                  "迪拜时间 · UTC+4（协调世界时加四小时） · 单次查询最多 31 天",
-                  "Dubai time · UTC+4 · Up to 31 days per query",
-                  "توقيت دبي · UTC+4 · حتى 31 يومًا لكل استعلام",
+                  "单次查询最多 31 天",
+                  "Up to 31 days per query",
+                  "حتى 31 يومًا لكل استعلام",
                 )}
               </span>
               <b>
@@ -1374,10 +1386,7 @@ function BillingCenterView({
             <dl>
               {[
                 [c("流水编号", "Transaction ID", "رقم الحركة"), entry.id],
-                [
-                  c("发生时间（迪拜）", "Time (Dubai)", "الوقت (دبي)"),
-                  `${date(entry.time)} · UTC+4`,
-                ],
+                [c("发生时间", "Time", "الوقت"), date(entry.time)],
                 [
                   c("变动后余额", "Balance after", "الرصيد بعد"),
                   formatMoney(entry.balance_after_nano, "detail"),

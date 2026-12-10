@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut, ApiError } from "../lib/api/http";
@@ -161,11 +162,7 @@ export function ModelEnrichmentPanel({
       return undefined;
     }
   };
-  const stamp = (time?: number) =>
-    time
-      ? new Date(time * 1000).toISOString().slice(0, 19).replace("T", " ") +
-        " UTC"
-      : "—";
+  const stamp = (time?: number) => <ConsoleTime seconds={time} />;
   const save = async () => {
     setBusy(true);
     setMessage("");

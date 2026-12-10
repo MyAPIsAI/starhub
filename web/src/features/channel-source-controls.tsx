@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -24,7 +25,7 @@ export function ChannelSourceControls({
   onImport: () => void;
   onFailure: (message: string) => void;
 }) {
-  const { text, lang } = useSettingsText();
+  const { text } = useSettingsText();
   const snapshot = config.resources!;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"add" | "outage" | "restore" | "fail">(
@@ -71,9 +72,7 @@ export function ChannelSourceControls({
           <code>{snapshot.id}</code>
           <span className="channel-source-time">
             {text("更新于", "Updated", "تحديث")}{" "}
-            {new Date(snapshot.receivedAt).toLocaleString(
-              lang === "zh" ? "zh-CN" : lang === "ar" ? "ar" : "en-US",
-            )}
+            <ConsoleTimestamp value={snapshot.receivedAt} />
           </span>
         </div>
         <button onClick={() => setOpen(true)}>
@@ -194,17 +193,13 @@ export function ChannelSourceControls({
             <div>
               <dt>{text("源发布时间", "Published at", "وقت النشر")}</dt>
               <dd>
-                {new Date(snapshot.publishedAt).toLocaleString(
-                  lang === "zh" ? "zh-CN" : lang === "ar" ? "ar" : "en-US",
-                )}
+                <ConsoleTimestamp value={snapshot.publishedAt} />
               </dd>
             </div>
             <div>
               <dt>{text("本地接收时间", "Received at", "وقت الاستلام")}</dt>
               <dd>
-                {new Date(snapshot.receivedAt).toLocaleString(
-                  lang === "zh" ? "zh-CN" : lang === "ar" ? "ar" : "en-US",
-                )}
+                <ConsoleTimestamp value={snapshot.receivedAt} />
               </dd>
             </div>
             <div>

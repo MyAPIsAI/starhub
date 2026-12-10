@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useConsoleTime } from "../components/console-time";
 import { ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
@@ -12,6 +13,7 @@ export function AuditLog() {
   return <AuditLogView key={JSON.stringify(identity)} />;
 }
 function AuditLogView() {
+  const time = useConsoleTime();
   const { text } = useSettingsText();
   const identity = useSessionQueryIdentity();
   const [search, setSearch] = useState(""),
@@ -238,9 +240,7 @@ function AuditLogView() {
                   <tr key={row.id} data-audit-id={row.id}>
                     <td className="audit-time">
                       <time dateTime={timestamp} dir="ltr">
-                        {timestamp
-                          ? timestamp.replace("T", " ").slice(0, 19) + " UTC"
-                          : "—"}
+                        {timestamp ? time.seconds(row.created_at) : "—"}
                       </time>
                     </td>
                     <td>

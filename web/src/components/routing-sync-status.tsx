@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useRoutingSyncStatus } from "../lib/api/routing-sync";
 import { Button } from "./ui/button";
+import { ConsoleTime } from "./console-time";
 
 export function RoutingSyncStatus() {
   const { i18n } = useTranslation();
@@ -69,8 +70,11 @@ export function RoutingSyncStatus() {
                 <code>{data.received?.snapshot_version || "—"}</code>
               </dd>
               <small>
-                {data.received?.received_at ||
-                  text("尚未收到", "Not received", "لم يتم الاستلام")}
+                {data.received?.received_at ? (
+                  <ConsoleTime value={data.received.received_at} />
+                ) : (
+                  text("尚未收到", "Not received", "لم يتم الاستلام")
+                )}
               </small>
               <small>
                 <code>{data.received?.checksum}</code>
@@ -90,7 +94,9 @@ export function RoutingSyncStatus() {
               <small>
                 <code>{process?.instance_id}</code>
               </small>
-              <small>{process?.loaded_at}</small>
+              <small>
+                <ConsoleTime value={process?.loaded_at} />
+              </small>
               <small>
                 <code>{process?.checksum}</code>
               </small>
@@ -140,7 +146,7 @@ export function RoutingSyncStatus() {
               : <code>{data.directory_receipt.snapshot_id}</code> · #
               {data.directory_receipt.sequence} · r
               {data.directory_receipt.resource_revision} ·{" "}
-              {data.directory_receipt.received_at}
+              <ConsoleTime value={data.directory_receipt.received_at} />
             </p>
           )}
           {process?.last_error && <p role="alert">{process.last_error}</p>}
@@ -167,13 +173,7 @@ export function RoutingSyncStatus() {
                   <th>
                     {text("加载版本", "Loaded version", "الإصدار المحمل")}
                   </th>
-                  <th>
-                    {text(
-                      "最后心跳（UTC）",
-                      "Last heartbeat (UTC)",
-                      "آخر نبضة (UTC)",
-                    )}
-                  </th>
+                  <th>{text("最后心跳", "Last heartbeat", "آخر نبضة")}</th>
                   <th>{text("加载错误", "Load error", "خطأ التحميل")}</th>
                 </tr>
               </thead>
@@ -187,7 +187,9 @@ export function RoutingSyncStatus() {
                       <code>{instance.snapshot_version || "—"}</code>
                       <small>{instance.checksum}</small>
                     </td>
-                    <td>{instance.last_seen}</td>
+                    <td>
+                      <ConsoleTime value={instance.last_seen} />
+                    </td>
                     <td>{instance.last_error || "—"}</td>
                   </tr>
                 ))}

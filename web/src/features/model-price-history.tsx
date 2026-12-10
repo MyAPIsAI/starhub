@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { apiGet } from "../lib/api/http";
@@ -80,11 +81,7 @@ export function ModelPriceHistory({
           {query.data.map((row) => (
             <li key={row.id}>
               <small>
-                {new Date(row.createdAt * 1000)
-                  .toISOString()
-                  .replace("T", " ")
-                  .slice(0, 16)}{" "}
-                UTC · v{row.version}
+                <ConsoleTime seconds={row.createdAt} /> · v{row.version}
               </small>
               <strong>{labels[row.key]}</strong>
               <p>

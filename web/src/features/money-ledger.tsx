@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ConsoleTime, useConsoleTime } from "../components/console-time";
 import { useSystemAccess } from "../lib/system-access";
 import { useMoneyLedger, useMoneyLedgerExport } from "../lib/api/money-wallet";
 import { formatMoney } from "../lib/money";
@@ -16,6 +17,7 @@ export default function MoneyLedger({
   text: Text;
   compact?: boolean;
 }) {
+  const time = useConsoleTime();
   const [params] = useSearchParams();
   const rawLog = Number(params.get("log"));
   const logID = Number.isSafeInteger(rawLog) && rawLog > 0 ? rawLog : undefined;
@@ -76,7 +78,11 @@ export default function MoneyLedger({
                     "Export supports the signed-in account only",
                     "التصدير متاح للحساب الحالي فقط",
                   )
-                : undefined
+                : text(
+                    "独立导出最近 31 天的 UTC 账本，不使用页面筛选。",
+                    "Exports the last 31 days of the UTC ledger, independently of page filters.",
+                    "تصدير دفتر UTC لآخر 31 يومًا بشكل مستقل عن مرشحات الصفحة.",
+                  )
             }
             onClick={() => exportLedger.mutate()}
           >
@@ -148,7 +154,7 @@ export default function MoneyLedger({
               <tr>
                 {[
                   text("说明", "Description", "الوصف"),
-                  text("时间（UTC）", "Time (UTC)", "الوقت (UTC)"),
+                  `${text("时间", "Time", "الوقت")} (${time.zone})`,
                   text("可用变动", "Available change", "تغير المتاح"),
                   text("可用余额", "Available balance", "الرصيد المتاح"),
                   text("记账依据", "Posting details", "تفاصيل القيد"),
@@ -173,15 +179,7 @@ export default function MoneyLedger({
                     )}
                   </td>
                   <td>
-                    <time
-                      dir="ltr"
-                      dateTime={new Date(row.created_at * 1000).toISOString()}
-                    >
-                      {new Date(row.created_at * 1000)
-                        .toISOString()
-                        .replace("T", " ")
-                        .replace(".000Z", "")}
-                    </time>
+                    <ConsoleTime seconds={row.created_at} />
                   </td>
                   <td>
                     <bdi dir="ltr">
@@ -284,15 +282,7 @@ export default function MoneyLedger({
                   {callReference(row.log_id)}
                 </Link>
               )}
-              <time
-                dir="ltr"
-                dateTime={new Date(row.created_at * 1000).toISOString()}
-              >
-                {new Date(row.created_at * 1000)
-                  .toISOString()
-                  .replace("T", " ")
-                  .replace(".000Z", " UTC")}
-              </time>
+              <ConsoleTime seconds={row.created_at} />
             </div>
             <dl>
               {[

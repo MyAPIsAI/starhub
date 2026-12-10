@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import {
   useEffect,
   useId,
@@ -31,7 +32,6 @@ import {
 import { fundingSourceLabel } from "../lib/funding-source";
 import { validateRechargeAmount } from "../lib/billing";
 import { formatMoney } from "../lib/money";
-import { placeholders } from "../config/placeholders";
 import {
   useWallet,
   useRechargeOrders,
@@ -385,6 +385,7 @@ function RechargeFlowView({
   initialAmount,
   onViewRecords,
 }: RechargeFlowProps) {
+  const consoleClock = useConsoleClock();
   const language = usePreferences((state) => state.language);
   const t = (key: keyof typeof messages) =>
     messages[key][language === "zh" ? 0 : language === "ar" ? 2 : 1];
@@ -584,23 +585,7 @@ function RechargeFlowView({
     if (onViewRecords) onViewRecords(activeId ?? undefined);
     else onExit();
   };
-  const formatDate = (value: string) =>
-    new Intl.DateTimeFormat(
-      language === "zh"
-        ? "zh-CN"
-        : language === "ar"
-          ? "ar-AE-u-nu-latn"
-          : "en-GB",
-      {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZoneName: "short",
-        timeZone: placeholders.region.timeZone,
-      },
-    ).format(new Date(value));
+  const formatDate = (value: string) => consoleClock.format(value);
   const displayedAmount = isSetup
     ? validAmount.ok
       ? formatMoney(validAmount.amount_nano)

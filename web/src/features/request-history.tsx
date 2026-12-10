@@ -11,11 +11,12 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { ConsoleTimeZone, useConsoleTime } from "../components/console-time";
+import { calendarDate } from "../lib/console-time";
 import { TierBadge } from "../components/tier-badge";
 import { formatMoney } from "../lib/money";
 import type { PreviewRequest } from "../lib/product-preview";
 import {
-  dubaiDate,
   formatRequestTimestamp,
   requestDisplayTimeZone,
   explicitRequestBounds,
@@ -53,11 +54,11 @@ export default function RequestHistory({
   };
 }) {
   const { t, i18n } = useTranslation();
+  const time = useConsoleTime();
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
   const reportBounds = explicitRequestBounds(params);
-  const reportUTC = !!reportBounds;
   const rawRange = params.get("range") as RequestTimeRange;
   const range = ranges.includes(rawRange) ? rawRange : "7d";
   const rawStatus = params.get("status") as RequestHistoryStatus;
@@ -65,13 +66,18 @@ export default function RequestHistory({
   const query = params.get("query") ?? "";
   const start = params.get("start") ?? "",
     end = params.get("end") ?? "";
-  const result = filterRequestHistory(requests, {
-    range,
-    start,
-    end,
-    status,
-    query,
-  });
+  const result = filterRequestHistory(
+    requests,
+    {
+      range,
+      start,
+      end,
+      status,
+      query,
+    },
+    Date.now(),
+    time.zone,
+  );
   const total = server ? server.total : result.rows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const requestedPage = Number(params.get("page"));
@@ -90,7 +96,10 @@ export default function RequestHistory({
       (previous) => {
         const next = new URLSearchParams(previous);
         next.delete("page");
-        if ("range" in updates || "start" in updates || "end" in updates) { next.delete("from"); next.delete("until"); }
+        if ("range" in updates || "start" in updates || "end" in updates) {
+          next.delete("from");
+          next.delete("until");
+        }
         Object.entries(updates).forEach(([key, value]) =>
           value ? next.set(key, value) : next.delete(key),
         );
@@ -100,8 +109,42 @@ export default function RequestHistory({
     );
   };
   const clear = () =>
-    change({ range: "all", start: null, end: null, query: null, status: null, actual_model:null, exact_group:null, model:null, token_id:null, group:null, vendor:null, call_type:null, request_mode:null, admission:null, http_status:null, failure_stage:null });
-  const hasFilters = range !== "all" || status !== "all" || !!query.trim() || !!reportBounds || ["actual_model","exact_group","model","token_id","group","vendor","call_type","request_mode","admission","http_status","failure_stage"].some(key=>params.has(key));
+    change({
+      range: "all",
+      start: null,
+      end: null,
+      query: null,
+      status: null,
+      actual_model: null,
+      exact_group: null,
+      model: null,
+      token_id: null,
+      group: null,
+      vendor: null,
+      call_type: null,
+      request_mode: null,
+      admission: null,
+      http_status: null,
+      failure_stage: null,
+    });
+  const hasFilters =
+    range !== "all" ||
+    status !== "all" ||
+    !!query.trim() ||
+    !!reportBounds ||
+    [
+      "actual_model",
+      "exact_group",
+      "model",
+      "token_id",
+      "group",
+      "vendor",
+      "call_type",
+      "request_mode",
+      "admission",
+      "http_status",
+      "failure_stage",
+    ].some((key) => params.has(key));
   const rangeLabel = {
     today: c("今日", "Today", "اليوم"),
     "7d": c("近 7 天", "Last 7 days", "آخر 7 أيام"),
@@ -133,9 +176,28 @@ export default function RequestHistory({
         <div>
           <h1>{t("pUsage")}</h1>
           <p>{t("requestTableNote")}</p>
+          <p>
+            <ConsoleTimeZone />
+          </p>
         </div>
         <div className="request-export-action">
-          {reportBounds && !reportBounds.error && params.get('scope') === 'mine' && <Button asChild><a data-report-export href={`/api/user/usage-report?${params}&format=requests_csv`} download>{c('导出当前筛选','Export current filters','تصدير المرشحات الحالية')}</a></Button>}
+          {reportBounds &&
+            !reportBounds.error &&
+            params.get("scope") === "mine" && (
+              <Button asChild>
+                <a
+                  data-report-export
+                  href={`/api/user/usage-report?${params}&format=requests_csv`}
+                  download
+                >
+                  {c(
+                    "导出当前筛选",
+                    "Export current filters",
+                    "تصدير المرشحات الحالية",
+                  )}
+                </a>
+              </Button>
+            )}
           <Button size="small" variant="secondary" onClick={onExport}>
             <Download size={14} />
             {c("创建导出任务", "Create export task", "إنشاء مهمة تصدير")}
@@ -149,7 +211,29 @@ export default function RequestHistory({
           </small>
         </div>
       </header>
-      {reportBounds && !reportBounds.error && <p className="request-report-scope">UTC · {new Date(reportBounds.from).toISOString()} → {new Date(reportBounds.until).toISOString()} · {c("结束不包含", "End exclusive", "النهاية غير مشمولة")} · {['actual_model','exact_group','model','token_id','group','vendor','call_type','request_mode'].filter(key=>params.has(key)).map(key=>`${key}: ${params.get(key) || c('未知','Unknown','غير معروف')}`).join(' · ')}</p>}
+      {reportBounds && !reportBounds.error && (
+        <p className="request-report-scope">
+          UTC · {new Date(reportBounds.from).toISOString()} →{" "}
+          {new Date(reportBounds.until).toISOString()} ·{" "}
+          {c("结束不包含", "End exclusive", "النهاية غير مشمولة")} ·{" "}
+          {[
+            "actual_model",
+            "exact_group",
+            "model",
+            "token_id",
+            "group",
+            "vendor",
+            "call_type",
+            "request_mode",
+          ]
+            .filter((key) => params.has(key))
+            .map(
+              (key) =>
+                `${key}: ${params.get(key) || c("未知", "Unknown", "غير معروف")}`,
+            )
+            .join(" · ")}
+        </p>
+      )}
       <div className="request-history-panel">
         {server?.loading && (
           <p role="status">
@@ -219,7 +303,10 @@ export default function RequestHistory({
                 change({
                   range: e.target.value,
                   ...(e.target.value === "custom"
-                    ? { start: start || dubaiDate(), end: end || dubaiDate() }
+                    ? {
+                        start: start || calendarDate(Date.now(), time.zone),
+                        end: end || calendarDate(Date.now(), time.zone),
+                      }
                     : {}),
                 })
               }
@@ -254,20 +341,66 @@ export default function RequestHistory({
           {server && (
             <>
               <label className="request-history-status">
-                <span className="sr-only">{c("准入结果", "Admission outcome", "نتيجة القبول")}</span>
-                <select className="select-trigger" aria-label={c("准入结果", "Admission outcome", "نتيجة القبول")}
-                  value={params.get("admission") ?? ""} onChange={(event) => change({ admission: event.target.value || null })}>
-                  <option value="">{c("全部准入结果", "All admission outcomes", "جميع نتائج القبول")}</option>
-                  <option value="rejected">{c("上游发送前拒绝", "Rejected before upstream", "مرفوض قبل الإرسال")}</option>
-                  <option value="sent">{c("已发送上游", "Sent upstream", "أُرسل للمزوّد")}</option>
+                <span className="sr-only">
+                  {c("准入结果", "Admission outcome", "نتيجة القبول")}
+                </span>
+                <select
+                  className="select-trigger"
+                  aria-label={c(
+                    "准入结果",
+                    "Admission outcome",
+                    "نتيجة القبول",
+                  )}
+                  value={params.get("admission") ?? ""}
+                  onChange={(event) =>
+                    change({ admission: event.target.value || null })
+                  }
+                >
+                  <option value="">
+                    {c(
+                      "全部准入结果",
+                      "All admission outcomes",
+                      "جميع نتائج القبول",
+                    )}
+                  </option>
+                  <option value="rejected">
+                    {c(
+                      "上游发送前拒绝",
+                      "Rejected before upstream",
+                      "مرفوض قبل الإرسال",
+                    )}
+                  </option>
+                  <option value="sent">
+                    {c("已发送上游", "Sent upstream", "أُرسل للمزوّد")}
+                  </option>
                 </select>
               </label>
               <label className="request-history-status">
-                <span className="sr-only">{c("HTTP 状态", "HTTP status", "حالة HTTP")}</span>
-                <select className="select-trigger" aria-label={c("HTTP 状态", "HTTP status", "حالة HTTP")}
-                  value={params.get("http_status") ?? ""} onChange={(event) => change({ http_status: event.target.value || null })}>
-                  <option value="">{c("全部 HTTP 状态", "All HTTP statuses", "جميع حالات HTTP")}</option>
-                  <option value="429">{c("HTTP 429 限流", "HTTP 429 rate limits", "حد المعدل HTTP 429")}</option>
+                <span className="sr-only">
+                  {c("HTTP 状态", "HTTP status", "حالة HTTP")}
+                </span>
+                <select
+                  className="select-trigger"
+                  aria-label={c("HTTP 状态", "HTTP status", "حالة HTTP")}
+                  value={params.get("http_status") ?? ""}
+                  onChange={(event) =>
+                    change({ http_status: event.target.value || null })
+                  }
+                >
+                  <option value="">
+                    {c(
+                      "全部 HTTP 状态",
+                      "All HTTP statuses",
+                      "جميع حالات HTTP",
+                    )}
+                  </option>
+                  <option value="429">
+                    {c(
+                      "HTTP 429 限流",
+                      "HTTP 429 rate limits",
+                      "حد المعدل HTTP 429",
+                    )}
+                  </option>
                 </select>
               </label>
             </>
@@ -344,9 +477,15 @@ export default function RequestHistory({
           </span>
           <span>
             {c(
-              reportUTC ? "日期与时间按 UTC，沿用报表筛选" : "日期与时间均按迪拜时区（世界协调时 +4）",
-              reportUTC ? "Dates and times use UTC and the report filters" : "Dates and times use Dubai (UTC+4)",
-              reportUTC ? "التواريخ والأوقات بتوقيت UTC مع مرشحات التقرير" : "التواريخ والأوقات بتوقيت دبي (UTC+4)",
+              reportBounds
+                ? `沿用报表的绝对查询区间；时间展示为 ${time.zone}`
+                : `日期筛选和时间展示均为 ${time.zone}`,
+              reportBounds
+                ? `Report interval preserved; timestamps displayed in ${time.zone}`
+                : `Calendar filters and timestamps use ${time.zone}`,
+              reportBounds
+                ? `فترة التقرير محفوظة؛ عرض الوقت حسب ${time.zone}`
+                : `التواريخ والأوقات حسب ${time.zone}`,
             )}
           </span>
         </div>
@@ -367,18 +506,22 @@ export default function RequestHistory({
               )}
             </small>
             {server.summary.client_429_count !== undefined && (
-              <small>{c(
-                `客户端 429 ${server.summary.client_429_count} · 账号并发拒绝 ${server.summary.account_concurrency_rejected ?? 0} · 当前副本并发拒绝 ${server.summary.replica_concurrency_rejected ?? 0} · 关联的上游 429 尝试 ${server.summary.upstream_429_attempts ?? 0} · 重试成功请求 ${server.summary.retried_success_requests ?? 0}`,
-                `Client 429 ${server.summary.client_429_count} · account concurrency ${server.summary.account_concurrency_rejected ?? 0} · replica concurrency ${server.summary.replica_concurrency_rejected ?? 0} · linked upstream 429 attempts ${server.summary.upstream_429_attempts ?? 0} · requests recovered by retry ${server.summary.retried_success_requests ?? 0}`,
-                `429 للعميل ${server.summary.client_429_count} · تزامن الحساب ${server.summary.account_concurrency_rejected ?? 0} · تزامن النسخة ${server.summary.replica_concurrency_rejected ?? 0} · محاولات 429 المرتبطة ${server.summary.upstream_429_attempts ?? 0} · طلبات نجحت بالإعادة ${server.summary.retried_success_requests ?? 0}`,
-              )}</small>
+              <small>
+                {c(
+                  `客户端 429 ${server.summary.client_429_count} · 账号并发拒绝 ${server.summary.account_concurrency_rejected ?? 0} · 当前副本并发拒绝 ${server.summary.replica_concurrency_rejected ?? 0} · 关联的上游 429 尝试 ${server.summary.upstream_429_attempts ?? 0} · 重试成功请求 ${server.summary.retried_success_requests ?? 0}`,
+                  `Client 429 ${server.summary.client_429_count} · account concurrency ${server.summary.account_concurrency_rejected ?? 0} · replica concurrency ${server.summary.replica_concurrency_rejected ?? 0} · linked upstream 429 attempts ${server.summary.upstream_429_attempts ?? 0} · requests recovered by retry ${server.summary.retried_success_requests ?? 0}`,
+                  `429 للعميل ${server.summary.client_429_count} · تزامن الحساب ${server.summary.account_concurrency_rejected ?? 0} · تزامن النسخة ${server.summary.replica_concurrency_rejected ?? 0} · محاولات 429 المرتبطة ${server.summary.upstream_429_attempts ?? 0} · طلبات نجحت بالإعادة ${server.summary.retried_success_requests ?? 0}`,
+                )}
+              </small>
             )}
             {server.summary.unlogged_requests !== undefined && (
-              <small>{c(
-                `全局审计窗口内缺少最终日志 ${server.summary.unlogged_requests} 条，按请求开始时间统计；不能归属到模型或具体 HTTP 状态。正在处理的近期请求不纳入。`,
-                `Global audit window: ${server.summary.unlogged_requests} missing final logs by request start time. Model and HTTP status are unknown; recent in-flight requests are excluded.`,
-                `نافذة التدقيق العامة: ${server.summary.unlogged_requests} سجلات نهائية مفقودة حسب وقت البدء. النموذج وحالة HTTP غير معروفين؛ تُستبعد الطلبات الجارية الحديثة.`,
-              )}</small>
+              <small>
+                {c(
+                  `全局审计窗口内缺少最终日志 ${server.summary.unlogged_requests} 条，按请求开始时间统计；不能归属到模型或具体 HTTP 状态。正在处理的近期请求不纳入。`,
+                  `Global audit window: ${server.summary.unlogged_requests} missing final logs by request start time. Model and HTTP status are unknown; recent in-flight requests are excluded.`,
+                  `نافذة التدقيق العامة: ${server.summary.unlogged_requests} سجلات نهائية مفقودة حسب وقت البدء. النموذج وحالة HTTP غير معروفين؛ تُستبعد الطلبات الجارية الحديثة.`,
+                )}
+              </small>
             )}
           </div>
         )}
@@ -388,7 +531,7 @@ export default function RequestHistory({
               <thead>
                 <tr>
                   <th>
-                    {reportUTC ? c("时间（UTC）", "Time (UTC)", "الوقت (UTC)") : c("时间（迪拜时区 UTC+4）", "Time (UTC+4)", "الوقت (UTC+4)")}
+                    {c("时间", "Time", "الوقت")} · {time.zone}
                   </th>
                   <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
                   <th>
@@ -416,7 +559,11 @@ export default function RequestHistory({
                 {visibleRows.map((row) => (
                   <tr key={row.trace_id} onClick={() => onSelect(row)}>
                     <td className="mono">
-                      {formatRequestTimestamp(row.time, i18n.language, requestDisplayTimeZone(params))}
+                      {formatRequestTimestamp(
+                        row.time,
+                        i18n.language,
+                        requestDisplayTimeZone(params, time.zone),
+                      )}
                     </td>
                     <td className="mono">
                       <button

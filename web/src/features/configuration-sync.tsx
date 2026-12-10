@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -7,6 +8,7 @@ import "./configuration-sync.css";
 import { RoutingSyncStatus } from "../components/routing-sync-status";
 
 export function ConfigurationSync() {
+  const consoleClock = useConsoleClock();
   const { i18n } = useTranslation();
   const text = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
@@ -15,12 +17,7 @@ export function ConfigurationSync() {
   const reload = useReloadOptions();
   if (role !== ROLE_ADMIN && role !== ROLE_ROOT) return null;
   const data = query.error ? undefined : query.data;
-  const date = (timestamp: number) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "short",
-      timeStyle: "medium",
-      timeZone: "UTC",
-    }).format(new Date(timestamp * 1000));
+  const date = (timestamp: number) => consoleClock.format(timestamp * 1000);
   return (
     <>
       <section className="configuration-sync">
@@ -173,13 +170,7 @@ export function ConfigurationSync() {
                           "مقارنة الإصدار",
                         )}
                       </th>
-                      <th>
-                        {text(
-                          "最后心跳（UTC）",
-                          "Last heartbeat (UTC)",
-                          "آخر نبضة (UTC)",
-                        )}
-                      </th>
+                      <th>{text("最后心跳", "Last heartbeat", "آخر نبضة")}</th>
                     </tr>
                   </thead>
                   <tbody>

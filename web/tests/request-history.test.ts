@@ -10,12 +10,22 @@ import {
 
 it("uses the same explicit timezone for log rows and billing details", () => {
   const instant = "2026-12-09T23:30:00Z";
-  const reportZone = requestDisplayTimeZone(new URLSearchParams("from=1&until=2"));
-  const regularZone = requestDisplayTimeZone(new URLSearchParams());
-  expect(reportZone).toBe("UTC");
+  const reportZone = requestDisplayTimeZone(
+    new URLSearchParams("from=1&until=2"),
+    "Asia/Dubai",
+  );
+  const regularZone = requestDisplayTimeZone(
+    new URLSearchParams(),
+    "Asia/Dubai",
+  );
+  expect(reportZone).toBe("Asia/Dubai");
   expect(regularZone).toBe("Asia/Dubai");
-  expect(formatRequestTimestamp(instant, "en", reportZone)).toContain("09/12/2026, 23:30:00 UTC");
-  expect(formatRequestTimestamp(instant, "en", regularZone)).toContain("10/12/2026, 03:30:00 UTC+4");
+  expect(formatRequestTimestamp(instant, "en", reportZone)).toContain(
+    "10/12/2026, 03:30:00 UTC+04:00",
+  );
+  expect(formatRequestTimestamp(instant, "en", regularZone)).toContain(
+    "10/12/2026, 03:30:00 UTC+04:00",
+  );
   expect(formatRequestTimestamp("invalid", "zh", "UTC")).toBe("—");
 });
 import type { PreviewRequest } from "../src/lib/product-preview";

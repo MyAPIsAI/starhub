@@ -1,5 +1,9 @@
 import { Link, useLocation } from "react-router-dom";
-import { formatRequestTimestamp, requestDisplayTimeZone } from "../lib/request-history";
+import {
+  formatRequestTimestamp,
+  requestDisplayTimeZone,
+} from "../lib/request-history";
+import { ConsoleTime, useConsoleTime } from "../components/console-time";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
@@ -120,7 +124,11 @@ export default function RequestInspector({
   onClose: () => void;
   onRetry: () => void;
 }) {
-  const displayTimeZone = requestDisplayTimeZone(new URLSearchParams(useLocation().search));
+  const time = useConsoleTime();
+  const displayTimeZone = requestDisplayTimeZone(
+    new URLSearchParams(useLocation().search),
+    time.zone,
+  );
   const { i18n, t } = useTranslation();
   const lang = i18n.language.startsWith("zh")
     ? "zh"
@@ -335,21 +343,26 @@ export default function RequestInspector({
           </div>
           <div className="request-charge">
             <span>
-              {record.source === "api" && record.error_code === "settlement_failed"
-                ? text("原记录金额", "Original recorded amount", "المبلغ المسجل أصلاً")
+              {record.source === "api" &&
+              record.error_code === "settlement_failed"
+                ? text(
+                    "原记录金额",
+                    "Original recorded amount",
+                    "المبلغ المسجل أصلاً",
+                  )
                 : BigInt(record.cost_nano) > 0n
-                ? text("已计费", "Charged", "تمت المحاسبة")
-                : record.status === "success"
-                  ? text(
-                      "已结算 · 零费用",
-                      "Settled · zero cost",
-                      "تمت التسوية · دون تكلفة",
-                    )
-                  : text(
-                      "未计费 · 余额与额度未扣减",
-                      "Not charged · balance and quota unchanged",
-                      "دون رسوم · الرصيد والحد لم يتغيرا",
-                    )}
+                  ? text("已计费", "Charged", "تمت المحاسبة")
+                  : record.status === "success"
+                    ? text(
+                        "已结算 · 零费用",
+                        "Settled · zero cost",
+                        "تمت التسوية · دون تكلفة",
+                      )
+                    : text(
+                        "未计费 · 余额与额度未扣减",
+                        "Not charged · balance and quota unchanged",
+                        "دون رسوم · الرصيد والحد لم يتغيرا",
+                      )}
             </span>
             <strong className="money">
               {formatMoney(record.cost_nano, "call")}
@@ -390,18 +403,45 @@ export default function RequestInspector({
                   </dd>
                 </div>
                 {isOps && record.error_code === "settlement_failed" && (
-                  <div data-billing-recovery={record.billing_recovery_status || "unknown"}>
-                    <dt>{text("账务恢复", "Billing recovery", "استعادة التسوية")}</dt>
+                  <div
+                    data-billing-recovery={
+                      record.billing_recovery_status || "unknown"
+                    }
+                  >
+                    <dt>
+                      {text("账务恢复", "Billing recovery", "استعادة التسوية")}
+                    </dt>
                     <dd>
-                      <strong>{record.billing_recovery_status === "recovered"
-                        ? text("已恢复", "Recovered", "تمت الاستعادة")
-                        : record.billing_recovery_status === "pending"
-                          ? text("待补偿", "Pending settlement", "بانتظار التسوية")
-                          : text("证据不足", "Insufficient evidence", "أدلة غير كافية")}</strong>
-                      {record.billing_recovery_status === "recovered" && !!record.billing_recovery_completed_at && (
-                        <p><time dateTime={new Date(record.billing_recovery_completed_at * 1000).toISOString()}>{new Date(record.billing_recovery_completed_at * 1000).toLocaleString(i18n.language)}</time></p>
-                      )}
-                      <p>{text("恢复仅表示结算证据已核验；原始失败及响应完成状态保留。", "Recovery confirms settlement evidence. The original failure and response completion facts are preserved.", "تؤكد الاستعادة أدلة التسوية. تبقى معلومات الفشل الأصلي واكتمال الاستجابة محفوظة.")}</p>
+                      <strong>
+                        {record.billing_recovery_status === "recovered"
+                          ? text("已恢复", "Recovered", "تمت الاستعادة")
+                          : record.billing_recovery_status === "pending"
+                            ? text(
+                                "待补偿",
+                                "Pending settlement",
+                                "بانتظار التسوية",
+                              )
+                            : text(
+                                "证据不足",
+                                "Insufficient evidence",
+                                "أدلة غير كافية",
+                              )}
+                      </strong>
+                      {record.billing_recovery_status === "recovered" &&
+                        !!record.billing_recovery_completed_at && (
+                          <p>
+                            <ConsoleTime
+                              seconds={record.billing_recovery_completed_at}
+                            />
+                          </p>
+                        )}
+                      <p>
+                        {text(
+                          "恢复仅表示结算证据已核验；原始失败及响应完成状态保留。",
+                          "Recovery confirms settlement evidence. The original failure and response completion facts are preserved.",
+                          "تؤكد الاستعادة أدلة التسوية. تبقى معلومات الفشل الأصلي واكتمال الاستجابة محفوظة.",
+                        )}
+                      </p>
                     </dd>
                   </div>
                 )}
@@ -667,7 +707,9 @@ export default function RequestInspector({
             <div>
               <dt>{text("时间", "Time", "الوقت")}</dt>
               <dd>
-                <time dateTime={new Date(record.time).toISOString()}>{formatRequestTimestamp(record.time, lang, displayTimeZone)}</time>
+                <time dateTime={new Date(record.time).toISOString()}>
+                  {formatRequestTimestamp(record.time, lang, displayTimeZone)}
+                </time>
               </dd>
             </div>
           </dl>

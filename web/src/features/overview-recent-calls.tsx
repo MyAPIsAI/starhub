@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
+import { ConsoleTime } from "../components/console-time";
 import { VendorMark } from "../components/vendor-mark";
 import { catalogModels } from "../config/models";
 import { type LogRow, resolveVendor } from "../lib/api/usage";
@@ -67,12 +68,7 @@ export function OverviewRecentCalls({
               }}
             >
               <td>
-                <time dir="ltr" dateTime={new Date(log.created_at * 1000).toISOString()}>
-                  {new Date(log.created_at * 1000)
-                    .toISOString()
-                    .slice(5, 19)
-                    .replace("T", " ")}
-                </time>
+                <ConsoleTime seconds={log.created_at} />
               </td>
               <td>
                 <Link

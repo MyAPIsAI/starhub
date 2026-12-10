@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, Plus } from "lucide-react";
@@ -43,10 +44,7 @@ function useIncidentLabels() {
   };
 }
 function timestamp(value: number) {
-  const date = new Date(value * 1000);
-  return value > 0 && Number.isFinite(date.getTime())
-    ? date.toISOString().replace("T", " ").slice(0, 19) + " UTC"
-    : "—";
+  return <ConsoleTime seconds={value} />;
 }
 
 function IncidentCard({
@@ -92,16 +90,9 @@ function IncidentCard({
           </span>
         </div>
         <p className="im-latest">
-          <time
-            dateTime={
-              new Date(
-                (latest?.created_at ?? incident.created_at) * 1000,
-              ).toJSON() ?? undefined
-            }
-            dir="ltr"
-          >
+          <span dir="ltr">
             {timestamp(latest?.created_at ?? incident.created_at)}
-          </time>
+          </span>
           <span className="im-message" dir="auto">
             {latest ? latest.message : incident.description}
           </span>
@@ -157,7 +148,7 @@ function IncidentCard({
                         ·{" "}
                         {labels[row.status as keyof typeof labels] ??
                           row.status}{" "}
-                        · <time dir="ltr">{timestamp(row.created_at)}</time>
+                        · <span dir="ltr">{timestamp(row.created_at)}</span>
                       </small>
                       <p>{row.message}</p>
                     </li>
@@ -165,9 +156,9 @@ function IncidentCard({
                   <li>
                     <small>
                       {text("事件创建", "Incident created", "إنشاء الحادث")} ·{" "}
-                      <time dir="ltr">
+                      <span dir="ltr">
                         {timestamp(history.incident.created_at)}
-                      </time>
+                      </span>
                     </small>
                     <p>{history.incident.description}</p>
                   </li>

@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams, Link } from "react-router-dom";
@@ -303,7 +304,7 @@ export function FinanceReconciliation() {
               <p>
                 <bdi dir="ltr">{end}</bdi> ·{" "}
                 {text("最近读取", "Read", "آخر قراءة", "최근 조회")}{" "}
-                <bdi dir="ltr">{stamp(data.read_at)} UTC</bdi>
+                <ConsoleTime seconds={data.read_at} />
               </p>
             </article>
             <article>

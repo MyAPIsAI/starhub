@@ -1,0 +1,11 @@
+.console-time-context {
+  padding: 8px clamp(16px, 2.4vw, 32px);
+  color: var(--muted, #53657d);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+[data-display-timezone] {
+  unicode-bidi: isolate;
+}

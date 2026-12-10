@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { History } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useUserSecurityHistory } from "../lib/api/user";
@@ -6,6 +7,7 @@ import { usePreferences } from "../lib/preferences";
 import { useSystemAccess } from "../lib/system-access";
 
 export function AccountSecurityHistory() {
+  const consoleClock = useConsoleClock();
   const query = useUserSecurityHistory();
   const events = query.isError ? [] : (query.data ?? []);
   const language = usePreferences((state) => state.language);
@@ -14,11 +16,7 @@ export function AccountSecurityHistory() {
     language === "zh" ? zh : language === "ar" ? ar : en;
   const mismatch =
     query.error instanceof ApiError && query.error.status === 409;
-  const date = (value: number) =>
-    new Intl.DateTimeFormat(
-      language === "zh" ? "zh-CN" : language === "ar" ? "ar" : "en",
-      { dateStyle: "medium", timeStyle: "short" },
-    ).format(new Date(value * 1000));
+  const date = (value: number) => consoleClock.format(value * 1000);
   return (
     <section className="ac-card" aria-labelledby="ac-history-title">
       <div className="ac-section-heading">

@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { useState } from "react";
 import type { PublicationChannel } from "../lib/resource-publication";
 import { AffinityDetails } from "./routing-affinity-details";
@@ -168,9 +169,7 @@ export function RoutingAffinityPanel({
           {text("统计副本", "Statistics replica", "نسخة الإحصاءات")}:{" "}
           <bdi>{stats.instance}</bdi> ·{" "}
           {text("最近成功读取", "Last successful read", "آخر قراءة ناجحة")}:{" "}
-          <time dateTime={new Date(stats.observed_at).toISOString()}>
-            {new Date(stats.observed_at).toLocaleTimeString()}
-          </time>
+          <ConsoleTimestamp value={stats.observed_at} />
         </p>
       )}
       {stats?.events && (

@@ -1,4 +1,5 @@
-﻿import { useNavigate } from "react-router-dom";
+import { useConsoleTime } from "../components/console-time";
+import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -797,6 +798,7 @@ export function KeyDetails({
   now: number;
   onEdit: KeyAction;
 }) {
+  const clock = useConsoleTime();
   const { i18n } = useTranslation();
   const text: Text = (zh, en, ar) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
@@ -809,13 +811,7 @@ export function KeyDetails({
       ? available.map((model) => model.id)
       : (item.allowedModels ?? [item.model]);
   const date = (value?: string | null) =>
-    value
-      ? new Intl.DateTimeFormat(i18n.language, {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZone: item.quotaTimezone ?? "UTC",
-        }).format(new Date(value))
-      : text("尚无记录", "Not recorded", "غير مسجّل");
+    value ? clock.format(value) : text("尚无记录", "Not recorded", "غير مسجّل");
   return (
     <div className="key-detail" data-key-detail={item.id}>
       <section>

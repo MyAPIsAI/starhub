@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { FinanceHistory } from "./finance-history";
 import { useState } from "react";
 import { FinanceReconciliation } from "./finance-reconciliation";
@@ -46,6 +47,7 @@ export function FinanceOverview({
 }
 
 export function FinanceOverviewArchive() {
+  const consoleClock = useConsoleClock();
   const { i18n } = useTranslation();
   const text = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
@@ -65,12 +67,7 @@ export function FinanceOverviewArchive() {
       </p>
     );
   const data = query.error ? undefined : query.data;
-  const date = (timestamp: number) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "UTC",
-    }).format(new Date(timestamp * 1000));
+  const date = (timestamp: number) => consoleClock.format(timestamp * 1000);
   return (
     <section className="finance-overview">
       <header className="finance-heading">
@@ -138,7 +135,7 @@ export function FinanceOverviewArchive() {
       {data && (
         <>
           <p className="finance-window" dir="auto">
-            {date(data.since)} — {date(data.until - 1)} UTC
+            {date(data.since)} — {date(data.until - 1)}
           </p>
           {!data.wallet_and_api_quota_linked && (
             <p className="finance-note">

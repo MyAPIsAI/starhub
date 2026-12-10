@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import {
   quotePricingRule,
   examplePricingAttributes,
@@ -1661,7 +1662,7 @@ export function ModelPricingAdmin({
                     className="mono"
                     style={{ padding: "8px 10px", fontSize: 13 }}
                   >
-                    {new Date(change.created_at * 1000).toLocaleString()}
+                    <ConsoleTimestamp value={change.created_at * 1000} />
                   </td>
                   <td style={{ padding: "8px 10px" }}>
                     <Button

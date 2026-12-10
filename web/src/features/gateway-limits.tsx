@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useGatewayDraft } from "./gateway-draft-guard";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -77,7 +78,8 @@ function validateSnapshot(data: Snapshot): Snapshot {
 }
 
 export function GatewayLimits() {
-  const { text, lang } = useSettingsText();
+  const consoleClock = useConsoleClock();
+  const { text } = useSettingsText();
   const identity = useSessionQueryIdentity();
   const client = useQueryClient();
   const query = useQuery({
@@ -237,11 +239,7 @@ export function GatewayLimits() {
     !sync.isError &&
     sync.data?.in_sync &&
     data?.version === sync.data.database_version;
-  const formatTime = (seconds: number) =>
-    new Intl.DateTimeFormat(lang, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(new Date(seconds * 1000));
+  const formatTime = (seconds: number) => consoleClock.format(seconds * 1000);
   return (
     <div className="gateway-settings">
       <header className="gateway-limit-context">

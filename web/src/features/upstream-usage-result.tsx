@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import type { UpstreamUsageResult } from "../lib/api/admin";
 import { formatMoney, quotaMoneyNano } from "../lib/money";
 import { useSettingsText } from "./settings-text";
@@ -248,9 +249,14 @@ export function UpstreamUsageResultView({
                       : "—"}
                   </td>
                   <td data-label={labels.expires}>
-                    {key.available && key.expires_at > 0
-                      ? new Date(key.expires_at * 1000).toLocaleDateString(lang)
-                      : "—"}
+                    {key.available && key.expires_at > 0 ? (
+                      <ConsoleTimestamp
+                        value={key.expires_at * 1000}
+                        precision="date"
+                      />
+                    ) : (
+                      "—"
+                    )}
                   </td>
                 </tr>
               ))}

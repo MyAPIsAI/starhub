@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -53,6 +54,7 @@ export function AccountDetail({
   onGrant: (user: AdminUser) => void;
   onToggle: (user: AdminUser) => void;
 }) {
+  const consoleClock = useConsoleClock();
   const { i18n } = useTranslation();
   const text = (zh: string, en: string, ar: string, ko: string) =>
     i18n.language === "zh"
@@ -165,12 +167,7 @@ export function AccountDetail({
     setSelectedSession(null);
   };
   const date = (value?: number, full = false) =>
-    Number.isSafeInteger(value) && value! > 0 && value! <= 253402300799
-      ? new Date(value! * 1000)
-          .toISOString()
-          .slice(0, full ? 19 : 10)
-          .replace("T", " ")
-      : "—";
+    consoleClock.seconds(value, full ? "second" : "date");
   const money = (value?: string, exact = false) => {
     if (value === undefined) return "—";
     const n = BigInt(value);
@@ -253,12 +250,7 @@ export function AccountDetail({
                 text("设备", "Device", "الجهاز", "기기"),
                 "IP",
                 text("位置", "Location", "الموقع", "위치"),
-                text(
-                  "最近活跃（UTC）",
-                  "Last active (UTC)",
-                  "آخر نشاط (UTC)",
-                  "최근 활동 (UTC)",
-                ),
+                text("最近活跃", "Last active ", "آخر نشاط ", "최근 활동 "),
                 text("操作", "Actions", "الإجراءات", "작업"),
               ];
   const outcome = (row: AccountActivityItem) =>
@@ -347,9 +339,9 @@ export function AccountDetail({
         <td
           className="detail-date"
           dir="ltr"
-          title={`${date(row.created_at, true)} UTC`}
+          title={`${date(row.created_at, true)}`}
         >
-          {date(row.created_at, true).slice(0, 16)}
+          {date(row.created_at, true)}
         </td>
         <td>
           <button className="detail-trace" onClick={() => setSelectedLog(row)}>
@@ -388,9 +380,9 @@ export function AccountDetail({
         <td
           className="detail-date"
           dir="ltr"
-          title={`${date(row.created_at, true)} UTC`}
+          title={`${date(row.created_at, true)}`}
         >
-          {date(row.created_at, true).slice(0, 16)}
+          {date(row.created_at, true)}
         </td>
         <td>
           <button
@@ -433,9 +425,9 @@ export function AccountDetail({
         <td
           className="detail-date"
           dir="ltr"
-          title={`${date(row.created_at, true)} UTC`}
+          title={`${date(row.created_at, true)}`}
         >
-          {date(row.created_at, true).slice(0, 16)}
+          {date(row.created_at, true)}
         </td>
         <td
           className="detail-amount"
@@ -461,7 +453,7 @@ export function AccountDetail({
     ) : (
       <>
         <td
-          title={`${text("创建 / 到期（UTC）", "Created / expires (UTC)", "الإنشاء / الانتهاء (UTC)", "생성 / 만료 (UTC)")}: ${date(row.created_at, true)} / ${date(row.expires_at, true)}`}
+          title={`${text("创建 / 到期", "Created / expires ", "الإنشاء / الانتهاء ", "생성 / 만료 ")}: ${date(row.created_at, true)} / ${date(row.expires_at, true)}`}
         >
           {row.device || "—"}
           {row.is_current && ` · ${text("当前", "Current", "الحالية", "현재")}`}
@@ -469,7 +461,7 @@ export function AccountDetail({
         <td dir="ltr">{row.ip || "—"}</td>
         <td className="detail-date">—</td>
         <td className="detail-date" dir="ltr">
-          {date(row.last_active, true).slice(0, 16)}
+          {date(row.last_active, true)}
         </td>
         <td>
           <Button
@@ -566,7 +558,7 @@ export function AccountDetail({
               <p>
                 <span dir="ltr">#{user.id}</span> ·{" "}
                 {text("注册于", "Registered", "مسجل في", "가입일")}{" "}
-                {date(user.created_at)} UTC
+                {date(user.created_at)}
               </p>
             </div>
             <div className="detail-actions">
@@ -941,10 +933,10 @@ export function AccountDetail({
                         "UTC 기록 날짜로 종료일 전체를 포함합니다. 금액은 USD 가용 잔액 변동이며 예약 및 해제는 과금이나 환불이 아닙니다. 정확한 금액과 사용액 변동은 마우스를 올려 확인하세요.",
                       )
                     : text(
-                        "按所选账号的保留记录展示，金额为 USD，时间为 UTC。",
-                        "Retained records for this account; amounts in USD and times in UTC.",
-                        "سجلات محفوظة للحساب؛ المبالغ بالدولار والوقت UTC.",
-                        "선택한 계정의 보존된 기록이며 금액은 USD, 시간은 UTC입니다.",
+                        "按所选账号的保留记录展示，金额为 USD，时间使用页面展示时区。",
+                        "Retained records for this account; amounts in USD and timestamps use the display timezone.",
+                        "سجلات محفوظة للحساب؛ المبالغ بالدولار والأوقات حسب المنطقة الزمنية للعرض.",
+                        "선택한 계정의 보존된 기록이며 금액은 USD, 시간은 표시 시간대를 따릅니다.",
                       )}
           </p>
           <Modal
@@ -1016,7 +1008,10 @@ export function AccountDetail({
                     ),
                     money(selectedEntry.balance_nano, true),
                   ],
-                  ["UTC", date(selectedEntry.created_at, true)],
+                  [
+                    text("时间", "Time", "الوقت", "시간"),
+                    date(selectedEntry.created_at, true),
+                  ],
                 ].map(([label, value], i) => (
                   <div key={i}>
                     <dt>{label}</dt>
@@ -1040,10 +1035,10 @@ export function AccountDetail({
               "호출 상세",
             )}
             description={text(
-              "仅展示本次调用元数据；金额为 USD，时间为 UTC。",
-              "Request metadata only; amounts in USD and times in UTC.",
-              "بيانات الطلب الوصفية فقط؛ المبالغ بالدولار والوقت UTC.",
-              "호출 메타데이터만 표시하며 금액은 USD, 시간은 UTC입니다.",
+              "仅展示本次调用元数据；金额为 USD，时间使用页面展示时区。",
+              "Request metadata only; amounts in USD and timestamps use the display timezone.",
+              "بيانات الطلب الوصفية فقط؛ المبالغ بالدولار والأوقات حسب المنطقة الزمنية للعرض.",
+              "호출 메타데이터만 표시하며 금액은 USD, 시간은 표시 시간대를 따릅니다.",
             )}
           >
             {selectedLog && (
@@ -1104,7 +1099,10 @@ export function AccountDetail({
                     `${selectedLog.request_group || "—"} / ${selectedLog.protocol || "—"}`,
                   ],
                   ["HTTP", selectedLog.http_status || "—"],
-                  ["UTC", date(selectedLog.created_at, true)],
+                  [
+                    text("时间", "Time", "الوقت", "시간"),
+                    date(selectedLog.created_at, true),
+                  ],
                 ].map(([label, value], i) => (
                   <div key={i}>
                     <dt>{label}</dt>
@@ -1202,7 +1200,7 @@ export function AccountDetail({
                     : user.role === 1
                       ? text("用户", "User", "مستخدم", "사용자")
                       : `#${user.role}`}{" "}
-              · {date(user.created_at, true)} UTC
+              · {date(user.created_at, true)}
             </p>
             <p>
               {text("分组", "Group", "المجموعة", "그룹")}: {user.group || "—"} ·{" "}

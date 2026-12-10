@@ -1,3 +1,4 @@
+import { ConsoleTime } from "../components/console-time";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "../lib/api/http";
@@ -199,11 +200,7 @@ export function ModelEnrichmentHistory({
             <summary>
               {event(row.event)} ·{" "}
               <bdi>
-                {new Date(row.created_at * 1000)
-                  .toISOString()
-                  .replace("T", " ")
-                  .slice(0, 19)}{" "}
-                UTC
+                <ConsoleTime seconds={row.created_at} />
               </bdi>
             </summary>
             <p>{text("变更前资料", "Previous data", "البيانات السابقة")}</p>

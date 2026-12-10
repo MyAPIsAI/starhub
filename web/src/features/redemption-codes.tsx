@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -37,7 +38,8 @@ export function RedemptionCodes() {
 }
 
 function RedemptionCodesView() {
-  const { text, lang } = useSettingsText();
+  const consoleClock = useConsoleClock();
+  const { text } = useSettingsText();
   const query = useRedemptions();
   const create = useCreateRedemption();
   const remove = useDeleteRedemption();
@@ -81,12 +83,7 @@ function RedemptionCodesView() {
     unknown: text("状态未知", "Unknown", "غير معروف"),
   };
   const date = (seconds: number) =>
-    seconds > 0
-      ? new Intl.DateTimeFormat(lang, {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(seconds * 1000))
-      : "—";
+    seconds > 0 ? consoleClock.format(seconds * 1000) : "—";
   const copy = (content: string) =>
     void copyText(
       content,

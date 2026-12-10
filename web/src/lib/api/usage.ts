@@ -8,6 +8,7 @@ import { quotaMoneyNano } from "../money";
 import { callReference } from "../call-reference";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { usePreferences } from "../preferences";
 import { useSearchParams } from "react-router-dom";
 import {
   requestTimeBounds,
@@ -73,8 +74,8 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
-	billing_recovery_status?: "recovered" | "pending" | "unknown";
-	billing_recovery_completed_at?: number;
+  billing_recovery_status?: "recovered" | "pending" | "unknown";
+  billing_recovery_completed_at?: number;
   request_group?: string;
   actual_vendor?: string;
   actual_model?: string;
@@ -121,12 +122,12 @@ export interface LogsResponse {
 }
 
 export interface LogPageSummary {
-	client_429_count?: number;
-	account_concurrency_rejected?: number;
-	replica_concurrency_rejected?: number;
-	upstream_429_attempts?: number;
-	retried_success_requests?: number;
-	unlogged_requests?: number;
+  client_429_count?: number;
+  account_concurrency_rejected?: number;
+  replica_concurrency_rejected?: number;
+  upstream_429_attempts?: number;
+  retried_success_requests?: number;
+  unlogged_requests?: number;
   observed_requests: number;
   rejected_requests: number;
   upstream_attempts: number;
@@ -265,8 +266,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     request_id: log.request_id || undefined,
     http_status: log.http_status || undefined,
     failure_stage: log.failure_stage || undefined,
-		billing_recovery_status: log.billing_recovery_status,
-		billing_recovery_completed_at: log.billing_recovery_completed_at,
+    billing_recovery_status: log.billing_recovery_status,
+    billing_recovery_completed_at: log.billing_recovery_completed_at,
     upstream_attempts: log.request_observed ? log.upstream_attempts : undefined,
     time: new Date(log.created_at * 1000).toISOString(),
     model: log.model,
@@ -310,8 +311,8 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
-	billing_recovery_status?: "recovered" | "pending" | "unknown";
-	billing_recovery_completed_at?: number;
+  billing_recovery_status?: "recovered" | "pending" | "unknown";
+  billing_recovery_completed_at?: number;
   routing_trace?: RoutingTrace;
   owner_id?: number;
   billing_details?: BillingDetails;
@@ -347,6 +348,8 @@ export interface PreviewRequestLike {
  * Returns adapted PreviewRequest-compatible objects.
  */
 export function useBackendRequests(pageSize: number = 20) {
+  const timeZone = usePreferences((state) => state.displayTimeZone);
+  const timeZoneResolved = usePreferences((state) => state.timeZoneResolved);
   const identity = useSessionQueryIdentity();
   const [params] = useSearchParams();
   const rawPage = Number(params.get("page"));
@@ -366,18 +369,37 @@ export function useBackendRequests(pageSize: number = 20) {
   ).includes(rawStatus)
     ? rawStatus
     : "all";
-  const bounds = explicitRequestBounds(params) ?? requestTimeBounds({
-    range,
-    start: params.get("start") || "",
-    end: params.get("end") || "",
-  });
+  const bounds =
+    explicitRequestBounds(params) ??
+    requestTimeBounds(
+      {
+        range,
+        start: params.get("start") || "",
+        end: params.get("end") || "",
+      },
+      Date.now(),
+      timeZone,
+    );
   const search = new URLSearchParams({
     p: String(page),
     page_size: String(pageSize),
     status,
   });
-  for (const key of ["actual_model", "exact_group"]) if(params.has(key)) search.set(key,params.get(key)!);
-  for (const key of ["model","token_id","group","vendor","call_type","request_mode","scope","admission","http_status","failure_stage"]) if(params.get(key)) search.set(key,params.get(key)!);
+  for (const key of ["actual_model", "exact_group"])
+    if (params.has(key)) search.set(key, params.get(key)!);
+  for (const key of [
+    "model",
+    "token_id",
+    "group",
+    "vendor",
+    "call_type",
+    "request_mode",
+    "scope",
+    "admission",
+    "http_status",
+    "failure_stage",
+  ])
+    if (params.get(key)) search.set(key, params.get(key)!);
   if (Number.isFinite(bounds.from))
     search.set("from", String(Math.floor(bounds.from / 1000)));
   if (Number.isFinite(bounds.until))
@@ -392,7 +414,7 @@ export function useBackendRequests(pageSize: number = 20) {
         throw new Error("request_log_filters_unavailable");
       return data;
     },
-    enabled: identity[1] !== null && !bounds.error,
+    enabled: identity[1] !== null && !bounds.error && timeZoneResolved,
   });
   const { isLoading, error, refetch } = query;
   const data = bounds.error || error ? undefined : query.data;

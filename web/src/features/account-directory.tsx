@@ -1,3 +1,4 @@
+import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -21,6 +22,7 @@ export function AccountDirectory({
   accountId: number | null;
   root: boolean;
 }) {
+  const consoleClock = useConsoleClock();
   const { i18n } = useTranslation();
   const text = (zh: string, en: string, ar: string, ko: string) =>
     i18n.language === "zh"
@@ -68,9 +70,7 @@ export function AccountDirectory({
     if (source && page > totalPages) setPage(totalPages);
   }, [source, page, totalPages]);
   const date = (seconds: number | undefined) =>
-    Number.isSafeInteger(seconds) && seconds! > 0 && seconds! <= 253402300799
-      ? new Date(seconds! * 1000).toISOString().slice(0, 10)
-      : "—";
+    consoleClock.seconds(seconds, "date");
   const money = (value: string) => {
     const n = BigInt(value);
     return n !== 0n && (n < 0n ? -n : n) < 5000000n
@@ -387,10 +387,10 @@ export function AccountDirectory({
       </div>
       <p className="accounts-notes">
         {text(
-          "点击账号查看详情及管理操作。金额以 USD 展示，日期与本月消耗按 UTC；密钥数包含当前保留的停用和过期密钥。最近调用仅按保留的完成记录统计，缺失数据保持 —。",
-          "Open an account for details and management. Amounts use USD; dates and month-to-date charges use UTC. Key counts include retained disabled and expired keys. Last request uses retained completion records; unavailable data stays —.",
-          "افتح الحساب للتفاصيل والإدارة. المبالغ بالدولار والتواريخ واستهلاك الشهر حسب UTC. تشمل المفاتيح المحفوظة المعطلة والمنتهية. آخر طلب حسب سجلات الاكتمال المحفوظة؛ المفقود —.",
-          "계정을 열어 상세 정보와 관리 기능을 확인하세요. 금액은 USD이며 날짜와 월 사용액은 UTC 기준입니다. 키 수에는 보존된 비활성 및 만료 키가 포함됩니다. 최근 호출은 보존된 완료 기록 기준이며 누락된 데이터는 —로 표시합니다.",
+          "点击账号查看详情及管理操作。金额以 USD 展示，本月消耗按 UTC，日期使用页面展示时区；密钥数包含当前保留的停用和过期密钥。最近调用仅按保留的完成记录统计，缺失数据保持 —。",
+          "Open an account for details and management. Amounts use USD; month-to-date charges use UTC; dates use the display timezone. Key counts include retained disabled and expired keys. Last request uses retained completion records; unavailable data stays —.",
+          "افتح الحساب للتفاصيل والإدارة. المبالغ بالدولار واستهلاك الشهر حسب UTC؛ التواريخ حسب المنطقة الزمنية للعرض. تشمل المفاتيح المحفوظة المعطلة والمنتهية. آخر طلب حسب سجلات الاكتمال المحفوظة؛ المفقود —.",
+          "계정을 열어 상세 정보와 관리 기능을 확인하세요. 금액은 USD, 월 사용액은 UTC 기준이며 날짜는 표시 시간대를 따릅니다. 키 수에는 보존된 비활성 및 만료 키가 포함됩니다. 최근 호출은 보존된 완료 기록 기준이며 누락된 데이터는 —로 표시합니다.",
         )}
       </p>
     </section>

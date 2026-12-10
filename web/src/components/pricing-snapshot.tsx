@@ -1,3 +1,4 @@
+import { ConsoleTime as ConsoleTimestamp } from "./console-time";
 import type { PricingQuoteSnapshot } from "../lib/model-pricing";
 import { usePreferences } from "../lib/preferences";
 
@@ -145,18 +146,12 @@ export function PricingSnapshot({
         </dd>
       </div>
       <div>
-        <dt>
-          {text(
-            "计价时刻与时区",
-            "Pricing time and timezone",
-            "وقت التسعير والمنطقة",
-          )}
-        </dt>
+        <dt>{text("报价发生时间", "Quoted at", "وقت عرض السعر")}</dt>
         <dd>
-          {new Date(snapshot.quotedAt).toLocaleString()}
+          <ConsoleTimestamp value={snapshot.quotedAt} />
           <small className="request-rate-note">
             {snapshot.matchedWindow
-              ? `${snapshot.matchedWindow.label} · ${snapshot.matchedWindow.timezone} · ${snapshot.matchedWindow.start}–${snapshot.matchedWindow.end}`
+              ? `${text("价格窗口（规则时区）", "Price window (rule timezone)", "نافذة السعر (منطقة القاعدة)")}: ${snapshot.matchedWindow.label} · ${snapshot.matchedWindow.timezone} · ${snapshot.matchedWindow.start}–${snapshot.matchedWindow.end}`
               : text(
                   "未命中分时时段，使用常规价",
                   "No window matched; standard rate",

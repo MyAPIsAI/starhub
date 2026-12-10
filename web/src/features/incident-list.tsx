@@ -1,4 +1,5 @@
 import { Button } from "../components/ui/button";
+import { ConsoleTime } from "../components/console-time";
 import type { ServiceIncident } from "../lib/api/incident";
 import { useSettingsText } from "./settings-text";
 import "./incident-list.css";
@@ -81,18 +82,22 @@ export function IncidentList({
                 )}
                 <span>
                   {text("更新于", "Updated", "آخر تحديث")}{" "}
-                  <time
-                    dateTime={validDate ? date.toISOString() : undefined}
-                    dir="ltr"
-                  >
-                    {validDate
-                      ? `${new Intl.DateTimeFormat(lang, {
-                          dateStyle: "short",
-                          timeStyle: "medium",
-                          timeZone: "UTC",
-                        }).format(date)} UTC`
-                      : "—"}
-                  </time>
+                  {publicView ? (
+                    <time
+                      dateTime={validDate ? date.toISOString() : undefined}
+                      dir="ltr"
+                    >
+                      {validDate
+                        ? `${new Intl.DateTimeFormat(lang, {
+                            dateStyle: "short",
+                            timeStyle: "medium",
+                            timeZone: "UTC",
+                          }).format(date)} UTC`
+                        : "—"}
+                    </time>
+                  ) : (
+                    <ConsoleTime seconds={incident.updated_at} />
+                  )}
                 </span>
               </div>
             </article>
