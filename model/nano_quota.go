@@ -73,7 +73,11 @@ func reserveNanoQuota(tx *gorm.DB, userID, tokenID int64, unlimited bool, amount
 	change := big.NewInt(delta)
 	available := common.QuotaMoney(user.Quota, user.QuotaRemainderNano)
 	if available.Cmp(change) < 0 {
-		return ErrUserQuotaShort
+		held, ok := new(big.Int).SetString(account.ReservedNano, 10)
+		if !ok {
+			return ErrMoneyConflict
+		}
+		return quotaAdmissionFailure(ErrUserQuotaShort, "account", change, available, held, 0)
 	}
 	if reservation.PeriodID > 0 {
 		var period TokenQuotaPeriod
@@ -81,7 +85,9 @@ func reserveNanoQuota(tx *gorm.DB, userID, tokenID int64, unlimited bool, amount
 			return err
 		}
 		if periodMoneyAvailable(period).Cmp(change) < 0 {
-			return ErrTokenQuotaShort
+			held := common.QuotaMoney(period.ReservedQuota, period.ReservedQuotaRemainderNano)
+			held.Add(held, common.QuotaMoney(period.CarryQuota, period.CarryQuotaRemainderNano))
+			return quotaAdmissionFailure(ErrTokenQuotaShort, "token_period", change, periodMoneyAvailable(period), held, period.ID)
 		}
 		held := common.QuotaMoney(period.ReservedQuota, period.ReservedQuotaRemainderNano)
 		held.Add(held, change)
@@ -99,7 +105,11 @@ func reserveNanoQuota(tx *gorm.DB, userID, tokenID int64, unlimited bool, amount
 	} else if reservation.Limited {
 		remaining := common.QuotaMoney(token.RemainQuota, token.RemainQuotaRemainderNano)
 		if remaining.Cmp(change) < 0 {
-			return ErrTokenQuotaShort
+			held, err := TokenPendingMoney(tx, tokenID)
+			if err != nil {
+				return err
+			}
+			return quotaAdmissionFailure(ErrTokenQuotaShort, "token_lifetime", change, remaining, held, 0)
 		}
 		remaining.Sub(remaining, change)
 		if err := setMoneyPair(tx, &Token{}, token.ID, "remain_quota", remaining); err != nil {

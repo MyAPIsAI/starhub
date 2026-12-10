@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 	"starhub/common"
+	"starhub/middleware"
 	"starhub/model"
 )
 
@@ -48,6 +50,43 @@ func TestRequestDiagnosticsSurviveProtocolEncoding(t *testing.T) {
 	}
 	if w.Code != 403 || entry.ErrorCode != "playground_unlock_required" || f.hits.Load() != 0 {
 		t.Fatalf("Playground diagnostics: %d %+v", w.Code, entry)
+	}
+}
+
+func TestAdmissionEvidenceIsHistoricalAndOwnerScoped(t *testing.T) {
+	f := newPlaygroundFixture(t)
+	f.unlock(t)
+	hold := common.NewNanoReservationID()
+	if err := model.ReserveQuota(f.user.ID, f.token.ID, false, 1999999999, hold); err != nil {
+		t.Fatal(err)
+	}
+	w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session)
+	var entry model.Log
+	if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 402 || entry.ErrorCode != "insufficient_balance" || entry.AdmissionEvidence == nil || entry.AdmissionEvidence.AvailableNano != "1" || entry.AdmissionEvidence.ReservedNano != "1999999999" || f.hits.Load() != 0 {
+		t.Fatalf("missing reservation snapshot: %d %+v", w.Code, entry)
+	}
+	if err := model.ReleaseQuota(f.user.ID, f.token.ID, false, 1999999999, hold); err != nil {
+		t.Fatal(err)
+	}
+	own := f.call("GET", "/api/log?scope=mine", "", f.session)
+	if own.Code != 200 || !strings.Contains(own.Body.String(), `"admission_evidence"`) || !strings.Contains(own.Body.String(), `"available_nano":"1"`) {
+		t.Fatalf("historical evidence missing: %d %s", own.Code, own.Body)
+	}
+	other := &model.User{Username: "admission-other", Password: f.user.Password, Role: 1, Status: 1, Group: "default", AffCode: common.GenerateAffCode()}
+	if err := model.CreateUser(other); err != nil {
+		t.Fatal(err)
+	}
+	session := middleware.Sessions.CreateConfirmed(other, time.Hour, "", "fixture")
+	defer middleware.Sessions.Remove(session)
+	foreign := f.call("GET", "/api/log?scope=mine", "", session)
+	if foreign.Code != 200 || strings.Contains(foreign.Body.String(), `"admission_evidence"`) {
+		t.Fatalf("another account read reservation amounts: %d %s", foreign.Code, foreign.Body)
+	}
+	if err := model.VerifyMoneyLedger(f.user.ID); err != nil {
+		t.Fatal(err)
 	}
 }
 

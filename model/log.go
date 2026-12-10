@@ -4,6 +4,8 @@ import (
 	"gorm.io/gorm"
 	"strconv"
 	"time"
+
+	"starhub/common"
 )
 
 // admissionDayColumn is a SQL expression that resolves to the effective
@@ -53,18 +55,19 @@ func utcMidnight() int64 {
 }
 
 type Log struct {
-	BillingRecoveryStatus      string `gorm:"-" json:"billing_recovery_status,omitempty"`
-	BillingRecoveryCompletedAt int64  `gorm:"-" json:"billing_recovery_completed_at,omitempty"`
-	TimingVersion              int    `gorm:"not null;default:0" json:"timing_version"`
-	ResponseCompleted          bool   `gorm:"not null;default:false" json:"response_completed"`
-	ResponseDurationMS         *int64 `json:"response_duration_ms"`
-	RequestDurationMS          int64  `gorm:"not null;default:0" json:"request_duration_ms"`
-	BillingRecoveredAt         int64  `gorm:"not null;default:0" json:"billing_recovered_at"`
-	FirstContentMS             *int64 `json:"first_content_ms"`
-	RequestGroup               string `gorm:"size:64;not null;default:''" json:"request_group"`
-	CallType                   string `gorm:"size:32;not null;default:''" json:"call_type"`
-	RequestMode                string `gorm:"size:16;not null;default:''" json:"request_mode"`
-	RoutingEvidence            string `gorm:"type:text;not null;default:''" json:"-"`
+	AdmissionEvidence          *common.QuotaAdmissionSnapshot `gorm:"serializer:json;type:text" json:"admission_evidence,omitempty"`
+	BillingRecoveryStatus      string                         `gorm:"-" json:"billing_recovery_status,omitempty"`
+	BillingRecoveryCompletedAt int64                          `gorm:"-" json:"billing_recovery_completed_at,omitempty"`
+	TimingVersion              int                            `gorm:"not null;default:0" json:"timing_version"`
+	ResponseCompleted          bool                           `gorm:"not null;default:false" json:"response_completed"`
+	ResponseDurationMS         *int64                         `json:"response_duration_ms"`
+	RequestDurationMS          int64                          `gorm:"not null;default:0" json:"request_duration_ms"`
+	BillingRecoveredAt         int64                          `gorm:"not null;default:0" json:"billing_recovered_at"`
+	FirstContentMS             *int64                         `json:"first_content_ms"`
+	RequestGroup               string                         `gorm:"size:64;not null;default:''" json:"request_group"`
+	CallType                   string                         `gorm:"size:32;not null;default:''" json:"call_type"`
+	RequestMode                string                         `gorm:"size:16;not null;default:''" json:"request_mode"`
+	RoutingEvidence            string                         `gorm:"type:text;not null;default:''" json:"-"`
 	BusinessDaySnapshot
 	RequestObserved            bool   `gorm:"not null;default:false" json:"request_observed"`
 	AdmissionRejected          bool   `gorm:"not null;default:false" json:"admission_rejected"`

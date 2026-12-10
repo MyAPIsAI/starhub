@@ -2,6 +2,7 @@ package relay
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -176,10 +177,10 @@ func PreConsumePricedQuotaAmount(userID, tokenID int64, tokenUnlimited bool, amo
 	amount = max(int64(1), amount)
 	if err := model.ReservePricedQuota(userID, tokenID, tokenUnlimited, amount, requirements, admissionID...); err != nil {
 		if errors.Is(err, model.ErrUserQuotaShort) {
-			return 0, ErrInsufficientUserQuota
+			return 0, fmt.Errorf("%w: %w", ErrInsufficientUserQuota, err)
 		}
 		if errors.Is(err, model.ErrTokenQuotaShort) {
-			return 0, ErrInsufficientTokenQuota
+			return 0, fmt.Errorf("%w: %w", ErrInsufficientTokenQuota, err)
 		}
 		return 0, err
 	}
@@ -196,9 +197,9 @@ func reservePreConsumed(userID, tokenID int64, tokenUnlimited bool, pre int64, a
 	if err := model.ReserveQuota(userID, tokenID, tokenUnlimited, pre, admissionID...); err != nil {
 		switch {
 		case errors.Is(err, model.ErrUserQuotaShort):
-			return 0, ErrInsufficientUserQuota
+			return 0, fmt.Errorf("%w: %w", ErrInsufficientUserQuota, err)
 		case errors.Is(err, model.ErrTokenQuotaShort):
-			return 0, ErrInsufficientTokenQuota
+			return 0, fmt.Errorf("%w: %w", ErrInsufficientTokenQuota, err)
 		}
 		return 0, err
 	}

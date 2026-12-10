@@ -375,7 +375,9 @@ func reserveTokenAdmission(tx *gorm.DB, userID, tokenID int64, unlimited bool, a
 			return err
 		}
 		if periodAvailable(period) < amount {
-			return ErrTokenQuotaShort
+			held := common.QuotaMoney(period.ReservedQuota, period.ReservedQuotaRemainderNano)
+			held.Add(held, common.QuotaMoney(period.CarryQuota, period.CarryQuotaRemainderNano))
+			return quotaAdmissionFailure(ErrTokenQuotaShort, "token_period", common.QuotaMoney(amount, 0), periodMoneyAvailable(period), held, period.ID)
 		}
 		period.ReservedQuota += amount
 		if err := tx.Save(&period).Error; err != nil {

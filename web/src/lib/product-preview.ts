@@ -1,4 +1,5 @@
 import type { PricingAttributes } from "../config/models";
+import type { AdmissionEvidence } from "./admission-evidence";
 import { create } from "zustand";
 import { useSystemAccess } from "./system-access";
 import { DEMO_ACCOUNT_PROFILE, accountIdForLegacy } from "./account-identity";
@@ -60,8 +61,9 @@ import {
 export type { RechargeOrder } from "./billing";
 
 export type PreviewRequest = Omit<RequestRecord, "source"> & {
-	billing_recovery_status?: "recovered" | "pending" | "unknown";
-	billing_recovery_completed_at?: number;
+  admission_evidence?: AdmissionEvidence;
+  billing_recovery_status?: "recovered" | "pending" | "unknown";
+  billing_recovery_completed_at?: number;
   request_id?: string;
   http_status?: number;
   failure_stage?: string;

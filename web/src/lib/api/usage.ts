@@ -5,6 +5,10 @@
 // requests table with real backend data instead of the demo store.
 
 import { quotaMoneyNano } from "../money";
+import {
+  readAdmissionEvidence,
+  type AdmissionEvidence,
+} from "../admission-evidence";
 import { callReference } from "../call-reference";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -74,6 +78,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  admission_evidence?: AdmissionEvidence;
   billing_recovery_status?: "recovered" | "pending" | "unknown";
   billing_recovery_completed_at?: number;
   request_group?: string;
@@ -260,6 +265,7 @@ export function resolveVendor(modelId: string): string {
  */
 export function adaptLogRow(log: LogRow): PreviewRequestLike {
   return {
+    admission_evidence: readAdmissionEvidence(log.admission_evidence),
     trace_id: callReference(log.id),
     owner_id: log.user_id,
     source: "api",
@@ -311,6 +317,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  admission_evidence?: AdmissionEvidence;
   billing_recovery_status?: "recovered" | "pending" | "unknown";
   billing_recovery_completed_at?: number;
   routing_trace?: RoutingTrace;

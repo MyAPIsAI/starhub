@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -108,7 +109,7 @@ func TestNanoConcurrentReservationsAndDurableSettlementRollback(t *testing.T) {
 			defer wg.Done()
 			if err := ReserveQuota(u.ID, token.ID, false, 100, fmt.Sprintf("n2:parallel-%d", i)); err == nil {
 				accepted.Add(1)
-			} else if err != ErrTokenQuotaShort {
+			} else if !errors.Is(err, ErrTokenQuotaShort) {
 				t.Error(err)
 			}
 		}(i)

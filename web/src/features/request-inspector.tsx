@@ -26,12 +26,13 @@ import { FrozenBillingDetails } from "../components/frozen-billing-details";
 import { RoutingDiagnostics } from "../components/routing-diagnostics";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
+import { AdmissionEvidence } from "../components/admission-evidence";
 
 const errors: Record<string, [string, string, string]> = {
   insufficient_balance: [
-    "账户余额不足。本次请求未执行，请先完成模拟充值后重试。",
-    "The balance is insufficient. This request was not run. Complete a simulated top-up, then retry.",
-    "الرصيد غير كافٍ. لم ينفذ الطلب. أضف رصيداً محاكياً ثم أعد المحاولة.",
+    "账户可用余额不足以预留本次请求预算。本次未执行，可降低最大输出词元或补充余额后重试。",
+    "The available balance cannot cover this request's reservation. It was not run. Reduce max output tokens or add funds, then retry.",
+    "الرصيد المتاح أقل من حجز ميزانية الطلب. لم ينفذ الطلب. قلل حد الإخراج أو أضف رصيداً.",
   ],
   key_quota_exceeded: [
     "本密钥剩余额度不足以承担本次请求的最大预估费用。降低最大输出词元、调整额度或选择另一把兼容密钥后重试。",
@@ -475,6 +476,12 @@ export default function RequestInspector({
                   </>
                 )}
               </>
+            )}
+            {failed && (
+              <AdmissionEvidence
+                evidence={record.admission_evidence}
+                language={i18n.language}
+              />
             )}
             <div>
               <dt>{text("业务记录", "Business record", "سجل العملية")}</dt>

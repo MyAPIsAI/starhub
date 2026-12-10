@@ -41,7 +41,7 @@ func reserveQuota(tx *gorm.DB, userID, tokenID int64, tokenUnlimited bool, amoun
 	if nanoAdmission(quotaAdmissionID(admissionID)) {
 		return reserveNanoQuota(tx, userID, tokenID, tokenUnlimited, amount, admissionID)
 	}
-	_, account, err := lockMoneyUser(tx, userID)
+	user, account, err := lockMoneyUser(tx, userID)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,11 @@ func reserveQuota(tx *gorm.DB, userID, tokenID int64, tokenUnlimited bool, amoun
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return ErrUserQuotaShort
+		held, ok := new(big.Int).SetString(account.ReservedNano, 10)
+		if !ok {
+			return ErrMoneyConflict
+		}
+		return quotaAdmissionFailure(ErrUserQuotaShort, "account", common.QuotaMoney(amount, 0), common.QuotaMoney(user.Quota, user.QuotaRemainderNano), held, 0)
 	}
 	if id := quotaAdmissionID(admissionID); id != "" {
 		if err := reserveTokenAdmission(tx, userID, tokenID, tokenUnlimited, amount, id, time.Now()); err != nil {
@@ -82,7 +86,20 @@ func reserveQuota(tx *gorm.DB, userID, tokenID int64, tokenUnlimited bool, amoun
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return ErrTokenQuotaShort
+			var token Token
+			if err := tx.First(&token, "id = ? AND user_id = ?", tokenID, userID).Error; err != nil {
+				return err
+			}
+			held, err := TokenPendingMoney(tx, tokenID)
+			if err != nil {
+				return err
+			}
+			if quotaAdmissionID(admissionID) != "" {
+				// This transaction staged the new receipt before the key check;
+				// report committed holds rather than this rolled-back increment.
+				held.Sub(held, common.QuotaMoney(amount, 0))
+			}
+			return quotaAdmissionFailure(ErrTokenQuotaShort, "token_lifetime", common.QuotaMoney(amount, 0), common.QuotaMoney(token.RemainQuota, token.RemainQuotaRemainderNano), held, 0)
 		}
 	}
 	return recordLegacyHold(tx, account, userID, tokenID, amount, quotaAdmissionID(admissionID))

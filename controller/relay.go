@@ -1460,8 +1460,14 @@ func writePreConsumeError(w http.ResponseWriter, inbound dto.InboundFormat, err 
 		return
 	}
 	if status, code := relay.QuotaAdmissionError(err); status != 0 {
+		var admission *model.QuotaAdmissionError
+		message := err.Error()
+		if errors.As(err, &admission) {
+			common.ObserveQuotaAdmission(w, &admission.Snapshot)
+			message = fmt.Sprintf("Estimated reservation requires %s nano-USD; available %s nano-USD; already reserved %s nano-USD (%s).", admission.Snapshot.RequiredNano, admission.Snapshot.AvailableNano, admission.Snapshot.ReservedNano, admission.Snapshot.Scope)
+		}
 		dto.WriteRelayError(w, status, inbound,
-			"insufficient_quota", code, err.Error())
+			"insufficient_quota", code, message)
 		return
 	}
 	dto.WriteRelayError(w, http.StatusInternalServerError, inbound,

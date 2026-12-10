@@ -163,6 +163,9 @@ func mergeRequestObservation(bill, observation *Log) {
 		}
 	}
 	bill.RoutingEvidence = observation.RoutingEvidence
+	if observation.AdmissionEvidence != nil {
+		bill.AdmissionEvidence = observation.AdmissionEvidence
+	}
 	bill.UpstreamRequestID = observation.UpstreamRequestID
 	bill.RoutingFallback = bill.RoutingFallback || observation.RoutingFallback
 	if bill.DurationMs == 0 {

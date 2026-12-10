@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -222,6 +223,13 @@ func (w *requestLogWriter) RecordGatewayFailure(code string) {
 	entry.FailureStage = w.observation.Stage
 	entry.ErrorCode = code
 	entry.ErrorMessage = gatewayFailureMessage(code)
+	if evidence := entry.AdmissionEvidence; evidence != nil {
+		entry.ErrorMessage = fmt.Sprintf("Estimated reservation requires %s nano-USD; available %s nano-USD; already reserved %s nano-USD (%s).", evidence.RequiredNano, evidence.AvailableNano, evidence.ReservedNano, evidence.Scope)
+	}
+}
+
+func (w *requestLogWriter) RecordQuotaAdmission(evidence common.QuotaAdmissionSnapshot) {
+	w.observation.Entry.AdmissionEvidence = &evidence
 }
 
 func gatewayFailureMessage(code string) string {
