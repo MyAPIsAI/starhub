@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { requestFailureReason } from "./request-failure";
+
+describe("gateway rejection guidance", () => {
+  it("recognizes actual backend validation, authentication, pricing and quota codes", () => {
+    for (const language of ["zh", "en", "ar", "ko"])
+      for (const code of [
+        "invalid_json",
+        "invalid_request_body",
+        "model_required",
+        "model_not_allowed",
+        "model_pricing_not_configured",
+        "invalid_api_key",
+        "token_disabled",
+        "token_expired",
+        "ip_not_allowed",
+        "token_not_found",
+        "playground_unlock_required",
+        "token_lookup_failed",
+        "unsupported_stream_format",
+        "insufficient_balance",
+        "token_quota_exhausted",
+        "insufficient_quota",
+      ]) {
+        expect(requestFailureReason(code, language)).toBeTruthy();
+      }
+  });
+  it("distinguishes recovered billing from the original response outcome", () => {
+    expect(
+      requestFailureReason("settlement_failed", "en", "recovered"),
+    ).toContain("does not change the original response outcome");
+    expect(
+      requestFailureReason("settlement_failed", "en", "pending"),
+    ).toContain("without another model call");
+    expect(
+      requestFailureReason("settlement_failed", "en", "unknown"),
+    ).not.toContain("has now recovered");
+  });
+  it("does not guess the cause of historical generic failures", () => {
+    expect(requestFailureReason("request_failed", "zh")).toBeUndefined();
+    expect(requestFailureReason(undefined, "en")).toBeUndefined();
+    expect(
+      requestFailureReason("model_pricing_not_configured", "zh"),
+    ).toContain("暂不可调用");
+  });
+});

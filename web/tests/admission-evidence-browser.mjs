@@ -34,6 +34,8 @@ try {
       );
       const page = await context.newPage();
       const errors = [];
+      let failureCode = "insufficient_balance";
+      let recoveryStatus;
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route("**/api/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
@@ -117,7 +119,8 @@ try {
                 request_path: "/v1/chat/completions",
                 http_status: 402,
                 failure_stage: "billing",
-                error_code: "insufficient_balance",
+                error_code: failureCode,
+                billing_recovery_status: recoveryStatus,
                 error_message:
                   "Available balance cannot cover the reservation.",
                 admission_evidence: {
@@ -155,6 +158,17 @@ try {
         .getByRole("dialog")
         .locator("[data-admission-evidence]");
       await evidence.waitFor();
+      const balanceHints = {
+        zh: "账户可用余额不足以预留本次请求预算",
+        en: "The available balance cannot cover the estimated reservation",
+        ar: "الرصيد المتاح لا يغطي الحجز المتوقع",
+        ko: "가용 잔액이 예상 예약액보다 적습니다",
+      };
+      assert.ok(
+        (await page.locator(".request-outcome p").innerText()).includes(
+          balanceHints[language],
+        ),
+      );
       const text = await evidence.innerText();
       assert.ok(
         text.includes("$0.000002002") &&
@@ -178,6 +192,55 @@ try {
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       assert.equal(await page.getByRole("dialog").count(), 0);
+      for (const [code, recovery, hints] of [
+        [
+          "model_pricing_not_configured",
+          undefined,
+          {
+            zh: "暂不可调用",
+            en: "cannot be called yet",
+            ar: "ولا يمكن استدعاؤه بعد",
+            ko: "호출할 수 없습니다",
+          },
+        ],
+        [
+          "token_not_found",
+          undefined,
+          {
+            zh: "当前账户不可用",
+            en: "unavailable to the current account",
+            ar: "غير متاح للحساب الحالي",
+            ko: "현재 계정에서",
+          },
+        ],
+        [
+          "settlement_failed",
+          "recovered",
+          {
+            zh: "账务恢复不代表当时的响应成功",
+            en: "does not change the original response outcome",
+            ar: "لا يغير ذلك نتيجة الاستجابة الأصلية",
+            ko: "원래 응답 결과가 변경되는 것은 아닙니다",
+          },
+        ],
+      ]) {
+        failureCode = code;
+        recoveryStatus = recovery;
+        await page.reload();
+        await row.waitFor();
+        await row.click();
+        await page.getByRole("dialog").waitFor();
+        assert.ok(
+          (await page.locator(".request-outcome p").innerText()).includes(
+            hints[language],
+          ),
+          `${language}: ${code}`,
+        );
+        assert.deepEqual(errors, []);
+        report.push({ language, width, code, passed: true });
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+      }
       await context.close();
     }
   await writeFile(`${folder}/results.json`, JSON.stringify(report, null, 2));

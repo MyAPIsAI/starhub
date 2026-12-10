@@ -27,6 +27,7 @@ import { RoutingDiagnostics } from "../components/routing-diagnostics";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 import { AdmissionEvidence } from "../components/admission-evidence";
+import { requestFailureReason } from "../lib/request-failure";
 
 const errors: Record<string, [string, string, string]> = {
   insufficient_balance: [
@@ -152,13 +153,19 @@ export default function RequestInspector({
   const isOps = isAdmin(role);
   const failed = record?.status !== "success";
   const error = record?.error_code ? errors[record.error_code] : undefined;
-  const reason = error
-    ? error[lang === "zh" ? 0 : lang === "ar" ? 2 : 1]
-    : text(
-        record?.error_message ?? "请检查请求配置后重试。",
-        "Review the request configuration, then retry.",
-        "راجع إعداد الطلب ثم أعد المحاولة.",
-      );
+  const reason =
+    requestFailureReason(
+      record?.error_code,
+      i18n.language,
+      record?.billing_recovery_status,
+    ) ??
+    (error
+      ? error[lang === "zh" ? 0 : lang === "ar" ? 2 : 1]
+      : text(
+          record?.error_message ?? "请检查请求配置后重试。",
+          "Review the request configuration, then retry.",
+          "راجع إعداد الطلب ثم أعد المحاولة.",
+        ));
   const key = keys.find((item) => item.id === record?.key_id);
   const entry = ledger.find((item) => item.trace_id === record?.trace_id);
   const requestFix = [
@@ -168,6 +175,10 @@ export default function RequestInspector({
     "tool_chain_incompatible",
     "invalid_request",
     "pricing_invalid",
+    "invalid_json",
+    "invalid_request_body",
+    "model_required",
+    "unsupported_stream_format",
   ].includes(record?.error_code ?? "");
   const actionPath =
     record?.error_code === "insufficient_balance"
@@ -294,14 +305,14 @@ export default function RequestInspector({
                       )}
             </h3>
             <p>
-              {record.source === "api"
-                ? text(
-                    "此记录来自网关调用日志，费用与实际模型以记录为准。",
-                    "This record comes from gateway logs and shows the recorded charge and actual model.",
-                    "هذا السجل من البوابة ويعرض الرسوم والنموذج الفعلي المسجلين.",
-                  )
-                : failed
-                  ? reason
+              {failed
+                ? reason
+                : record.source === "api"
+                  ? text(
+                      "此记录来自网关调用日志，费用与实际模型以记录为准。",
+                      "This record comes from gateway logs and shows the recorded charge and actual model.",
+                      "هذا السجل من البوابة ويعرض الرسوم والنموذج الفعلي المسجلين.",
+                    )
                   : text(
                       "结果由本地演示生成，可用于核对接入、权限与计费流程。",
                       "This local demo result verifies configuration, access and billing flows.",
