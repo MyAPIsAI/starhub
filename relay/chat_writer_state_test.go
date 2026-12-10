@@ -86,6 +86,55 @@ func TestClaudeTextToolTextBlockIndices(t *testing.T) {
 	}
 }
 
+func TestClaudeReasoningTextAndToolBlocksStaySequential(t *testing.T) {
+	w := httptest.NewRecorder()
+	e := NewChatStreamEmitter(w, dto.InboundClaude, "m")
+	for _, ev := range []*dto.ChatStreamEvent{
+		{ReasoningDelta: "first"}, {ReasoningDelta: " second"}, {TextDelta: "answer"},
+		{ToolCalls: []dto.ToolCallDelta{{Name: "lookup", Fragment: `{}`}}},
+		{ReasoningDelta: "next thought"}, {TextDelta: "next answer"},
+	} {
+		if err := e.Emit(ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.Finish(nil, "tool_calls"); err != nil {
+		t.Fatal(err)
+	}
+	next, open := 0, -1
+	var kinds []string
+	for _, line := range strings.Split(w.Body.String(), "\n") {
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		var event struct {
+			Type  string `json:"type"`
+			Index int    `json:"index"`
+			Block struct {
+				Type string `json:"type"`
+			} `json:"content_block"`
+		}
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type == "content_block_start" {
+			if open != -1 || event.Index != next {
+				t.Fatalf("invalid block order: %s", line)
+			}
+			open, next = event.Index, next+1
+			kinds = append(kinds, event.Block.Type)
+		} else if event.Type == "content_block_stop" {
+			if open != event.Index {
+				t.Fatal("wrong block closed")
+			}
+			open = -1
+		}
+	}
+	if open != -1 || strings.Join(kinds, ",") != "thinking,text,tool_use,thinking,text" {
+		t.Fatalf("unexpected blocks: %v open=%d", kinds, open)
+	}
+}
+
 func TestClaudeInterleavedCallsBecomeSequentialBlocks(t *testing.T) {
 	w := httptest.NewRecorder()
 	e := NewChatStreamEmitter(w, dto.InboundClaude, "m")

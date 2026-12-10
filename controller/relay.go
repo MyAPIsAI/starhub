@@ -1639,8 +1639,8 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if ev.FinishReason != "" {
 			finishReason = ev.FinishReason
 		}
-		if ev.TextDelta != "" || len(ev.ToolCalls) > 0 {
-			textRunes := int64(utf8.RuneCountInString(ev.TextDelta))
+		if ev.TextDelta != "" || ev.ReasoningDelta != "" || len(ev.ToolCalls) > 0 {
+			textRunes := int64(utf8.RuneCountInString(ev.TextDelta) + utf8.RuneCountInString(ev.ReasoningDelta))
 			receivedRunes += textRunes
 			for _, call := range ev.ToolCalls {
 				receivedRunes += int64(utf8.RuneCountInString(call.Name) + utf8.RuneCountInString(call.Fragment))

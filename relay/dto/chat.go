@@ -130,6 +130,7 @@ func (r *ChatResponse) OutputText() string {
 // OutputText accounts for every streamed function name and argument fragment.
 func (e *ChatStreamEvent) OutputText() string {
 	var b strings.Builder
+	b.WriteString(e.ReasoningDelta)
 	b.WriteString(e.TextDelta)
 	for _, call := range e.ToolCalls {
 		b.WriteString(call.Name)
@@ -155,10 +156,11 @@ type ToolCallDelta struct {
 // carries streamed tool invocations (grouped by Index); Usage snapshots
 // the latest usage report (the final snapshot settles the bill).
 type ChatStreamEvent struct {
-	TextDelta    string
-	FinishReason string
-	Usage        *Usage
-	ToolCalls    []ToolCallDelta
+	ReasoningDelta string
+	TextDelta      string
+	FinishReason   string
+	Usage          *Usage
+	ToolCalls      []ToolCallDelta
 }
 
 // PromptText concatenates the text of all messages (the billing estimate

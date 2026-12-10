@@ -135,6 +135,9 @@ func (e *openAIStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 	if ev.TextDelta != "" {
 		delta["content"] = ev.TextDelta
 	}
+	if ev.ReasoningDelta != "" {
+		delta["reasoning_content"] = ev.ReasoningDelta
+	}
 	if len(ev.ToolCalls) > 0 {
 		calls := make([]map[string]any, 0, len(ev.ToolCalls))
 		for _, call := range ev.ToolCalls {
@@ -232,6 +235,14 @@ func (e *geminiStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 		}
 		current.args.WriteString(call.Fragment)
 	}
+	if ev.ReasoningDelta != "" {
+		chunk := map[string]any{"candidates": []any{map[string]any{
+			"index": 0, "content": map[string]any{"role": "model", "parts": []any{map[string]any{"text": ev.ReasoningDelta, "thought": true}}},
+		}}}
+		if err := writeSSE(e.w, "data: "+mustMarshalString(chunk)); err != nil {
+			return err
+		}
+	}
 	if ev.TextDelta == "" {
 		return nil // finish-only events carry no client-visible delta
 	}
@@ -280,12 +291,14 @@ type claudeStreamEmitter struct {
 	started      bool
 	textOpen     bool
 	textBlock    int
+	textKind     string
 	buffered     []*claudeBufferedBlock
 	pendingTools map[int]*claudeBufferedBlock
 	nextBlock    int
 }
 
 type claudeBufferedBlock struct {
+	reasoning bool
 	text      strings.Builder
 	call      *dto.ToolCallDelta
 	fragments []string
@@ -344,14 +357,22 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 			block.fragments = append(block.fragments, call.Fragment)
 		}
 	}
-	if ev.TextDelta == "" {
+	if err := e.emitText(ev.ReasoningDelta, true); err != nil {
+		return err
+	}
+	return e.emitText(ev.TextDelta, false)
+}
+
+func (e *claudeStreamEmitter) emitText(value string, reasoning bool) error {
+	if value == "" {
 		return nil
 	}
 	if len(e.buffered) > 0 {
-		if e.buffered[len(e.buffered)-1].call != nil {
-			e.buffered = append(e.buffered, &claudeBufferedBlock{})
+		last := e.buffered[len(e.buffered)-1]
+		if last.call != nil || last.reasoning != reasoning {
+			e.buffered = append(e.buffered, &claudeBufferedBlock{reasoning: reasoning})
 		}
-		e.buffered[len(e.buffered)-1].text.WriteString(ev.TextDelta)
+		e.buffered[len(e.buffered)-1].text.WriteString(value)
 		return nil
 	}
 	if !e.started {
@@ -359,20 +380,30 @@ func (e *claudeStreamEmitter) Emit(ev *dto.ChatStreamEvent) error {
 			return err
 		}
 	}
+	kind, field := "text", "text"
+	if reasoning {
+		kind, field = "thinking", "thinking"
+	}
+	if e.textOpen && e.textKind != kind {
+		if err := e.closeTextBlock(); err != nil {
+			return err
+		}
+	}
 	if !e.textOpen {
 		e.textOpen = true
+		e.textKind = kind
 		e.textBlock = e.nextBlock
 		e.nextBlock++
 		if err := writeSSE(e.w, "event: content_block_start\ndata: "+mustMarshalString(map[string]any{
 			"type": "content_block_start", "index": e.textBlock,
-			"content_block": map[string]any{"type": "text", "text": ""},
+			"content_block": map[string]any{"type": kind, field: ""},
 		})); err != nil {
 			return err
 		}
 	}
 	return writeSSE(e.w, "event: content_block_delta\ndata: "+mustMarshalString(map[string]any{
 		"type": "content_block_delta", "index": e.textBlock,
-		"delta": map[string]any{"type": "text_delta", "text": ev.TextDelta},
+		"delta": map[string]any{"type": kind + "_delta", field: value},
 	}))
 }
 
@@ -404,6 +435,9 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 		index := e.nextBlock
 		e.nextBlock++
 		content := map[string]any{"type": "text", "text": ""}
+		if buffered.reasoning {
+			content = map[string]any{"type": "thinking", "thinking": ""}
+		}
 		if call := buffered.call; call != nil {
 			id := call.ID
 			if id == "" {
@@ -420,6 +454,9 @@ func (e *claudeStreamEmitter) Finish(usage *Usage, finishReason string) error {
 		}
 		for _, fragment := range fragments {
 			delta := map[string]any{"type": "text_delta", "text": fragment}
+			if buffered.reasoning {
+				delta = map[string]any{"type": "thinking_delta", "thinking": fragment}
+			}
 			if buffered.call != nil {
 				delta = map[string]any{"type": "input_json_delta", "partial_json": fragment}
 			}

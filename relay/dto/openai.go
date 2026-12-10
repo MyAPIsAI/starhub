@@ -466,6 +466,7 @@ func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEve
 	if len(chunk.Choices) > 0 {
 		choice := chunk.Choices[0]
 		out.TextDelta = ContentText(choice.Delta.Content)
+		out.ReasoningDelta = ContentText(choice.Delta.ReasoningContent) + ContentText(choice.Delta.Reasoning)
 		if chunk.Usage == nil {
 			chunk.Usage = choice.Usage
 		}
