@@ -119,6 +119,8 @@
   max-width: 100%;
   white-space: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.08em;
 }
 .bc-balance strong.is-wide {
   font-size: clamp(20px, 4vw, 30px);

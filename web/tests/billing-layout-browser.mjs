@@ -307,6 +307,7 @@ try {
       const base = `http://127.0.0.1:${port}`;
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("$170.00");
+	  assert.equal(await page.locator(".bc-balance strong").evaluate((element) => getComputedStyle(element).overflowY), "hidden");
       await expect(page.locator(".bc-wallet-statistics")).toContainText(
         "$25.0000",
       );
