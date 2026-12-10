@@ -491,8 +491,9 @@ func settleImageAttempt(flow *relayFlow, ch *model.Channel, actual int64, bill *
 	err := relay.PostConsumeQuotaAmountWithEvidence(bill.BillingEvidence, flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, actual, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), 1, flow.req.requestedModel, flow.req.protocol, middleware.CtxRequestIDValue(flow.ctx), flow.req.quotaReservationID)
 	if err != nil {
-		log.Printf("post consume image quota failed: %v", err)
-		service.NotifyBillingFailure(flow.req.userID, "image settlement failed: "+err.Error())
+		log.Printf("post consume image quota failed: %s", relay.SettlementFailureMessage(err))
+		service.NotifyBillingFailure(flow.req.userID, relay.SettlementFailureMessage(err))
+		flow.observeSettlementFailure(err)
 		flow.observePricingFailure(err)
 	}
 	flow.settled = relay.SettlementOwnsReservation(err)

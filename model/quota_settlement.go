@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -177,8 +178,14 @@ func ListPendingQuotaSettlements(limit int) ([]QuotaSettlement, error) {
 // ApplyQuotaSettlement reads the persisted snapshot; stale workers cannot
 // replace it or move funds twice. The claim rolls back with any failed log.
 func ApplyQuotaSettlement(id int64) (*Log, bool, error) {
+	return ApplyQuotaSettlementContext(context.Background(), id)
+}
+
+// ApplyQuotaSettlementContext bounds both writer admission and the transaction.
+func ApplyQuotaSettlementContext(ctx context.Context, id int64) (*Log, bool, error) {
+	db := DB.WithContext(ctx)
 	var intent QuotaSettlement
-	if err := DB.First(&intent, id).Error; err != nil {
+	if err := db.First(&intent, id).Error; err != nil {
 		return nil, false, err
 	}
 	if intent.CompletedAt != 0 {
@@ -188,7 +195,7 @@ func ApplyQuotaSettlement(id int64) (*Log, bool, error) {
 	if err := json.Unmarshal([]byte(intent.Payload), &entry); err != nil {
 		return nil, false, err
 	}
-	err := settleQuota(intent.UserID, intent.TokenID, intent.TokenUnlimited, intent.Delta, intent.Actual, &entry, func(tx *gorm.DB) error {
+	err := settleQuotaDB(db, intent.UserID, intent.TokenID, intent.TokenUnlimited, intent.Delta, intent.Actual, &entry, func(tx *gorm.DB) error {
 		res := tx.Model(&QuotaSettlement{}).Where("id = ? AND completed_at = 0", id).UpdateColumn("completed_at", time.Now().Unix())
 		if res.Error != nil {
 			return res.Error

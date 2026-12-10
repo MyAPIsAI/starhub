@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -11,6 +12,36 @@ import (
 
 	"gorm.io/gorm"
 )
+
+func TestQuotaSettlementCancellationLeavesFrozenIntentRecoverable(t *testing.T) {
+	newTestDB(t)
+	user, token := newBillingUser(t, 1000)
+	id := common.NewNanoReservationID()
+	if err := ReserveQuota(user.ID, token.ID, false, 80, id); err != nil {
+		t.Fatal(err)
+	}
+	intent, err := RecordQuotaSettlement(user.ID, token.ID, false, -30, 50, &Log{QuotaReservationID: id, AmountUnit: common.MoneyUnitNano})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := ApplyQuotaSettlementContext(ctx, intent.ID); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled application: %v", err)
+	}
+	if err := VerifyMoneyLedger(user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, claimed, err := ApplyQuotaSettlement(intent.ID); err != nil || !claimed {
+		t.Fatalf("frozen intent could not recover: claimed=%v err=%v", claimed, err)
+	}
+	if _, claimed, err := ApplyQuotaSettlement(intent.ID); err != nil || claimed {
+		t.Fatalf("duplicate claim: claimed=%v err=%v", claimed, err)
+	}
+	if err := VerifyMoneyLedger(user.ID); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestQuotaSettlementRecoversAcrossRestartExactlyOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settlement.db")

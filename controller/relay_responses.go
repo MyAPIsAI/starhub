@@ -207,8 +207,9 @@ func settleNativeUsage(flow *relayFlow, ch *model.Channel, usage *relay.Usage, s
 	usage.RequestStatus = status
 	err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName, flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
 	if err != nil {
-		log.Printf("%s quota settlement failed: %v", flow.mode, err)
-		service.NotifyBillingFailure(flow.req.userID, fmt.Sprintf("%s settlement failed: %v", flow.mode, err))
+		log.Printf("%s quota settlement failed: %s", flow.mode, relay.SettlementFailureMessage(err))
+		service.NotifyBillingFailure(flow.req.userID, relay.SettlementFailureMessage(err))
+		flow.observeSettlementFailure(err)
 		flow.observePricingFailure(err)
 	}
 	flow.settled = relay.SettlementOwnsReservation(err)

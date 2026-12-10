@@ -1782,9 +1782,9 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		if relay.SettlementOwnsReservation(err) {
 			flow.settled = true
 		}
-		log.Printf("post consume quota failed: %v", err)
-		service.NotifyBillingFailure(flow.req.userID, "settlement failed: "+err.Error())
-		middleware.SetRequestFailure(flow.ctx, "billing", "settlement_failed", "Usage settlement failed.")
+		log.Printf("post consume quota failed: %s", relay.SettlementFailureMessage(err))
+		service.NotifyBillingFailure(flow.req.userID, relay.SettlementFailureMessage(err))
+		flow.observeSettlementFailure(err)
 		flow.observePricingFailure(err)
 		if observation := middleware.RequestObservation(flow.ctx); observation != nil {
 			observation.Outcome = 2
@@ -1799,6 +1799,16 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusOK, cause: responseErr, usage: usage, content: content}
 	}
 	return attemptResult{outcome: attemptSuccess, statusCode: http.StatusOK, usage: usage, content: content}
+}
+
+func (f *relayFlow) observeSettlementFailure(err error) {
+	if errors.Is(err, relay.ErrPricingExpression) {
+		return
+	}
+	middleware.SetRequestFailure(f.ctx, "billing", "settlement_failed", relay.SettlementFailureMessage(err))
+	if observation := middleware.RequestObservation(f.ctx); observation != nil {
+		observation.Outcome = 2
+	}
 }
 
 func (f *relayFlow) observePricingFailure(err error) {

@@ -187,13 +187,13 @@ func releaseNanoQuota(tx *gorm.DB, userID, tokenID, amount int64, id string) err
 	return err
 }
 
-func settleNanoQuota(userID, tokenID int64, delta, actual int64, entry *Log, claim func(*gorm.DB) error) error {
+func settleNanoQuota(db *gorm.DB, userID, tokenID int64, delta, actual int64, entry *Log, claim func(*gorm.DB) error) error {
 	if entry == nil || actual < 0 || actual > common.MaxNanoPerRequest || delta > actual || delta < actual-math.MaxInt64 {
 		return ErrQuotaReservation
 	}
 	pre := actual - delta
 	settled := *entry
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		user, account, err := lockMoneyUser(tx, userID)
 		if err != nil {
 			return err

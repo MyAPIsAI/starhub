@@ -377,8 +377,9 @@ func settleModeAttempt(flow *relayFlow, ch *model.Channel, usage *relay.Usage) a
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage,
 		flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
 	if err != nil {
-		log.Printf("post consume quota failed: %v", err)
-		service.NotifyBillingFailure(flow.req.userID, "passthrough settlement failed: "+err.Error())
+		log.Printf("post consume quota failed: %s", relay.SettlementFailureMessage(err))
+		service.NotifyBillingFailure(flow.req.userID, relay.SettlementFailureMessage(err))
+		flow.observeSettlementFailure(err)
 		flow.observePricingFailure(err)
 	}
 	flow.settled = relay.SettlementOwnsReservation(err)

@@ -147,8 +147,12 @@ func SettleQuota(userID, tokenID int64, tokenUnlimited bool, delta, actual int64
 }
 
 func settleQuota(userID, tokenID int64, tokenUnlimited bool, delta, actual int64, entry *Log, claim func(*gorm.DB) error) error {
+	return settleQuotaDB(DB, userID, tokenID, tokenUnlimited, delta, actual, entry, claim)
+}
+
+func settleQuotaDB(db *gorm.DB, userID, tokenID int64, tokenUnlimited bool, delta, actual int64, entry *Log, claim func(*gorm.DB) error) error {
 	if entry != nil && (entry.AmountUnit == common.MoneyUnitNano || nanoAdmission(entry.QuotaReservationID)) {
-		return settleNanoQuota(userID, tokenID, delta, actual, entry, claim)
+		return settleNanoQuota(db, userID, tokenID, delta, actual, entry, claim)
 	}
 	if actual < 0 || delta > actual || delta < actual-math.MaxInt64 {
 		return errors.New("invalid quota settlement amounts")
@@ -159,7 +163,7 @@ func settleQuota(userID, tokenID int64, tokenUnlimited bool, delta, actual int64
 	}
 	settled.UserID, settled.TokenID = userID, tokenID
 	settled.Quota, settled.UnfundedQuota = actual, 0
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		_, account, err := lockMoneyUser(tx, userID)
 		if err != nil {
 			return err
