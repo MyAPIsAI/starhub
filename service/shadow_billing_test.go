@@ -16,6 +16,21 @@ import (
 	"starhub/setting"
 )
 
+func TestShadowBillingOversizedLimitClampsWithoutDefaultFallback(t *testing.T) {
+	newTestDB(t)
+	logs := make([]model.Log, 1001)
+	for i := range logs {
+		logs[i] = model.Log{Model: "legacy-limit", PromptTokens: 1, CreatedAt: time.Now().Unix()}
+	}
+	if err := model.DB.CreateInBatches(logs, 100).Error; err != nil {
+		t.Fatal(err)
+	}
+	report, err := RunShadowBillingVerification(1, 15000)
+	if err != nil || report.Limit != 10000 || report.TotalRecords != 1001 {
+		t.Fatalf("oversized limit fell back or hid effective limit: %+v %v", report, err)
+	}
+}
+
 func TestShadowBillingPreservesFractionalFeesAndMissingHistory(t *testing.T) {
 	newTestDB(t)
 	setting.ResetAllToDefaults()

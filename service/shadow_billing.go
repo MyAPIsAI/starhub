@@ -36,6 +36,7 @@ type ShadowBillingEntry struct {
 
 // ShadowBillingReport is the aggregated verification result.
 type ShadowBillingReport struct {
+	Limit                 int                  `json:"limit"`
 	AmountUnit            string               `json:"amount_unit"`
 	Status                string               `json:"status"`
 	VerifiedRecords       int                  `json:"verified_records"`
@@ -58,9 +59,7 @@ func RunShadowBillingVerification(since int64, limit int) (*ShadowBillingReport,
 	if since <= 0 {
 		since = time.Now().Add(-24 * time.Hour).Unix()
 	}
-	if limit <= 0 || limit > 10000 {
-		limit = 1000
-	}
+	limit = model.BillingAuditLimit(limit)
 
 	until := time.Now().Unix()
 	logs, err := model.ListBillingAuditLogs(since, until, limit)
@@ -69,6 +68,7 @@ func RunShadowBillingVerification(since int64, limit int) (*ShadowBillingReport,
 	}
 
 	report := &ShadowBillingReport{
+		Limit:      limit,
 		AmountUnit: common.MoneyUnitNano, Status: "matched",
 		Since:   since,
 		Until:   until,
