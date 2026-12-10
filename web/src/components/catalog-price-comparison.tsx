@@ -68,6 +68,7 @@ export function CatalogPriceComparison({
         ? text("平台计费样例", "Platform billing sample", "مثال فوترة المنصة")
         : text("尚未核实", "Not verified", "غير موثق");
   const statusLabels = {
+    unpriced: text("待定价", "Awaiting pricing", "بانتظار التسعير"),
     unknown: text("模型不存在", "Model not found", "النموذج غير موجود"),
     offline: text("已下架", "Retired", "متوقف"),
     "no-public-group": text(
@@ -275,6 +276,9 @@ export function CatalogPriceComparison({
             </strong>
             <small>{info?.unit}</small>
             {info?.mode && <small>{info.mode}</small>}
+            {offer.status === "unpriced" && info?.details && (
+              <small>{info.details}</small>
+            )}
           </section>
         </div>
       )}

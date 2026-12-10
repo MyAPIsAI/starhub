@@ -8,6 +8,7 @@ import type { TierId } from "../config/placeholders";
 
 export type PublicCatalogPriceStatus =
   | "ready"
+  | "unpriced"
   | "unknown"
   | "offline"
   | "no-public-group"

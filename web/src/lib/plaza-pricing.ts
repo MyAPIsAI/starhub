@@ -166,16 +166,18 @@ export function plazaCatalogOffer({
   return {
     status:
       model.pricing.mode === "unpriced"
-        ? "unknown"
+        ? "unpriced"
         : ready
           ? "ready"
           : "quote-error",
     mode:
-      model.pricing.mode === "per_token"
-        ? "tokens"
-        : model.pricing.mode === "per_request"
-          ? "unit"
-          : "expression",
+      model.pricing.mode === "unpriced"
+        ? null
+        : model.pricing.mode === "per_token"
+          ? "tokens"
+          : model.pricing.mode === "per_request"
+            ? "unit"
+            : "expression",
     groupId: null,
     groupName: group,
     price: null,

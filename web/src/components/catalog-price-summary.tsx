@@ -57,6 +57,7 @@ export function CatalogPriceSummary({
     "دولار / مليون رمز",
   );
   const statusLabels = {
+    unpriced: text("待定价", "Awaiting pricing", "بانتظار التسعير"),
     unknown: text("模型不存在", "Model not found", "النموذج غير موجود"),
     offline: text("已下架", "Retired", "متوقف"),
     "no-public-group": text(
@@ -121,7 +122,16 @@ export function CatalogPriceSummary({
           <span className="catalog-price-summary-label">{publicLabel}</span>
           <span className="catalog-price-summary-value">
             {statusLabels[offer.status]}
+            {offer.status === "unpriced" && (
+              <>
+                {" "}
+                · <bdi dir="ltr">—</bdi>
+              </>
+            )}
           </span>
+          {offer.status === "unpriced" && info?.details && (
+            <span className="catalog-price-summary-note">{info.details}</span>
+          )}
         </div>
       ) : model.kind === "smart" ? (
         <div className="catalog-price-summary-message" data-price-kind="public">

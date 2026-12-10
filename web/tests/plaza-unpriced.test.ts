@@ -32,7 +32,8 @@ describe("unpriced video catalog", () => {
       expect(display.mode).not.toContain("Conditional");
     }
     expect(plazaCatalogOffer({ model, group: "default" }).status).toBe(
-      "unknown",
+      "unpriced",
     );
+    expect(plazaCatalogOffer({ model, group: "default" }).mode).toBeNull();
   });
 });
