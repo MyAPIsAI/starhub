@@ -16,10 +16,12 @@ func guardSessionOwner(w http.ResponseWriter, r *http.Request, owner int64) bool
 	if len(values) > 0 {
 		expected, err := strconv.ParseInt(values[0], 10, 64)
 		if len(values) != 1 || err != nil || expected <= 0 || strconv.FormatInt(expected, 10) != values[0] {
+			recordSessionFailure(r, "expected_account_invalid")
 			common.ApiError(w, http.StatusBadRequest, "invalid expected account header")
 			return false
 		}
 		if expected != owner {
+			recordSessionFailure(r, "session_account_mismatch")
 			common.ApiError(w, http.StatusConflict, "current account differs from the confirmed account")
 			return false
 		}

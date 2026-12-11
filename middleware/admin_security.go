@@ -27,6 +27,7 @@ func staffSecurityReady(w http.ResponseWriter, r *http.Request, user *model.User
 		return true
 	}
 	if StaffSecurityRequired(SessionToken(r), user) {
+		recordSessionFailure(r, "staff_security_required")
 		common.ApiError(w, http.StatusForbidden, "staff security setup required: change the initial password, enable 2FA, and sign in again")
 		return false
 	}

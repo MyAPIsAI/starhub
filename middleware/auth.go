@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,17 +16,25 @@ import (
 
 func UserAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		SetRequestStage(r.Context(), "authentication")
 		uid, ok := Sessions.Get(SessionToken(r))
 		if !ok {
+			recordSessionFailure(r, "login_required")
 			common.ApiError(w, http.StatusUnauthorized, "login required")
 			return
 		}
 		user, err := model.GetUserByID(uid)
 		if err != nil || user.Status != common.StatusEnabled {
+			code := "user_unavailable"
+			if err != nil && !errors.Is(err, model.ErrUserNotFound) {
+				code = "user_lookup_failed"
+			}
+			recordSessionFailure(r, code)
 			common.ApiError(w, http.StatusUnauthorized, "user unavailable")
 			return
 		}
 		if !Sessions.CurrentGeneration(SessionToken(r), user) {
+			recordSessionFailure(r, "session_security_changed")
 			Sessions.Remove(SessionToken(r))
 			common.ApiError(w, http.StatusUnauthorized, "session security state changed; sign in again")
 			return
@@ -46,6 +55,10 @@ func UserAuth(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, ctxLanguageKey{}, ResolveRegionLanguage(user.Language, r.Header.Get("Accept-Language"), profile))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func recordSessionFailure(r *http.Request, code string) {
+	SetRequestFailure(r.Context(), "authentication", code, gatewayFailureMessage(code))
 }
 
 func AdminAuth(next http.Handler) http.Handler {

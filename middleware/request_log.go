@@ -234,6 +234,18 @@ func (w *requestLogWriter) RecordQuotaAdmission(evidence common.QuotaAdmissionSn
 
 func gatewayFailureMessage(code string) string {
 	switch code {
+	case "login_required":
+		return "A valid signed-in session is required."
+	case "session_security_changed":
+		return "The session security state changed. Sign in again."
+	case "user_lookup_failed":
+		return "The account could not be checked temporarily."
+	case "expected_account_invalid":
+		return "The expected account header is invalid."
+	case "session_account_mismatch":
+		return "The current account differs from the confirmed account."
+	case "staff_security_required":
+		return "The account must complete the required staff security setup."
 	case "invalid_json":
 		return "The request body is not valid JSON."
 	case "invalid_request_body":
