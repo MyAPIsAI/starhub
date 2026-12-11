@@ -46,7 +46,7 @@ import {
 } from "../lib/api/billing";
 import { useRedeemCode } from "../lib/api/redemption";
 import { ApiError } from "../lib/api/http";
-import { formatMoney, quotaMoneyNano } from "../lib/money";
+import { formatMoney, formatWalletSummary, quotaMoneyNano } from "../lib/money";
 import {
   billingDate,
   filterLedger,
@@ -59,7 +59,7 @@ import { copyText } from "./code-example";
 import "../components/billing-center.css";
 import "./billing-dashboard.css";
 
-type CopyFn = (zh: string, en: string, ar: string) => string;
+type CopyFn = (zh: string, en: string, ar: string, ko?: string) => string;
 export function billingStatus(status: string, c: CopyFn) {
   const labels: Record<string, [string, string, string]> = {
     pending: ["待支付", "Awaiting payment", "بانتظار الدفع"],
@@ -122,8 +122,15 @@ function BillingCenterView({
   const identity = useSessionQueryIdentity();
   const language = usePreferences((s) => s.language);
   const time = useConsoleTime();
-  const c: CopyFn = (zh, en, ar) =>
-    language === "zh" ? zh : language === "ar" ? ar : en;
+  const c: CopyFn = (zh, en, ar, ko) =>
+    language === "zh"
+      ? zh
+      : language === "ar"
+        ? ar
+        : language === "ko"
+          ? (ko ?? en)
+          : en;
+  const [walletInfo, setWalletInfo] = useState(false);
   const [params, setParams] = useSearchParams();
   const foreignLedger =
     params.has("owner") && Number(params.get("owner")) !== identity[1];
@@ -355,6 +362,45 @@ function BillingCenterView({
                 )
               : item.description;
 
+  const walletStatistics = [
+    [
+      c(
+        "本月结算消费",
+        "Settled this month",
+        "التسوية هذا الشهر",
+        "이번 달 정산 사용액",
+      ),
+      overview?.spent,
+      "",
+    ],
+    [
+      c(
+        "本月实际入账",
+        "Credits this month",
+        "إيداعات هذا الشهر",
+        "이번 달 실제 입금액",
+      ),
+      overview?.credits,
+      "",
+    ],
+    [
+      c(
+        "最近已知入账",
+        "Latest known credit",
+        "آخر إيداع معلوم",
+        "최근 확인된 입금",
+      ),
+      overview?.latest?.amount,
+      overview?.latest?.date ?? "",
+    ],
+  ] as const;
+  const walletInfoLabel = c(
+    "查看精确金额与余额说明",
+    "View exact amounts and balance information",
+    "عرض المبالغ الدقيقة ومعلومات الرصيد",
+    "정확한 금액 및 잔액 안내 보기",
+  );
+
   return (
     <div className="bc-page">
       <header className="bc-heading">
@@ -406,24 +452,61 @@ function BillingCenterView({
       )}
       <div className="bc-summary-grid">
         <section className="bc-wallet-card">
+          <svg
+            className="bc-wallet-mark"
+            viewBox="0 0 32 32"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M8 22V11l8 8 8-8v11"
+              stroke="currentColor"
+              strokeWidth="2.7"
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           <div className="bc-wallet-top">
             <span>
               {c(
                 "API 可用余额",
                 "Available API balance",
                 "رصيد الواجهة المتاح",
+                "API 사용 가능 잔액",
               )}
             </span>
-            <span className={`bc-wallet-health ${isLow ? "is-low" : ""}`}>
+            <span
+              className={`bc-wallet-health ${!balanceKnown ? "is-unknown" : isEmpty ? "is-empty" : isLow ? "is-low" : "is-funded"}`}
+            >
               <i />
               {!balanceKnown
-                ? c("余额未知", "Balance unknown", "الرصيد غير معروف")
+                ? c(
+                    "余额未知",
+                    "Balance unknown",
+                    "الرصيد غير معروف",
+                    "잔액 확인 불가",
+                  )
                 : isEmpty
-                  ? c("余额不足", "Balance depleted", "الرصيد غير كافٍ")
+                  ? c(
+                      "余额不足",
+                      "Balance depleted",
+                      "الرصيد غير كافٍ",
+                      "잔액 부족",
+                    )
                   : isLow
-                    ? c("余额偏低", "Low balance", "الرصيد منخفض")
-                    : c("余额充足", "Wallet funded", "المحفظة ممولة")}
+                    ? c("余额偏低", "Low balance", "الرصيد منخفض", "잔액 낮음")
+                    : c("正常", "Normal", "طبيعي", "정상")}
             </span>
+            <button
+              type="button"
+              className="bc-wallet-info"
+              aria-label={walletInfoLabel}
+              title={walletInfoLabel}
+              onClick={() => setWalletInfo(true)}
+            >
+              <Info size={14} aria-hidden="true" />
+            </button>
           </div>
           <div className="bc-balance">
             <strong
@@ -437,15 +520,7 @@ function BillingCenterView({
             >
               {balanceKnown ? formatMoney(balance) : "—"}
             </strong>
-            <span>{c("USD（美元）", "USD", "USD (دولار)")}</span>
           </div>
-          <p>
-            {c(
-              "此余额用于 API 调用，预扣金额单独保留；模拟充值不会增加调用余额。",
-              "This balance pays for API calls; reservations are held separately. Simulated top-ups do not add API funds.",
-              "يدفع هذا الرصيد لتكاليف الواجهة؛ تُحجز المبالغ المعلقة بشكل منفصل. الشحن التجريبي لا يضيف رصيد الواجهة.",
-            )}
-          </p>
           <p className="bc-runway">
             {overview
               ? overview.days === null
@@ -466,28 +541,19 @@ function BillingCenterView({
                 )}
           </p>
           <div className="bc-wallet-statistics">
-            {[
-              [
-                c("本月结算消费", "Settled this month", "التسوية هذا الشهر"),
-                overview ? formatMoney(overview.spent, "total") : "—",
-                "",
-              ],
-              [
-                c("本月实际入账", "Credits this month", "إيداعات هذا الشهر"),
-                overview ? formatMoney(overview.credits, "total") : "—",
-                "",
-              ],
-              [
-                c("最近已知入账", "Latest known credit", "آخر إيداع معلوم"),
-                overview?.latest
-                  ? formatMoney(overview.latest.amount, "total")
-                  : "—",
-                overview?.latest?.date ?? "",
-              ],
-            ].map(([title, value, note]) => (
+            {walletStatistics.map(([title, amount, note]) => (
               <div key={title}>
                 <span>{title}</span>
-                <strong dir="ltr">{value}</strong>
+                <strong
+                  dir="ltr"
+                  title={
+                    amount === undefined
+                      ? undefined
+                      : formatMoney(amount, "detail")
+                  }
+                >
+                  {amount === undefined ? "—" : formatWalletSummary(amount)}
+                </strong>
                 <small>{note}</small>
               </div>
             ))}
@@ -1237,6 +1303,55 @@ function BillingCenterView({
         </Link>
         {c("。", ".", ".")}
       </p>
+      <Modal
+        open={walletInfo}
+        onOpenChange={setWalletInfo}
+        className="bc-wallet-info-dialog"
+        title={c(
+          "精确金额与余额说明",
+          "Exact amounts and balance information",
+          "المبالغ الدقيقة ومعلومات الرصيد",
+          "정확한 금액 및 잔액 안내",
+        )}
+        description={c(
+          "金额单位为 USD（美元），以下保留纳美元精度。",
+          "Amounts are in USD, shown to nanodollar precision.",
+          "المبالغ بالدولار الأمريكي (USD)، مع عرض الدقة حتى النانودولار.",
+          "금액은 USD(미국 달러)이며 나노달러 정밀도로 표시됩니다.",
+        )}
+      >
+        <p>
+          {c(
+            "此余额用于 API 调用，预扣金额单独保留；模拟充值不会增加调用余额。",
+            "This balance pays for API calls; reservations are held separately. Simulated top-ups do not add API funds.",
+            "يدفع هذا الرصيد لتكاليف الواجهة؛ تُحجز المبالغ المعلقة بشكل منفصل. الشحن التجريبي لا يضيف رصيد الواجهة.",
+            "이 잔액은 API 호출에 사용되며 사전 예약 금액은 별도로 보관됩니다. 모의 충전은 API 잔액을 늘리지 않습니다.",
+          )}
+        </p>
+        <dl className="bc-wallet-exact">
+          <div>
+            <dt>
+              {c(
+                "API 可用余额",
+                "Available API balance",
+                "رصيد الواجهة المتاح",
+                "API 사용 가능 잔액",
+              )}
+            </dt>
+            <dd dir="ltr">
+              {balanceKnown ? formatMoney(balance, "detail") : "—"}
+            </dd>
+          </div>
+          {walletStatistics.map(([title, amount]) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd dir="ltr">
+                {amount === undefined ? "—" : formatMoney(amount, "detail")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
       <Modal
         size="default"
         open={guide !== null}

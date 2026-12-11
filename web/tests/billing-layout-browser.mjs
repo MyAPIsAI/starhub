@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import net from "node:net";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { createServer } from "vite";
 import { chromium, expect as baseExpect } from "playwright/test";
 const expect = baseExpect.configure({ timeout: 15000 });
@@ -9,13 +10,20 @@ const probe = net.createServer();
 await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
 const port = probe.address().port;
 await new Promise((resolve) => probe.close(resolve));
-const server = await createServer({
-  server: { host: "127.0.0.1", port, strictPort: true },
-  logLevel: "error",
-});
+const builtAssets = process.env.BILLING_BUILT_ASSETS === "1";
+const assetRoot = resolve("dist");
+const base = builtAssets
+  ? "http://billing-layout.test"
+  : `http://127.0.0.1:${port}`;
+const server = builtAssets
+  ? null
+  : await createServer({
+      server: { host: "127.0.0.1", port, strictPort: true },
+      logLevel: "error",
+    });
 let browser;
 try {
-  await server.listen();
+  await server?.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
   await mkdir("test-results/billing-layout", { recursive: true });
   for (const language of ["zh", "en", "ar", "ko"])
@@ -27,6 +35,32 @@ try {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
+      page.setDefaultNavigationTimeout(20000);
+      console.log(`Checking billing ${language} ${width}px`);
+      if (builtAssets)
+        await page.route("**/*", async (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin !== base) return route.abort();
+          if (url.pathname.startsWith("/api/")) return route.fallback();
+          const file = resolve(
+            assetRoot,
+            url.pathname.startsWith("/assets/")
+              ? url.pathname.slice(1)
+              : "index.html",
+          );
+          assert.ok(file.startsWith(assetRoot + sep));
+          const types = {
+            ".html": "text/html",
+            ".js": "text/javascript",
+            ".css": "text/css",
+            ".svg": "image/svg+xml",
+            ".woff2": "font/woff2",
+          };
+          return route.fulfill({
+            body: await readFile(file),
+            contentType: types[extname(file)] ?? "application/octet-stream",
+          });
+        });
       await page.addInitScript(
         ({ language, width }) => {
           localStorage.setItem("xy-language", language);
@@ -150,13 +184,21 @@ try {
                 status: 503,
                 json: { success: false, message: "Fixture unavailable" },
               });
+            const balance =
+              mode === "huge"
+                ? "9223372036854775807000000000"
+                : mode === "low"
+                  ? "1500000000"
+                  : mode === "empty"
+                    ? "0"
+                    : "170000000000";
             data = {
               schema: "wallet_v2",
               user_id: mode === "foreign" ? 8 : 7,
               amount_unit: "usd_nano",
-              balance_nano: "170000000000",
+              balance_nano: balance,
               reserved_nano: "0",
-              total_nano: "170000000000",
+              total_nano: balance,
               spent_nano: "5000000000",
               revision: 5,
               api_quota_linked: true,
@@ -186,12 +228,12 @@ try {
                       ?.available_after_nano ?? null,
                 };
               }),
-              credits: "25000000000",
+              credits: mode === "tiny" ? "296" : "25000000000",
               creditCount: 1,
               debits: "0",
-              spent: "5000000000",
+              spent: mode === "tiny" ? "296" : "5000000000",
               latest: {
-                amount: "25000000000",
+                amount: mode === "tiny" ? "296" : "25000000000",
                 date: new Date(now * 1000).toISOString().slice(0, 10),
               },
               days: "238",
@@ -304,13 +346,61 @@ try {
           await route.fulfill({ json: { success: true, data } });
         },
       );
-      const base = `http://127.0.0.1:${port}`;
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("$170.00");
-	  assert.equal(await page.locator(".bc-balance strong").evaluate((element) => getComputedStyle(element).overflowY), "hidden");
-      await expect(page.locator(".bc-wallet-statistics")).toContainText(
-        "$25.0000",
+      assert.equal(
+        await page
+          .locator(".bc-balance strong")
+          .evaluate((element) => getComputedStyle(element).overflowY),
+        "hidden",
       );
+      await expect(page.locator(".bc-wallet-statistics")).toContainText(
+        "$25.00",
+      );
+      const walletCard = page.locator(".bc-wallet-card");
+      assert.equal(
+        await walletCard.evaluate(
+          (node) => getComputedStyle(node).backgroundColor,
+        ),
+        "rgb(48, 57, 143)",
+      );
+      assert.equal(
+        await walletCard
+          .locator(".bc-wallet-statistics")
+          .evaluate((node) => getComputedStyle(node).marginTop),
+        "24px",
+      );
+      assert.equal(
+        await walletCard
+          .locator(".bc-runway")
+          .evaluate((node) => getComputedStyle(node).marginBottom),
+        "0px",
+      );
+      assert.notEqual(
+        await walletCard.evaluate(
+          (node) => getComputedStyle(node, "::after").display,
+        ),
+        "none",
+      );
+      await expect(walletCard.locator(".bc-wallet-mark")).toBeVisible();
+      await expect(walletCard.locator(":scope > p")).toHaveCount(1);
+      await expect(walletCard.locator(".bc-wallet-health")).toHaveClass(
+        /is-funded/,
+      );
+      const walletInfo = page.locator(".bc-wallet-info");
+      await walletInfo.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".bc-wallet-info-dialog")).toBeVisible();
+      await expect(page.locator(".bc-wallet-exact")).toContainText(
+        "$25.000000000",
+      );
+      await expect(page.locator(".bc-wallet-info-dialog")).toContainText("USD");
+      await page.locator(".bc-wallet-info-dialog").screenshot({
+        path: `test-results/billing-layout/exact-${language}-${width}.png`,
+      });
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".bc-wallet-info-dialog")).toHaveCount(0);
+      await expect(walletInfo).toBeFocused();
       await expect(page.locator(".money-ledger-table tbody tr")).toHaveCount(5);
       const pagination = page.locator(".money-ledger-pagination");
       await expect(pagination.locator(".money-ledger-range")).toContainText(
@@ -328,6 +418,10 @@ try {
           pay = await page.locator(".bc-topup-card").boundingBox();
         assert.equal(Math.round(wallet.y), Math.round(pay.y));
         assert.ok(wallet.width < pay.width);
+        assert.ok(Math.abs(wallet.height - pay.height) < 2);
+        const runway = await page.locator(".bc-runway").boundingBox(),
+          stats = await page.locator(".bc-wallet-statistics").boundingBox();
+        assert.ok(Math.abs(stats.y - runway.y - runway.height - 24) < 2);
         const trend = await page.locator(".bc-trend-card").boundingBox(),
           funds = await page.locator(".bc-month-funds").boundingBox();
         assert.equal(Math.round(trend.y), Math.round(funds.y));
@@ -504,16 +598,58 @@ try {
       mode = "wallet-error";
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("—");
+      await expect(page.locator(".bc-wallet-health")).toHaveClass(/is-unknown/);
       assert.ok(ledgerRequests.length > 0);
       assert.ok(ledgerRequests.every((url) => !url.includes("page_size=1000")));
       mode = "foreign";
       await page.goto(base + "/console/billing");
       await expect(page.locator(".bc-balance strong")).toHaveText("—");
+      for (const state of ["low", "empty", "tiny", "huge"]) {
+        mode = state;
+        await page.goto(base + "/console/billing");
+        await expect(page.locator(".bc-balance strong")).not.toHaveText("—");
+        if (state === "low" || state === "empty")
+          await expect(page.locator(".bc-wallet-health")).toHaveClass(
+            state === "low" ? /is-low/ : /is-empty/,
+          );
+        if (state === "tiny") {
+          await expect(page.locator(".bc-wallet-statistics strong")).toHaveText(
+            ["<$0.01", "<$0.01", "<$0.01"],
+          );
+          await walletInfo.click();
+          await expect(page.locator(".bc-wallet-exact dd").nth(1)).toHaveText(
+            "$0.000000296",
+          );
+          await page.keyboard.press("Escape");
+        }
+        if (state === "huge") {
+          await expect(page.locator(".bc-balance strong")).toHaveClass(
+            /is-wide/,
+          );
+          assert.equal(
+            await page
+              .locator(".bc-balance strong")
+              .evaluate((node) => getComputedStyle(node).overflowY),
+            "hidden",
+          );
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+          );
+        }
+        await page.screenshot({
+          path: `test-results/billing-layout/${state}-${language}-${width}.png`,
+        });
+      }
       assert.deepEqual(errors, []);
       console.log(`PASS billing layout ${language} ${width}`);
       await context.close();
     }
+} catch (error) {
+  console.error(error);
+  throw error;
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, sumNano } from "../src/lib/money";
+import { formatMoney, formatWalletSummary, sumNano } from "../src/lib/money";
+
+it("formats wallet summaries without hiding sub-cent amounts or changing exact details", () => {
+  expect(formatWalletSummary("25000000000")).toBe("$25.00");
+  expect(formatWalletSummary("0")).toBe("$0.00");
+  expect(formatWalletSummary("1")).toBe("<$0.01");
+  expect(formatWalletSummary("9999999")).toBe("<$0.01");
+  expect(formatWalletSummary("-296")).toBe("−<$0.01");
+  expect(formatWalletSummary("10000000")).toBe("$0.01");
+  expect(formatWalletSummary("12345678123456789")).toBe("$12,345,678.12");
+  expect(formatMoney("296", "detail")).toBe("$0.000000296");
+  expect(formatMoney("25000000000", "total")).toBe("$25.0000");
+});
 
 describe("M4 §2.3 display precision", () => {
   it("preserves a 296-nanodollar charge in the detail view", () => {

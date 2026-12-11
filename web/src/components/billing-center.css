@@ -1140,9 +1140,6 @@
   order: 2;
   border-inline-start: 1px solid var(--border);
 }
-.bc-page .bc-wallet-card::after {
-  display: none;
-}
 .bc-page .bc-redeem-card {
   order: 3;
   grid-column: 1 / -1;

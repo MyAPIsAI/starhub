@@ -25,6 +25,14 @@ export function formatMoney(
   return `${n < 0n ? "−" : ""}$${whole}.${(rounded % base).toString().padStart(places, "0")}`;
 }
 
+export function formatWalletSummary(value: string): string {
+  const amount = BigInt(value);
+  const absolute = amount < 0n ? -amount : amount;
+  if (absolute > 0n && absolute < 10_000_000n)
+    return amount < 0n ? "−<$0.01" : "<$0.01";
+  return formatMoney(value);
+}
+
 export function sumNano(values: string[]): NanoString {
   return values
     .reduce((sum, value) => sum + BigInt(value), 0n)
