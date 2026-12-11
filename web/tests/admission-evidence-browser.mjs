@@ -118,19 +118,25 @@ try {
                 request_id: "admission-fixture",
                 request_path: "/v1/chat/completions",
                 http_status: 402,
-                failure_stage: "billing",
+                failure_stage:
+                  failureCode === "token_quota_exhausted"
+                    ? "authentication"
+                    : "billing",
                 error_code: failureCode,
                 billing_recovery_status: recoveryStatus,
                 error_message:
                   "Available balance cannot cover the reservation.",
-                admission_evidence: {
-                  schema: 1,
-                  scope: "account",
-                  required_nano: "2002",
-                  available_nano: "2001",
-                  reserved_nano: "199999",
-                  captured_at: 1796895384,
-                },
+                admission_evidence:
+                  failureCode === "insufficient_balance"
+                    ? {
+                        schema: 1,
+                        scope: "account",
+                        required_nano: "2002",
+                        available_nano: "2001",
+                        reserved_nano: "199999",
+                        captured_at: 1796895384,
+                      }
+                    : undefined,
               },
             ],
           };
@@ -223,6 +229,16 @@ try {
             ko: "원래 응답 결과가 변경되는 것은 아닙니다",
           },
         ],
+        [
+          "token_quota_exhausted",
+          undefined,
+          {
+            zh: "预算尚未计算",
+            en: "budget was not calculated",
+            ar: "ولم تُحسب ميزانية هذا الطلب",
+            ko: "예약 예산을 계산하지 않았습니다",
+          },
+        ],
       ]) {
         failureCode = code;
         recoveryStatus = recovery;
@@ -237,6 +253,15 @@ try {
           `${language}: ${code}`,
         );
         assert.deepEqual(errors, []);
+        if (code === "token_quota_exhausted") {
+          assert.equal(
+            await page.locator("[data-admission-evidence]").count(),
+            0,
+          );
+          await page.screenshot({
+            path: `${folder}/early-quota-${language}-${width}.png`,
+          });
+        }
         report.push({ language, width, code, passed: true });
         await page.keyboard.press("Escape");
         await page.getByRole("dialog").waitFor({ state: "hidden" });

@@ -53,6 +53,22 @@ func TestRequestDiagnosticsSurviveProtocolEncoding(t *testing.T) {
 	}
 }
 
+func TestEarlyQuotaExhaustionDoesNotInventReservationEvidence(t *testing.T) {
+	f := newPlaygroundFixture(t)
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).UpdateColumn("remain_quota", 0).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.unlock(t)
+	w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session)
+	var entry model.Log
+	if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 403 || entry.ErrorCode != "token_quota_exhausted" || entry.FailureStage != "authentication" || entry.AdmissionEvidence != nil || !strings.Contains(entry.ErrorMessage, "budget was not calculated") || f.hits.Load() != 0 || entry.Quota != 0 {
+		t.Fatalf("invented early quota evidence: http=%d log=%+v", w.Code, entry)
+	}
+}
+
 func TestAdmissionEvidenceIsHistoricalAndOwnerScoped(t *testing.T) {
 	f := newPlaygroundFixture(t)
 	f.unlock(t)

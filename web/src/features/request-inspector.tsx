@@ -158,6 +158,7 @@ export default function RequestInspector({
       record?.error_code,
       i18n.language,
       record?.billing_recovery_status,
+      record?.failure_stage,
     ) ??
     (error
       ? error[lang === "zh" ? 0 : lang === "ar" ? 2 : 1]

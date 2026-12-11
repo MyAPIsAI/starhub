@@ -2,6 +2,27 @@ import { describe, expect, it } from "vitest";
 import { requestFailureReason } from "./request-failure";
 
 describe("gateway rejection guidance", () => {
+  it("does not invent a budget comparison for authentication-stage quota exhaustion", () => {
+    expect(
+      requestFailureReason(
+        "token_quota_exhausted",
+        "en",
+        undefined,
+        "authentication",
+      ),
+    ).toContain("budget was not calculated");
+    expect(
+      requestFailureReason("token_quota_exhausted", "en", undefined, "billing"),
+    ).toContain("cannot cover this reservation");
+    expect(
+      requestFailureReason(
+        "token_quota_exhausted",
+        "zh",
+        undefined,
+        "authentication",
+      ),
+    ).toContain("预算尚未计算");
+  });
   it("recognizes actual backend validation, authentication, pricing and quota codes", () => {
     for (const language of ["zh", "en", "ar", "ko"])
       for (const code of [

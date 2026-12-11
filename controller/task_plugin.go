@@ -178,10 +178,10 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 			return false
 		}
 		if errors.Is(err, model.ErrUserQuotaShort) {
-			err = relay.ErrInsufficientUserQuota
+			err = fmt.Errorf("%w: %w", relay.ErrInsufficientUserQuota, err)
 		}
 		if errors.Is(err, model.ErrTokenQuotaShort) {
-			err = relay.ErrInsufficientTokenQuota
+			err = fmt.Errorf("%w: %w", relay.ErrInsufficientTokenQuota, err)
 		}
 		writePreConsumeError(flow.w, "", err)
 		return true

@@ -223,6 +223,9 @@ func (w *requestLogWriter) RecordGatewayFailure(code string) {
 	entry.FailureStage = w.observation.Stage
 	entry.ErrorCode = code
 	entry.ErrorMessage = gatewayFailureMessage(code)
+	if code == "token_quota_exhausted" && entry.FailureStage == "authentication" {
+		entry.ErrorMessage = "The API key quota is exhausted. The request reservation budget was not calculated."
+	}
 	if evidence := entry.AdmissionEvidence; evidence != nil {
 		entry.ErrorMessage = fmt.Sprintf("Estimated reservation requires %s nano-USD; available %s nano-USD; already reserved %s nano-USD (%s).", evidence.RequiredNano, evidence.AvailableNano, evidence.ReservedNano, evidence.Scope)
 	}

@@ -107,6 +107,7 @@ export function requestFailureReason(
   code: string | null | undefined,
   language: string,
   recovery?: string | null,
+  stage?: string | null,
 ): string | undefined {
   const index = language.startsWith("zh")
     ? 0
@@ -115,6 +116,13 @@ export function requestFailureReason(
       : language.startsWith("ko")
         ? 3
         : 1;
+  if (code === "token_quota_exhausted" && stage === "authentication")
+    return [
+      "密钥可用额度已耗尽，本次请求预算尚未计算。请核对总额度或周期额度。",
+      "The key quota is exhausted. This request's reservation budget was not calculated. Check lifetime or period limits.",
+      "نفدت حصة المفتاح ولم تُحسب ميزانية هذا الطلب. راجع الحدود الإجمالية أو الدورية.",
+      "키 가용 한도가 소진되어 이번 요청의 예약 예산을 계산하지 않았습니다. 총 한도 또는 주기 한도를 확인하세요.",
+    ][index];
   if (code === "settlement_failed" && recovery === "recovered")
     return [
       "原请求记录为结算失败，账务现已恢复。账务恢复不代表当时的响应成功。",
