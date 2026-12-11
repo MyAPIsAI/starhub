@@ -38,3 +38,11 @@ it("checks decimal fractions and safe bounds before converting to Number", () =>
   expect(parseTokenCount("000128.000")).toBe(128);
   expect(parseTokenCount("9".repeat(10000) + "M")).toBeNaN();
 });
+
+it("requires positive inputs to represent at least one token", () => {
+  for (const text of ["0.0001K", "0.0000001M", "0.0004882812499999K"])
+    expect(parseTokenCount(text)).toBeNaN();
+  expect(parseTokenCount("0.00048828125K")).toBe(1);
+  for (const text of ["0", "0K", "0.000M", "000.000"])
+    expect(parseTokenCount(text)).toBe(0);
+});

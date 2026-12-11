@@ -22,5 +22,6 @@ export function parseTokenCount(value: string): number {
   const tokens = unit
     ? (numerator + denominator / 2n) / denominator
     : numerator / denominator;
+  if (numerator > 0n && tokens === 0n) return NaN;
   return tokens <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(tokens) : NaN;
 }

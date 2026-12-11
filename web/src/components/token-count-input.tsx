@@ -23,16 +23,16 @@ export function TokenCountInput({
   const valid = Number.isSafeInteger(parsed) && parsed >= 0;
   const hint = valid
     ? [
-        "支持整数或 K/M（1K = 1024，1M = 1048576）；小数单位四舍五入为整数词元。",
-        "Enter whole tokens or K/M (1K = 1024, 1M = 1048576). Fractional units round to whole tokens.",
-        "أدخل عددًا صحيحًا أو K/M ‏(1K = 1024، 1M = 1048576). تُقرّب الوحدات الكسرية إلى أقرب رمز صحيح.",
-        "정수 또는 K/M을 입력하세요(1K = 1024, 1M = 1048576). 소수 단위는 정수 토큰으로 반올림됩니다.",
+        "支持整数或 K/M（1K = 1024，1M = 1048576）；小数单位四舍五入，正数结果至少为 1；未知请输入 0。",
+        "Enter whole tokens or K/M (1K = 1024, 1M = 1048576). Fractional units round to whole tokens; positive results must be at least 1. Enter 0 for unknown.",
+        "أدخل عددًا صحيحًا أو K/M ‏(1K = 1024، 1M = 1048576). تُقرّب الوحدات الكسرية؛ يجب ألا تقل النتيجة الموجبة عن 1. أدخل 0 للقيمة غير المعروفة.",
+        "정수 또는 K/M을 입력하세요(1K = 1024, 1M = 1048576). 소수 단위는 반올림하며 양수 결과는 1 이상이어야 합니다. 알 수 없으면 0을 입력하세요.",
       ][index]
     : [
-        "请输入非负安全整数或有效的 K/M 数值，例如 128K、1.22M。",
-        "Enter a nonnegative safe integer or a valid K/M value, such as 128K or 1.22M.",
-        "أدخل عددًا صحيحًا غير سالب ضمن النطاق الآمن أو قيمة K/M صالحة، مثل 128K أو 1.22M.",
-        "0 이상의 안전한 정수 또는 128K, 1.22M과 같은 올바른 K/M 값을 입력하세요.",
+        "请输入非负安全整数或有效的 K/M 数值；正数换算后须至少为 1 个词元，未知请输入 0。",
+        "Enter a nonnegative safe integer or valid K/M value. Positive values must round to at least 1 token; enter 0 for unknown.",
+        "أدخل عددًا صحيحًا غير سالب ضمن النطاق الآمن أو قيمة K/M صالحة. يجب تقريب القيم الموجبة إلى رمز واحد على الأقل؛ أدخل 0 للقيمة غير المعروفة.",
+        "0 이상의 안전한 정수 또는 올바른 K/M 값을 입력하세요. 양수는 반올림 후 1토큰 이상이어야 합니다. 알 수 없으면 0을 입력하세요.",
       ][index];
   return (
     <>

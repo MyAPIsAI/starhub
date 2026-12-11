@@ -34,3 +34,21 @@ it("keeps empty text invalid and initializes each editor from its own metadata",
   expect(validModelTokenInputs(invalid.tokenInputs)).toBe(false);
   expect(createModelTokenInputs(row).max_input).toBe("0");
 });
+
+it.each<ModelTokenField>(["context_length", "max_input", "max_output"])(
+  "does not clear %s to unknown when a positive input rounds to zero",
+  (field) => {
+    const row = { ...emptyModelMetadata(), [field]: 128 };
+    const invalid = changeModelTokenInput(
+      { row, tokenInputs: createModelTokenInputs(row) },
+      field,
+      "0.0001K",
+    );
+    expect(invalid.row[field]).toBe(128);
+    expect(invalid.tokenInputs[field]).toBe("0.0001K");
+    expect(validModelTokenInputs(invalid.tokenInputs)).toBe(false);
+    const explicitZero = changeModelTokenInput(invalid, field, "0");
+    expect(explicitZero.row[field]).toBe(0);
+    expect(validModelTokenInputs(explicitZero.tokenInputs)).toBe(true);
+  },
+);

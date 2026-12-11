@@ -181,6 +181,27 @@ try {
       await dialog.locator(".sm-advanced-fields summary").click();
       for (const [index, text] of ["1279263", "1229", "1024"].entries())
         await expect(fields().nth(index)).toHaveValue(text);
+      for (const index of [0, 1, 2]) await fields().nth(index).fill("0.0001K");
+      await expect(action).toBeDisabled();
+      await expect(dialog.getByRole("alert")).toHaveCount(3);
+      const zeroInstruction = {
+        zh: "未知请输入 0",
+        en: "enter 0 for unknown",
+        ar: "أدخل 0 للقيمة غير المعروفة",
+        ko: "알 수 없으면 0을 입력하세요",
+      }[language];
+      await expect(dialog.getByRole("alert").first()).toContainText(
+        zeroInstruction,
+      );
+      await page.screenshot({
+        path: `${folder}/underflow-${language}-${width}.png`,
+      });
+      for (const index of [0, 1, 2]) await fields().nth(index).fill("0");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await expect(action).toBeEnabled();
+      for (const [index, text] of ["1279263", "1229", "1024"].entries())
+        await fields().nth(index).fill(text);
+      await page.keyboard.press("Tab");
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       assert.ok(
         await dialog
@@ -218,6 +239,8 @@ try {
         exactValues: true,
         singleSave: true,
         freshDraft: true,
+        positiveUnderflowRejected: true,
+        explicitZeroAllowed: true,
       });
       await context.close();
     }
