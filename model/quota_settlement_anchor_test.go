@@ -132,7 +132,7 @@ func TestReservationAnchorRetriesTransientWriteAndChecksCommitReceipt(t *testing
 				DB.Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
 					if tx.Statement.Schema != nil && tx.Statement.Schema.Name == "QuotaReservation" {
 						if fields, ok := tx.Statement.Dest.(map[string]interface{}); ok && fields["settlement_snapshot"] != nil && failures.Add(1) == 1 {
-							tx.AddError(errors.New("temporary anchor write failure"))
+							tx.AddError(freezeBusyFixture{})
 						}
 					}
 				})

@@ -30,12 +30,32 @@ type QuotaSettlement struct {
 
 var errQuotaAlreadySettled = errors.New("quota intent already settled")
 
+type QuotaSettlementDiagnostics struct {
+	Phase               string
+	FreezeAttempts      int
+	MaterializeAttempts int
+	ConfirmationReads   int
+}
+
+type QuotaSettlementRecordError struct {
+	Cause       error
+	Diagnostics QuotaSettlementDiagnostics
+}
+
+func (e *QuotaSettlementRecordError) Error() string { return e.Cause.Error() }
+func (e *QuotaSettlementRecordError) Unwrap() error { return e.Cause }
+
 func RecordQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual int64, entry *Log) (*QuotaSettlement, error) {
+	intent, _, err := RecordQuotaSettlementWithDiagnostics(userID, tokenID, unlimited, delta, actual, entry)
+	return intent, err
+}
+
+func RecordQuotaSettlementWithDiagnostics(userID, tokenID int64, unlimited bool, delta, actual int64, entry *Log) (*QuotaSettlement, QuotaSettlementDiagnostics, error) {
 	intent, err := prepareQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry)
 	if err != nil {
-		return nil, err
+		return nil, QuotaSettlementDiagnostics{Phase: "prepare"}, err
 	}
-	return recordPreparedQuotaSettlement(intent)
+	return recordPreparedQuotaSettlementWithDiagnostics(intent, false)
 }
 
 func prepareQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual int64, entry *Log) (*QuotaSettlement, error) {
@@ -67,23 +87,49 @@ func prepareQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual
 }
 
 func recordPreparedQuotaSettlement(intent *QuotaSettlement, strict ...bool) (*QuotaSettlement, error) {
+	stored, _, err := recordPreparedQuotaSettlementWithDiagnostics(intent, len(strict) > 0 && strict[0])
+	return stored, err
+}
+
+func recordPreparedQuotaSettlementWithDiagnostics(intent *QuotaSettlement, strict bool) (*QuotaSettlement, QuotaSettlementDiagnostics, error) {
+	diagnostics := QuotaSettlementDiagnostics{Phase: "freeze"}
+	fail := func(err error) (*QuotaSettlement, QuotaSettlementDiagnostics, error) {
+		return nil, diagnostics, &QuotaSettlementRecordError{Cause: err, Diagnostics: diagnostics}
+	}
 	if intent.ReservationID != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), ProductionDatabaseTimeout())
+		defer cancel()
 		var err error
 		for attempt := 0; attempt < 3; attempt++ {
-			intent, err = stageQuotaSettlementChecked(intent, len(strict) > 0 && strict[0])
-			if err == nil || errors.Is(err, ErrQuotaReservation) {
+			diagnostics.FreezeAttempts++
+			intent, err = stageQuotaSettlementContext(ctx, intent, strict)
+			kind := DatabaseErrorKind(err)
+			if err == nil || kind != "deadlock" && kind != "lock_timeout" || ctx.Err() != nil || attempt == 2 {
 				break
+			}
+			timer := time.NewTimer(time.Duration(attempt+1) * 10 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return fail(ctx.Err())
+			case <-timer.C:
 			}
 		}
 		if err != nil {
-			return nil, err
+			return fail(err)
 		}
-		return materializeQuotaSettlement(intent)
+		diagnostics.Phase, diagnostics.MaterializeAttempts, diagnostics.ConfirmationReads = "materialize", 1, 1
+		stored, err := materializeQuotaSettlement(intent)
+		if err != nil {
+			return fail(err)
+		}
+		return stored, diagnostics, nil
 	}
+	diagnostics.Phase, diagnostics.MaterializeAttempts = "materialize", 1
 	if err := DB.Create(intent).Error; err != nil {
-		return nil, err
+		return fail(err)
 	}
-	return intent, nil
+	return intent, diagnostics, nil
 }
 
 // StagedSettlementError means the reservation owns a durable frozen bill even
@@ -105,8 +151,12 @@ func stageQuotaSettlement(intent *QuotaSettlement) (*QuotaSettlement, error) {
 }
 
 func stageQuotaSettlementChecked(intent *QuotaSettlement, strict bool) (*QuotaSettlement, error) {
+	return stageQuotaSettlementContext(context.Background(), intent, strict)
+}
+
+func stageQuotaSettlementContext(ctx context.Context, intent *QuotaSettlement, strict bool) (*QuotaSettlement, error) {
 	staged := *intent
-	err := DB.Transaction(func(tx *gorm.DB) error {
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&User{}).Where("id = ?", intent.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
 			return err
 		}

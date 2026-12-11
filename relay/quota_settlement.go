@@ -20,6 +20,7 @@ type SettlementError struct {
 	Attempts          int
 	RetainReservation bool
 	Handoff           string
+	RecordDiagnostics model.QuotaSettlementDiagnostics
 }
 
 func (e *SettlementError) Error() string { return e.Cause.Error() }
@@ -34,14 +35,14 @@ func SettlementOwnsReservation(err error) bool {
 }
 
 func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int64, entry *model.Log) error {
-	intent, err := model.RecordQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry)
+	intent, diagnostics, err := model.RecordQuotaSettlementWithDiagnostics(userID, tokenID, unlimited, delta, actual, entry)
 	if err != nil {
-		phase := "freeze"
-		if model.QuotaSettlementRecorded(err) {
-			phase = "materialize"
+		attempts := diagnostics.FreezeAttempts
+		if diagnostics.Phase == "materialize" {
+			attempts = diagnostics.MaterializeAttempts
 		}
-		failure := &SettlementError{Recorded: model.QuotaSettlementRecorded(err), Cause: err, Phase: phase, Kind: model.DatabaseErrorKind(err), Attempts: 1}
-		if !failure.Recorded && entry.QuotaReservationID != "" {
+		failure := &SettlementError{Recorded: model.QuotaSettlementRecorded(err), Cause: err, Phase: diagnostics.Phase, Kind: model.DatabaseErrorKind(err), Attempts: attempts, RecordDiagnostics: diagnostics}
+		if !failure.Recorded && entry != nil && entry.QuotaReservationID != "" {
 			failure.RetainReservation = true
 			if journalErr := model.JournalQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry); journalErr == nil {
 				failure.Recorded, failure.Handoff = true, "journal"
@@ -61,7 +62,7 @@ func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int
 		ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 		defer cancel()
 		for transientSettlementError(err) && attempts < 3 && ctx.Err() == nil {
-			logSettlementDiagnostic(entry, &SettlementError{IntentID: intent.ID, Recorded: true, Phase: "apply", Kind: model.DatabaseErrorKind(err), Attempts: attempts}, false)
+			logSettlementDiagnostic(entry, &SettlementError{IntentID: intent.ID, Recorded: true, Phase: "apply", Kind: model.DatabaseErrorKind(err), Attempts: attempts, RecordDiagnostics: diagnostics}, false)
 			timer := time.NewTimer(time.Duration(attempts*10) * time.Millisecond)
 			select {
 			case <-ctx.Done():
@@ -74,7 +75,7 @@ func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int
 		}
 	}
 	if err != nil {
-		failure := &SettlementError{IntentID: intent.ID, Recorded: true, Cause: err, Phase: "apply", Kind: model.DatabaseErrorKind(err), Attempts: attempts}
+		failure := &SettlementError{IntentID: intent.ID, Recorded: true, Cause: err, Phase: "apply", Kind: model.DatabaseErrorKind(err), Attempts: attempts, RecordDiagnostics: diagnostics}
 		logSettlementDiagnostic(entry, failure, false)
 		return failure
 	}
@@ -83,7 +84,7 @@ func settleDurableQuota(userID, tokenID int64, unlimited bool, delta, actual int
 		applyAffiliateRebate(entry.ID)
 	}
 	if attempts > 1 {
-		logSettlementDiagnostic(entry, &SettlementError{IntentID: intent.ID, Recorded: true, Phase: "apply", Attempts: attempts}, true)
+		logSettlementDiagnostic(entry, &SettlementError{IntentID: intent.ID, Recorded: true, Phase: "apply", Attempts: attempts, RecordDiagnostics: diagnostics}, true)
 	}
 	return nil
 }
@@ -111,7 +112,7 @@ func transientSettlementError(err error) bool {
 func SettlementFailureMessage(err error) string {
 	var failure *SettlementError
 	if errors.As(err, &failure) {
-		return fmt.Sprintf("Usage settlement failed (phase=%s, cause=%s, attempts=%d, recorded=%t, handoff=%s).", failure.Phase, failure.Kind, failure.Attempts, failure.Recorded, failure.Handoff)
+		return fmt.Sprintf("Usage settlement failed (phase=%s, cause=%s, attempts=%d, freeze_attempts=%d, materialize_attempts=%d, confirmation_reads=%d, recorded=%t, handoff=%s).", failure.Phase, failure.Kind, failure.Attempts, failure.RecordDiagnostics.FreezeAttempts, failure.RecordDiagnostics.MaterializeAttempts, failure.RecordDiagnostics.ConfirmationReads, failure.Recorded, failure.Handoff)
 	}
 	return "Usage settlement failed; the billing record requires recovery."
 }
@@ -119,6 +120,7 @@ func SettlementFailureMessage(err error) string {
 func logSettlementDiagnostic(entry *model.Log, failure *SettlementError, recovered bool) {
 	event := map[string]any{"event": "quota_settlement", "intent_id": failure.IntentID, "phase": failure.Phase, "cause": failure.Kind, "attempts": failure.Attempts, "recorded": failure.Recorded, "recovered": recovered}
 	event["handoff"], event["reservation_retained"] = failure.Handoff, failure.RetainReservation
+	event["freeze_attempts"], event["materialize_attempts"], event["confirmation_reads"] = failure.RecordDiagnostics.FreezeAttempts, failure.RecordDiagnostics.MaterializeAttempts, failure.RecordDiagnostics.ConfirmationReads
 	if entry != nil {
 		event["request_id"], event["reservation_id"] = entry.RequestID, entry.QuotaReservationID
 	}
