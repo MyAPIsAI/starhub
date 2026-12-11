@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { parseTokenCount } from "../lib/token-count";
 
@@ -6,10 +6,9 @@ export function TokenCountInput({
   value,
   onChange,
 }: {
-  value: number;
-  onChange: (value: number) => void;
+  value: string;
+  onChange: (value: string) => void;
 }) {
-  const [text, setText] = useState(() => String(value));
   const hintId = useId();
   const { i18n } = useTranslation();
   const language = i18n.language;
@@ -20,7 +19,8 @@ export function TokenCountInput({
       : language.startsWith("ko")
         ? 3
         : 1;
-  const valid = Number.isSafeInteger(value) && value >= 0;
+  const parsed = parseTokenCount(value);
+  const valid = Number.isSafeInteger(parsed) && parsed >= 0;
   const hint = valid
     ? [
         "支持整数或 K/M（1K = 1024，1M = 1048576）；小数单位四舍五入为整数词元。",
@@ -39,15 +39,14 @@ export function TokenCountInput({
       <input
         type="text"
         dir="ltr"
-        value={text}
+        value={value}
         aria-invalid={!valid}
         aria-describedby={hintId}
         onChange={(event) => {
-          setText(event.target.value);
-          onChange(parseTokenCount(event.target.value));
+          onChange(event.target.value);
         }}
         onBlur={() => {
-          if (valid) setText(String(value));
+          if (valid) onChange(String(parsed));
         }}
       />
       <small id={hintId} role={valid ? undefined : "alert"}>

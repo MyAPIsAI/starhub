@@ -10,6 +10,13 @@ import {
   type ModelMeta,
 } from "../lib/api/plaza-meta";
 import { emptyModelMetadata } from "../lib/model-metadata";
+import {
+  changeModelTokenInput,
+  createModelTokenInputs,
+  validModelTokenInputs,
+  type ModelTokenDraft,
+  type ModelTokenField,
+} from "../lib/model-token-inputs";
 import { isAdmin, useSystemAccess } from "../lib/system-access";
 import { ApiError } from "../lib/api/http";
 import { useSettingsText } from "./settings-text";
@@ -45,9 +52,8 @@ const DemoModelPricing = lazy(() =>
   })),
 );
 
-type Draft = {
+type Draft = ModelTokenDraft & {
   original: ModelMeta | null;
-  row: ModelMeta;
   remove: boolean;
   revision: number;
 };
@@ -135,8 +141,9 @@ export function StandardModels({ role: _role }: { role: number }) {
   const conflict = !!draft && (!data || draft.revision !== data.revision);
   const metadataDirty =
     !!draft &&
-    JSON.stringify(draft.row) !==
-      JSON.stringify(draft.original ?? emptyModelMetadata());
+    (JSON.stringify(draft.row) !==
+      JSON.stringify(draft.original ?? emptyModelMetadata()) ||
+      !validModelTokenInputs(draft.tokenInputs));
   const dirty = metadataDirty || videoPolicyDraftDirty(videoDraft);
   const closeEditor = () => {
     if (pending) return;
@@ -146,7 +153,8 @@ export function StandardModels({ role: _role }: { role: number }) {
   const valid =
     !!draft &&
     (draft.remove ||
-      (draft.row.model === draft.row.model.trim() &&
+      (validModelTokenInputs(draft.tokenInputs) &&
+        draft.row.model === draft.row.model.trim() &&
         draft.row.model.length > 0 &&
         draft.row.model.length <= 128 &&
         !/[\u0000-\u001f\u007f]/.test(draft.row.model) &&
@@ -181,9 +189,11 @@ export function StandardModels({ role: _role }: { role: number }) {
     setVideoAction(emptyVideoAction);
     setHistoryCount(null);
     setDiscard(false);
+    const metadata = row ? structuredClone(row) : emptyModelMetadata();
     setDraft({
       original: row,
-      row: row ? structuredClone(row) : emptyModelMetadata(),
+      row: metadata,
+      tokenInputs: createModelTokenInputs(metadata),
       remove: deleting,
       revision: data.revision,
     });
@@ -191,6 +201,12 @@ export function StandardModels({ role: _role }: { role: number }) {
   const patch = (value: Partial<ModelMeta>) =>
     setDraft((previous) =>
       previous ? { ...previous, row: { ...previous.row, ...value } } : previous,
+    );
+  const patchTokenInput = (field: ModelTokenField, text: string) =>
+    setDraft((previous) =>
+      previous
+        ? { ...previous, ...changeModelTokenInput(previous, field, text) }
+        : previous,
     );
   const save = async () => {
     if (!draft || !review || !valid || !writable || conflict) return;
@@ -222,6 +238,7 @@ export function StandardModels({ role: _role }: { role: number }) {
           setDraft({
             original: result.meta,
             row: result.meta,
+            tokenInputs: createModelTokenInputs(result.meta),
             remove: false,
             revision: result.revision,
           });
@@ -825,6 +842,8 @@ export function StandardModels({ role: _role }: { role: number }) {
                   ]}
                   writable={writable && !conflict && !pending}
                   patch={patch}
+                  tokenInputs={draft.tokenInputs}
+                  onTokenInput={patchTokenInput}
                 />
               )}
               {editorTab === "price" &&

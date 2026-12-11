@@ -4,6 +4,10 @@ import { TokenCountInput } from "../components/token-count-input";
 import { VendorMark } from "../components/vendor-mark";
 import { ModelListingControl } from "./model-listing-control";
 import { useSettingsText } from "./settings-text";
+import type {
+  ModelTokenField,
+  ModelTokenInputs,
+} from "../lib/model-token-inputs";
 
 export function ModelBasicFields({
   row,
@@ -11,12 +15,16 @@ export function ModelBasicFields({
   vendors,
   writable,
   patch,
+  tokenInputs,
+  onTokenInput,
 }: {
   row: ModelMeta;
   existing: boolean;
   vendors: string[];
   writable: boolean;
   patch: (value: Partial<ModelMeta>) => void;
+  tokenInputs: ModelTokenInputs;
+  onTokenInput: (field: ModelTokenField, text: string) => void;
 }) {
   const { text } = useSettingsText();
   const detail = usePlazaModel(existing ? row.model : undefined);
@@ -106,8 +114,8 @@ export function ModelBasicFields({
             "طول السياق (رموز)",
           )}
           <TokenCountInput
-            value={row.context_length}
-            onChange={(value) => patch({ context_length: value })}
+            value={tokenInputs.context_length}
+            onChange={(value) => onTokenInput("context_length", value)}
           />
           <small>
             {text("0 表示未知", "0 means unknown", "الصفر يعني غير معروف")}
@@ -214,8 +222,8 @@ export function ModelBasicFields({
               "أقصى إدخال (الصفر غير معروف)",
             )}
             <TokenCountInput
-              value={row.max_input ?? 0}
-              onChange={(value) => patch({ max_input: value })}
+              value={tokenInputs.max_input}
+              onChange={(value) => onTokenInput("max_input", value)}
             />
           </label>
           <label>
@@ -225,8 +233,8 @@ export function ModelBasicFields({
               "أقصى إخراج (الصفر غير معروف)",
             )}
             <TokenCountInput
-              value={row.max_output}
-              onChange={(value) => patch({ max_output: value })}
+              value={tokenInputs.max_output}
+              onChange={(value) => onTokenInput("max_output", value)}
             />
           </label>
           <label>
