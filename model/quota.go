@@ -108,10 +108,14 @@ func reserveQuota(tx *gorm.DB, userID, tokenID int64, tokenUnlimited bool, amoun
 // ReleaseQuota returns a reservation (full refund when a relay attempt
 // fails). Token and user balances are restored together.
 func ReleaseQuota(userID, tokenID int64, tokenUnlimited bool, amount int64, admissionID ...string) error {
+	return releaseQuotaDB(DB, userID, tokenID, tokenUnlimited, amount, admissionID...)
+}
+
+func releaseQuotaDB(db *gorm.DB, userID, tokenID int64, tokenUnlimited bool, amount int64, admissionID ...string) error {
 	if amount <= 0 {
 		return nil
 	}
-	return DB.Transaction(func(tx *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
 		if nanoAdmission(quotaAdmissionID(admissionID)) {
 			return releaseNanoQuota(tx, userID, tokenID, amount, quotaAdmissionID(admissionID))
 		}

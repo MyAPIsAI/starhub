@@ -1031,6 +1031,16 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 		f.errorOut(http.StatusServiceUnavailable, "server_error", "upstream_health_unavailable", "Resource health could not be checked.")
 		return nil, &attemptResult{outcome: attemptClientError, cause: admissionErr}
 	}
+	if f.req.quotaReservationID != "" {
+		if err := model.CheckSettlementRecoveryStorage(); err != nil {
+			f.errorOut(http.StatusServiceUnavailable, "server_error", "billing_recovery_unavailable", "Billing recovery storage is unavailable. No upstream request was sent.")
+			return nil, &attemptResult{outcome: attemptClientError, cause: err}
+		}
+		if err := model.MarkQuotaExecutionStarted(ctx, f.req.userID, f.req.tokenID, f.req.quotaReservationID, middleware.CtxRequestIDValue(f.ctx)); err != nil {
+			f.errorOut(http.StatusServiceUnavailable, "server_error", "billing_execution_unavailable", "The billing execution receipt could not be saved. No upstream request was sent.")
+			return nil, &attemptResult{outcome: attemptClientError, cause: err}
+		}
+	}
 	f.protection.attempt, f.protection.sent, f.protection.unsafe = protected, true, call.sideEffect
 	f.tried[ch.ID] = true
 	f.sent++

@@ -31,6 +31,14 @@ type QuotaSettlement struct {
 var errQuotaAlreadySettled = errors.New("quota intent already settled")
 
 func RecordQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual int64, entry *Log) (*QuotaSettlement, error) {
+	intent, err := prepareQuotaSettlement(userID, tokenID, unlimited, delta, actual, entry)
+	if err != nil {
+		return nil, err
+	}
+	return recordPreparedQuotaSettlement(intent)
+}
+
+func prepareQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual int64, entry *Log) (*QuotaSettlement, error) {
 	if entry == nil || entry.ID != 0 || actual < 0 || delta > actual || delta < actual-math.MaxInt64 {
 		return nil, errors.New("invalid quota settlement intent")
 	}
@@ -55,10 +63,14 @@ func RecordQuotaSettlement(userID, tokenID int64, unlimited bool, delta, actual 
 		return nil, err
 	}
 	intent := &QuotaSettlement{ReservationID: entry.QuotaReservationID, UserID: userID, TokenID: tokenID, TokenUnlimited: unlimited, Delta: delta, Actual: actual, Payload: string(payload)}
+	return intent, nil
+}
+
+func recordPreparedQuotaSettlement(intent *QuotaSettlement, strict ...bool) (*QuotaSettlement, error) {
 	if intent.ReservationID != "" {
 		var err error
 		for attempt := 0; attempt < 3; attempt++ {
-			intent, err = stageQuotaSettlement(intent)
+			intent, err = stageQuotaSettlementChecked(intent, len(strict) > 0 && strict[0])
 			if err == nil || errors.Is(err, ErrQuotaReservation) {
 				break
 			}
@@ -89,6 +101,10 @@ func QuotaSettlementRecorded(err error) bool {
 }
 
 func stageQuotaSettlement(intent *QuotaSettlement) (*QuotaSettlement, error) {
+	return stageQuotaSettlementChecked(intent, false)
+}
+
+func stageQuotaSettlementChecked(intent *QuotaSettlement, strict bool) (*QuotaSettlement, error) {
 	staged := *intent
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&User{}).Where("id = ?", intent.UserID).UpdateColumn("quota", gorm.Expr("quota")).Error; err != nil {
@@ -105,6 +121,9 @@ func stageQuotaSettlement(intent *QuotaSettlement) (*QuotaSettlement, error) {
 			prior, err := decodeReservationSettlement(&reservation)
 			if err != nil {
 				return err
+			}
+			if strict && !sameQuotaSettlement(prior, intent) {
+				return ErrQuotaReservation
 			}
 			staged = *prior
 			return nil

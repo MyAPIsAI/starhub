@@ -146,7 +146,7 @@ func releaseNanoQuota(tx *gorm.DB, userID, tokenID, amount int64, id string) err
 		}
 		return ErrQuotaReservation
 	}
-	if reservation.SettlementSnapshot != "" {
+	if reservation.SettlementSnapshot != "" || reservation.RecoveryRequiredAt > 0 {
 		return ErrQuotaReservation
 	}
 

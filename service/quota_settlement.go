@@ -10,6 +10,12 @@ import (
 
 // RetryPendingQuotaSettlementsOnce resumes durable synchronous bills.
 func RetryPendingQuotaSettlementsOnce(ctx context.Context) {
+	if _, err := model.ReplayQuotaSettlements(ctx, 200); err != nil {
+		log.Printf("settlement recovery journal requires review: %v", err)
+	}
+	if rows, err := model.ListUncertainQuotaReservations(ctx, 200); err == nil && len(rows) > 0 {
+		log.Printf("settlement execution review required: reservations=%d; use reconcile-settlement after checking upstream", len(rows))
+	}
 	reservations, err := model.ListUnmaterializedQuotaSettlements(200)
 	if err != nil {
 		log.Printf("list frozen reservation settlements failed: %v", err)
