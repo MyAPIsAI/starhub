@@ -10,11 +10,17 @@ export function formatTokenCount(value: number): string {
 }
 
 export function parseTokenCount(value: string): number {
-  const match = value.trim().match(/^(\d+(?:\.\d+)?)\s*([kKmM])?$/);
+  if (value.length > 256) return NaN;
+  const match = value.trim().match(/^(\d+)(?:\.(\d+))?\s*([kKmM])?$/);
   if (!match) return NaN;
-  const scaled =
-    Number(match[1]) *
-    (match[2]?.toLowerCase() === "m" ? 1024 ** 2 : match[2] ? 1024 : 1);
-  const tokens = match[2] ? Math.round(scaled) : scaled;
-  return Number.isSafeInteger(tokens) && tokens >= 0 ? tokens : NaN;
+  const fraction = (match[2] ?? "").replace(/0+$/, "");
+  const denominator = 10n ** BigInt(fraction.length);
+  const unit = match[3]?.toLowerCase();
+  const numerator =
+    BigInt(match[1] + fraction) * (unit === "m" ? 1048576n : unit ? 1024n : 1n);
+  if (!unit && numerator % denominator !== 0n) return NaN;
+  const tokens = unit
+    ? (numerator + denominator / 2n) / denominator
+    : numerator / denominator;
+  return tokens <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(tokens) : NaN;
 }

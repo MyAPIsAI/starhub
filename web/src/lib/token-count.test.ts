@@ -20,3 +20,21 @@ it("rounds decimal binary units to whole tokens", () => {
   expect(parseTokenCount("0.1")).toBeNaN();
   expect(parseTokenCount("8796093022208K")).toBeNaN();
 });
+
+it("rounds decimal units exactly at half-token boundaries", () => {
+  expect(parseTokenCount("1.0004882812499999K")).toBe(1024);
+  expect(parseTokenCount("1.00048828125K")).toBe(1025);
+  expect(parseTokenCount("1.2200007438659667M")).toBe(1279263);
+  expect(parseTokenCount("1.220000743865966796875M")).toBe(1279264);
+  expect(parseTokenCount("4398046511103.9985K")).toBe(4503599627370494);
+});
+
+it("checks decimal fractions and safe bounds before converting to Number", () => {
+  expect(parseTokenCount("9007199254740991.1")).toBeNaN();
+  expect(parseTokenCount("9007199254740991")).toBe(Number.MAX_SAFE_INTEGER);
+  expect(parseTokenCount("9007199254740992")).toBeNaN();
+  expect(parseTokenCount("8796093022207.999K")).toBe(Number.MAX_SAFE_INTEGER);
+  expect(parseTokenCount("8796093022207.9999K")).toBeNaN();
+  expect(parseTokenCount("000128.000")).toBe(128);
+  expect(parseTokenCount("9".repeat(10000) + "M")).toBeNaN();
+});

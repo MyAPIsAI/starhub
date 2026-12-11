@@ -29,3 +29,9 @@
 浏览器回归已加入 `web/tests/standard-models-layout-browser.mjs`。单元与构建日志为 `tmp/nm1-unit.log`、`tmp/nm1-build.log`；浏览器阶段证据为 `tmp/nm1-browser.log`、`tmp/nm1-creation-browser.log`。本轮已查看 `web/test-results/standard-models-layout/create-zh-1920.png` 与 `create-zh-390.png`，按钮可见，手机提示正常换行。
 
 本轮未运行 Go 全量测试，未修改 Go 业务代码；没有远程部署或修改生产模型数据。保留已有分析文档改动和用户提供的 `nm1.jpg`，本轮未执行 Git 提交。
+
+## 后续审查修复（2026-12-11）
+
+### 第一项：精确数值换算
+
+单位解析改用十进制字符串与 BigInt 完成换算、四舍五入和安全整数范围校验，最后才转为 Number。修复 `1.0004882812499999K` 多算一个词元，以及 `9007199254740991.1` 被错误接受的问题；保留二进制单位及数学上为整数的 `128.000`。输入最多 256 个字符，避免无界大整数计算。新增半词元边界、精确小数和安全上界回归，修复前两项用例失败，修复后定向通过。极小正数的未知值语义单独在第三项处理。
