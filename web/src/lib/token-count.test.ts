@@ -12,3 +12,11 @@ it("rejects ambiguous, fractional and unsafe token counts", () => {
   for (const text of ["", "-1", "1e8", "1Kx", "0.1", "99999999999999999999"])
     expect(parseTokenCount(text)).toBeNaN();
 });
+
+it("rounds decimal binary units to whole tokens", () => {
+  expect(parseTokenCount("1.22M")).toBe(1279263);
+  expect(parseTokenCount("1.2K")).toBe(1229);
+  expect(parseTokenCount("1.22 m")).toBe(1279263);
+  expect(parseTokenCount("0.1")).toBeNaN();
+  expect(parseTokenCount("8796093022208K")).toBeNaN();
+});

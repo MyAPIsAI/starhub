@@ -17,7 +17,9 @@ let browser,
   checks = 0;
 try {
   await server.listen();
+  console.log("Standard models server ready");
   browser = await chromium.launch({ channel: "chrome", headless: true });
+  console.log("Standard models browser ready");
   await mkdir("test-results/standard-models-layout", { recursive: true });
   for (const language of ["zh", "en", "ar", "ko"])
     for (const width of [1920, 390]) {
@@ -29,6 +31,9 @@ try {
         errors = [],
         reads = [],
         writes = [];
+      page.setDefaultTimeout(15_000);
+      page.setDefaultNavigationTimeout(30_000);
+      console.log(`Checking ${language} at ${width}px`);
       let mode = "normal",
         role = 100,
         revision = 1;
@@ -64,6 +69,15 @@ try {
       }));
       let listing;
       page.on("pageerror", (e) => errors.push(e.message));
+      // Relay local assets through Node to avoid browser loopback restrictions.
+      await page.route(`http://127.0.0.1:${port}/**`, async (route) => {
+        const response = await fetch(route.request().url());
+        await route.fulfill({
+          status: response.status,
+          contentType: response.headers.get("content-type") ?? "application/octet-stream",
+          body: Buffer.from(await response.arrayBuffer()),
+        });
+      });
       await page.addInitScript(
         ({ language, width }) => {
           localStorage.setItem("xy-language", language);
@@ -92,6 +106,18 @@ try {
           if (path === "/api/plaza/meta") {
             const body = req.postDataJSON();
             assert.equal(body.expected_catalog_revision, revision);
+            if (mode === "create-metadata") {
+              assert.equal(body.model, "nm1-fixture");
+              assert.equal(body.context_length, 1279263);
+              assert.equal(body.max_input, 1229);
+              assert.equal(body.max_output, 1279263);
+              const { expected_catalog_revision, ...saved } = body;
+              models.push(saved);
+              revision++;
+              return route.fulfill({
+                json: { success: true, data: { meta: saved, revision } },
+              });
+            }
             if (mode === "save-metadata") {
               assert.equal(body.model, "fixture-text");
               assert.equal(body.official_input_per_m, 0);
@@ -532,10 +558,68 @@ try {
         await expect(page.locator("[data-server-model]")).toHaveCount(0);
         checks += 2;
       }
+      mode = "normal";
+      await page.goto(`http://127.0.0.1:${port}/console/system/models`);
+      await expect(page.locator("[data-server-model]")).toHaveCount(20);
+      await page.locator(".cm-heading .cm-actions button").click();
+      const createDialog = page.locator(".sm-model-inspector");
+      await expect(createDialog).toBeVisible();
+      await createDialog
+        .locator(".sm-basic-fields .cm-form > label")
+        .nth(0)
+        .locator("input")
+        .fill("GLM fixture");
+      await createDialog
+        .locator(".sm-basic-fields .cm-form > label")
+        .nth(1)
+        .locator("input")
+        .fill("nm1-fixture");
+      const tokenFields = createDialog.locator("input[aria-invalid]");
+      const reviewButton = createDialog
+        .locator(".task-dialog-footer button")
+        .last();
+      await tokenFields.nth(0).fill("1Kx");
+      await expect(reviewButton).toBeDisabled();
+      await expect(createDialog.getByRole("alert")).toBeVisible();
+      await expect(tokenFields.nth(0)).toHaveAttribute("aria-invalid", "true");
+      await tokenFields.nth(0).fill("1.22M");
+      await page.keyboard.press("Tab");
+      await expect(tokenFields.nth(0)).toHaveValue("1279263");
+      await expect(createDialog.getByRole("alert")).toHaveCount(0);
+      await createDialog.locator(".sm-advanced-fields summary").click();
+      await tokenFields.nth(1).fill("1.2K");
+      await tokenFields.nth(2).fill("1.22M");
+      await page.keyboard.press("Tab");
+      await expect(tokenFields.nth(1)).toHaveValue("1229");
+      await expect(tokenFields.nth(2)).toHaveValue("1279263");
+      await createDialog.getByRole("tab").nth(2).click();
+      await createDialog.getByRole("tab").nth(0).click();
+      await expect(
+        createDialog.locator("input[aria-invalid]").nth(0),
+      ).toHaveValue("1279263");
+      await expect(reviewButton).toBeEnabled();
+      await page.screenshot({
+        path: `test-results/standard-models-layout/create-${language}-${width}.png`,
+      });
+      const writeCount = writes.length;
+      await reviewButton.click();
+      await expect(createDialog.locator(".sm-review")).toContainText(
+        "1279263 / 1279263",
+      );
+      assert.equal(writes.length, writeCount);
+      mode = "create-metadata";
+      await reviewButton.click();
+      await expect(createDialog).toHaveCount(0);
+      assert.deepEqual(writes.slice(writeCount), ["/api/plaza/meta"]);
+      await expect(page).toHaveURL(/model=nm1-fixture/);
+      checks += 4;
       assert.deepEqual(errors, []);
       await context.close();
     }
   console.log(`Standard models layout: ${checks} checks passed`);
+} catch (error) {
+  console.error(error);
+  throw error;
 } finally {
   await browser?.close();
   await server.close();
