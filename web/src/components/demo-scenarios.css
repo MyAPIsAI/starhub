@@ -159,6 +159,22 @@
   flex-wrap: wrap;
   margin-top: 12px;
 }
+.request-inspector-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.request-inspector-footer .button,
+.request-inspector-actions .button {
+  max-inline-size: 100%;
+  min-height: 36px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pricing-impact-summary {
   margin: 12px 0;
   font-size: 13px;

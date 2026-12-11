@@ -58,7 +58,11 @@ vi.mock("../lib/api/playground", () => ({
   sendPlaygroundRequest: vi.fn(),
 }));
 vi.mock("../lib/api/money-wallet", () => ({
-  useSpendableWallet: () => ({ data: { balance_nano: "128400000000" }, isError: false, isPending: false }),
+  useSpendableWallet: () => ({
+    data: { balance_nano: "128400000000" },
+    isError: false,
+    isPending: false,
+  }),
 }));
 vi.mock("../lib/api/key-adapter", () => ({
   useBackendKeys: () => ({
@@ -80,9 +84,10 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 
-function render(model?: string, protocol = "OpenAI") {
+function render(model?: string, protocol = "OpenAI", replay?: string) {
   const query = new URLSearchParams({ key: "review", protocol });
   if (model !== undefined) query.set("model", model);
+  if (replay !== undefined) query.set("replay", replay);
   return renderToStaticMarkup(
     createElement(MemoryRouter, {
       initialEntries: [`/console/playground?${query}`],
@@ -152,6 +157,68 @@ describe("playground smart entry matching", () => {
         key.startsWith("veyra-request-draft"),
       ),
     ).toEqual([["veyra-request-draft-v5:7"], ["veyra-request-draft-v5:7"]]);
+  });
+
+  it("does not import an ordinary draft into a configuration-only replay", () => {
+    const getItem = vi.fn((key: string) =>
+      key === "veyra-request-draft-v5:7"
+        ? writeStoredContent({ prompt: "Unrelated private draft" })
+        : null,
+    );
+    vi.stubGlobal("sessionStorage", { getItem });
+    expect(render("glm-5.2", "OpenAI", "explicit-replay")).not.toContain(
+      "Unrelated private draft",
+    );
+    expect(
+      getItem.mock.calls.some(([key]) => key === "veyra-request-draft-v5:7"),
+    ).toBe(false);
+  });
+
+  it("keeps explicitly excluded replay history out of the configured request", () => {
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) =>
+        key === "veyra-request-replay-v1:7:explicit-replay"
+          ? writeStoredContent({
+              keyId: "review",
+              model: "glm-5.2",
+              protocol: "OpenAI",
+              prompt: "Current input",
+              includeHistory: false,
+              history: [
+                { user: "Earlier question", assistant: "Earlier response" },
+              ],
+            })
+          : null,
+    });
+    const html = render("glm-5.2", "OpenAI", "explicit-replay");
+    expect(html).toContain("Earlier response");
+    expect(html).not.toContain("&quot;role&quot;: &quot;assistant&quot;");
+  });
+
+  it("restores only the current account's matching replay input and conversation", () => {
+    const getItem = vi.fn((key: string) =>
+      key === "veyra-request-replay-v1:7:explicit-replay"
+        ? writeStoredContent({
+            keyId: "review",
+            model: "glm-5.2",
+            protocol: "OpenAI",
+            prompt: "Matching replay input",
+            history: [
+              { user: "Earlier question", assistant: "Earlier response" },
+            ],
+          })
+        : null,
+    );
+    vi.stubGlobal("sessionStorage", { getItem });
+    const html = render("glm-5.2", "OpenAI", "explicit-replay");
+    expect(html).toContain("Matching replay input");
+    expect(html).toContain("Earlier response");
+    useSystemAccess
+      .getState()
+      .setSession({ id: 8, group: "standard", role: 1 });
+    expect(render("glm-5.2", "OpenAI", "explicit-replay")).not.toContain(
+      "Matching replay input",
+    );
   });
 
   it("does not restore a different account's draft", () => {

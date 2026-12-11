@@ -9,9 +9,10 @@ export function conversationStorageKey(
   key: string,
   model: string,
   protocol: string,
+  replayIntent?: string,
 ) {
   return owner && key
-    ? `myapis-conversation-v1:${JSON.stringify([owner, key, model, protocol])}`
+    ? `myapis-conversation-v1:${JSON.stringify([owner, key, model, protocol, ...(replayIntent ? ["replay", replayIntent] : [])])}`
     : null;
 }
 

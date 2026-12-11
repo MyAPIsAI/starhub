@@ -1,11 +1,19 @@
 import ConsoleOverview from "../features/console-overview";
+import { prepareRequestReplay } from "../lib/request-replay";
+import { useRegionRuntime } from "../lib/region-runtime";
 import UsageReport from "../features/usage-report";
 import { WorkspaceNavigation } from "../components/workspace-navigation";
 import { PageTabs } from "../components/page-tabs";
-import { UpstreamHealth, UpstreamEvents } from "../features/upstream-protection";
+import {
+  UpstreamHealth,
+  UpstreamEvents,
+} from "../features/upstream-protection";
 import { SynchronizationDashboard } from "../features/synchronization-dashboard";
 import { RouteRedirect } from "../components/route-redirect";
-import { consoleSection, workspaceManagementPaths } from "../lib/workspace-routes";
+import {
+  consoleSection,
+  workspaceManagementPaths,
+} from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -113,22 +121,50 @@ const navigation = [
 export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
-  if (entry.pathname.replace(/\/$/, "") === "/console/models") return <RouteRedirect to="/models" />;
-  const managementSection=entry.pathname.replace(/^\/console\//, "");
-  const managementTarget=Object.hasOwn(workspaceManagementPaths, managementSection) ? workspaceManagementPaths[managementSection] : undefined;
-  if(managementTarget) return <RouteRedirect to={managementTarget} />;
-  const aliases: Record<string,string> = {"/console/requests":"/console/usage/logs", "/console/exports":"/console/usage/exports", "/console/service-quality":"/console/quality"};
-  if (aliases[entry.pathname]) return <RouteRedirect to={aliases[entry.pathname]} />;
-  if (entry.pathname === "/console/settings") return <RouteRedirect to="/console/account" />;
-  if (entry.pathname === "/console/gateway-settings") return <RouteRedirect to="/console/system/gateway" />;
-  if (entry.pathname === "/console/connect" && new URLSearchParams(entry.search).get("test") === "1") {
-    const params = new URLSearchParams(entry.search); params.delete("test");
-    return <Navigate replace state={entry.state} to={{pathname:"/console/playground",search:params.toString(),hash:entry.hash}} />;
+  if (entry.pathname.replace(/\/$/, "") === "/console/models")
+    return <RouteRedirect to="/models" />;
+  const managementSection = entry.pathname.replace(/^\/console\//, "");
+  const managementTarget = Object.hasOwn(
+    workspaceManagementPaths,
+    managementSection,
+  )
+    ? workspaceManagementPaths[managementSection]
+    : undefined;
+  if (managementTarget) return <RouteRedirect to={managementTarget} />;
+  const aliases: Record<string, string> = {
+    "/console/requests": "/console/usage/logs",
+    "/console/exports": "/console/usage/exports",
+    "/console/service-quality": "/console/quality",
+  };
+  if (aliases[entry.pathname])
+    return <RouteRedirect to={aliases[entry.pathname]} />;
+  if (entry.pathname === "/console/settings")
+    return <RouteRedirect to="/console/account" />;
+  if (entry.pathname === "/console/gateway-settings")
+    return <RouteRedirect to="/console/system/gateway" />;
+  if (
+    entry.pathname === "/console/connect" &&
+    new URLSearchParams(entry.search).get("test") === "1"
+  ) {
+    const params = new URLSearchParams(entry.search);
+    params.delete("test");
+    return (
+      <Navigate
+        replace
+        state={entry.state}
+        to={{
+          pathname: "/console/playground",
+          search: params.toString(),
+          hash: entry.hash,
+        }}
+      />
+    );
   }
   return <ConsoleWorkspace key={JSON.stringify(identity)} />;
 }
 
 function ConsoleWorkspace() {
+  const [requestReplayError, setRequestReplayError] = useState("");
   const { t, i18n } = useTranslation();
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
@@ -523,13 +559,33 @@ function ConsoleWorkspace() {
   };
 
   const activeSection =
-    navigation.find((item) => item.path === (["requests", "exports"].includes(section ?? "") ? "usage" : section)) || navigation[0];
+    navigation.find(
+      (item) =>
+        item.path ===
+        (["requests", "exports"].includes(section ?? "") ? "usage" : section),
+    ) || navigation[0];
   const systemNavigation = [
-    {path:"upstream-health", label:c("运维 · 上游状态", "Operations · Upstream", "العمليات · المنبع"), Icon: Activity},
-    {path:"configuration-sync", label:c("同步与路由状态", "Synchronization and routing status", "حالة المزامنة والتوجيه"), Icon: Settings},
+    {
+      path: "upstream-health",
+      label: c("运维 · 上游状态", "Operations · Upstream", "العمليات · المنبع"),
+      Icon: Activity,
+    },
+    {
+      path: "configuration-sync",
+      label: c(
+        "同步与路由状态",
+        "Synchronization and routing status",
+        "حالة المزامنة والتوجيه",
+      ),
+      Icon: Settings,
+    },
     {
       path: "model-pricing",
-      label: c("标准模型与价格", "Standard models and pricing", "النماذج القياسية والأسعار"),
+      label: c(
+        "标准模型与价格",
+        "Standard models and pricing",
+        "النماذج القياسية والأسعار",
+      ),
       Icon: CircleDollarSign,
     },
     {
@@ -562,10 +618,16 @@ function ConsoleWorkspace() {
           : section === "settings"
             ? settingsLabel
             : section === ""
-              ? c("工作台概览", "Workspace overview", "نظرة عامة على مساحة العمل")
+              ? c(
+                  "工作台概览",
+                  "Workspace overview",
+                  "نظرة عامة على مساحة العمل",
+                )
               : systemSection?.label || t(activeSection.key)
       }
-      navigation={<WorkspaceNavigation keyWarningCount={keysNearQuota.length} />}
+      navigation={
+        <WorkspaceNavigation keyWarningCount={keysNearQuota.length} />
+      }
     >
       {(isLowBalance || isZeroBalance) && (
         <div className={`xy-balance-alert ${isZeroBalance ? "is-empty" : ""}`}>
@@ -582,15 +644,49 @@ function ConsoleWorkspace() {
         </div>
       )}
       <main className="xy-main" data-console-section={section}>
-        {["requests","exports"].includes(section ?? "") && <PageTabs label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")} items={[
-          {id:"usage",label:c("用量分析", "Usage analytics", "تحليل الاستخدام"),pathname:"/console/usage"},
-          {id:"requests",label:c("调用明细", "Request logs", "سجلات الطلبات"),pathname:"/console/usage/logs"},
-          {id:"exports",label:c("数据导出", "Exports", "التصدير"),pathname:"/console/usage/exports"},
-        ].map(item=>({id:item.id,label:item.label,to:{pathname:item.pathname,search:location.search},active:section===item.id}))} />}
-        {section === null && <section className="xy-card" style={{padding:28}}><h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1><Link to="/console">{t("pOverview")}</Link></section>}
+        {["requests", "exports"].includes(section ?? "") && (
+          <PageTabs
+            label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")}
+            items={[
+              {
+                id: "usage",
+                label: c("用量分析", "Usage analytics", "تحليل الاستخدام"),
+                pathname: "/console/usage",
+              },
+              {
+                id: "requests",
+                label: c("调用明细", "Request logs", "سجلات الطلبات"),
+                pathname: "/console/usage/logs",
+              },
+              {
+                id: "exports",
+                label: c("数据导出", "Exports", "التصدير"),
+                pathname: "/console/usage/exports",
+              },
+            ].map((item) => ({
+              id: item.id,
+              label: item.label,
+              to: { pathname: item.pathname, search: location.search },
+              active: section === item.id,
+            }))}
+          />
+        )}
+        {section === null && (
+          <section className="xy-card" style={{ padding: 28 }}>
+            <h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1>
+            <Link to="/console">{t("pOverview")}</Link>
+          </section>
+        )}
         {section === "gateway-settings" && <GatewaySettings />}
-        {isSystemAdmin && section === "upstream-health" && <div className="gateway-settings"><UpstreamHealth /><UpstreamEvents /></div>}
-        {isSystemAdmin && section === "configuration-sync" && <SynchronizationDashboard />}
+        {isSystemAdmin && section === "upstream-health" && (
+          <div className="gateway-settings">
+            <UpstreamHealth />
+            <UpstreamEvents />
+          </div>
+        )}
+        {isSystemAdmin && section === "configuration-sync" && (
+          <SynchronizationDashboard />
+        )}
         {systemSection && !isSystemAdmin && (
           <section className="xy-card" style={{ padding: 28 }}>
             <ShieldCheck size={28} />
@@ -791,7 +887,11 @@ function ConsoleWorkspace() {
         )}
         {isRechargePage && (
           <RechargeFlow
-            initialAmount={typeof location.state?.initialAmount === "string" ? location.state.initialAmount : undefined}
+            initialAmount={
+              typeof location.state?.initialAmount === "string"
+                ? location.state.initialAmount
+                : undefined
+            }
             orderId={rechargeOrderId}
             onOrderChange={(orderId) => {
               const params = new URLSearchParams(location.search);
@@ -1480,7 +1580,9 @@ function ConsoleWorkspace() {
       {/* Drawer and Modal Components */}
       <RequestDetails
         record={selected}
+        retryError={requestReplayError}
         onClose={() => {
+          setRequestReplayError("");
           setSelected(null);
           if (section === "requests") {
             const params = new URLSearchParams(location.search);
@@ -1511,36 +1613,29 @@ function ConsoleWorkspace() {
             );
             return;
           }
-          if (selected?.request) {
-            const r = selected.request;
-            sessionStorage.setItem(
-              "veyra-request-draft-v2",
-              JSON.stringify({
-                keyId: selected.key_id,
-                model: r.model,
-                protocol: r.protocol,
-                prompt: r.messages
-                  .filter((m) => m.role === "user")
-                  .map((m) => m.content)
-                  .join("\n"),
-                system: r.messages
-                  .filter((m) => m.role === "system")
-                  .map((m) => m.content)
-                  .join("\n"),
-                temperature: r.temperature,
-                maxTokens: r.max_tokens,
-                capability: r.capability,
-                chainId: r.chainId,
-              }),
+          if (!selected || !isCurrentSession()) return;
+          try {
+            const path = prepareRequestReplay(
+              selected,
+              session.accountId,
+              useRegionRuntime.getState().policy?.browser_content_allowed ===
+                true,
+              keys.filter((key) => key.active).map((key) => key.id),
+            );
+            setRequestReplayError("");
+            setSelected(null);
+            navigate(path);
+          } catch {
+            setRequestReplayError(
+              i18n.language.startsWith("ko")
+                ? "입력을 안전하게 저장할 수 없습니다. 브라우저 저장소를 확인한 후 다시 시도하세요."
+                : c(
+                    "无法安全保存历史输入，请检查浏览器存储后再试。",
+                    "The input could not be saved safely. Check browser storage and try again.",
+                    "تعذر حفظ المدخلات بأمان. تحقق من تخزين المتصفح وحاول مجدداً.",
+                  ),
             );
           }
-          const params = new URLSearchParams({
-            key: selected?.key_id || "",
-            model: selected?.requested_model || selected?.model || "gpt-4.1",
-            protocol: selected?.protocol || "OpenAI",
-          });
-          setSelected(null);
-          navigate(`/console/playground?${params.toString()}`);
         }}
       />
 

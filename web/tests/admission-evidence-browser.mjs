@@ -18,9 +18,10 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const folder = "test-results/admission-evidence";
 await mkdir(folder, { recursive: true });
 const report = [];
+const replayFocus = process.env.REQUEST_REVIEW_FOCUS === "replay";
 try {
-  for (const language of ["zh", "en", "ar", "ko"])
-    for (const width of [1440, 390]) {
+  for (const language of replayFocus ? ["en"] : ["zh", "en", "ar", "ko"])
+    for (const width of replayFocus ? [1440] : [1440, 390]) {
       const context = await browser.newContext({
         viewport: { width, height: 960 },
         reducedMotion: "reduce",
@@ -34,12 +35,19 @@ try {
       );
       const page = await context.newPage();
       const errors = [];
+      let paidCalls = 0;
       let failureCode = "insufficient_balance";
       let recoveryStatus;
+      let withReplayKey = false;
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route("**/api/**", async (route) => {
         const path = new URL(route.request().url()).pathname;
         if (!path.startsWith("/api/")) return route.continue();
+        if (
+          route.request().method() === "POST" &&
+          path.includes("/api/playground/")
+        )
+          paidCalls++;
         let data = [];
         if (path === "/api/user/self")
           data = {
@@ -58,7 +66,40 @@ try {
             supported_languages: ["zh", "en", "ar", "ko"],
             feature_flags: {},
             timezone: "UTC",
+            runtime_policy: {
+              profile_id: "fixture",
+              revision: 1,
+              brand_name: "StarHub",
+              brand_byline: "Fixture",
+              canonical_origin: "",
+              session_ttl_seconds: 3600,
+              cookie_same_site: "lax",
+              cookie_secure_only: false,
+              browser_content_allowed: true,
+              browser_retention_seconds: 3600,
+              responses_storage_allowed: false,
+              async_content_allowed: false,
+            },
           };
+        else if (path === "/api/token/owned" && withReplayKey)
+          data = [
+            {
+              id: 1,
+              user_id: 7,
+              name: "fixture-key",
+              key: "fixture-masked",
+              status: 1,
+              group: "default",
+              expired_time: -1,
+              remain_quota: 1000000,
+              used_quota: 0,
+              unlimited_quota: false,
+              model_limits: "glm-5.2",
+              allow_ips: "",
+              auto_groups: "",
+              created_at: 1796895384,
+            },
+          ];
         else if (path === "/api/wallet/v2")
           data = {
             schema: "wallet_v2",
@@ -298,7 +339,7 @@ try {
             ko: "청구 복구 여부가 확인되지 않았습니다",
           },
         ],
-      ]) {
+      ].filter((_, index) => !replayFocus || index === 0)) {
         failureCode = code;
         recoveryStatus = recovery;
         await page.reload();
@@ -312,6 +353,18 @@ try {
           `${language}: ${code}`,
         );
         assert.deepEqual(errors, []);
+        const dialogSize = await page.getByRole("dialog").evaluate((node) => ({
+          width: node.clientWidth,
+          scrollWidth: node.scrollWidth,
+        }));
+        assert.ok(
+          dialogSize.scrollWidth <= dialogSize.width + 1,
+          `${language}: ${code} overflows`,
+        );
+        if (code === "key_decryption_failed")
+          await page.screenshot({
+            path: `${folder}/key-preparation-${language}-${width}.png`,
+          });
         if (code === "model_pricing_not_configured")
           assert.equal(
             await page.getByRole("dialog").locator('a[href="/models"]').count(),
@@ -338,9 +391,127 @@ try {
         await page.keyboard.press("Escape");
         await page.getByRole("dialog").waitFor({ state: "hidden" });
       }
+      failureCode = "invalid_json";
+      recoveryStatus = undefined;
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          "veyra-request-draft-v5:7",
+          JSON.stringify({
+            saved_at: Date.now(),
+            value: {
+              prompt: "Unrelated private fixture draft",
+              model: "glm-5.2",
+            },
+          }),
+        ),
+      );
+      await page.reload();
+      await row.waitFor();
+      await row.click();
+      const configureLabels = {
+        zh: "使用相同模型重新配置",
+        en: "Configure the same model",
+        ar: "إعداد النموذج نفسه مجدداً",
+        ko: "같은 모델로 다시 설정",
+      };
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: configureLabels[language], exact: true })
+        .first()
+        .click();
+      await page.waitForURL(
+        (url) =>
+          url.pathname === "/console/playground" &&
+          url.searchParams.has("replay"),
+      );
+      const prompt = page.locator("#verify-prompt");
+      await prompt.waitFor();
+      assert.equal(await prompt.inputValue(), "");
+      assert.equal(
+        await page.evaluate(
+          () =>
+            JSON.parse(sessionStorage.getItem("veyra-request-draft-v5:7")).value
+              .prompt,
+        ),
+        "Unrelated private fixture draft",
+      );
+      assert.equal(paidCalls, 0);
+      assert.deepEqual(errors, []);
+      await page.screenshot({
+        path: `${folder}/configure-${language}-${width}.png`,
+      });
+      report.push({
+        language,
+        width,
+        code: "metadata-only-replay",
+        passed: true,
+      });
+      if (language === "en" && width === 1440) {
+        withReplayKey = true;
+        const path = await page.evaluate(async () => {
+          const { prepareRequestReplay } =
+            await import("/src/lib/request-replay.ts");
+          return prepareRequestReplay(
+            {
+              trace_id: "local-fixture",
+              owner_id: 7,
+              key_id: "1",
+              model: "glm-5.2",
+              request: {
+                model: "glm-5.2",
+                protocol: "OpenAI",
+                temperature: 0.7,
+                max_tokens: 512,
+                messages: [
+                  { role: "user", content: "Earlier fixture question" },
+                  { role: "assistant", content: "Earlier fixture response" },
+                  { role: "user", content: "Fixture follow-up" },
+                ],
+              },
+            },
+            7,
+            true,
+            ["1"],
+          );
+        });
+        await page.goto(new URL(path, base).toString());
+        await page.locator("#verify-prompt").waitFor();
+        assert.equal(
+          await page.locator("#verify-prompt").inputValue(),
+          "Fixture follow-up",
+        );
+        const history = page.locator("#verify-include-history");
+        await history.waitFor();
+        assert.equal(await history.isChecked(), true);
+        await history.uncheck();
+        const intent = new URL(page.url()).searchParams.get("replay");
+        await page.waitForFunction(
+          (key) =>
+            JSON.parse(sessionStorage.getItem(key))?.value.includeHistory ===
+            false,
+          `veyra-request-replay-v1:7:${intent}`,
+        );
+        await page.reload();
+        await page.locator("#verify-include-history").waitFor();
+        assert.equal(
+          await page.locator("#verify-include-history").isChecked(),
+          false,
+        );
+        assert.equal(paidCalls, 0);
+        assert.deepEqual(errors, []);
+        report.push({
+          language,
+          width,
+          code: "replay-history-choice-after-refresh",
+          passed: true,
+        });
+      }
       await context.close();
     }
-  await writeFile(`${folder}/results.json`, JSON.stringify(report, null, 2));
+  await writeFile(
+    `${folder}/${replayFocus ? "results-replay" : "results"}.json`,
+    JSON.stringify(report, null, 2),
+  );
 } finally {
   await browser.close();
   await server.close();

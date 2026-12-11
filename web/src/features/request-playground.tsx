@@ -59,6 +59,7 @@ import {
   readStoredContent,
   writeStoredContent,
 } from "../lib/region-runtime";
+import { requestReplayStorageKey } from "../lib/request-replay";
 
 function readDraft(draftKey: string | null, ttl: number) {
   if (!draftKey) return {};
@@ -72,11 +73,16 @@ function readDraft(draftKey: string | null, ttl: number) {
 export default function Playground(
   props: Parameters<typeof PlaygroundView>[0],
 ) {
+  const location = useLocation();
+  const replayIntent = new URLSearchParams(location.search).get("replay") ?? "";
   const resolved = useRegionRuntime((s) => s.resolved),
     identity = useSessionQueryIdentity(),
     { i18n } = useTranslation();
   return resolved ? (
-    <PlaygroundView key={JSON.stringify(identity)} {...props} />
+    <PlaygroundView
+      key={`${JSON.stringify(identity)}:${replayIntent}`}
+      {...props}
+    />
   ) : (
     <p role="status">
       {i18n.language === "zh"
@@ -115,8 +121,11 @@ function PlaygroundView({
   const retention = policy?.browser_retention_seconds ?? 60;
   const scope = JSON.stringify(identity);
   const owner = identity[1];
-  const draftKey =
-    owner !== null && Number.isSafeInteger(owner) && owner > 0
+  const replayRequested = params.has("replay");
+  const replayKey = requestReplayStorageKey(owner, params.get("replay"));
+  const draftKey = replayRequested
+    ? replayKey
+    : owner !== null && Number.isSafeInteger(owner) && owner > 0
       ? "veyra-request-draft-v5:" + owner
       : null;
   const [draft] = useState(() =>
@@ -125,7 +134,9 @@ function PlaygroundView({
   const { keys, loading: keysLoading, error: keysError } = useBackendKeys();
   const choicesQuery = useTokenChoices();
   const walletQuery = useSpendableWallet();
-  const availableBalance = balanceNano ?? (walletQuery.isError ? undefined : walletQuery.data?.balance_nano);
+  const availableBalance =
+    balanceNano ??
+    (walletQuery.isError ? undefined : walletQuery.data?.balance_nano);
   const [keyId, setKeyId] = useState(
     initialKey || params.get("key") || draft.keyId || "",
   );
@@ -153,9 +164,34 @@ function PlaygroundView({
       draft.sessionId ||
       `playground-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
   );
-  const conversationKey = conversationStorageKey(owner, keyId, model, protocol);
+  const ordinaryConversationKey = conversationStorageKey(
+    owner,
+    keyId,
+    model,
+    protocol,
+  );
+  const conversationKey = replayRequested
+    ? replayKey && ordinaryConversationKey
+      ? conversationStorageKey(
+          owner,
+          keyId,
+          model,
+          protocol,
+          params.get("replay")!,
+        )
+      : null
+    : ordinaryConversationKey;
   const storedConversation = useMemo(() => {
     try {
+      if (
+        replayRequested &&
+        contentAllowed &&
+        keyId === draft.keyId &&
+        model === draft.model &&
+        protocol === draft.protocol &&
+        Array.isArray(draft.history)
+      )
+        return readConversation(JSON.stringify(draft.history));
       return readConversation(
         contentAllowed && conversationKey
           ? JSON.stringify(
@@ -178,7 +214,12 @@ function PlaygroundView({
     conversation.key === conversationKey
       ? conversation.turns
       : storedConversation;
-  const [includeHistory, setIncludeHistory] = useState(false);
+  const [includeHistory, setIncludeHistory] = useState(
+    replayRequested &&
+      storedConversation.length > 0 &&
+      draft.includeHistory !== false,
+  );
+  const initialConversationKey = useRef(conversationKey);
   const updateConversation = (next: ConversationTurn[]) => {
     const limited = boundedConversation(next);
     setConversation({ key: conversationKey, turns: limited });
@@ -190,7 +231,8 @@ function PlaygroundView({
     }
   };
   useEffect(() => {
-    setIncludeHistory(false);
+    if (conversationKey !== initialConversationKey.current)
+      setIncludeHistory(false);
     setRelayResult(null);
   }, [conversationKey]);
   const [stream, setStream] = useState(false);
@@ -205,7 +247,9 @@ function PlaygroundView({
   const operation = useRef(0);
   const pending = useRef(false);
   const controller = useRef<AbortController>();
-  const currentKey = keys.find((k) => k.id === keyId) ?? (!keyId ? keys.find((key) => key.active) ?? keys[0] : undefined);
+  const currentKey =
+    keys.find((k) => k.id === keyId) ??
+    (!keyId ? (keys.find((key) => key.active) ?? keys[0]) : undefined);
   const options: { id: string; name: string; kind: "specified" | "smart" }[] =
     [];
   if (currentKey && !choicesQuery.isError) {
@@ -236,8 +280,7 @@ function PlaygroundView({
   const isCurrentSession = () =>
     scope === JSON.stringify(sessionQueryIdentity(useSystemAccess.getState()));
   useEffect(() => {
-    if (!keyId && currentKey)
-      setKeyId(currentKey.id);
+    if (!keyId && currentKey) setKeyId(currentKey.id);
     if (!model && options.length) setModel(options[0].id);
   }, [keyId, model, currentKey, options]);
   useEffect(() => {
@@ -304,6 +347,7 @@ function PlaygroundView({
           capability,
           chainId,
           sessionId,
+          ...(replayRequested ? { history: turns, includeHistory } : {}),
         }),
       );
     } catch {}
@@ -320,6 +364,9 @@ function PlaygroundView({
     sessionId,
     draftKey,
     contentAllowed,
+    replayRequested,
+    turns,
+    includeHistory,
   ]);
   useEffect(() => {
     if (!owner) return;
@@ -340,11 +387,12 @@ function PlaygroundView({
           ownLegacyDraft ||
           key === `veyra-request-draft-v4:${owner}` ||
           key === `veyra-request-draft-v5:${owner}`;
+        const ownReplay = key.startsWith(`veyra-request-replay-v1:${owner}:`);
         const ownConversation = key.startsWith(
           `myapis-conversation-v1:[${owner},`,
         );
         if (
-          (ownDraft || ownConversation) &&
+          (ownDraft || ownReplay || ownConversation) &&
           (!contentAllowed ||
             readStoredContent(sessionStorage.getItem(key), retention) === null)
         )

@@ -27,6 +27,8 @@ import { RoutingDiagnostics } from "../components/routing-diagnostics";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 import { AdmissionEvidence } from "../components/admission-evidence";
+import { useRegionRuntime } from "../lib/region-runtime";
+import { reusableRequestDraft } from "../lib/request-replay";
 import {
   requestFailureReason,
   requestFailureDestination,
@@ -124,10 +126,12 @@ export default function RequestInspector({
   record,
   onClose,
   onRetry,
+  retryError,
 }: {
   record: PreviewRequest | null;
   onClose: () => void;
   onRetry: () => void;
+  retryError?: string;
 }) {
   const time = useConsoleTime();
   const displayTimeZone = requestDisplayTimeZone(
@@ -148,6 +152,43 @@ export default function RequestInspector({
   const setOutage = useProductPreview((s) => s.demoSetUpstreamOutage);
   const role = useSystemAccess((s) => s.role);
   const accountID = useSystemAccess((s) => s.session.accountId);
+  const contentAllowed = useRegionRuntime(
+    (s) => s.policy?.browser_content_allowed === true,
+  );
+  const hasRequestInput = !!reusableRequestDraft(
+    record,
+    accountID,
+    contentAllowed,
+  );
+  const actionLanguage = i18n.language.startsWith("zh")
+    ? 0
+    : i18n.language.startsWith("ar")
+      ? 2
+      : i18n.language.startsWith("ko")
+        ? 3
+        : 1;
+  const replayLabel = (
+    record?.metered_demo
+      ? [
+          "复用计价参数",
+          "Reuse pricing inputs",
+          "إعادة استخدام مدخلات التسعير",
+          "가격 계산 입력 재사용",
+        ]
+      : hasRequestInput
+        ? [
+            "保留输入并修改请求",
+            "Edit request with input",
+            "تعديل الطلب مع المدخلات",
+            "입력을 유지하고 요청 수정",
+          ]
+        : [
+            "使用相同模型重新配置",
+            "Configure the same model",
+            "إعداد النموذج نفسه مجدداً",
+            "같은 모델로 다시 설정",
+          ]
+  )[actionLanguage];
   const ledgerOwner = record?.owner_id;
   const canReadLedger = Boolean(
     ledgerOwner && (ledgerOwner === accountID || role === ROLE_ROOT),
@@ -281,7 +322,7 @@ export default function RequestInspector({
             )
       }
       footer={
-        <>
+        <div className="request-inspector-footer">
           <Button
             onClick={() =>
               record &&
@@ -326,19 +367,16 @@ export default function RequestInspector({
               onClick={onRetry}
               disabled={record?.metered_demo && !isAdmin(role)}
             >
-              {text(
-                failed ? "保留输入并重试" : "复用请求验证",
-                failed ? "Retry with input" : "Reuse request",
-                failed ? "إعادة المحاولة بالمدخلات" : "إعادة استخدام الطلب",
-              )}
+              {replayLabel}
               <ArrowRight size={14} />
             </Button>
           )}
-        </>
+        </div>
       }
     >
       {record && (
         <>
+          {retryError && <p role="alert">{retryError}</p>}
           <div className={`request-outcome ${failed ? "is-failed" : ""}`}>
             {failed ? <CircleAlert size={20} /> : <CheckCircle2 size={20} />}
             <h3>
@@ -402,13 +440,7 @@ export default function RequestInspector({
                     )}
                   </Button>
                 ) : requestFix ? (
-                  <Button onClick={onRetry}>
-                    {text(
-                      "保留输入并修改请求",
-                      "Edit request with input",
-                      "تعديل الطلب مع المدخلات",
-                    )}
-                  </Button>
+                  <Button onClick={onRetry}>{replayLabel}</Button>
                 ) : (
                   <Button asChild>
                     <Link to={actionPath} onClick={onClose}>
