@@ -27,7 +27,10 @@ import { RoutingDiagnostics } from "../components/routing-diagnostics";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../lib/system-access";
 import { UpstreamEvents } from "./upstream-protection";
 import { AdmissionEvidence } from "../components/admission-evidence";
-import { requestFailureReason } from "../lib/request-failure";
+import {
+  requestFailureReason,
+  requestFailureDestination,
+} from "../lib/request-failure";
 
 const errors: Record<string, [string, string, string]> = {
   insufficient_balance: [
@@ -181,14 +184,74 @@ export default function RequestInspector({
     "model_required",
     "unsupported_stream_format",
   ].includes(record?.error_code ?? "");
+  const destination = requestFailureDestination(record?.error_code);
+  const destinationInfo = {
+    session: {
+      path: "/login",
+      label: [
+        "重新确认登录账户",
+        "Confirm signed-in account",
+        "تأكيد حساب الدخول",
+        "로그인 계정 확인",
+      ],
+    },
+    security: {
+      path: "/console/account?tab=security",
+      label: [
+        "查看账户安全设置",
+        "Review account security",
+        "مراجعة أمان الحساب",
+        "계정 보안 확인",
+      ],
+    },
+    support: {
+      path: "/console/account",
+      label: [
+        "查看账户与支持信息",
+        "Review account and support",
+        "مراجعة الحساب والدعم",
+        "계정 및 지원 정보 확인",
+      ],
+    },
+    models: {
+      path: "/models",
+      label: [
+        "查看已定价模型",
+        "View priced models",
+        "عرض النماذج المسعرة",
+        "가격이 설정된 모델 보기",
+      ],
+    },
+    billing: {
+      path: "/console/usage/logs?status=failed",
+      label: [
+        "查看失败与恢复记录",
+        "Review failures and recovery",
+        "مراجعة حالات الفشل والاسترداد",
+        "실패 및 복구 기록 확인",
+      ],
+    },
+  };
+  const failureAction =
+    destination === "keys" ? undefined : destinationInfo[destination];
   const actionPath =
-    record?.error_code === "insufficient_balance"
+    failureAction?.path ??
+    (record?.error_code === "insufficient_balance"
       ? "/console/billing/recharge"
       : record?.error_code === "protocol_incompatible"
         ? "/console/connect"
-        : "/console/keys";
-  const actionLabel =
-    record?.error_code === "insufficient_balance"
+        : "/console/keys");
+  const actionLabel = failureAction
+    ? failureAction.label[
+        i18n.language.startsWith("ko")
+          ? 3
+          : lang === "zh"
+            ? 0
+            : lang === "ar"
+              ? 2
+              : 1
+      ]
+    : record?.error_code === "insufficient_balance"
       ? text("前往模拟充值", "Simulated top-up", "إضافة رصيد محاكى")
       : record?.error_code === "protocol_incompatible"
         ? text("检查工具配置", "Check configuration", "تحقق من الإعداد")
@@ -257,18 +320,20 @@ export default function RequestInspector({
             <Copy size={14} />
             {text("复制诊断信息", "Copy diagnostics", "نسخ التشخيص")}
           </Button>
-          <Button
-            variant="primary"
-            onClick={onRetry}
-            disabled={record?.metered_demo && !isAdmin(role)}
-          >
-            {text(
-              failed ? "保留输入并重试" : "复用请求验证",
-              failed ? "Retry with input" : "Reuse request",
-              failed ? "إعادة المحاولة بالمدخلات" : "إعادة استخدام الطلب",
-            )}
-            <ArrowRight size={14} />
-          </Button>
+          {record?.error_code !== "settlement_failed" && (
+            <Button
+              variant="primary"
+              onClick={onRetry}
+              disabled={record?.metered_demo && !isAdmin(role)}
+            >
+              {text(
+                failed ? "保留输入并重试" : "复用请求验证",
+                failed ? "Retry with input" : "Reuse request",
+                failed ? "إعادة المحاولة بالمدخلات" : "إعادة استخدام الطلب",
+              )}
+              <ArrowRight size={14} />
+            </Button>
+          )}
         </>
       }
     >

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { requestFailureReason } from "./request-failure";
+import {
+  requestFailureReason,
+  requestFailureDestination,
+} from "./request-failure";
 
 describe("gateway rejection guidance", () => {
   it("does not invent a budget comparison for authentication-stage quota exhaustion", () => {
@@ -42,6 +45,17 @@ describe("gateway rejection guidance", () => {
         "insufficient_balance",
         "token_quota_exhausted",
         "insufficient_quota",
+        "key_unavailable",
+        "user_unavailable",
+        "key_decryption_failed",
+        "login_required",
+        "session_security_changed",
+        "user_lookup_failed",
+        "expected_account_invalid",
+        "session_account_mismatch",
+        "staff_security_required",
+        "billing_recovery_unavailable",
+        "billing_execution_unavailable",
       ]) {
         expect(requestFailureReason(code, language)).toBeTruthy();
       }
@@ -56,6 +70,19 @@ describe("gateway rejection guidance", () => {
     expect(
       requestFailureReason("settlement_failed", "en", "unknown"),
     ).not.toContain("has now recovered");
+    expect(
+      requestFailureReason("settlement_failed", "en", "unknown"),
+    ).toContain("unconfirmed");
+  });
+  it("routes pricing and settlement failures to review without replaying a model", () => {
+    expect(requestFailureDestination("model_pricing_not_configured")).toBe(
+      "models",
+    );
+    expect(requestFailureDestination("settlement_failed")).toBe("billing");
+    expect(requestFailureDestination("key_decryption_failed")).toBe("support");
+    expect(requestFailureDestination("session_security_changed")).toBe(
+      "session",
+    );
   });
   it("does not guess the cause of historical generic failures", () => {
     expect(requestFailureReason("request_failed", "zh")).toBeUndefined();

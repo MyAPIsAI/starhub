@@ -117,7 +117,14 @@ try {
                 upstream_attempts: 0,
                 request_id: "admission-fixture",
                 request_path: "/v1/chat/completions",
-                http_status: 402,
+                http_status:
+                  failureCode === "insufficient_balance"
+                    ? 402
+                    : failureCode === "settlement_failed"
+                      ? 200
+                      : failureCode === "token_not_found"
+                        ? 404
+                        : 403,
                 failure_stage:
                   failureCode === "token_quota_exhausted"
                     ? "authentication"
@@ -125,7 +132,9 @@ try {
                 error_code: failureCode,
                 billing_recovery_status: recoveryStatus,
                 error_message:
-                  "Available balance cannot cover the reservation.",
+                  failureCode === "token_quota_exhausted"
+                    ? "The API key quota is exhausted. The request reservation budget was not calculated."
+                    : "Gateway fixture rejection.",
                 admission_evidence:
                   failureCode === "insufficient_balance"
                     ? {
@@ -239,6 +248,56 @@ try {
             ko: "예약 예산을 계산하지 않았습니다",
           },
         ],
+        [
+          "key_unavailable",
+          undefined,
+          {
+            zh: "账户或密钥不可用",
+            en: "account or key is unavailable",
+            ar: "الحساب أو المفتاح غير متاح",
+            ko: "계정 또는 키를 사용할 수 없습니다",
+          },
+        ],
+        [
+          "user_unavailable",
+          undefined,
+          {
+            zh: "当前账户不可用",
+            en: "account is unavailable",
+            ar: "الحساب غير متاح",
+            ko: "계정을 사용할 수 없습니다",
+          },
+        ],
+        [
+          "key_decryption_failed",
+          undefined,
+          {
+            zh: "服务端密钥配置",
+            en: "server credential configuration",
+            ar: "إعدادات بيانات الاعتماد",
+            ko: "서버 인증 정보 설정",
+          },
+        ],
+        [
+          "login_required",
+          undefined,
+          {
+            zh: "重新登录",
+            en: "Sign in again",
+            ar: "سجّل الدخول مجدداً",
+            ko: "다시 로그인하세요",
+          },
+        ],
+        [
+          "settlement_failed",
+          undefined,
+          {
+            zh: "尚未确认账务恢复",
+            en: "billing recovery is unconfirmed",
+            ar: "لم يُؤكد استرداد الفوترة",
+            ko: "청구 복구 여부가 확인되지 않았습니다",
+          },
+        ],
       ]) {
         failureCode = code;
         recoveryStatus = recovery;
@@ -253,6 +312,19 @@ try {
           `${language}: ${code}`,
         );
         assert.deepEqual(errors, []);
+        if (code === "model_pricing_not_configured")
+          assert.equal(
+            await page.getByRole("dialog").locator('a[href="/models"]').count(),
+            1,
+          );
+        if (code === "settlement_failed")
+          assert.equal(
+            await page
+              .getByRole("dialog")
+              .locator('a[href="/console/usage/logs?status=failed"]')
+              .count(),
+            1,
+          );
         if (code === "token_quota_exhausted") {
           assert.equal(
             await page.locator("[data-admission-evidence]").count(),

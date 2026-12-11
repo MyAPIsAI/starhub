@@ -1,4 +1,70 @@
 const messages: Record<string, [string, string, string, string]> = {
+  key_unavailable: [
+    "当前账户或密钥不可用，请核对密钥状态与有效期。",
+    "The account or key is unavailable. Check the key status and expiry.",
+    "الحساب أو المفتاح غير متاح. تحقق من حالة المفتاح وصلاحيته.",
+    "계정 또는 키를 사용할 수 없습니다. 키 상태와 유효기간을 확인하세요.",
+  ],
+  user_unavailable: [
+    "当前账户不可用，请确认账户状态或联系管理员。",
+    "The account is unavailable. Check its status or contact an administrator.",
+    "الحساب غير متاح. تحقق من حالته أو تواصل مع المسؤول.",
+    "계정을 사용할 수 없습니다. 상태를 확인하거나 관리자에게 문의하세요.",
+  ],
+  key_decryption_failed: [
+    "暂时无法准备调用密钥，请联系管理员核对服务端密钥配置。",
+    "The key could not be prepared. Contact an administrator to check server credential configuration.",
+    "تعذر تجهيز المفتاح. تواصل مع المسؤول للتحقق من إعدادات بيانات الاعتماد في الخادم.",
+    "키를 준비할 수 없습니다. 관리자에게 서버 인증 정보 설정 확인을 요청하세요.",
+  ],
+  login_required: [
+    "当前没有有效登录会话，请重新登录。",
+    "A valid signed-in session is required. Sign in again.",
+    "يلزم وجود جلسة دخول صالحة. سجّل الدخول مجدداً.",
+    "유효한 로그인 세션이 필요합니다. 다시 로그인하세요.",
+  ],
+  session_security_changed: [
+    "账户安全状态已变化，当前会话已失效，请重新登录。",
+    "The account security state changed and this session expired. Sign in again.",
+    "تغيرت حالة أمان الحساب وانتهت الجلسة. سجّل الدخول مجدداً.",
+    "계정 보안 상태가 변경되어 세션이 만료되었습니다. 다시 로그인하세요.",
+  ],
+  user_lookup_failed: [
+    "暂时无法核验账户状态，请稍后重试或联系管理员。",
+    "The account could not be checked temporarily. Retry later or contact an administrator.",
+    "تعذر التحقق من الحساب مؤقتاً. حاول لاحقاً أو تواصل مع المسؤول.",
+    "일시적으로 계정을 확인할 수 없습니다. 나중에 다시 시도하거나 관리자에게 문의하세요.",
+  ],
+  expected_account_invalid: [
+    "请求中的预期账户标识无效，请刷新页面并确认当前登录账户。",
+    "The expected account identifier is invalid. Refresh and confirm the signed-in account.",
+    "معرّف الحساب المتوقع غير صالح. حدّث الصفحة وتحقق من الحساب المسجل.",
+    "예상 계정 식별자가 올바르지 않습니다. 새로고침한 후 로그인 계정을 확인하세요.",
+  ],
+  session_account_mismatch: [
+    "当前账户与此前确认的账户不同，请重新确认账户后操作。",
+    "The current account differs from the confirmed account. Confirm the account before continuing.",
+    "يختلف الحساب الحالي عن الحساب المؤكد. أكد الحساب قبل المتابعة.",
+    "현재 계정이 확인한 계정과 다릅니다. 계속하기 전에 계정을 확인하세요.",
+  ],
+  staff_security_required: [
+    "当前员工账户尚未完成所需安全设置，请先完成账户安全验证。",
+    "The staff account must complete its required security setup before continuing.",
+    "يجب أن يكمل حساب الموظف إعدادات الأمان المطلوبة قبل المتابعة.",
+    "계속하기 전에 직원 계정의 필수 보안 설정을 완료하세요.",
+  ],
+  billing_recovery_unavailable: [
+    "账务恢复存储暂不可用，本次未发送至模型。请稍后重试或联系管理员。",
+    "Billing recovery storage is unavailable. No model request was sent. Retry later or contact an administrator.",
+    "تخزين استرداد الفوترة غير متاح. لم يُرسل طلب للنموذج. حاول لاحقاً أو تواصل مع المسؤول.",
+    "청구 복구 저장소를 사용할 수 없어 모델 요청을 보내지 않았습니다. 나중에 다시 시도하거나 관리자에게 문의하세요.",
+  ],
+  billing_execution_unavailable: [
+    "无法保存账务执行记录，本次未发送至模型。请稍后重试或联系管理员。",
+    "The billing execution receipt could not be saved. No model request was sent. Retry later or contact an administrator.",
+    "تعذر حفظ سجل تنفيذ الفوترة. لم يُرسل طلب للنموذج. حاول لاحقاً أو تواصل مع المسؤول.",
+    "청구 실행 기록을 저장할 수 없어 모델 요청을 보내지 않았습니다. 나중에 다시 시도하거나 관리자에게 문의하세요.",
+  ],
   insufficient_balance: [
     "账户可用余额不足以预留本次请求预算。可降低最大输出词元或补充余额。",
     "The available balance cannot cover the estimated reservation. Reduce max output tokens or add funds.",
@@ -130,5 +196,41 @@ export function requestFailureReason(
       "يسجل الطلب الأصلي فشل التسوية وقد استُردت الفوترة الآن. لا يغير ذلك نتيجة الاستجابة الأصلية.",
       "원래 요청에는 정산 실패가 기록되어 있으며 청구는 복구되었습니다. 원래 응답 결과가 변경되는 것은 아닙니다.",
     ][index];
+  if (code === "settlement_failed" && recovery !== "pending")
+    return [
+      "本次结算发生异常，尚未确认账务恢复。请联系管理员核对，不要将再次调用模型当作账务恢复。",
+      "Settlement failed and billing recovery is unconfirmed. Contact an administrator for review; another model call does not recover this bill.",
+      "فشلت التسوية ولم يُؤكد استرداد الفوترة. تواصل مع المسؤول للمراجعة؛ استدعاء النموذج مجدداً لا يسترد هذه الفاتورة.",
+      "정산에 실패했으며 청구 복구 여부가 확인되지 않았습니다. 관리자에게 검토를 요청하세요. 모델 재호출로 이 청구가 복구되지는 않습니다.",
+    ][index];
   return messages[code ?? ""]?.[index];
+}
+
+export function requestFailureDestination(
+  code?: string | null,
+): "session" | "security" | "support" | "models" | "billing" | "keys" {
+  if (
+    [
+      "login_required",
+      "session_security_changed",
+      "session_account_mismatch",
+      "expected_account_invalid",
+    ].includes(code ?? "")
+  )
+    return "session";
+  if (code === "staff_security_required") return "security";
+  if (
+    [
+      "key_decryption_failed",
+      "user_lookup_failed",
+      "token_lookup_failed",
+      "user_unavailable",
+      "billing_recovery_unavailable",
+      "billing_execution_unavailable",
+    ].includes(code ?? "")
+  )
+    return "support";
+  if (code === "model_pricing_not_configured") return "models";
+  if (code === "settlement_failed") return "billing";
+  return "keys";
 }
