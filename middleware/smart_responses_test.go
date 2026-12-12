@@ -17,8 +17,9 @@ func TestSmartResponsesCapabilities(t *testing.T) {
 			name, tags, extra string
 			kind, want        int
 		}{
-			{"unknown", "", "", channel.ChannelTypeOpenAI, 503},
-			{"text only", "text", "", channel.ChannelTypeOpenAI, 503},
+			{"legacy untagged", "", "", channel.ChannelTypeOpenAI, 204},
+			{"text only", "text", "", channel.ChannelTypeOpenAI, 204},
+			{"embedding", "embedding", "", channel.ChannelTypeOpenAI, 503},
 			{"native", "responses", "", channel.ChannelTypeOpenAI, 204},
 			{"wrong adapter", "responses", "", channel.ChannelTypeClaude, 503},
 			{"tools unknown", "responses", `,"tools":[{"type":"function","name":"lookup"}]`, channel.ChannelTypeOpenAI, 503},

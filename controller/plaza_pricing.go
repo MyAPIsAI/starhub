@@ -14,6 +14,7 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/channel/ark"
+	"starhub/service"
 	"starhub/setting"
 )
 
@@ -272,6 +273,10 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	if err != nil {
 		return nil, err
 	}
+	responsesRoutes, err := readResponsesRoutes(ctx, "")
+	if err != nil {
+		return nil, err
+	}
 	groups := []string{group}
 	for _, entry := range coverage {
 		groups = append(groups, entry.Groups...)
@@ -353,7 +358,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			}
 			row.ChannelCount = cov.ChannelCount
 			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
-				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags)
+				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}]) > 0)
 			}
 		}
 
@@ -442,14 +447,8 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 }
 
 // Return gateway request formats supported by enabled channels in this group.
-func plazaProtocols(channelTypes []int, tags []string) []string {
-	nonChat := false
-	for _, tag := range []string{"image", "video", "embedding", "embeddings", "rerank", "audio", "tts", "stt"} {
-		if containsString(tags, tag) {
-			nonChat = true
-			break
-		}
-	}
+func plazaProtocols(channelTypes []int, tags []string, responses bool) []string {
+	nonChat := !responses && service.HasNonChatTags(tags)
 	for _, channelType := range channelTypes {
 		if nonChat {
 			if channelType == channel.ChannelTypeOpenAI || (containsString(tags, "video") && (channelType == channel.ChannelTypeArk || channelType == channel.ChannelTypeTaskPlugin)) {
@@ -459,13 +458,8 @@ func plazaProtocols(channelTypes []int, tags []string) []string {
 		}
 		if _, err := relay.GetChatAdaptor(channelType); err == nil {
 			protocols := []string{"OpenAI", "Anthropic"}
-			if containsString(tags, "responses") {
-				for _, kind := range channelTypes {
-					if kind == channel.ChannelTypeOpenAI {
-						protocols = append(protocols, "Responses")
-						break
-					}
-				}
+			if responses {
+				protocols = append(protocols, "Responses")
 			}
 			return protocols
 		}

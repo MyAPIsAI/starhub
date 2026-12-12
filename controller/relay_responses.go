@@ -49,19 +49,22 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 		parsed.InputTokens += ref.PromptTokens + ref.CompletionTokens
 	}
 	previousCheck := req.channelCheck
+	var routes map[responsesRouteKey]map[int64]bool
 	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
-		if previousCheck != nil {
-			ok, err := previousCheck(ch, group)
-			if err != nil || !ok {
-				return ok, err
+		if routes == nil {
+			var err error
+			routes, err = readResponsesRoutes(r.Context(), req.modelName)
+			if err != nil {
+				return false, err
 			}
 		}
-		adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
-		if err != nil {
+		if !routes[responsesRouteKey{req.modelName, group}][ch.ID] || !service.HasResponsesEndpoint(ch, req.modelName) {
 			return false, nil
 		}
-		_, err = adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses)
-		return err == nil, nil
+		if previousCheck != nil {
+			return previousCheck(ch, group)
+		}
+		return true, nil
 	}
 	var lease *model.ResponseConversationLease
 	if conversation, ok := r.Context().Value(common.CtxResponseConversation).(*model.ResponseConversation); ok {

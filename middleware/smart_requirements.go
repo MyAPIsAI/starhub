@@ -12,6 +12,7 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/dto"
+	"starhub/service"
 	"starhub/setting"
 	"strings"
 )
@@ -42,8 +43,6 @@ func TelemetryCapabilities(r *http.Request, body []byte) []string {
 var chainIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,100}$`)
 
 var smartEndpointTags = map[string][]string{
-	"/v1/responses":         {"responses"},
-	"/v1/responses/compact": {"responses"},
 	"/v1/video/generations": {"video"}, "/v1/embeddings": {"embedding", "embeddings"},
 	"/v1/rerank": {"rerank"}, "/v1/audio/speech": {"audio", "tts"},
 	"/v1/audio/transcriptions": {"audio", "stt"}, "/v1/audio/translations": {"audio", "stt"},
@@ -203,6 +202,9 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 			return false, nil
 		}
 	}
+	if req.path == "/v1/responses" || req.path == "/v1/responses/compact" {
+		return service.ChannelAllowsResponses(ch, name, meta), nil
+	}
 	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	switch req.path {
 	case "/v1beta/models":
@@ -212,10 +214,6 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 		// Native Gemini requests convert into any chat channel's protocol
 		// (the P3.2 matrix), so the Gemini-native restriction no longer
 		// applies to auto selection.
-	case "/v1/responses", "/v1/responses/compact":
-		if err == nil {
-			_, err = relay.ModeEndpoint(adaptor, ch.BaseURL, name, channel.RelayModeResponses)
-		}
 	case "/v1/video/generations":
 		_, err = relay.GetTaskAdaptor(ch.Type)
 	case "/v1/embeddings", "/v1/rerank", "/v1/audio/speech", "/v1/audio/transcriptions", "/v1/audio/translations", "/v1/images/generations", "/v1/images/edits":

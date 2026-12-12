@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 
 	"starhub/common"
@@ -31,10 +32,94 @@ func TestPlazaProtocols(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := plazaProtocols(test.types, test.tags); !reflect.DeepEqual(got, test.want) {
+			if got := plazaProtocols(test.types, test.tags, false); !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("protocols = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
+	newTestDB(t)
+	ch := &model.Channel{
+		Type:   channel.ChannelTypeOpenAI,
+		Models: "typed-text,legacy-text,typed-image,hinted-video,chat-only,managed-chat,managed-responses",
+		Group:  "default,vip",
+		Status: common.ChannelStatusEnabled,
+		ModelCapabilities: map[string]string{
+			"hinted-video": "VideoGeneration",
+		},
+	}
+	if err := model.InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	for name, kind := range map[string]string{"typed-text": "text", "typed-image": "image"} {
+		if err := model.UpsertModelMeta(&model.ModelMeta{Model: name, ModelType: kind}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := model.RecordChannelProtocolProbe(context.Background(), ch, model.ChannelProtocolProbe{
+		Protocol: "Responses", Model: "chat-only", HTTPStatus: 404,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	managed := &model.Channel{
+		Type: channel.ChannelTypeArk, Models: "managed-chat,managed-responses",
+		Group: "managed,other", Status: common.ChannelStatusEnabled,
+	}
+	if err := model.InsertChannel(managed); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Create(&model.ResourceGatewayManagedChannel{
+		ChannelID: managed.ID, Profile: model.ResourceGatewayAdvancedProfile, Active: true,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for name, capabilities := range map[string]string{"managed-chat": `["text"]`, "managed-responses": `["responses"]`} {
+		if err := model.DB.Create(&model.ResourceGatewayRoute{
+			ChannelID: managed.ID, Group: "managed", Model: name, UpstreamModel: "provider-" + name,
+			Capabilities: capabilities, Protocols: `["OpenAI"]`,
+		}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	routes, err := readResponsesRoutes(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		model, group string
+		channelID    int64
+		want         bool
+	}{
+		{"typed-text", "default", ch.ID, true},
+		{"legacy-text", "vip", ch.ID, true},
+		{"typed-image", "default", ch.ID, false},
+		{"hinted-video", "default", ch.ID, false},
+		{"chat-only", "default", ch.ID, false},
+		{"managed-chat", "managed", managed.ID, false},
+		{"managed-responses", "managed", managed.ID, true},
+		{"managed-responses", "other", managed.ID, false},
+	} {
+		if got := routes[responsesRouteKey{test.model, test.group}][test.channelID]; got != test.want {
+			t.Errorf("%s/%s on channel %d: got %t, want %t", test.model, test.group, test.channelID, got, test.want)
+		}
+	}
+
+	user := newUser(t, "responses-choices", common.RoleUser, 1000000)
+	res := call(GetOwnedTokenChoices, testRequest{
+		method: "GET", target: "/api/token/owned-choices?expected_user_id=" + itoa(user.ID),
+		userID: user.ID, role: user.Role,
+	})
+	var choices model.OwnedTokenChoices
+	decodeData(t, res, &choices)
+	for name, want := range map[string]bool{"typed-text": true, "legacy-text": true, "chat-only": false, "typed-image": false} {
+		index := slices.IndexFunc(choices.Choices, func(choice model.OwnedTokenChoice) bool {
+			return choice.Model == name && choice.Group == "default"
+		})
+		if index < 0 || slices.Contains(choices.Choices[index].Protocols, "Responses") != want {
+			t.Errorf("unexpected token choice for %s: %+v", name, choices.Choices)
+		}
 	}
 }
 
@@ -73,7 +158,7 @@ func TestPlazaProtocolsFollowGroupAndChannelStatus(t *testing.T) {
 		return out
 	}
 	rows := rowsFor("default")
-	if got := rows["gpt-4o"]; got.ChannelCount != 2 || !reflect.DeepEqual(got.Protocols, []string{"OpenAI", "Anthropic"}) {
+	if got := rows["gpt-4o"]; got.ChannelCount != 2 || !reflect.DeepEqual(got.Protocols, []string{"OpenAI", "Anthropic", "Responses"}) {
 		t.Fatalf("mixed chat channel coverage = %#v", got)
 	}
 	if got := rows["scoped-image"].Protocols; len(got) != 0 {

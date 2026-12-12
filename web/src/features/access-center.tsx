@@ -413,9 +413,9 @@ export default function AccessCenter({
               </select>
               <small>
                 {text(
-                  "它管理目标工具配置，不改变目标工具的协议要求。此演示未确认版本化导入协议，使用手动填写。",
-                  "It manages target-tool configuration; it does not change protocol requirements. Use manual entry because no versioned import contract has been verified.",
-                  "يدير إعداد العميل ولا يغير متطلبات البروتوكول. الإدخال يدوي لأن صيغة الاستيراد لم تتحقق.",
+                  "请将生成的配置手动填写到 CC Switch 的目标客户端中。",
+                  "Enter the generated configuration manually for the target client in CC Switch.",
+                  "أدخل الإعداد الناتج يدويًا للعميل المستهدف في CC Switch.",
                 )}
               </small>
             </div>
@@ -506,28 +506,33 @@ export default function AccessCenter({
             <Terminal size={18} />
             {text("手动配置", "Manual configuration", "الإعداد اليدوي")}
           </h2>
-          {draft.target === "codex" && !config ? (
+          {draft.target === "codex" && key?.active && choices && !config ? (
             <div className="access-empty">
               <h2>
-                {text(
-                  "当前没有已确认适配的模型",
-                  "No verified compatible models yet",
-                  "لا توجد نماذج متوافقة مؤكدة",
-                )}
+                {models.length
+                  ? text(
+                      "请选择支持 Responses 的模型",
+                      "Select a model with Responses support",
+                      "اختر نموذجًا يدعم Responses",
+                    )
+                  : text(
+                      "此密钥没有可用的 Codex 模型",
+                      "No Codex models are available for this key",
+                      "لا توجد نماذج Codex متاحة لهذا المفتاح",
+                    )}
               </h2>
               <p>
-                {text(
-                  "请选择明确声明 Responses（响应接口）能力的服务器模型与密钥；其他协议不代表 Codex 兼容。",
-                  "Select a key and a server model explicitly declaring Responses support. Other protocol declarations do not imply Codex compatibility.",
-                  "اختر مفتاحًا ونموذج خادم يعلن دعم Responses صراحةً. لا تعني البروتوكولات الأخرى التوافق مع Codex.",
-                )}
-              </p>
-              <p>
-                {text(
-                  "正式适配后需在用户配置中设置模型、服务商、基础地址、环境变量密钥和 wire_api（接口协议）= responses；本演示不生成伪可用配置。",
-                  "A supported provider would need model, provider, base URL, environment key, and wire_api = responses in user configuration. This demo does not generate an unverified usable configuration.",
-                  "يتطلب المزود المتوافق النموذج والعنوان ومفتاح البيئة وبروتوكول responses. لا ينشئ العرض إعدادًا غير متحقق.",
-                )}
+                {models.length
+                  ? text(
+                      "选择一个适配模型后，即可生成 Codex 配置。",
+                      "Choose a compatible model to generate the Codex configuration.",
+                      "اختر نموذجًا متوافقًا لإنشاء إعداد Codex.",
+                    )
+                  : text(
+                      "当前分组内，此密钥授权的模型没有可用的 Responses（响应接口）渠道。请检查渠道协议或选择其他密钥。",
+                      "None of the models authorized for this key has an eligible Responses channel in its group. Check the channel protocols or select another key.",
+                      "لا تتوفر قناة Responses مؤهلة لأي نموذج مصرح به لهذا المفتاح ضمن مجموعته. تحقق من بروتوكولات القنوات أو اختر مفتاحًا آخر.",
+                    )}
               </p>
               <a
                 href="https://developers.openai.com/codex/config-reference/"

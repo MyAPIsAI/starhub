@@ -42,14 +42,23 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "model metadata unavailable")
 		return
 	}
+	responsesRoutes, err := readResponsesRoutes(r.Context(), "")
+	if err != nil {
+		common.ApiError(w, 500, "model protocol choices unavailable")
+		return
+	}
 	for i := range state.Choices {
 		choice := &state.Choices[i]
 		if item, ok := coverage[choice.Model]; ok {
 			var tags []string
 			if meta := metadata[choice.Model]; meta != nil {
 				tags = model.SplitList(meta.Tags)
+				if meta.ModelType != "" {
+					tags = append(tags, meta.ModelType)
+				}
 			}
-			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags)
+			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags,
+				len(responsesRoutes[responsesRouteKey{choice.Model, choice.Group}]) > 0)
 		}
 	}
 	common.ApiSuccess(w, map[string]any{"schema": "owned_token_choices_v1", "guarded_actions": true, "user_id": owner, "revision": state.Revision, "choices": state.Choices, "groups": state.Groups})

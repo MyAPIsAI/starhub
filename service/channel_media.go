@@ -31,3 +31,12 @@ func channelMediaKind(ch *model.Channel, public, upstream string) string {
 func IsChannelVideoModel(ch *model.Channel, name string) bool {
 	return channelMediaKind(ch, name, ch.RuntimeModel) == "VideoGeneration"
 }
+
+func channelAllowsTextGeneration(ch *model.Channel, name string) bool {
+	switch channelMediaKind(ch, name, ch.RuntimeModel) {
+	case "", "LLM", "VLM":
+		return true
+	default:
+		return false
+	}
+}

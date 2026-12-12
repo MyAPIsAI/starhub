@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -91,6 +92,43 @@ func TestResponsesNativeJSONPreservesWireAndBillsDetails(t *testing.T) {
 	want := relay.ComputeUsageNano(relay.NewPriceDataWithUserGroup("gpt-4o", "default", "default"), usage)
 	if common.QuotaMoney(logs[0].Quota, logs[0].QuotaRemainderNano).Int64() != want {
 		t.Fatalf("detail-aware bill = %d, want %d", logs[0].Quota, want)
+	}
+}
+
+func TestResponsesSkipsChannelWithUnsupportedProbe(t *testing.T) {
+	newTestDB(t)
+	rejected := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("Responses was sent to a channel whose endpoint is unsupported")
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer rejected.Close()
+	chatOnly := responsesTestChannel(t, rejected.URL, channel.ChannelTypeOpenAI)
+	chatOnly.Priority = 100
+	if err := model.UpdateChannel(chatOnly); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.RecordChannelProtocolProbe(context.Background(), chatOnly, model.ChannelProtocolProbe{
+		Protocol: "Responses", Model: "gpt-4o", HTTPStatus: http.StatusNotFound,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	supported := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/v1/responses" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"resp_native","status":"completed","output":[],"usage":{"input_tokens":3,"output_tokens":1}}`)
+	}))
+	defer supported.Close()
+	responsesTestChannel(t, supported.URL, channel.ChannelTypeOpenAI)
+	user := newUser(t, "responses-routing", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	rec := httptest.NewRecorder()
+	responsesTestHandler().ServeHTTP(rec, responsesTestRequest(token.PlaintextKey(), `{"model":"gpt-4o","input":"hello","max_output_tokens":16}`))
+	if rec.Code != http.StatusOK || calls.Load() != 1 {
+		t.Fatalf("eligible route not selected: %d %s (calls %d)", rec.Code, rec.Body, calls.Load())
 	}
 }
 
@@ -254,7 +292,7 @@ func TestResponsesSmartAdmissionForwardsConcreteModel(t *testing.T) {
 	}))
 	defer upstream.Close()
 	responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
-	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "gpt-4o", Tags: "responses"}); err != nil {
+	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "gpt-4o", ModelType: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	user := newUser(t, "responses-smart", common.RoleUser, 1000000)
