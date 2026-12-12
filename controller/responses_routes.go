@@ -19,13 +19,13 @@ func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (
 	}
 	routes := make(map[responsesRouteKey]map[int64]bool)
 	for _, candidate := range candidates {
-		ch := &candidate.Channel
+		ch := *candidate.Channel
 		ch.RuntimeModel = candidate.Policy.UpstreamModel
 		meta := &model.ModelMeta{ModelType: candidate.ModelType, Tags: candidate.Tags}
-		if !candidate.AllowsResponses() || !service.ChannelAllowsResponses(ch, candidate.Model, meta) {
+		if !candidate.AllowsResponses() || !service.ChannelAllowsResponses(&ch, candidate.Model, meta) {
 			continue
 		}
-		if len(service.ResponsesCredentials(ch, candidate.Model, confirmedOnly, candidate.Managed)) == 0 {
+		if len(service.ResponsesCredentials(&ch, candidate.Model, confirmedOnly, candidate.Managed)) == 0 {
 			continue
 		}
 		key := responsesRouteKey{model: candidate.Model, group: candidate.Group}
