@@ -273,7 +273,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	if err != nil {
 		return nil, err
 	}
-	responsesRoutes, err := readResponsesRoutes(ctx, "")
+	responsesRoutes, err := readResponsesRoutes(ctx, "", true)
 	if err != nil {
 		return nil, err
 	}

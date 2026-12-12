@@ -42,7 +42,7 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "model metadata unavailable")
 		return
 	}
-	responsesRoutes, err := readResponsesRoutes(r.Context(), "")
+	responsesRoutes, err := readResponsesRoutes(r.Context(), "", true)
 	if err != nil {
 		common.ApiError(w, 500, "model protocol choices unavailable")
 		return

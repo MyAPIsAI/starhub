@@ -53,7 +53,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
 		if routes == nil {
 			var err error
-			routes, err = readResponsesRoutes(r.Context(), req.modelName)
+			routes, err = readResponsesRoutes(r.Context(), req.modelName, false)
 			if err != nil {
 				return false, err
 			}

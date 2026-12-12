@@ -83,7 +83,14 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	routes, err := readResponsesRoutes(context.Background(), "")
+	unverified := &model.Channel{
+		Type: channel.ChannelTypeOpenAI, Models: "custom-untested", Group: "default",
+		BaseURL: "https://fixture.invalid", Status: common.ChannelStatusEnabled,
+	}
+	if err := model.InsertChannel(unverified); err != nil {
+		t.Fatal(err)
+	}
+	routes, err := readResponsesRoutes(context.Background(), "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +104,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 		{"typed-image", "default", ch.ID, false},
 		{"hinted-video", "default", ch.ID, false},
 		{"chat-only", "default", ch.ID, false},
+		{"custom-untested", "default", unverified.ID, false},
 		{"managed-chat", "managed", managed.ID, false},
 		{"managed-responses", "managed", managed.ID, true},
 		{"managed-responses", "other", managed.ID, false},

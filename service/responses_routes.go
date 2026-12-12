@@ -31,6 +31,18 @@ func ChannelAllowsResponses(ch *model.Channel, name string, meta *model.ModelMet
 		!strings.HasPrefix(name, "text-embedding-") && HasResponsesEndpoint(ch, name)
 }
 
+func HasConfirmedResponsesEndpoint(ch *model.Channel, name string) bool {
+	if ch.ProtocolProbes["Responses|"+name].OK {
+		return true
+	}
+	switch strings.TrimRight(ch.BaseURL, "/") {
+	case "", "https://api.openai.com", "https://api.openai.com/v1":
+		return ch.Type == channel.ChannelTypeOpenAI
+	default:
+		return false
+	}
+}
+
 func HasResponsesEndpoint(ch *model.Channel, name string) bool {
 	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {

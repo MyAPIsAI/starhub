@@ -18,6 +18,7 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/dto"
+	"starhub/setting"
 )
 
 func responsesTestHandler() http.Handler {
@@ -261,7 +262,12 @@ func TestResponsesRejectUnsupportedBeforeAdmission(t *testing.T) {
 
 func TestResponsesNoQuotaDoesNotPinOrDispatch(t *testing.T) {
 	newTestDB(t)
-	responsesTestChannel(t, "http://127.0.0.1:1", channel.ChannelTypeOpenAI)
+	proven := responsesTestChannel(t, "http://127.0.0.1:1", channel.ChannelTypeOpenAI)
+	if err := model.RecordChannelProtocolProbe(context.Background(), proven, model.ChannelProtocolProbe{
+		Protocol: "Responses", Model: "gpt-4o", OK: true, HTTPStatus: 200,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "gpt-4o", Tags: "responses"}); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +297,26 @@ func TestResponsesSmartAdmissionForwardsConcreteModel(t *testing.T) {
 		_, _ = io.WriteString(w, `{"id":"resp_1","status":"completed","usage":{"input_tokens":10,"output_tokens":2}}`)
 	}))
 	defer upstream.Close()
-	responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
+	proven := responsesTestChannel(t, upstream.URL, channel.ChannelTypeOpenAI)
+	if err := model.RecordChannelProtocolProbe(context.Background(), proven, model.ChannelProtocolProbe{
+		Protocol: "Responses", Model: "gpt-4o", OK: true, HTTPStatus: 200,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	unverified := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("unconfirmed model received a smart Responses request")
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer unverified.Close()
+	if err := model.InsertChannel(&model.Channel{
+		Type: channel.ChannelTypeOpenAI, Key: "fixture", BaseURL: unverified.URL,
+		Models: "gpt-4o-mini", Group: "default", Status: common.ChannelStatusEnabled,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := setting.UpdateRatio(setting.OptionKeyModelRatio, `{"gpt-4o":10,"gpt-4o-mini":0.01}`); err != nil {
+		t.Fatal(err)
+	}
 	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "gpt-4o", ModelType: "text"}); err != nil {
 		t.Fatal(err)
 	}
