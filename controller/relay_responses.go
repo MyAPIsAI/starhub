@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -171,10 +172,19 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 		if background != nil {
 			return relayBackgroundResponse(flow, resp, background)
 		}
+		var result attemptResult
 		if parsed.Stream {
-			return relayResponsesStream(flow, ch, resp, parsed, capture)
+			result = relayResponsesStream(flow, ch, resp, parsed, capture)
+		} else {
+			result = relayResponsesJSON(flow, ch, resp, parsed, capture)
 		}
-		return relayResponsesJSON(flow, ch, resp, parsed, capture)
+		if result.outcome == attemptSuccess && !parsed.Compact && ch.RuntimePublication == nil &&
+			ch.ResponsesProbeState(flow.req.modelName, index) == model.ResponsesUnknown {
+			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), time.Second)
+			_ = model.RecordResponsesSuccess(saveCtx, ch, flow.req.modelName, index)
+			cancel()
+		}
+		return result
 	})
 }
 

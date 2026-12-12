@@ -199,6 +199,34 @@ func TestResponsesProbeAcceptsOutputWithoutUsage(t *testing.T) {
 	}
 }
 
+func TestResponsesExplicitSuccessConfirmsCustomChannel(t *testing.T) {
+	newTestDB(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"resp_fixture","object":"response","status":"completed","output":[],"usage":{"input_tokens":3,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	ch := responsesTestChannel(t, server.URL, channel.ChannelTypeOpenAI)
+	hasConfirmedRoute := func() bool {
+		t.Helper()
+		routes, err := readResponsesRoutes(context.Background(), "gpt-4o", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return routes[responsesRouteKey{"gpt-4o", "default"}][ch.ID]
+	}
+	if hasConfirmedRoute() {
+		t.Fatal("custom channel was advertised without confirmation")
+	}
+	user := newUser(t, "responses-observed", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	rec := httptest.NewRecorder()
+	responsesTestHandler().ServeHTTP(rec, responsesTestRequest(token.PlaintextKey(), `{"model":"gpt-4o","input":"hello","max_output_tokens":16}`))
+	if rec.Code != http.StatusOK || !hasConfirmedRoute() {
+		t.Fatalf("successful explicit request did not confirm the custom channel: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestResponsesNativeStreamFlushesAndPreservesFraming(t *testing.T) {
 	newTestDB(t)
 	first := ": heartbeat\r\nid: 9007199254740993\r\nretry: 123\r\nevent: response.created\r\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}\r\n\r\n"

@@ -38,7 +38,7 @@ func (probe ChannelProtocolProbe) ResponsesState() ResponsesProbeState {
 	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
 		return ResponsesUnsupported
 	}
-	if probe.Code == "probe_protocol_unsupported" || (probe.HTTPStatus >= http.StatusOK && probe.HTTPStatus < http.StatusMultipleChoices) {
+	if probe.Code == "probe_protocol_unsupported" {
 		return ResponsesUnsupported
 	}
 	return ResponsesUnknown
@@ -56,17 +56,7 @@ func (ch *Channel) ResponsesProbeState(name string, index int) ResponsesProbeSta
 }
 
 func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result ChannelProtocolProbe) error {
-	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&Channel{}).Where("id = ?", tested.ID).UpdateColumn("response_time", gorm.Expr("response_time")).Error; err != nil {
-			return err
-		}
-		var current Channel
-		if err := tx.First(&current, tested.ID).Error; err != nil {
-			return err
-		}
-		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.Key != tested.Key || current.Models != tested.Models || !reflect.DeepEqual(current.ModelCapabilities, tested.ModelCapabilities) {
-			return errors.New("channel changed during probe")
-		}
+	return withCurrentProbeChannel(ctx, tested, func(tx *gorm.DB, current *Channel) error {
 		// A deferred check is not a new wire result. Keep its original timestamp.
 		if result.Scope == "protected_skip" {
 			return nil
@@ -74,23 +64,26 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 		if current.ProtocolProbes == nil {
 			current.ProtocolProbes = map[string]ChannelProtocolProbe{}
 		}
+		keys := current.Keys()
+		// Preserve old single-key evidence before newer diagnostics replace or evict it.
+		if len(keys) == 1 {
+			for _, previous := range current.ProtocolProbes {
+				if previous.Protocol == "Responses" && current.ResponsesProbeStates[previous.Model][0] == ResponsesUnknown {
+					current.setResponsesProbeState(previous.Model, 0, previous.ResponsesState())
+				}
+			}
+		}
 		result.CheckedAt = time.Now().Unix()
 		current.ProtocolProbes[result.Protocol+"|"+result.Model] = result
 		if result.Protocol == "Responses" {
 			index := -1
 			if result.KeyIndex != nil {
 				index = *result.KeyIndex
-			} else if len(current.Keys()) == 1 {
+			} else if len(keys) == 1 {
 				index = 0
 			}
-			if index >= 0 && index < len(current.Keys()) {
-				if current.ResponsesProbeStates == nil {
-					current.ResponsesProbeStates = make(map[string]map[int]ResponsesProbeState)
-				}
-				if current.ResponsesProbeStates[result.Model] == nil {
-					current.ResponsesProbeStates[result.Model] = make(map[int]ResponsesProbeState)
-				}
-				current.ResponsesProbeStates[result.Model][index] = result.ResponsesState()
+			if index >= 0 && index < len(keys) {
+				current.setResponsesProbeState(result.Model, index, result.ResponsesState())
 			}
 		}
 		if len(current.ProtocolProbes) > 256 {
@@ -103,6 +96,50 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 			}
 			delete(current.ProtocolProbes, oldest)
 		}
-		return tx.Model(&current).Select("protocol_probes", "responses_probe_states").Updates(&current).Error
+		return tx.Model(current).Select("protocol_probes", "responses_probe_states").Updates(current).Error
+	})
+}
+
+// RecordResponsesSuccess confirms a previously unverified credential using a
+// completed relay call. A concurrent explicit probe retains its decision.
+func RecordResponsesSuccess(ctx context.Context, tested *Channel, name string, index int) error {
+	if index < 0 || tested.ResponsesProbeState(name, index) != ResponsesUnknown {
+		return nil
+	}
+	return withCurrentProbeChannel(ctx, tested, func(tx *gorm.DB, current *Channel) error {
+		if _, enabled := current.KeyAt(index); !enabled || current.ResponsesProbeState(name, index) != ResponsesUnknown {
+			return nil
+		}
+		current.setResponsesProbeState(name, index, ResponsesSupported)
+		return tx.Model(current).Select("responses_probe_states").Updates(current).Error
+	})
+}
+
+func (ch *Channel) setResponsesProbeState(name string, index int, state ResponsesProbeState) {
+	if state == ResponsesUnknown {
+		return
+	}
+	if ch.ResponsesProbeStates == nil {
+		ch.ResponsesProbeStates = make(map[string]map[int]ResponsesProbeState)
+	}
+	if ch.ResponsesProbeStates[name] == nil {
+		ch.ResponsesProbeStates[name] = make(map[int]ResponsesProbeState)
+	}
+	ch.ResponsesProbeStates[name][index] = state
+}
+
+func withCurrentProbeChannel(ctx context.Context, tested *Channel, write func(*gorm.DB, *Channel) error) error {
+	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&Channel{}).Where("id = ?", tested.ID).UpdateColumn("response_time", gorm.Expr("response_time")).Error; err != nil {
+			return err
+		}
+		var current Channel
+		if err := tx.First(&current, tested.ID).Error; err != nil {
+			return err
+		}
+		if ChannelEndpointGeneration(&current) != ChannelEndpointGeneration(tested) || current.APIVersion != tested.APIVersion || current.Key != tested.Key || current.Models != tested.Models || !reflect.DeepEqual(current.ModelCapabilities, tested.ModelCapabilities) {
+			return errors.New("channel changed during protocol check")
+		}
+		return write(tx, &current)
 	})
 }
