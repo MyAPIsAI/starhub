@@ -49,8 +49,12 @@ func validProbeResponse(body []byte) bool {
 	if json.Unmarshal(body, &result) != nil || result.ID == "" || result.Object != "response" || (result.Status != "completed" && result.Status != "incomplete") {
 		return false
 	}
+	// A terminal response with output can be forwarded and metered with estimated usage.
+	if len(result.Output) > 0 {
+		return true
+	}
 	usage, err := dto.ParseResponsesUsage(body)
-	return err == nil && usage != nil && (len(result.Output) > 0 || usage.TotalTokens() > 0)
+	return err == nil && usage != nil && usage.TotalTokens() > 0
 }
 
 func protectionProbeComplete(adaptor channel.ChatAdaptor, s upstream.State, resp *http.Response) bool {
