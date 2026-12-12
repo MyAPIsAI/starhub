@@ -133,6 +133,48 @@ func TestResponsesSkipsChannelWithUnsupportedProbe(t *testing.T) {
 	}
 }
 
+func TestResponsesSkipsOnlyCredentialWithUnsupportedProbe(t *testing.T) {
+	newTestDB(t)
+	model.ResetMultiKeyCounters()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		if r.Header.Get("Authorization") != "Bearer responses-key" {
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, `{"error":{"message":"model unavailable for this key"}}`)
+			return
+		}
+		fmt.Fprint(w, `{"id":"resp_fixture","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"OK"}]}],"usage":{"input_tokens":3,"output_tokens":1}}`)
+	}))
+	defer server.Close()
+	ch := &model.Channel{
+		Type: channel.ChannelTypeOpenAI, BaseURL: server.URL, Models: "gpt-4o", Group: "default",
+		Key: "chat-only-key\nresponses-key", KeyMode: model.KeyModeRoundRobin, Status: common.ChannelStatusEnabled,
+	}
+	if err := model.InsertChannel(ch); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/channel/test/" + itoa(ch.ID) + "?model=gpt-4o&protocol=Responses"
+	var failed channelTestResult
+	decodeData(t, call(TestChannel, testRequest{method: "POST", target: path, path: map[string]string{"id": itoa(ch.ID)}}), &failed)
+	if failed.OK {
+		t.Fatal("the first credential unexpectedly passed the Responses probe")
+	}
+	user := newUser(t, "responses-multi-key", common.RoleUser, 1000000)
+	token := mustToken(t, user.ID, 1000000)
+	for range 2 {
+		rec := httptest.NewRecorder()
+		responsesTestHandler().ServeHTTP(rec, responsesTestRequest(token.PlaintextKey(), `{"model":"gpt-4o","input":"hello","max_output_tokens":16}`))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("the second credential should still be usable: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("unexpected number of upstream requests: %d", calls.Load())
+	}
+}
+
 func TestResponsesNativeStreamFlushesAndPreservesFraming(t *testing.T) {
 	newTestDB(t)
 	first := ": heartbeat\r\nid: 9007199254740993\r\nretry: 123\r\nevent: response.created\r\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}\r\n\r\n"

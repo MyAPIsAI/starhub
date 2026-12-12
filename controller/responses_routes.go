@@ -25,7 +25,7 @@ func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (
 		if !candidate.AllowsResponses() || !service.ChannelAllowsResponses(ch, candidate.Model, meta) {
 			continue
 		}
-		if confirmedOnly && !candidate.Managed && !service.HasConfirmedResponsesEndpoint(ch, candidate.Model) {
+		if len(service.ResponsesCredentials(ch, candidate.Model, confirmedOnly, candidate.Managed)) == 0 {
 			continue
 		}
 		key := responsesRouteKey{model: candidate.Model, group: candidate.Group}

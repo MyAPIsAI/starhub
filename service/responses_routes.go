@@ -1,10 +1,11 @@
 package service
 
 import (
-	"net/http"
 	"slices"
 	"strings"
 
+	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/model"
 	"starhub/relay"
 	"starhub/relay/channel"
@@ -25,16 +26,13 @@ func ChannelAllowsResponses(ch *model.Channel, name string, meta *model.ModelMet
 		return false
 	}
 	if meta != nil && meta.ModelType != "" {
-		return meta.ModelType == "text" && HasResponsesEndpoint(ch, name)
+		return meta.ModelType == "text" && HasResponsesEndpoint(ch)
 	}
 	return (meta == nil || !HasNonChatTags(meta.TagList())) &&
-		!strings.HasPrefix(name, "text-embedding-") && HasResponsesEndpoint(ch, name)
+		!strings.HasPrefix(name, "text-embedding-") && HasResponsesEndpoint(ch)
 }
 
-func HasConfirmedResponsesEndpoint(ch *model.Channel, name string) bool {
-	if ch.ProtocolProbes["Responses|"+name].OK {
-		return true
-	}
+func declaredResponsesEndpoint(ch *model.Channel) bool {
 	switch strings.TrimRight(ch.BaseURL, "/") {
 	case "", "https://api.openai.com", "https://api.openai.com/v1":
 		return ch.Type == channel.ChannelTypeOpenAI
@@ -43,24 +41,33 @@ func HasConfirmedResponsesEndpoint(ch *model.Channel, name string) bool {
 	}
 }
 
-func HasResponsesEndpoint(ch *model.Channel, name string) bool {
+// ResponsesCredentials intersects protocol evidence with enabled and admitted keys.
+func ResponsesCredentials(ch *model.Channel, name string, confirmedOnly, published bool) map[string]bool {
+	keys := ch.Keys()
+	statuses := ch.KeyStatuses()
+	declared := published || declaredResponsesEndpoint(ch)
+	eligible := make(map[string]bool, len(keys))
+	for index, key := range keys {
+		if statuses[index] != common.StatusEnabled {
+			continue
+		}
+		id := upstream.CredentialID(key)
+		if ch.RuntimeKeys != nil && !ch.RuntimeKeys[id] {
+			continue
+		}
+		state := ch.ResponsesProbeState(name, index)
+		if state != model.ResponsesUnsupported && (!confirmedOnly || declared || state == model.ResponsesSupported) {
+			eligible[id] = true
+		}
+	}
+	return eligible
+}
+
+func HasResponsesEndpoint(ch *model.Channel) bool {
 	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	if err != nil {
 		return false
 	}
-	if _, err := adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses); err != nil {
-		return false
-	}
-	// Legacy native channels default to the adaptor's endpoint. A definitive
-	// protocol probe can rule it out for one model without disabling chat.
-	probe := ch.ProtocolProbes["Responses|"+name]
-	if probe.OK {
-		return true
-	}
-	switch probe.HTTPStatus {
-	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
-		return false
-	}
-	return probe.Code != "probe_protocol_unsupported" &&
-		(probe.HTTPStatus < http.StatusOK || probe.HTTPStatus >= http.StatusMultipleChoices)
+	_, err = adaptor.ModeURL(ch.BaseURL, channel.RelayModeResponses)
+	return err == nil
 }

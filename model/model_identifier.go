@@ -524,7 +524,8 @@ func CorrectModelIdentifier(ctx context.Context, old, next, digest string, actor
 				}
 			}
 			ch.ProtocolProbes = nil
-			if err := tx.Model(&ch).Select("Models", "ModelCapabilities", "ModelObservations", "ProtocolProbes").Updates(&ch).Error; err != nil {
+			ch.ResponsesProbeStates = nil
+			if err := tx.Model(&ch).Select("Models", "ModelCapabilities", "ModelObservations", "ProtocolProbes", "ResponsesProbeStates").Updates(&ch).Error; err != nil {
 				return err
 			}
 			if err := rebuildAbilities(tx, &ch); err != nil {

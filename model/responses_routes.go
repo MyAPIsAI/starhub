@@ -20,7 +20,7 @@ type ResponsesRoute struct {
 // ListResponsesRoutes reads the current enabled channel and resource grants in one query.
 func ListResponsesRoutes(ctx context.Context, name string) ([]ResponsesRoute, error) {
 	query := DB.WithContext(ctx).Table("abilities AS a").
-		Select(`c.id, c.type, c.base_url, c.api_version, c.model_capabilities, c.protocol_probes,
+		Select(`c.id, c.type, c.base_url, c.api_version, c.key, c.multi_key_status, c.model_capabilities, c.protocol_probes, c.responses_probe_states,
 			a.model, a."group", COALESCE(m.model_type, '') AS model_type, COALESCE(m.tags, '') AS tags,
 			CASE WHEN owner.channel_id IS NULL THEN FALSE ELSE TRUE END AS managed,
 			COALESCE(r.upstream_model, '') AS policy_upstream_model,

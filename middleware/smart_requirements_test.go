@@ -15,7 +15,7 @@ import (
 func smartFixture(t *testing.T) {
 	setupAutoRoutingDB(t)
 	for _, ch := range []model.Channel{
-		{Name: "chat", Type: channel.ChannelTypeOpenAI, Models: "cheap,capable,video-only", Group: "default", Status: common.ChannelStatusEnabled},
+		{Name: "chat", Type: channel.ChannelTypeOpenAI, Models: "cheap,capable,video-only", Key: "fixture", Group: "default", Status: common.ChannelStatusEnabled},
 		{Name: "unsupported audio", Type: channel.ChannelTypeClaude, Models: "audio-cheap", Group: "default", Status: common.ChannelStatusEnabled},
 		{Name: "audio", Type: channel.ChannelTypeOpenAI, Models: "audio-capable", Group: "default", Status: common.ChannelStatusEnabled},
 	} {

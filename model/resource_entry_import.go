@@ -290,7 +290,7 @@ func importResourceEntries(ctx context.Context, source string, export ResourceEn
 					if mapping.SourceEnabled != export.Channels[i].Enabled || mapping.Archived {
 						current.Status = desired.Status
 					}
-					current.ProtocolProbes, current.ModelObservations = nil, nil
+					current.ProtocolProbes, current.ModelObservations, current.ResponsesProbeStates = nil, nil, nil
 					current.pruneModelCapabilities()
 					if err := tx.Save(current).Error; err != nil {
 						return err
@@ -331,7 +331,7 @@ func importResourceEntries(ctx context.Context, source string, export ResourceEn
 				return err
 			}
 			ch.Status, ch.Key, ch.MultiKeyStatus = common.ChannelStatusManuallyDisabled, "", ""
-			ch.ProtocolProbes, ch.ModelObservations = nil, nil
+			ch.ProtocolProbes, ch.ModelObservations, ch.ResponsesProbeStates = nil, nil, nil
 			if err := tx.Save(ch).Error; err != nil {
 				return err
 			}

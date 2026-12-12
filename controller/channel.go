@@ -419,7 +419,7 @@ func TestChannel(w http.ResponseWriter, r *http.Request) {
 	protocol = resolvedChannelProbeProtocol(ch, protocol, r.URL.Query().Get("mode"), res.Scope)
 	// Manual diagnostics never change channel or credential availability.
 	// Automatic health checks own their existing recovery transitions.
-	if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, Scope: res.Scope, Code: res.Code, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs}); err != nil {
+	if err := model.RecordChannelProtocolProbe(r.Context(), ch, model.ChannelProtocolProbe{Model: modelName, Protocol: protocol, Scope: res.Scope, Code: res.Code, OK: res.OK, HTTPStatus: res.HTTPStatus, ElapsedMS: res.ElapsedMs, KeyIndex: &res.KeyIdx}); err != nil {
 		common.ApiError(w, 409, "probe finished but its connection changed or the result could not be saved")
 		return
 	}

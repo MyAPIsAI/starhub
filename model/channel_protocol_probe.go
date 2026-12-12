@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"net/http"
 	"reflect"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 )
 
 type ChannelProtocolProbe struct {
+	KeyIndex   *int   `json:"-"`
 	Code       string `json:"code,omitempty"`
 	Model      string `json:"model"`
 	Protocol   string `json:"protocol"`
@@ -18,6 +20,39 @@ type ChannelProtocolProbe struct {
 	HTTPStatus int    `json:"http_status"`
 	ElapsedMS  int64  `json:"elapsed_ms"`
 	CheckedAt  int64  `json:"checked_at"`
+}
+
+type ResponsesProbeState uint8
+
+const (
+	ResponsesUnknown ResponsesProbeState = iota
+	ResponsesSupported
+	ResponsesUnsupported
+)
+
+func (probe ChannelProtocolProbe) ResponsesState() ResponsesProbeState {
+	if probe.OK {
+		return ResponsesSupported
+	}
+	switch probe.HTTPStatus {
+	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		return ResponsesUnsupported
+	}
+	if probe.Code == "probe_protocol_unsupported" || (probe.HTTPStatus >= http.StatusOK && probe.HTTPStatus < http.StatusMultipleChoices) {
+		return ResponsesUnsupported
+	}
+	return ResponsesUnknown
+}
+
+func (ch *Channel) ResponsesProbeState(name string, index int) ResponsesProbeState {
+	if state, ok := ch.ResponsesProbeStates[name][index]; ok {
+		return state
+	}
+	// Legacy results only identify the tested account on a single-key channel.
+	if len(ch.Keys()) == 1 && index == 0 {
+		return ch.ProtocolProbes["Responses|"+name].ResponsesState()
+	}
+	return ResponsesUnknown
 }
 
 func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result ChannelProtocolProbe) error {
@@ -41,6 +76,23 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 		}
 		result.CheckedAt = time.Now().Unix()
 		current.ProtocolProbes[result.Protocol+"|"+result.Model] = result
+		if result.Protocol == "Responses" {
+			index := -1
+			if result.KeyIndex != nil {
+				index = *result.KeyIndex
+			} else if len(current.Keys()) == 1 {
+				index = 0
+			}
+			if index >= 0 && index < len(current.Keys()) {
+				if current.ResponsesProbeStates == nil {
+					current.ResponsesProbeStates = make(map[string]map[int]ResponsesProbeState)
+				}
+				if current.ResponsesProbeStates[result.Model] == nil {
+					current.ResponsesProbeStates[result.Model] = make(map[int]ResponsesProbeState)
+				}
+				current.ResponsesProbeStates[result.Model][index] = result.ResponsesState()
+			}
+		}
 		if len(current.ProtocolProbes) > 256 {
 			oldest := ""
 			at := int64(1<<63 - 1)
@@ -51,6 +103,6 @@ func RecordChannelProtocolProbe(ctx context.Context, tested *Channel, result Cha
 			}
 			delete(current.ProtocolProbes, oldest)
 		}
-		return tx.Model(&current).Select("protocol_probes").Updates(&current).Error
+		return tx.Model(&current).Select("protocol_probes", "responses_probe_states").Updates(&current).Error
 	})
 }

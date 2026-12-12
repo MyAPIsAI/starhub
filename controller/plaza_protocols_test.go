@@ -43,6 +43,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	newTestDB(t)
 	ch := &model.Channel{
 		Type:   channel.ChannelTypeOpenAI,
+		Key:    "fixture",
 		Models: "typed-text,legacy-text,typed-image,hinted-video,chat-only,managed-chat,managed-responses",
 		Group:  "default,vip",
 		Status: common.ChannelStatusEnabled,
@@ -64,7 +65,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	managed := &model.Channel{
-		Type: channel.ChannelTypeArk, Models: "managed-chat,managed-responses",
+		Type: channel.ChannelTypeArk, Key: "fixture", Models: "managed-chat,managed-responses",
 		Group: "managed,other", Status: common.ChannelStatusEnabled,
 	}
 	if err := model.InsertChannel(managed); err != nil {
@@ -138,7 +139,7 @@ func TestPlazaProtocolsFollowGroupAndChannelStatus(t *testing.T) {
 	}
 	add := func(name, group, modelName string, channelType int) *model.Channel {
 		t.Helper()
-		ch := &model.Channel{Name: name, Type: channelType, Models: modelName, Group: group, Status: common.ChannelStatusEnabled, Weight: 1}
+		ch := &model.Channel{Name: name, Type: channelType, Key: "fixture", Models: modelName, Group: group, Status: common.ChannelStatusEnabled, Weight: 1}
 		if err := model.InsertChannel(ch); err != nil {
 			t.Fatal(err)
 		}

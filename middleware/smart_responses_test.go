@@ -33,7 +33,7 @@ func TestSmartResponsesCapabilities(t *testing.T) {
 		} {
 			t.Run(alias+"/"+tc.name, func(t *testing.T) {
 				setupAutoRoutingDB(t)
-				if err := model.InsertChannel(&model.Channel{Name: "responses", Type: tc.kind, Models: "native", Group: "default", Status: common.ChannelStatusEnabled}); err != nil {
+				if err := model.InsertChannel(&model.Channel{Name: "responses", Type: tc.kind, Models: "native", Key: "fixture", Group: "default", Status: common.ChannelStatusEnabled}); err != nil {
 					t.Fatal(err)
 				}
 				if tc.tags != "" {

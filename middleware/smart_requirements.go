@@ -204,7 +204,7 @@ func (req smartRequirements) compatible(name, group string, ch *model.Channel) (
 	}
 	if req.path == "/v1/responses" || req.path == "/v1/responses/compact" {
 		return service.ChannelAllowsResponses(ch, name, meta) &&
-			(ch.RuntimePublication != nil || service.HasConfirmedResponsesEndpoint(ch, name)), nil
+			len(service.ResponsesCredentials(ch, name, true, ch.RuntimePublication != nil)) > 0, nil
 	}
 	adaptor, err := relay.GetChatAdaptor(ch.Type, channel.ConnectionOptions{APIVersion: ch.APIVersion})
 	switch req.path {

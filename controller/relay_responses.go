@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/metric"
 	"starhub/middleware"
 	"starhub/model"
@@ -49,22 +50,34 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 		parsed.InputTokens += ref.PromptTokens + ref.CompletionTokens
 	}
 	previousCheck := req.channelCheck
+	ref, _ := r.Context().Value(common.CtxResponseReference).(*model.ResponseReference)
+	confirmedOnly := ref == nil && req.requestedModel != req.modelName
 	var routes map[responsesRouteKey]map[int64]bool
 	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
 		if routes == nil {
 			var err error
-			routes, err = readResponsesRoutes(r.Context(), req.modelName, false)
+			routes, err = readResponsesRoutes(r.Context(), req.modelName, confirmedOnly)
 			if err != nil {
 				return false, err
 			}
 		}
-		if !routes[responsesRouteKey{req.modelName, group}][ch.ID] || !service.HasResponsesEndpoint(ch, req.modelName) {
+		if !routes[responsesRouteKey{req.modelName, group}][ch.ID] || !service.HasResponsesEndpoint(ch) {
 			return false, nil
 		}
 		if previousCheck != nil {
-			return previousCheck(ch, group)
+			if allowed, err := previousCheck(ch, group); err != nil || !allowed {
+				return allowed, err
+			}
 		}
-		return true, nil
+		keys := service.ResponsesCredentials(ch, req.modelName, confirmedOnly, ch.RuntimePublication != nil)
+		if ref != nil {
+			key, enabled := model.ResponseCredential(ch, ref.CredentialIdentity)
+			if !enabled || !keys[upstream.CredentialID(key)] {
+				return false, nil
+			}
+		}
+		ch.RuntimeKeys = keys
+		return len(keys) > 0, nil
 	}
 	var lease *model.ResponseConversationLease
 	if conversation, ok := r.Context().Value(common.CtxResponseConversation).(*model.ResponseConversation); ok {
