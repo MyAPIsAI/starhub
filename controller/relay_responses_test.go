@@ -213,7 +213,7 @@ func TestResponsesExplicitSuccessConfirmsCustomChannel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return routes[responsesRouteKey{"gpt-4o", "default"}][ch.ID]
+		return routes[responsesRouteKey{"gpt-4o", "default"}].channels[ch.ID]
 	}
 	if hasConfirmedRoute() {
 		t.Fatal("custom channel was advertised without confirmation")

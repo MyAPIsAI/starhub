@@ -12,12 +12,31 @@ type responsesRouteKey struct {
 	group string
 }
 
-func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (map[responsesRouteKey]map[int64]bool, error) {
+type responsesRouteCoverage struct {
+	channels    map[int64]bool
+	unverified  bool
+	unsupported bool
+}
+
+func (coverage responsesRouteCoverage) status() string {
+	switch {
+	case len(coverage.channels) > 0:
+		return ""
+	case coverage.unverified:
+		return "unverified"
+	case coverage.unsupported:
+		return "unsupported"
+	default:
+		return ""
+	}
+}
+
+func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (map[responsesRouteKey]responsesRouteCoverage, error) {
 	candidates, err := model.ListResponsesRoutes(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	routes := make(map[responsesRouteKey]map[int64]bool)
+	routes := make(map[responsesRouteKey]responsesRouteCoverage)
 	for _, candidate := range candidates {
 		ch := *candidate.Channel
 		ch.RuntimeModel = candidate.Policy.UpstreamModel
@@ -25,14 +44,18 @@ func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (
 		if !candidate.AllowsResponses() || !service.ChannelAllowsResponses(&ch, candidate.Model, meta) {
 			continue
 		}
-		if len(service.ResponsesCredentials(&ch, candidate.Model, confirmedOnly, candidate.Managed)) == 0 {
-			continue
-		}
+		credentials := service.ResponsesCredentials(&ch, candidate.Model, confirmedOnly, candidate.Managed)
 		key := responsesRouteKey{model: candidate.Model, group: candidate.Group}
-		if routes[key] == nil {
-			routes[key] = make(map[int64]bool)
+		coverage := routes[key]
+		if len(credentials.Eligible) > 0 {
+			if coverage.channels == nil {
+				coverage.channels = make(map[int64]bool)
+			}
+			coverage.channels[ch.ID] = true
 		}
-		routes[key][ch.ID] = true
+		coverage.unverified = coverage.unverified || credentials.Unverified
+		coverage.unsupported = coverage.unsupported || credentials.Unsupported
+		routes[key] = coverage
 	}
 	return routes, nil
 }

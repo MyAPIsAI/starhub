@@ -10,7 +10,12 @@ export interface TokenChoices {
   guarded_actions: true;
   user_id: number;
   revision: string;
-  choices: { group: string; model: string; protocols: string[] }[];
+  choices: {
+    group: string;
+    model: string;
+    protocols: string[];
+    responses_status?: "unverified" | "unsupported";
+  }[];
   groups?: { group: string; ratio: number; state: string }[];
 }
 export function readTokenChoices(value: unknown, owner: number): TokenChoices {
@@ -45,6 +50,9 @@ export function readTokenChoices(value: unknown, owner: number): TokenChoices {
         !c.group ||
         typeof c.model !== "string" ||
         !c.model ||
+        (c.responses_status !== undefined &&
+          c.responses_status !== "unverified" &&
+          c.responses_status !== "unsupported") ||
         !Array.isArray(c.protocols) ||
         c.protocols.some(
           (p) => !["OpenAI", "Anthropic", "Gemini", "Responses"].includes(p),

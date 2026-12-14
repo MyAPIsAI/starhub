@@ -44,7 +44,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	ch := &model.Channel{
 		Type:   channel.ChannelTypeOpenAI,
 		Key:    "fixture",
-		Models: "typed-text,legacy-text,typed-image,hinted-video,chat-only,managed-chat,managed-responses",
+		Models: "typed-text,legacy-text,typed-image,hinted-video,chat-only,mixed,managed-chat,managed-responses",
 		Group:  "default,vip",
 		Status: common.ChannelStatusEnabled,
 		ModelCapabilities: map[string]string{
@@ -59,10 +59,12 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := model.RecordChannelProtocolProbe(context.Background(), ch, model.ChannelProtocolProbe{
-		Protocol: "Responses", Model: "chat-only", HTTPStatus: 404,
-	}); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"chat-only", "mixed"} {
+		if err := model.RecordChannelProtocolProbe(context.Background(), ch, model.ChannelProtocolProbe{
+			Protocol: "Responses", Model: name, HTTPStatus: 404,
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	managed := &model.Channel{
 		Type: channel.ChannelTypeArk, Key: "fixture", Models: "managed-chat,managed-responses",
@@ -85,7 +87,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 		}
 	}
 	unverified := &model.Channel{
-		Type: channel.ChannelTypeOpenAI, Models: "custom-untested", Group: "default",
+		Type: channel.ChannelTypeOpenAI, Key: "fixture", Models: "custom-untested,mixed", Group: "default",
 		BaseURL: "https://fixture.invalid", Status: common.ChannelStatusEnabled,
 	}
 	if err := model.InsertChannel(unverified); err != nil {
@@ -110,7 +112,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 		{"managed-responses", "managed", managed.ID, true},
 		{"managed-responses", "other", managed.ID, false},
 	} {
-		if got := routes[responsesRouteKey{test.model, test.group}][test.channelID]; got != test.want {
+		if got := routes[responsesRouteKey{test.model, test.group}].channels[test.channelID]; got != test.want {
 			t.Errorf("%s/%s on channel %d: got %t, want %t", test.model, test.group, test.channelID, got, test.want)
 		}
 	}
@@ -122,12 +124,27 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	})
 	var choices model.OwnedTokenChoices
 	decodeData(t, res, &choices)
-	for name, want := range map[string]bool{"typed-text": true, "legacy-text": true, "chat-only": false, "typed-image": false} {
+	for _, test := range []struct {
+		name, status string
+		available    bool
+	}{
+		{"typed-text", "", true},
+		{"legacy-text", "", true},
+		{"chat-only", "unsupported", false},
+		{"custom-untested", "unverified", false},
+		{"mixed", "unverified", false},
+		{"typed-image", "", false},
+	} {
 		index := slices.IndexFunc(choices.Choices, func(choice model.OwnedTokenChoice) bool {
-			return choice.Model == name && choice.Group == "default"
+			return choice.Model == test.name && choice.Group == "default"
 		})
-		if index < 0 || slices.Contains(choices.Choices[index].Protocols, "Responses") != want {
-			t.Errorf("unexpected token choice for %s: %+v", name, choices.Choices)
+		if index < 0 {
+			t.Errorf("missing token choice for %s", test.name)
+			continue
+		}
+		choice := choices.Choices[index]
+		if slices.Contains(choice.Protocols, "Responses") != test.available || choice.ResponsesStatus != test.status {
+			t.Errorf("unexpected token choice for %s: %+v", test.name, choice)
 		}
 	}
 }

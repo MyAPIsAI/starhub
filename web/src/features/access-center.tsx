@@ -30,7 +30,10 @@ import {
 import { canonicalModelId } from "../lib/smart-model";
 import { copyText } from "./code-example";
 import "../components/access-center.css";
-import { connectionModelIssue } from "../lib/connection-model";
+import {
+  connectionModelIssue,
+  connectionResponsesIssue,
+} from "../lib/connection-model";
 import { useCopyOwner } from "../lib/use-copy-owner";
 
 const DRAFT_KEY = "veyra-connect-draft-v1";
@@ -167,6 +170,38 @@ export default function AccessCenter({
     draft.target === "codex" ? "Responses" : clientProtocols[draft.target],
     choices,
   );
+  const responsesIssue =
+    draft.target === "codex" && key?.active && !selectedModel
+      ? connectionResponsesIssue(key, draft.model, choices)
+      : undefined;
+  const codexIssueMessage =
+    responsesIssue === "unverified"
+      ? {
+          title: text(
+            "Responses（响应接口）尚未验证",
+            "Responses support is unverified",
+            "لم يُتحقق من دعم Responses بعد",
+          ),
+          detail: text(
+            "请让管理员在渠道管理中运行 Responses 连接测试。测试通过后刷新本页，即可生成 Codex 配置。",
+            "Ask an administrator to run a Responses connection test in channel management. Refresh this page after it succeeds to generate the Codex configuration.",
+            "اطلب من المسؤول إجراء اختبار اتصال Responses في إدارة القنوات. حدّث الصفحة بعد نجاحه لإنشاء إعداد Codex.",
+          ),
+        }
+      : responsesIssue === "unsupported"
+        ? {
+            title: text(
+              "渠道已确认不支持 Responses（响应接口）",
+              "Channels tested do not support Responses",
+              "القنوات المختبرة لا تدعم Responses",
+            ),
+            detail: text(
+              "当前分组中已验证的候选渠道无法提供所需协议。请改用兼容工具，或让管理员配置支持 Responses 的渠道。",
+              "The tested channels in the current group cannot serve the required protocol. Use a compatible tool or ask an administrator to configure a Responses channel.",
+              "القنوات المختبرة ضمن المجموعة الحالية لا توفر البروتوكول المطلوب. استخدم أداة متوافقة أو اطلب من المسؤول إعداد قناة Responses.",
+            ),
+          }
+        : undefined;
   const unlocked = Boolean(
     key && validDemoSecret(key.keySecret) && (revealed[key.id] ?? 0) > clock,
   );
@@ -460,7 +495,7 @@ export default function AccessCenter({
               </small>
             </div>
           }
-          {draft.model && !selectedModel && (
+          {draft.model && !selectedModel && !responsesIssue && (
             <div role="alert" className="access-notice access-error">
               <bdi>{draft.model}</bdi>：
               {modelIssue === "unauthorized"
@@ -509,30 +544,38 @@ export default function AccessCenter({
           {draft.target === "codex" && key?.active && choices && !config ? (
             <div className="access-empty">
               <h2>
-                {models.length
-                  ? text(
-                      "请选择支持 Responses 的模型",
-                      "Select a model with Responses support",
-                      "اختر نموذجًا يدعم Responses",
-                    )
-                  : text(
-                      "此密钥没有可用的 Codex 模型",
-                      "No Codex models are available for this key",
-                      "لا توجد نماذج Codex متاحة لهذا المفتاح",
-                    )}
+                {codexIssueMessage?.title ??
+                  (models.length
+                    ? text(
+                        "请选择支持 Responses 的模型",
+                        "Select a model with Responses support",
+                        "اختر نموذجًا يدعم Responses",
+                      )
+                    : text(
+                        "此密钥没有可用的 Codex 模型",
+                        "No Codex models are available for this key",
+                        "لا توجد نماذج Codex متاحة لهذا المفتاح",
+                      ))}
               </h2>
+              {codexIssueMessage && draft.model && (
+                <p>
+                  {text("所选模型", "Selected model", "النموذج المحدد")}{" "}
+                  <bdi>{draft.model}</bdi>
+                </p>
+              )}
               <p>
-                {models.length
-                  ? text(
-                      "选择一个适配模型后，即可生成 Codex 配置。",
-                      "Choose a compatible model to generate the Codex configuration.",
-                      "اختر نموذجًا متوافقًا لإنشاء إعداد Codex.",
-                    )
-                  : text(
-                      "当前分组内，此密钥授权的模型没有可用的 Responses（响应接口）渠道。请检查渠道协议或选择其他密钥。",
-                      "None of the models authorized for this key has an eligible Responses channel in its group. Check the channel protocols or select another key.",
-                      "لا تتوفر قناة Responses مؤهلة لأي نموذج مصرح به لهذا المفتاح ضمن مجموعته. تحقق من بروتوكولات القنوات أو اختر مفتاحًا آخر.",
-                    )}
+                {codexIssueMessage?.detail ??
+                  (models.length
+                    ? text(
+                        "选择一个适配模型后，即可生成 Codex 配置。",
+                        "Choose a compatible model to generate the Codex configuration.",
+                        "اختر نموذجًا متوافقًا لإنشاء إعداد Codex.",
+                      )
+                    : text(
+                        "当前分组内，此密钥授权的模型没有可用的 Responses（响应接口）渠道。请检查渠道协议或选择其他密钥。",
+                        "None of the models authorized for this key has an eligible Responses channel in its group. Check the channel protocols or select another key.",
+                        "لا تتوفر قناة Responses مؤهلة لأي نموذج مصرح به لهذا المفتاح ضمن مجموعته. تحقق من بروتوكولات القنوات أو اختر مفتاحًا آخر.",
+                      ))}
               </p>
               <a
                 href="https://developers.openai.com/codex/config-reference/"

@@ -57,8 +57,9 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 					tags = append(tags, meta.ModelType)
 				}
 			}
-			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags,
-				len(responsesRoutes[responsesRouteKey{choice.Model, choice.Group}]) > 0)
+			responses := responsesRoutes[responsesRouteKey{choice.Model, choice.Group}]
+			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags, len(responses.channels) > 0)
+			choice.ResponsesStatus = responses.status()
 		}
 	}
 	common.ApiSuccess(w, map[string]any{"schema": "owned_token_choices_v1", "guarded_actions": true, "user_id": owner, "revision": state.Revision, "choices": state.Choices, "groups": state.Groups})

@@ -17,9 +17,10 @@ import (
 var ErrOwnedTokenConflict = errors.New("owned token state changed")
 
 type OwnedTokenChoice struct {
-	Group     string   `json:"group"`
-	Model     string   `json:"model"`
-	Protocols []string `json:"protocols"`
+	Group           string   `json:"group"`
+	Model           string   `json:"model"`
+	Protocols       []string `json:"protocols"`
+	ResponsesStatus string   `json:"responses_status,omitempty"`
 }
 type OwnedTokenChoices struct {
 	UserID   int64              `json:"user_id"`

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AccessCenter from "./access-center";
 import type { PreviewRequestLike } from "../lib/api/usage";
+import type { TokenChoices } from "../lib/api/token-choices";
 
 vi.mock("../lib/api/token-choices", () => ({
   useTokenChoices: () => ({
@@ -13,7 +14,10 @@ vi.mock("../lib/api/token-choices", () => ({
         {
           group: "standard",
           model: "gpt-4.1",
-          protocols: ["OpenAI", "Anthropic"],
+          protocols: fixture.responsesConfirmed
+            ? ["OpenAI", "Anthropic", "Responses"]
+            : ["OpenAI", "Anthropic"],
+          responses_status: fixture.responsesStatus,
         },
       ],
     },
@@ -24,6 +28,8 @@ vi.mock("../lib/api/token-choices", () => ({
 const fixture = vi.hoisted(() => ({
   smartAccess: true,
   active: true,
+  responsesConfirmed: false,
+  responsesStatus: undefined as TokenChoices["choices"][number]["responses_status"],
   rows: [] as PreviewRequestLike[],
 }));
 vi.mock("../lib/api/key-adapter", () => ({
@@ -47,10 +53,12 @@ vi.mock("../lib/api/usage", () => ({
   useBackendRequests: () => ({ rows: fixture.rows }),
 }));
 
-function render(model: string) {
+function render(model: string, protocol = "") {
+  const params = new URLSearchParams({ model });
+  if (protocol) params.set("protocol", protocol);
   return renderToStaticMarkup(
     createElement(MemoryRouter, {
-      initialEntries: [`/console/connect?model=${encodeURIComponent(model)}`],
+      initialEntries: [`/console/connect?${params}`],
       children: createElement(AccessCenter),
     }),
   );
@@ -60,6 +68,8 @@ describe("connection links respect authorized smart options", () => {
   beforeEach(() => {
     fixture.smartAccess = true;
     fixture.active = true;
+    fixture.responsesConfirmed = false;
+    fixture.responsesStatus = undefined;
     fixture.rows = [];
   });
   it.each(["myapis-auto", "veyra-auto"])(
@@ -146,5 +156,23 @@ describe("connection links respect authorized smart options", () => {
     fixture.active = false;
     fixture.rows = [request()];
     expect(render("myapis-auto")).not.toContain("trace=log_7");
+  });
+  it.each([
+    ["unverified", "Responses（响应接口）尚未验证", "运行 Responses 连接测试"],
+    ["unsupported", "渠道已确认不支持 Responses（响应接口）", "配置支持 Responses 的渠道"],
+    [undefined, "此密钥没有可用的 Codex 模型", "请检查渠道协议"],
+  ] as const)("shows the Codex status for %s", (state, title, detail) => {
+    fixture.responsesStatus = state;
+    const html = render("gpt-4.1", "Responses");
+    expect(html).toContain(title);
+    expect(html).toContain(detail);
+    if (state) expect(html).toContain("所选模型 <bdi>gpt-4.1</bdi>");
+    expect(html).not.toContain("wire_api =");
+  });
+  it("generates Codex TOML once Responses is available", () => {
+    fixture.responsesConfirmed = true;
+    expect(render("gpt-4.1", "Responses")).toContain(
+      "wire_api = &quot;responses&quot;",
+    );
   });
 });

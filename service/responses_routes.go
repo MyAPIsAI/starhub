@@ -41,12 +41,18 @@ func declaredResponsesEndpoint(ch *model.Channel) bool {
 	}
 }
 
+type ResponsesCredentialCoverage struct {
+	Eligible    map[string]bool
+	Unverified  bool
+	Unsupported bool
+}
+
 // ResponsesCredentials intersects protocol evidence with enabled and admitted keys.
-func ResponsesCredentials(ch *model.Channel, name string, confirmedOnly, published bool) map[string]bool {
+func ResponsesCredentials(ch *model.Channel, name string, confirmedOnly, published bool) ResponsesCredentialCoverage {
 	keys := ch.Keys()
 	statuses := ch.KeyStatuses()
 	declared := published || declaredResponsesEndpoint(ch)
-	eligible := make(map[string]bool, len(keys))
+	coverage := ResponsesCredentialCoverage{Eligible: make(map[string]bool, len(keys))}
 	for index, key := range keys {
 		if statuses[index] != common.StatusEnabled {
 			continue
@@ -56,11 +62,16 @@ func ResponsesCredentials(ch *model.Channel, name string, confirmedOnly, publish
 			continue
 		}
 		state := ch.ResponsesProbeState(name, index)
-		if state != model.ResponsesUnsupported && (!confirmedOnly || declared || state == model.ResponsesSupported) {
-			eligible[id] = true
+		switch {
+		case state == model.ResponsesUnsupported:
+			coverage.Unsupported = true
+		case confirmedOnly && !declared && state != model.ResponsesSupported:
+			coverage.Unverified = true
+		default:
+			coverage.Eligible[id] = true
 		}
 	}
-	return eligible
+	return coverage
 }
 
 func HasResponsesEndpoint(ch *model.Channel) bool {

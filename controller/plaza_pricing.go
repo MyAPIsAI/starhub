@@ -358,7 +358,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			}
 			row.ChannelCount = cov.ChannelCount
 			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
-				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}]) > 0)
+				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}].channels) > 0)
 			}
 		}
 

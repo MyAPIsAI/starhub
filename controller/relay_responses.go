@@ -53,7 +53,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 	previousCheck := req.channelCheck
 	ref, _ := r.Context().Value(common.CtxResponseReference).(*model.ResponseReference)
 	confirmedOnly := ref == nil && req.requestedModel != req.modelName
-	var routes map[responsesRouteKey]map[int64]bool
+	var routes map[responsesRouteKey]responsesRouteCoverage
 	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
 		if routes == nil {
 			var err error
@@ -62,7 +62,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 				return false, err
 			}
 		}
-		if !routes[responsesRouteKey{req.modelName, group}][ch.ID] || !service.HasResponsesEndpoint(ch) {
+		if !routes[responsesRouteKey{req.modelName, group}].channels[ch.ID] || !service.HasResponsesEndpoint(ch) {
 			return false, nil
 		}
 		if previousCheck != nil {
@@ -70,7 +70,7 @@ func RelayResponses(w http.ResponseWriter, r *http.Request) {
 				return allowed, err
 			}
 		}
-		keys := service.ResponsesCredentials(ch, req.modelName, confirmedOnly, ch.RuntimePublication != nil)
+		keys := service.ResponsesCredentials(ch, req.modelName, confirmedOnly, ch.RuntimePublication != nil).Eligible
 		if ref != nil {
 			key, enabled := model.ResponseCredential(ch, ref.CredentialIdentity)
 			if !enabled || !keys[upstream.CredentialID(key)] {
