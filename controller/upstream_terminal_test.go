@@ -2,6 +2,7 @@ package controller
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
@@ -9,6 +10,30 @@ import (
 	"starhub/internal/upstream"
 	"starhub/relay/dto"
 )
+
+func TestUpstreamTerminalKeepsSpecificErrorsAtRetryLimit(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		header string
+		code   string
+	}{
+		{http.StatusTooManyRequests, "7", "upstream_rate_limited"},
+		{http.StatusServiceUnavailable, "7", "upstream_unavailable"},
+		{http.StatusGatewayTimeout, "", "upstream_unavailable"},
+	} {
+		t.Run(strconv.Itoa(tc.status), func(t *testing.T) {
+			flow, recorder := newRetryFlow(t, t.Context(), "retry-model")
+			flow.budgetStop = true
+			flow.lastUpstream = relayProtection{status: tc.status, verdict: upstream.HTTP(tc.status, nil, tc.header, upstream.CurrentPolicy())}
+			if !flow.upstreamTerminal() || recorder.Code != tc.status || recorder.Header().Get("Retry-After") != tc.header {
+				t.Fatalf("status=%d retry-after=%q, want %d/%q", recorder.Code, recorder.Header().Get("Retry-After"), tc.status, tc.header)
+			}
+			if got := upstreamPublicErrorCode(flow.lastUpstream.verdict.Class); got != tc.code {
+				t.Errorf("code=%q, want %q", got, tc.code)
+			}
+		})
+	}
+}
 
 func TestUpstreamTerminalHTTPContract(t *testing.T) {
 	for _, tc := range []struct{ upstream, client int }{

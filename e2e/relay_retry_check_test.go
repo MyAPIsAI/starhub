@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -12,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"starhub/common"
+	"starhub/internal/upstream"
 	"starhub/model"
 )
 
@@ -98,9 +99,20 @@ func TestRetryCheckConnectFailureFailover(t *testing.T) {
 }
 
 func TestRetryCheckBudgetAndRefund(t *testing.T) {
-	const candidateCount = common.RetryTimes + 3
+	const maxAttempts = 3
+	const candidateCount = maxAttempts + 2
 	var hits [candidateCount]atomic.Int32
 	env := setupRelayApp(t)
+	previous := upstream.PolicyJSON()
+	t.Cleanup(func() { _ = upstream.ApplyPolicy(previous) })
+	if err := upstream.ApplyPolicy(fmt.Sprintf(`{"max_attempts":%d}`, maxAttempts)); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", env.tokenID).Updates(map[string]any{
+		"unlimited_quota": false, "remain_quota": 1_000_000_000,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
 	for i := range hits {
 		i := i
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,16 +129,25 @@ func TestRetryCheckBudgetAndRefund(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	userBefore, err := model.GetUserByID(env.rootID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	res := retryCheckChat(env, "retry-budget")
-	if res.Status != http.StatusBadGateway || !strings.Contains(res.Body, "retry_budget_exhausted") {
-		t.Fatalf("budget response=%d %s", res.Status, res.Body)
+	var response struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &response); err != nil || res.Status != http.StatusBadGateway || response.Error.Code != "retry_budget_exhausted" {
+		t.Errorf("budget response=%d %s", res.Status, res.Body)
 	}
 	var total int32
 	for i := range hits {
 		got := hits[i].Load()
 		total += got
 		want := int32(0)
-		if i < common.RetryTimes+1 {
+		if i < maxAttempts {
 			want = 1
 		}
 		if got != want {
@@ -137,8 +158,22 @@ func TestRetryCheckBudgetAndRefund(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != common.RetryTimes+1 || after.RemainQuota != before.RemainQuota {
-		t.Errorf("hits=%d quota_before=%d quota_after=%d", total, before.RemainQuota, after.RemainQuota)
+	if total != maxAttempts {
+		t.Errorf("upstream sends=%d, want %d", total, maxAttempts)
+	}
+	if after.RemainQuota != before.RemainQuota || after.RemainQuotaRemainderNano != before.RemainQuotaRemainderNano {
+		t.Errorf("token quota before=%d/%d after=%d/%d", before.RemainQuota, before.RemainQuotaRemainderNano, after.RemainQuota, after.RemainQuotaRemainderNano)
+	}
+	userAfter, err := model.GetUserByID(env.rootID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if userAfter.Quota != userBefore.Quota || userAfter.QuotaRemainderNano != userBefore.QuotaRemainderNano {
+		t.Errorf("user quota before=%d/%d after=%d/%d", userBefore.Quota, userBefore.QuotaRemainderNano, userAfter.Quota, userAfter.QuotaRemainderNano)
+	}
+	var entry model.Log
+	if err := model.DB.Where("token_id = ? AND requested_model = ?", env.tokenID, "retry-budget").Last(&entry).Error; err != nil || entry.ErrorCode != "retry_budget_exhausted" {
+		t.Errorf("request diagnosis code=%q, err=%v", entry.ErrorCode, err)
 	}
 	t.Logf("budget exhausted: status=%d hits=%d quota_before=%d quota_after=%d",
 		res.Status, total, before.RemainQuota, after.RemainQuota)

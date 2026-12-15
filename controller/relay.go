@@ -899,9 +899,10 @@ func (f *relayFlow) exhausted() {
 		return
 	}
 	if f.budgetStop {
-		f.errorOut(http.StatusBadGateway, "server_error", "retry_budget_exhausted",
-			fmt.Sprintf("retry budget exhausted after %d upstream send(s) for model %s (channels: %s): %v",
-				f.sent, f.req.modelName, strings.Join(f.trail, "->"), f.lastErr))
+		const code = "retry_budget_exhausted"
+		message := fmt.Sprintf("Retry budget exhausted after %d upstream send(s).", f.sent)
+		middleware.SetRequestFailure(f.ctx, "upstream", code, message)
+		f.errorOut(http.StatusBadGateway, "server_error", code, message)
 		return
 	}
 	f.errorOut(http.StatusBadGateway, "server_error", "upstream_unavailable",
@@ -1302,14 +1303,6 @@ loop:
 						"the affinity-bound upstream failed")
 				}
 				return
-			}
-			limit := upstream.CurrentPolicy().MaxAttempts
-			if f.sent >= limit {
-				f.budgetStop = true
-				if f.lastErr == nil {
-					f.lastErr = fmt.Errorf("retry budget exhausted after %d upstream send(s)", f.sent)
-				}
-				break loop
 			}
 			if !retryAllowed {
 				f.budgetStop = retryReason == "retry_window_exhausted" || retryReason == "attempt_budget_exhausted"

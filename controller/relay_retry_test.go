@@ -67,6 +67,26 @@ func TestRunChannelsRespectsRetryBudget(t *testing.T) {
 	}
 }
 
+func TestRunChannelsDoesNotReportBudgetWhenRetryIsDisabled(t *testing.T) {
+	newTestDB(t)
+	mustChannel(t, "no-retry", "retry-model", "sk", common.ChannelStatusEnabled)
+	prior := upstream.PolicyJSON()
+	t.Cleanup(func() { _ = upstream.ApplyPolicy(prior) })
+	if err := upstream.ApplyPolicy(`{"retry":false,"max_attempts":1}`); err != nil {
+		t.Fatal(err)
+	}
+	flow, rr := newRetryFlow(t, t.Context(), "retry-model")
+	flow.runChannels(func(ch *model.Channel) attemptResult {
+		flow.sent++
+		flow.tried[ch.ID] = true
+		flow.protection = relayProtection{sent: true, status: http.StatusInternalServerError, verdict: upstream.HTTP(http.StatusInternalServerError, nil, "", upstream.CurrentPolicy())}
+		return attemptResult{outcome: attemptUpstreamError, statusCode: http.StatusInternalServerError, cause: errors.New("upstream down")}
+	})
+	if flow.budgetStop || rr.Code != http.StatusBadGateway {
+		t.Fatalf("budgetStop=%v status=%d body=%s", flow.budgetStop, rr.Code, rr.Body.String())
+	}
+}
+
 // Unsupported skips (a channel that does not serve the mode) must not
 // consume the send budget: the loop keeps looking past them.
 func TestRunChannelsUnsupportedSkipsDoNotConsumeBudget(t *testing.T) {

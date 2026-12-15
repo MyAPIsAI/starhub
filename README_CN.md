@@ -457,6 +457,8 @@ Client ──TokenAuth(校验令牌/配额/分组)──▶ UserRateLimit ──
 
 各中间件通过 request context 传递状态(`CtxUsingGroup` → `CtxRequestBody`/`CtxRequestModel`/`CtxRequestContentType`),渠道选择与重试由 `controller/relay.go` 的 `relayFlow` 完成(轨迹 `used_channels` 记录 `1->2->3`),见 `main.go` 中 `NewRouter` 的注释约定。
 
+可重试请求在通用上游故障后耗尽发送次数或重试时限时，网关返回 HTTP 502 和 `retry_budget_exhausted`。具有明确分类的上游错误，以及限流、服务不可用和超时响应，继续沿用原有状态码映射并带上可用的 `Retry-After`。请求日志记录最终网关错误码。
+
 ## 测试
 
 ```bash

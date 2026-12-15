@@ -121,15 +121,24 @@ func (f *relayFlow) upstreamTerminal() bool {
 		return false
 	}
 	status := f.lastUpstream.status
+	code := upstreamPublicErrorCode(f.lastUpstream.verdict.Class)
+	delay := f.lastUpstream.verdict.Delay
+	if f.budgetStop && code == "upstream_unavailable" && delay == 0 {
+		switch status {
+		case http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			// Preserve public rate, availability and timeout status semantics.
+		default:
+			return false
+		}
+	}
 	// Provider-internal failures are gateway failures; retain retryable service
 	// availability and timeout statuses, along with their Retry-After hints.
 	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusInternalServerError {
 		status = http.StatusBadGateway
 	}
-	if delay := f.lastUpstream.verdict.Delay; delay > 0 {
+	if delay > 0 {
 		f.w.Header().Set("Retry-After", strconv.Itoa(delay))
 	}
-	code := upstreamPublicErrorCode(f.lastUpstream.verdict.Class)
 	middleware.SetRequestFailure(f.ctx, "upstream", code, "No eligible upstream completed the request.")
 	f.errorOut(status, "server_error", code, "No eligible upstream completed the request.")
 	return true

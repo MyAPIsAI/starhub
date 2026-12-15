@@ -460,6 +460,8 @@ Client ──TokenAuth(validate token/quota/group)──▶ UserRateLimit ──
 
 Middleware passes state through the request context (`CtxUsingGroup` → `CtxRequestBody`/`CtxRequestModel`/`CtxRequestContentType`). Channel selection and retries are done by the `relayFlow` in `controller/relay.go` (the trail `used_channels` records `1->2->3`); see the convention documented on `NewRouter` in `main.go`.
 
+When a retryable request reaches the send or time limit after a generic upstream failure, the gateway returns HTTP 502 with `retry_budget_exhausted`. Specific upstream errors and rate-limit, availability, and timeout responses retain their status mapping and available `Retry-After` hint. Request logs record the terminal gateway error code.
+
 ## Tests
 
 ```bash

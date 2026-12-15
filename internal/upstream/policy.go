@@ -143,6 +143,9 @@ func HTTP(status int, body []byte, retryAfter string, p Policy) (verdict Verdict
 	if status == 429 {
 		return Verdict{"rate_limited", "credential_model", true, true, retryDelay(retryAfter, p.RateSeconds)}
 	}
+	if status == http.StatusServiceUnavailable {
+		return Verdict{Class: "upstream_failure", Scope: "interface", Retry: true, Delay: retryDelay(retryAfter, 0)}
+	}
 	if status == 408 || status >= 500 {
 		return Verdict{Class: "upstream_failure", Scope: "interface", Retry: true}
 	}
