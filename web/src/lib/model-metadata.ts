@@ -1,4 +1,5 @@
 import type { ModelMeta } from "./api/plaza-meta";
+import { isLocalizedText } from "./localized-text";
 
 const stringFields = [
   "display_name",
@@ -33,6 +34,7 @@ export function readModelMetadata(value: unknown): ModelMeta {
   };
   if (
     stringFields.some((key) => typeof row[key] !== "string") ||
+    (row.descriptions !== undefined && !isLocalizedText(row.descriptions)) ||
     typeof row.model_type !== "string" ||
     !["", "text", "embedding", "rerank", "image", "audio", "video"].includes(
       row.model_type as string,

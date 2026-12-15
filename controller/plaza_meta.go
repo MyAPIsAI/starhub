@@ -127,7 +127,7 @@ func modelMetadataError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, model.ErrModelMetadataConflict):
 		common.ApiError(w, http.StatusConflict, "model metadata catalog changed; reload and review again")
-	case errors.Is(err, model.ErrInvalidModelMetadataRevision):
+	case errors.Is(err, model.ErrInvalidModelMetadataRevision), errors.Is(err, model.ErrInvalidLocalizedText):
 		common.ApiError(w, http.StatusBadRequest, err.Error())
 	default:
 		common.ApiError(w, http.StatusInternalServerError, "model metadata could not be changed")

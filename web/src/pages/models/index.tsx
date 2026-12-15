@@ -718,15 +718,9 @@ export default function ModelSquare() {
                     <ArrowUpRight size={17} />
                   </Link>
                   <ModelIdCopy id={model.id} />
-                  {model.description[
-                    lang === "ar" ? "ar" : lang === "zh" ? "zh" : "en"
-                  ] && (
+                  {model.description[lang] && (
                     <p className="catalog-description">
-                      {
-                        model.description[
-                          lang === "ar" ? "ar" : lang === "zh" ? "zh" : "en"
-                        ]
-                      }
+                      {model.description[lang]}
                     </p>
                   )}
                   <div className="catalog-model-meta">

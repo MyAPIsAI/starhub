@@ -10,6 +10,7 @@ import {
   type PlazaRow,
 } from "../src/lib/api/plaza";
 import { ApiError } from "../src/lib/api/http";
+import { usePreferences } from "../src/lib/preferences";
 import ModelSquare from "../src/pages/models/index";
 import ModelDetail from "../src/pages/models/detail";
 import { useProductPreview } from "../src/lib/product-preview";
@@ -28,6 +29,21 @@ vi.mock("../src/components/product-shell", () => ({
 vi.mock("../src/components/demo-control-bar", () => ({
   DemoControlBar: () => null,
 }));
+vi.mock("../src/lib/preferences", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../src/lib/preferences")>();
+  return {
+    ...actual,
+    usePreferences: Object.assign(
+      <T,>(
+        selector: (
+          state: ReturnType<typeof actual.usePreferences.getState>,
+        ) => T,
+      ) => selector(actual.usePreferences.getState()),
+      actual.usePreferences,
+    ),
+  };
+});
 vi.mock("../src/lib/system-access", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../src/lib/system-access")>();
@@ -259,6 +275,57 @@ describe("backend-only plaza catalog", () => {
     expect(model.protocols).toEqual(["OpenAI", "Anthropic"]);
     expect(resolvePlazaVendor("OpenAI", filters.vendors)).toBe("openai");
     expect(resolvePlazaVendor("openai", filters.vendors)).toBe("openai");
+  });
+
+  it.each(["/models?view=cards", "/models/gpt-4o"])(
+    "shows translated descriptions and omits missing locales on %s",
+    (route) => {
+      const previous = usePreferences.getState().language;
+      const items = [
+        {
+          ...row,
+          description: "默认中文简介",
+          descriptions: {
+            en: "Translated English description",
+            ar: "وصف عربي",
+          },
+        },
+      ];
+      try {
+        usePreferences.setState({ language: "en" });
+        expect(renderPage({ route, items })).toContain(
+          "Translated English description",
+        );
+        usePreferences.setState({ language: "ar" });
+        expect(renderPage({ route, items })).toContain("وصف عربي");
+        usePreferences.setState({ language: "zh" });
+        expect(renderPage({ route, items })).toContain("默认中文简介");
+        usePreferences.setState({ language: "ko" });
+        const untranslated = renderPage({ route, items });
+        expect(untranslated).not.toContain("默认中文简介");
+        expect(untranslated).not.toContain("Translated English description");
+      } finally {
+        usePreferences.setState({ language: previous });
+      }
+    },
+  );
+
+  it.each([
+    [
+      "pricing_not_configured",
+      "尚未配置平台价格",
+      ["没有启用渠道", "没有启用的渠道"],
+    ],
+    ["channel_missing", "没有启用渠道", ["尚未配置平台价格"]],
+    ["group_not_enabled", "当前分组未启用该模型", ["没有启用渠道"]],
+    ["unknown_reason", "此模型在当前分组暂不可接入", ["没有启用渠道"]],
+  ] as const)("renders the detail notice for %s", (reason, message, absent) => {
+    const html = renderPage({
+      route: "/models/gpt-4o",
+      items: [{ ...row, is_available: false, unavailable_reason: reason }],
+    });
+    expect(html).toContain(message);
+    for (const text of absent) expect(html).not.toContain(text);
   });
 
   it.each(["openai", "OpenAI"])(

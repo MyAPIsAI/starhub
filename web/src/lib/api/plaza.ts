@@ -10,6 +10,7 @@ import { apiGet } from "./http";
 import { formatTokenCount } from "../token-count";
 import { useSessionQueryIdentity } from "../system-access";
 import type { DirectoryModel } from "../../config/model-directory";
+import type { LocalizedText } from "../localized-text";
 import type { VideoPolicy } from "../video-pricing";
 import type { TierId } from "../../config/placeholders";
 import type { ServiceLevel } from "../service-level";
@@ -47,6 +48,7 @@ export interface PlazaRow {
   vendor: string;
   vendor_display: string;
   description: string;
+  descriptions?: LocalizedText;
   tags: string[];
   context_length: number;
   max_output: number;
@@ -288,9 +290,10 @@ export function plazaToDirectoryModel(row: PlazaRow): PlazaDirectoryModel {
     availableGroups: row.available_groups,
     unavailable_reason: row.unavailable_reason ?? null,
     description: {
-      en: row.description || "",
-      zh: row.description || "",
-      ar: row.description || "",
+      en: row.descriptions?.en ?? "",
+      zh: row.descriptions?.zh ?? row.description ?? "",
+      ar: row.descriptions?.ar ?? "",
+      ko: row.descriptions?.ko,
     },
     tierAvailability,
     online: row.is_available,

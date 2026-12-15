@@ -205,16 +205,17 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 // plazaRow is one model as the plaza API presents it. Prices are always USD;
 // currency conversion is a presentation concern and belongs to the client.
 type plazaRow struct {
-	ID                      string   `json:"id"`
-	Name                    string   `json:"name"`
-	Vendor                  string   `json:"vendor"`
-	VendorDisplay           string   `json:"vendor_display"`
-	Description             string   `json:"description"`
-	Tags                    []string `json:"tags"`
-	ContextLength           int64    `json:"context_length"`
-	MaxOutput               int64    `json:"max_output"`
-	Protocols               []string `json:"protocols"`
-	SupportsChatCompletions bool     `json:"supports_chat_completions"`
+	ID                      string              `json:"id"`
+	Name                    string              `json:"name"`
+	Vendor                  string              `json:"vendor"`
+	VendorDisplay           string              `json:"vendor_display"`
+	Description             string              `json:"description"`
+	Descriptions            model.LocalizedText `json:"descriptions,omitempty"`
+	Tags                    []string            `json:"tags"`
+	ContextLength           int64               `json:"context_length"`
+	MaxOutput               int64               `json:"max_output"`
+	Protocols               []string            `json:"protocols"`
+	SupportsChatCompletions bool                `json:"supports_chat_completions"`
 
 	Pricing plazaPricingJSON `json:"pricing"`
 
@@ -343,6 +344,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.Vendor = firstNonEmpty(m.Vendor, inferVendorSlug(name))
 			row.VendorDisplay = firstNonEmpty(m.VendorDisplay, inferVendorDisplay(name))
 			row.Description = m.Description
+			row.Descriptions = m.Descriptions
 			row.Tags = m.TagList()
 			row.ContextLength = m.ContextLength
 			row.MaxOutput = m.MaxOutput

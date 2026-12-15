@@ -13,7 +13,11 @@ import {
   type MeteredUsage,
 } from "../lib/model-pricing";
 
-export type DirectoryModel = Omit<ModelItem, "vendor" | "pricing"> & {
+export type DirectoryModel = Omit<
+  ModelItem,
+  "vendor" | "pricing" | "description"
+> & {
+  description: ModelItem["description"] & { ko?: string };
   vendor: ModelItem["vendor"] | "MyAPIs";
   kind: "specified" | "smart";
   candidateIds?: string[];

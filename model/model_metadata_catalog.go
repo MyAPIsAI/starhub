@@ -59,6 +59,11 @@ func saveModelMetadata(ctx context.Context, meta *ModelMeta, expected *int64) (i
 		return 0, fmt.Errorf("model metadata is required")
 	}
 	stored := *meta
+	translations, err := NormalizeLocalizedText(meta.Descriptions, 8192)
+	if err != nil {
+		return 0, err
+	}
+	stored.Descriptions = translations
 	revision, err := mutateModelMetadata(ctx, &stored, "", expected)
 	if err == nil {
 		*meta = stored
@@ -99,6 +104,9 @@ func mutateModelMetadata(ctx context.Context, meta *ModelMeta, removed string, e
 			if meta.ModelTypeOmitted {
 				meta.ModelType = before.ModelType
 				meta.ModelTypeOmitted = false
+			}
+			if meta.Descriptions == nil {
+				meta.Descriptions = before.Descriptions
 			}
 			if err := retainOfficialReference(tx, meta); err != nil {
 				return err

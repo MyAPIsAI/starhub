@@ -17,7 +17,6 @@ import { ModelIdCopy } from "../../components/model-id-copy";
 import { DirectoryPrice } from "../../components/directory-price";
 import { formatMoney } from "../../lib/money";
 import { usePreferences } from "../../lib/preferences";
-import { writtenLanguage } from "../../lib/localize";
 import { useTokens } from "../../lib/api/tokens";
 import { useSystemAccess } from "../../lib/system-access";
 import { reusableModelToken } from "../../lib/token-model-access";
@@ -185,7 +184,7 @@ export default function ModelDetail() {
                     : ""}
                 </h1>
                 <ModelIdCopy id={model.id} />
-                <p>{model.description[writtenLanguage(lang)]}</p>
+                {model.description[lang] && <p>{model.description[lang]}</p>}
               </div>
               <div className="access-actions">
                 {canConnect ? (

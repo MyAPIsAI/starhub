@@ -1,6 +1,7 @@
 import type { ModelMeta } from "../lib/api/plaza-meta";
 import { usePlazaModel } from "../lib/api/plaza";
 import { TokenCountInput } from "../components/token-count-input";
+import { LocalizedTextFields } from "../components/localized-text-fields";
 import { VendorMark } from "../components/vendor-mark";
 import { ModelListingControl } from "./model-listing-control";
 import { useSettingsText } from "./settings-text";
@@ -167,13 +168,26 @@ export function ModelBasicFields({
           </small>
         </fieldset>
         <label className="cm-wide">
-          {text("简介", "Description", "الوصف")}
+          {text("原始简介", "Original description", "الوصف الأصلي")}
           <textarea
             maxLength={8192}
             value={row.description}
             onChange={(e) => patch({ description: e.target.value })}
           />
         </label>
+        <details className="cm-wide">
+          <summary>
+            {text("多语言简介", "Localized descriptions", "أوصاف مترجمة")}
+          </summary>
+          <LocalizedTextFields
+            label={text("简介", "Description", "الوصف")}
+            values={row.descriptions}
+            maxLength={8192}
+            multiline
+            disabled={!writable}
+            onChange={(descriptions) => patch({ descriptions })}
+          />
+        </details>
       </div>
       {existing && (
         <div className="sm-listing-card">

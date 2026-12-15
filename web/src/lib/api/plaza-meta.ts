@@ -6,6 +6,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPut, apiRequest } from "./http";
 import { useSessionQueryIdentity } from "../system-access";
+import type { LocalizedText } from "../localized-text";
 import {
   readModelMetadataCatalog,
   readMetadataSave,
@@ -25,6 +26,7 @@ export interface ModelMeta {
   vendor: string;
   vendor_display: string;
   description: string;
+  descriptions?: LocalizedText;
   tags: string;
   context_length: number;
   max_output: number;

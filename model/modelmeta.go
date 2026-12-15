@@ -37,9 +37,10 @@ type ModelMeta struct {
 	// Automatic placeholders do not independently publish unavailable models to the plaza.
 	AutoRegistered bool `gorm:"not null;default:false" json:"-"`
 
-	Vendor        string `gorm:"size:64;not null;default:''" json:"vendor"`
-	VendorDisplay string `gorm:"size:128;not null;default:''" json:"vendor_display"`
-	Description   string `gorm:"type:text;not null;default:''" json:"description"`
+	Vendor        string        `gorm:"size:64;not null;default:''" json:"vendor"`
+	VendorDisplay string        `gorm:"size:128;not null;default:''" json:"vendor_display"`
+	Description   string        `gorm:"type:text;not null;default:''" json:"description"`
+	Descriptions  LocalizedText `gorm:"serializer:json;type:text" json:"descriptions,omitempty"`
 
 	// Tags is a comma-separated list (function_call,vision,...) split with
 	// SplitList, matching how channels store their model lists.

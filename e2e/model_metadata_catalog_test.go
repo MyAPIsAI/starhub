@@ -10,6 +10,44 @@ import (
 	"starhub/model"
 )
 
+func TestLocalizedModelDescriptionsSurviveLegacyEdits(t *testing.T) {
+	env := setupRelayApp(t)
+	const name = "translated-model"
+	write := func(data map[string]any, want int) {
+		t.Helper()
+		data["model"] = name
+		response := doRequest(env.base, "PUT", "/api/plaza/meta", env.session, data)
+		if response.Status != want {
+			t.Fatalf("metadata write=%d, want %d: %s", response.Status, want, response.Body)
+		}
+	}
+	read := func() model.LocalizedText {
+		t.Helper()
+		response := doRequest(env.base, "GET", "/api/plaza/models/"+name, "", nil)
+		var result struct {
+			Data struct {
+				Model struct {
+					Descriptions model.LocalizedText `json:"descriptions"`
+				} `json:"model"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(response.Body), &result); err != nil || response.Status != 200 {
+			t.Fatalf("public detail=%d %s", response.Status, response.Body)
+		}
+		return result.Data.Model.Descriptions
+	}
+	write(map[string]any{"description": "Original", "descriptions": map[string]string{"en": " English text ", "ar": "Arabic translation"}, "expected_catalog_revision": 0}, 200)
+	write(map[string]any{"description": "Edit from older client"}, 200)
+	if got := read(); got["en"] != "English text" || got["ar"] != "Arabic translation" || got["ko"] != "" {
+		t.Fatalf("public translations: %v", got)
+	}
+	write(map[string]any{"descriptions": map[string]string{"xx": "Unsupported"}}, 400)
+	write(map[string]any{"descriptions": map[string]string{}, "expected_catalog_revision": 2}, 200)
+	if got := read(); len(got) != 0 {
+		t.Fatalf("translations remained after clearing them: %v", got)
+	}
+}
+
 func TestModelMetadataCatalogRoutesRejectStaleEditsAndSameNameRecreation(t *testing.T) {
 	env := setupRelayApp(t)
 	read := func() struct {
