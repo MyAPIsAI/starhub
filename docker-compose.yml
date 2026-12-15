@@ -29,8 +29,12 @@ services:
       STARHUB_BIND_ADDRESS: 0.0.0.0
       STARHUB_PORT: "3000"
       STARHUB_DB: /data/starhub.db
-      STARHUB_ROOT_PASSWORD: ${STARHUB_ROOT_PASSWORD:-Sh1-add462edd05f813ad9306fbd175130a0}
-      STARHUB_CRYPTO_SECRET: ${STARHUB_CRYPTO_SECRET:-131086e93c679949e6d0a679c9b29a222ef99525bf75ae00fe09540ec4ef3030}
+      # Secrets have no fallback: an unset variable fails "compose config"
+      # with a clear error instead of silently deploying the public
+      # development values that once lived here. Generate them with
+      # init-deploy.ps1 (see .env.docker.example).
+      STARHUB_ROOT_PASSWORD: ${STARHUB_ROOT_PASSWORD:?STARHUB_ROOT_PASSWORD must be set; generate one via init-deploy.ps1 or .env.docker.example}
+      STARHUB_CRYPTO_SECRET: ${STARHUB_CRYPTO_SECRET:?STARHUB_CRYPTO_SECRET must be set; generate one via init-deploy.ps1 or .env.docker.example}
       STARHUB_CREDENTIAL_KEYS: ${STARHUB_CREDENTIAL_KEYS:-}
       STARHUB_CREDENTIAL_ACTIVE_KEY: ${STARHUB_CREDENTIAL_ACTIVE_KEY:-}
       STARHUB_COOKIE_SECURE: ${STARHUB_COOKIE_SECURE:-false}
@@ -39,7 +43,7 @@ services:
       STARHUB_REGION_PROFILE: ${STARHUB_REGION_PROFILE:-}
       RESOURCE_CATALOG_NOTIFY_URL: ${RESOURCE_CATALOG_NOTIFY_URL:-http://starhub-resource:3001}
       RESOURCE_CATALOG_NOTIFY_ENABLED: ${RESOURCE_CATALOG_NOTIFY_ENABLED:-1}
-      METRIC_AUTHORIZATION: ${METRIC_AUTHORIZATION:-77b447834930dcc552eaa0d75d8673ea38ebf9c7ff78d922d2af790a6f4bce3e}
+      METRIC_AUTHORIZATION: ${METRIC_AUTHORIZATION:?METRIC_AUTHORIZATION must be set; generate a token via init-deploy.ps1 or .env.docker.example}
       ROUTING_PROTECTION_SOURCE: ${ROUTING_PROTECTION_SOURCE:-talen}
       ROUTING_OBSERVATION_V2_ENABLED: ${ROUTING_OBSERVATION_V2_ENABLED:-1}
       NODE_NAME: ${NODE_NAME:-starhub-node-1}
