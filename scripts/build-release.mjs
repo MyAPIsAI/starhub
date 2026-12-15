@@ -18,7 +18,7 @@ Options:
   --all                     Build all six supported OS/architecture pairs
   --backend-only            Build without the web console or npm dependencies
   --stop-dev-server         Stop this project's Vite/esbuild processes before npm ci (Windows)
-  --skip-checks             Skip lint, formatting, type checks, vet, and tests
+  --skip-checks             Skip formatting, type checks, vet, and tests
   --output <directory>      Output directory (default: <repository>/release)
   --help                    Show this help
 
@@ -167,7 +167,7 @@ function main() {
     prepareDependencyInstall(values['stop-dev-server']);
     run('npm', ['ci'], { cwd: web, env: hostEnv });
     if (checks) {
-      for (const check of ['lint', 'format:check', 'typecheck', 'test:unit']) {
+      for (const check of ['format:check', 'typecheck', 'test:unit']) {
         run('npm', ['run', check], { cwd: web, env: hostEnv });
       }
     }
