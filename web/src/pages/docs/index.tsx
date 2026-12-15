@@ -1,5 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link, Navigate, useSearchParams, useParams, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useSearchParams,
+  useParams,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   KeyRound,
@@ -17,6 +24,7 @@ import {
 import { PublicHeader } from "../../components/product-shell";
 import { copyText } from "../../features/code-example";
 import { usePreferences } from "../../lib/preferences";
+import { usePlazaModels } from "../../lib/api/plaza";
 import { placeholders } from "../../config/placeholders";
 import { responsesGuide } from "./responses-guide";
 import { geminiNativeGuide } from "./gemini-guide";
@@ -111,15 +119,20 @@ const modelsResponse = JSON.stringify(
   null,
   2,
 );
-const curlExample = `curl https://api.myapis.ai/v1/chat/completions \\
+// Quickstart examples take the model identifier as a parameter so the page
+// can substitute a model that is actually listed and priced in the current
+// public catalog instead of a fixed placeholder visitors cannot call.
+const quickstartCurl = (
+  model: string,
+) => `curl https://api.myapis.ai/v1/chat/completions \\
   -H "Authorization: Bearer $MYAPIS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-4.1",
+    "model": "${model}",
     "messages": [{"role": "user", "content": "Hello!"}],
     "stream": true
   }'`;
-const pythonExample = `import os
+const quickstartPython = (model: string) => `import os
 from openai import OpenAI
 
 client = OpenAI(
@@ -128,7 +141,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="gpt-4.1",
+    model="${model}",
     messages=[{"role": "user", "content": "Hello!"}],
     max_tokens=64,
     stream=True
@@ -139,13 +152,23 @@ for chunk in response:
         print(chunk.choices[0].delta.content or "", end="")`;
 
 export default function DocsPage() {
-  const {slug} = useParams();
+  const { slug } = useParams();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   if (!slug || params.has("article") || slug === "claudeCode") {
     const article = slug ?? params.get("article") ?? "quickstart";
     params.delete("article");
-    return <Navigate replace state={location.state} to={{pathname:`/docs/${encodeURIComponent(article === "claudeCode" ? "claude-code" : article)}`,search:params.toString(),hash:location.hash}} />;
+    return (
+      <Navigate
+        replace
+        state={location.state}
+        to={{
+          pathname: `/docs/${encodeURIComponent(article === "claudeCode" ? "claude-code" : article)}`,
+          search: params.toString(),
+          hash: location.hash,
+        }}
+      />
+    );
   }
   return <DocsContent />;
 }
@@ -156,7 +179,7 @@ function DocsContent() {
   const text = (zh: string, en: string, ar: string) =>
     lang === "zh" ? zh : lang === "ar" ? ar : en;
   const [searchParams] = useSearchParams();
-  const {slug} = useParams();
+  const { slug } = useParams();
   const navigate = useNavigate();
   const responses = responsesGuide(text);
   const nativeGemini = geminiNativeGuide(text);
@@ -238,12 +261,64 @@ function DocsContent() {
   ];
   const validIds = articles.map((article) => article.id);
   const urlArticle = slug === "claude-code" ? "claudeCode" : slug;
-  const activeTab: ArticleId = urlArticle && validIds.includes(urlArticle as ArticleId) ? urlArticle as ArticleId : "quickstart";
+  const activeTab: ArticleId =
+    urlArticle && validIds.includes(urlArticle as ArticleId)
+      ? (urlArticle as ArticleId)
+      : "quickstart";
   const setActiveTab = (article: ArticleId) => {
     if (article === activeTab) return;
-    navigate({pathname:`/docs/${article === "claudeCode" ? "claude-code" : article}`,search:searchParams.toString()});
+    navigate({
+      pathname: `/docs/${article === "claudeCode" ? "claude-code" : article}`,
+      search: searchParams.toString(),
+    });
   };
   const [searchQuery, setSearchQuery] = useState("");
+  // Quickstart examples quote a model from the live public catalog so new
+  // visitors can copy them and get a callable identifier. The query only
+  // runs while the quickstart article is open.
+  const quickstartModels = usePlazaModels(
+    { page: 1, page_size: 50, available_only: 1 },
+    activeTab === "quickstart",
+  );
+  const exampleModel = useMemo(() => {
+    const items = quickstartModels.data?.items ?? [];
+    return (
+      items.find(
+        (row) =>
+          row.pricing.mode === "per_token" &&
+          (row.pricing.input_per_m !== null ||
+            row.pricing.output_per_m !== null) &&
+          row.protocols.some((protocol) =>
+            protocol.toLowerCase().includes("openai"),
+          ),
+      ) ??
+      items.find(
+        (row) =>
+          row.pricing.mode === "per_token" ||
+          row.pricing.mode === "per_request",
+      ) ??
+      items[0] ??
+      null
+    );
+  }, [quickstartModels.data]);
+  const exampleModelId = exampleModel?.id ?? "gpt-4.1";
+  const quickstartModelNote = exampleModel
+    ? text(
+        `示例中的 ${exampleModelId} 取自当前公开目录中已报价且可用的模型；请以你所在分组实际可调用的模型为准。`,
+        `The example quotes ${exampleModelId}, a priced and available model from the current public catalog; use a model your own group can actually call.`,
+        `يستخدم المثال ${exampleModelId}، نموذجًا مسعّرًا ومتاحًا في الدليل العام الحالي؛ استخدم نموذجًا تستطيع مجموعتك استدعاؤه فعلًا.`,
+      )
+    : quickstartModels.isFetched
+      ? text(
+          "当前目录暂无已报价可用的模型，示例仍使用占位标识。请先切换分组或联系管理员配置模型。",
+          "The catalog currently has no priced, available model, so the example keeps a placeholder identifier. Switch groups or ask an administrator to configure models first.",
+          "لا يوجد حاليًا نموذج مسعّر ومتاح في الدليل، لذا يحتفظ المثال بمعرّف نائب. بدّل المجموعة أو اطلب من المسؤول تهيئة النماذج أولًا.",
+        )
+      : text(
+          "示例使用占位模型标识；实际调用前请从模型广场选择可用模型。",
+          "Examples use a placeholder model identifier; pick an available model from the model plaza before calling.",
+          "تستخدم الأمثلة معرّف نموذج نائبًا؛ اختر نموذجًا متاحًا من ساحة النماذج قبل الاستدعاء.",
+        );
   const current = articles.find((article) => article.id === activeTab)!;
   const cursorLead = text(
     "在 Cursor 中使用自己的网关密钥接入兼容 Chat Completions 的聊天模型。请先创建具有目标模型权限的密钥，并确认该模型在所选服务分组中有可用渠道。",
@@ -578,7 +653,8 @@ function DocsContent() {
     </div>
   );
 
-  if (!urlArticle || !validIds.includes(urlArticle as ArticleId)) return <Navigate replace to="/docs/quickstart" />;
+  if (!urlArticle || !validIds.includes(urlArticle as ArticleId))
+    return <Navigate replace to="/docs/quickstart" />;
   return (
     <div className="brand-home public-refined docs-refined">
       <PublicHeader />
@@ -711,9 +787,10 @@ function DocsContent() {
                   "اضبط مفتاحك كمتغير بيئة ثم أرسل طلب محادثة.",
                 )}
               </p>
+              <p className="docs-lead">{quickstartModelNote}</p>
               <CodeBlock
                 title={text("cURL（命令行请求）", "cURL", "cURL")}
-                code={curlExample}
+                code={quickstartCurl(exampleModelId)}
               />
               <h2>
                 <span className="docs-step">2</span>
@@ -732,7 +809,7 @@ function DocsContent() {
               </p>
               <CodeBlock
                 title={text("Python（编程语言）", "Python", "Python")}
-                code={pythonExample}
+                code={quickstartPython(exampleModelId)}
               />
             </>
           )}
