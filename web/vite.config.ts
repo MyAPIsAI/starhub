@@ -27,7 +27,37 @@ export default defineConfig(({ mode }) => {
       sourcemap: true,
       rollupOptions: {
         output: {
-          manualChunks: { charts: ["recharts"], motion: ["framer-motion"] },
+          // Rollup hoists modules shared by manual chunks into whichever
+          // chunk claims them first, so object-form chunking let the
+          // recharts chunk absorb react-dom, clsx and lodash. Every first
+          // visit then downloaded the full chart library. The function
+          // form routes shared framework modules into their own chunk so
+          // chart pages load recharts (and d3) only when a chart renders.
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (
+              /[\\/]node_modules[\\/](react|react-dom|react-is|scheduler|clsx|lodash|react-router|react-router-dom)[\\/]/.test(
+                id,
+              )
+            ) {
+              return "framework";
+            }
+            if (
+              /[\\/]node_modules[\\/](recharts|react-smooth|recharts-scale|victory-vendor|internmap|d3-[a-z-]+)[\\/]/.test(
+                id,
+              )
+            ) {
+              return "charts";
+            }
+            if (
+              /[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/.test(
+                id,
+              )
+            ) {
+              return "motion";
+            }
+            return undefined;
+          },
         },
       },
     },
