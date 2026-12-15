@@ -15,6 +15,7 @@ import { Button } from "../components/ui/button";
 import { CatalogPriceSummary } from "../components/catalog-price-summary";
 import { usePreferences } from "../lib/preferences";
 import { usePlazaModels, plazaToDirectoryModel } from "../lib/api/plaza";
+import { localizedVendorName } from "../lib/vendor-labels";
 import { useModelPricing } from "../lib/model-pricing";
 import { copyToClipboard } from "../lib/clipboard";
 import AuthDialog from "./auth/auth-dialog";
@@ -214,7 +215,7 @@ console.log(response.choices[0].message.content);`,
                   )}
                 </span>
               </div>
-            <div className="reference-preview-content" key={step}>
+              <div className="reference-preview-content" key={step}>
                 <div>
                   <span className="reference-eyebrow">0{step + 1}</span>
                   <h3>{current.title}</h3>
@@ -391,7 +392,13 @@ console.log(response.choices[0].message.content);`,
                   const item = plazaToDirectoryModel(row);
                   return (
                     <article key={row.id}>
-                      <small>{row.vendor_display || row.vendor}</small>
+                      <small>
+                        {localizedVendorName(
+                          row.vendor,
+                          row.vendor_display,
+                          language,
+                        )}
+                      </small>
                       <h3>
                         <Link to={`/models/${encodeURIComponent(row.id)}`}>
                           {row.name || row.id}

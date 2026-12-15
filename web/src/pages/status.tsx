@@ -7,6 +7,7 @@ import { PublicHeader } from "../components/product-shell";
 import { Button } from "../components/ui/button";
 import { IncidentList } from "../features/incident-list";
 import { useSettingsText } from "../features/settings-text";
+import { localizedVendorName } from "../lib/vendor-labels";
 import { usePublicIncidents } from "../lib/api/incident";
 import {
   usePublicStatus,
@@ -93,7 +94,7 @@ export default function StatusPage() {
     const vendor =
       model.vendor === "unknown"
         ? text("其他", "Other", "أخرى")
-        : model.vendor_display || model.vendor;
+        : localizedVendorName(model.vendor, model.vendor_display, lang);
     groups.set(vendor, [...(groups.get(vendor) ?? []), model]);
   }
   const updated = view

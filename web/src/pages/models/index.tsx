@@ -26,6 +26,7 @@ import { catalogVendor } from "../../lib/catalog-browser";
 import { CatalogPriceSummary } from "../../components/catalog-price-summary";
 import { ModelIdCopy } from "../../components/model-id-copy";
 import { VendorMark } from "../../components/vendor-mark";
+import { localizedVendorName } from "../../lib/vendor-labels";
 import { type PlazaQuote } from "../../lib/plaza-pricing";
 import {
   usePlazaModels,
@@ -234,6 +235,12 @@ export default function ModelSquare() {
     value === "Veyra"
       ? text("Veyra（平台）", "Veyra platform", "منصة Veyra")
       : value;
+  // Localize well-known vendor slugs so the plaza does not show Chinese
+  // vendor names in the English, Arabic and Korean UI.
+  const localizedVendor = (model: DirectoryModel & { vendorId?: string }) =>
+    model.vendorId
+      ? localizedVendorName(model.vendorId, model.vendor, lang)
+      : model.vendor;
   const capabilities: Record<string, string> = {
     text: text("文本", "Text", "نص"),
     code: text("编程", "Code", "برمجة"),
@@ -465,7 +472,9 @@ export default function ModelSquare() {
                   )}
                   {!item.value
                     ? text("全部厂商", "All vendors", "كل الموردين")
-                    : vendorLabel(item.label || item.value)}
+                    : vendorLabel(
+                        localizedVendorName(item.value, item.label, lang),
+                      )}
                   <span>{item.count}</span>
                 </button>
               ),
@@ -700,7 +709,7 @@ export default function ModelSquare() {
                       vendor={catalogVendor(model)}
                     />
                     <span className="catalog-vendor">
-                      {vendorLabel(catalogVendor(model))}
+                      {vendorLabel(localizedVendor(model))}
                     </span>
                     {renderKind(model)}
                   </div>
@@ -815,7 +824,7 @@ export default function ModelSquare() {
                 >
                   <div className="catalog-list-identity" role="cell">
                     <div className="catalog-list-vendor">
-                      <span>{vendorLabel(catalogVendor(model))}</span>
+                      <span>{vendorLabel(localizedVendor(model))}</span>
                       {renderKind(model)}
                     </div>
                     <Link className="catalog-model-name" to={detailUrl(model)}>
@@ -974,7 +983,11 @@ export default function ModelSquare() {
                         color: "var(--muted)",
                       }}
                     >
-                      {item.model.vendor_display || item.model.vendor}
+                      {localizedVendorName(
+                        item.model.vendor,
+                        item.model.vendor_display,
+                        lang,
+                      )}
                     </div>
                   </div>
                   <div style={{ textAlign: "end" }}>
