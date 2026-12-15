@@ -144,7 +144,7 @@ func readLocalEnvironment() ([]byte, map[string]string, error) {
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
 		return nil, nil, errors.New(".env must be a readable regular file no larger than 1 MiB")
 	}
-	file, err := os.Open(localEnvPath)
+	file, err := openSecretFile(localEnvPath)
 	if err != nil {
 		return nil, nil, errors.New("could not read .env")
 	}
