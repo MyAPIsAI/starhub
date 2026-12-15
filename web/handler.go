@@ -26,6 +26,9 @@ func serveConsole(api http.Handler, root fs.FS) http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		// Browser security headers apply to the page surface only; the
+		// API and relay fall through above before this point.
+		pageSecurityHeaders(w, r)
 		name := strings.TrimPrefix(p, "/")
 		if strings.HasSuffix(name, ".map") && !strings.HasPrefix(p, "/models/") {
 			http.NotFound(w, r)

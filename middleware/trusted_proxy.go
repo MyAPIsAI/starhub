@@ -106,6 +106,22 @@ func ResolveClientIP(r *http.Request) string {
 	return host
 }
 
+// ForwardedProtoHTTPS reports whether the request reached this server as
+// HTTPS through a trusted reverse proxy (X-Forwarded-Proto: https). It
+// returns false when the direct peer is not a trusted proxy, so arbitrary
+// clients cannot spoof HTTPS-only behavior such as HSTS or Secure cookies.
+func ForwardedProtoHTTPS(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !isTrustedProxy(ip) {
+		return false
+	}
+	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
 // ResetTrustedProxies clears the trusted proxy list (used by tests).
 func ResetTrustedProxies() {
 	SetTrustedProxies("")
