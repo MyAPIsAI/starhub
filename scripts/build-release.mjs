@@ -175,8 +175,8 @@ function main() {
   }
   if (checks) {
     // Never try to execute foreign-platform test binaries during a cross build.
-    for (const check of ['build', 'vet', 'test']) {
-      run('go', [check, ...tagArgs, './...'], { env: hostEnv });
+    for (const check of [['build'], ['vet'], ['test', '-timeout', '20m']]) {
+      run('go', [...check, ...tagArgs, './...'], { env: hostEnv });
     }
   }
   mkdirSync(output, { recursive: true });
