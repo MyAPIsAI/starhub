@@ -579,6 +579,7 @@ try {
         const { useSystemAccess } = await import("/src/lib/system-access.ts");
         return useSystemAccess.getState().session.accountId !== null;
       });
+      await page.locator(".myapis-workspace").waitFor();
       assert.equal(await page.locator(".staff-security").count(), 0);
       assert.equal(
         (await context.request.get(base + "/api/option/")).status(),
@@ -639,6 +640,7 @@ try {
       await page.locator("#auth-factor").fill(authenticatorCode(secret));
       await page.locator(".auth-form button[type=submit]").click();
       await page.waitForURL("**/console");
+      await page.locator(".myapis-workspace").waitFor();
       assert.equal(
         (await context.request.get(base + "/api/option/")).status(),
         200,
