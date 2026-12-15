@@ -39,7 +39,10 @@ export function localizedVendorName(
   fallback: string | null | undefined,
   lang: Language,
 ): string {
-  const entry = slug ? vendorNames[slug] : undefined;
+  const normalized = slug?.trim().toLowerCase() ?? "";
+  const key =
+    normalized === "z.ai" || normalized === "zai" ? "zhipu" : normalized;
+  const entry = Object.hasOwn(vendorNames, key) ? vendorNames[key] : undefined;
   if (entry) {
     return lang === "zh"
       ? entry[0]

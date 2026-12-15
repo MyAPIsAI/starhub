@@ -18,6 +18,16 @@ describe("localizedVendorName", () => {
     expect(localizedVendorName(undefined, "智谱 AI", "en")).toBe("智谱 AI");
   });
 
+  it.each(["Z.ai", " Z.AI ", "zai", "zhipu"])(
+    "localizes the catalog vendor identifier %s",
+    (slug) => {
+      expect(localizedVendorName(slug, "智谱 AI", "zh")).toBe("智谱 AI");
+      expect(localizedVendorName(slug, "智谱 AI", "en")).toBe("Zhipu AI");
+      expect(localizedVendorName(slug, "智谱 AI", "ar")).toBe("Zhipu AI");
+      expect(localizedVendorName(slug, "智谱 AI", "ko")).toBe("즈푸 AI");
+    },
+  );
+
   it("falls back to the slug itself when no display exists", () => {
     expect(localizedVendorName("acme", "", "en")).toBe("acme");
     expect(localizedVendorName("zhipu", null, "en")).toBe("Zhipu AI");
