@@ -131,8 +131,10 @@ func TestProductionDeliveryDrainsBacklogWithoutConcurrentDuplicateBatches(t *tes
 
 func TestProductionDeliveryBoundsLargePayloadBatches(t *testing.T) {
 	resourceTestDB(t)
-	for i := range 20 {
-		row := model.ProductionAttemptRecord{ID: fmt.Sprint(i), Minute: 60, Payload: fmt.Sprintf(`{"attempt_id":"%d","padding":"%s"}`, i, strings.Repeat("x", 120<<10))}
+	const count = 20
+	largeMetadata := strings.Repeat("x", 120<<10)
+	for i := range count {
+		row := model.ProductionAttemptRecord{ID: fmt.Sprint(i), Minute: 60, Payload: fmt.Sprintf(`{"attempt_id":"%d","resource_key":"%s"}`, i, largeMetadata)}
 		if err := model.DB.Create(&row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -160,10 +162,14 @@ func TestProductionDeliveryBoundsLargePayloadBatches(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("RESOURCE_CATALOG_NOTIFY_URL", server.URL)
-	if err := DeliverProductionAttemptsOnce(t.Context()); err != nil {
-		t.Fatal(err)
+	// Exercise the byte limit independently of the worker's wall-clock tick.
+	for range count {
+		processed, err := deliverProductionAttemptBatch(t.Context())
+		if err != nil || processed != 1 {
+			t.Fatalf("batch processed %d attempts, want 1: %v", processed, err)
+		}
 	}
-	if calls < 1 || accepted != 20 {
+	if calls != count || accepted != count {
 		t.Fatal("large backlog was not drained in bounded batches", calls, accepted)
 	}
 }
