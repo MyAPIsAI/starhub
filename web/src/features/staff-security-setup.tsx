@@ -472,11 +472,13 @@ export default function StaffSecuritySetup() {
                 <textarea readOnly dir="ltr" value={secret} data-private />
               </label>
               <label>
-                {c(
-                  "六位动态码",
-                  "Six-digit authenticator code",
-                  "رمز المصادقة المكوّن من ستة أرقام",
-                )}
+                <span className="staff-security-factor-label">
+                  {c(
+                    "六位动态码",
+                    "Six-digit authenticator code",
+                    "رمز المصادقة المكوّن من ستة أرقام",
+                  )}
+                </span>
                 <Input
                   dir="ltr"
                   inputMode="numeric"

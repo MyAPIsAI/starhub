@@ -82,6 +82,7 @@ try {
   assert.ok(ready, "backend did not start: " + backendOutput);
   vite = await createViteServer({
     root,
+    cacheDir: path.join(temp, "vite-cache"),
     logLevel: "error",
     server: {
       host: "127.0.0.1",
@@ -132,7 +133,7 @@ try {
     await page.locator("#auth-account").fill("root");
     await page.locator("#auth-password").fill(password);
     await page.locator("#auth-consent").check();
-    await page.locator(".auth-form button[type=submit]").click();
+    await page.locator(".auth-form button[type=submit]").press("Enter");
   }
   await check(
     "staff cannot use management APIs before onboarding",
@@ -354,6 +355,12 @@ try {
           },
           { language, theme },
         );
+        await page.waitForFunction(
+          ({ language, theme }) =>
+            document.documentElement.lang === language &&
+            document.documentElement.dataset.theme === theme,
+          { language, theme },
+        );
         await page.setViewportSize({ width: 320, height: 900 });
         await page.getByRole("button", { name: label, exact: true }).click();
         await page.waitForFunction(
@@ -430,6 +437,12 @@ try {
           { language, theme },
         );
         await page.setViewportSize({ width: 320, height: 900 });
+        await page.waitForFunction(
+          ({ language, theme }) =>
+            document.documentElement.lang === language &&
+            document.documentElement.dataset.theme === theme,
+          { language, theme },
+        );
         assert.equal(
           await page
             .getByRole("button", { name: label, exact: true })
