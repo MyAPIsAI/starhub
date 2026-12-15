@@ -132,16 +132,18 @@ export function describeDirectoryRate(rate: DirectoryRate, lang: Language) {
 export function DirectoryPrice({
   rate,
   plazaPricing,
+  unavailableReason,
   lang,
   compact = false,
 }: {
   rate?: DirectoryRate;
   plazaPricing?: import("../lib/api/plaza").PlazaPricing;
+  unavailableReason?: string | null;
   lang: Language;
   compact?: boolean;
 }) {
   const info = plazaPricing
-    ? describePlazaPrice(plazaPricing, lang)
+    ? describePlazaPrice(plazaPricing, lang, unavailableReason)
     : describeDirectoryRate(rate!, lang);
   return (
     <div className={`directory-price${rate?.error ? " has-error" : ""}`}>

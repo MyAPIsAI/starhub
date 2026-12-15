@@ -540,6 +540,7 @@ export default function ModelDetail() {
                     <div className="directory-detail-single">
                       <DirectoryPrice
                         plazaPricing={model.pricing}
+                        unavailableReason={model.unavailable_reason}
                         lang={lang}
                       />
                       {model.pricing.mode === "per_token" && (
@@ -726,6 +727,9 @@ export default function ModelDetail() {
                                   >
                                     <DirectoryPrice
                                       plazaPricing={model.pricing}
+                                      unavailableReason={
+                                        model.unavailable_reason
+                                      }
                                       lang={lang}
                                       compact
                                     />

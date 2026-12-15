@@ -18,6 +18,7 @@ import {
   plazaAmounts,
   plazaCatalogOffer,
   plazaOfficialReference,
+  plazaUnavailableCopy,
   type PlazaQuote,
 } from "../lib/plaza-pricing";
 
@@ -67,8 +68,13 @@ export function CatalogPriceComparison({
       : sample
         ? text("平台计费样例", "Platform billing sample", "مثال فوترة المنصة")
         : text("尚未核实", "Not verified", "غير موثق");
+  const unavailableCopy = plazaQuote
+    ? plazaUnavailableCopy(plazaQuote.model.unavailable_reason, lang)
+    : null;
   const statusLabels = {
-    unpriced: text("待定价", "Awaiting pricing", "بانتظار التسعير"),
+    unpriced:
+      unavailableCopy?.status ??
+      text("待定价", "Awaiting pricing", "بانتظار التسعير"),
     unknown: text("模型不存在", "Model not found", "النموذج غير موجود"),
     offline: text("已下架", "Retired", "متوقف"),
     "no-public-group": text(
@@ -90,7 +96,11 @@ export function CatalogPriceComparison({
   };
   const rate = offer.status === "ready" ? offer.price?.rates[0] : undefined;
   const info = plazaQuote
-    ? describePlazaPrice(plazaQuote.model.pricing, lang)
+    ? describePlazaPrice(
+        plazaQuote.model.pricing,
+        lang,
+        plazaQuote.model.unavailable_reason,
+      )
     : rate
       ? describeDirectoryRate(rate, lang)
       : null;

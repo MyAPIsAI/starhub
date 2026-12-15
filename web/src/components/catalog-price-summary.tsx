@@ -11,6 +11,7 @@ import {
   plazaAmounts,
   plazaCatalogOffer,
   plazaOfficialReference,
+  plazaUnavailableCopy,
   type PlazaQuote,
 } from "../lib/plaza-pricing";
 
@@ -38,8 +39,11 @@ export function CatalogPriceSummary({
       ? null
       : getOfficialReference(model.id, config);
   const rate = offer.status === "ready" ? offer.price?.rates[0] : undefined;
+  const unavailableReason = plazaQuote
+    ? plazaQuote.model.unavailable_reason
+    : null;
   const info = plazaQuote
-    ? describePlazaPrice(plazaQuote.model.pricing, lang)
+    ? describePlazaPrice(plazaQuote.model.pricing, lang, unavailableReason)
     : rate
       ? describeDirectoryRate(rate, lang)
       : null;
@@ -56,8 +60,13 @@ export function CatalogPriceSummary({
     "USD / million tokens",
     "دولار / مليون رمز",
   );
+  // Reason-aware short label: "Awaiting pricing" only when the cause is
+  // really missing pricing; channel or group causes read as unavailable.
+  const unavailableCopy = plazaUnavailableCopy(unavailableReason, lang);
   const statusLabels = {
-    unpriced: text("待定价", "Awaiting pricing", "بانتظار التسعير"),
+    unpriced:
+      unavailableCopy?.status ??
+      text("待定价", "Awaiting pricing", "بانتظار التسعير"),
     unknown: text("模型不存在", "Model not found", "النموذج غير موجود"),
     offline: text("已下架", "Retired", "متوقف"),
     "no-public-group": text(

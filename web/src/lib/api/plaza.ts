@@ -230,6 +230,9 @@ export type PlazaDirectoryModel = DirectoryModel & {
   vendorId: string;
   pricing: PlazaPricing;
   availableGroups: string[];
+  // Directory-level unavailability cause (channel_missing,
+  // pricing_not_configured, ...) used to explain browse cards.
+  unavailable_reason: string | null;
 };
 
 /** Resolve older display-name URLs while preserving vendor identifiers. */
@@ -280,6 +283,7 @@ export function plazaToDirectoryModel(row: PlazaRow): PlazaDirectoryModel {
     ),
     pricing: row.pricing,
     availableGroups: row.available_groups,
+    unavailable_reason: row.unavailable_reason ?? null,
     description: {
       en: row.description || "",
       zh: row.description || "",
