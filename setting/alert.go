@@ -19,9 +19,9 @@ const (
 )
 
 var (
-	alertMu           sync.RWMutex
-	alertWebhookURL   = ""
-	alertErrorRate    = 0.0
+	alertMu         sync.RWMutex
+	alertWebhookURL = ""
+	alertErrorRate  = 0.0
 )
 
 // AlertOptionKeys lists the option keys owned by this file.

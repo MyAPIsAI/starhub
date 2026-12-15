@@ -88,7 +88,9 @@ func TestGeminiRequestAcceptsRelaxedNativeFields(t *testing.T) {
 		{"cached content", `{"contents":[{"parts":[{"text":"x"}]}],"cachedContent":"cachedContents/mine"}`,
 			func(r *GeminiRequest) bool { return r.CachedContent == "cachedContents/mine" }},
 		{"candidate count", `{"contents":[{"parts":[{"text":"x"}]}],"generationConfig":{"candidateCount":2}}`,
-			func(r *GeminiRequest) bool { return r.GenerationConfig.CandidateCount != nil && *r.GenerationConfig.CandidateCount == 2 }},
+			func(r *GeminiRequest) bool {
+				return r.GenerationConfig.CandidateCount != nil && *r.GenerationConfig.CandidateCount == 2
+			}},
 		{"file data image", `{"contents":[{"parts":[{"fileData":{"mimeType":"image/png","fileUri":"https://x.test/a.png"}}]}]}`,
 			func(r *GeminiRequest) bool { return r.HasImages }},
 		{"file data image snake", `{"contents":[{"parts":[{"file_data":{"mime_type":"image/jpeg","file_uri":"http://x.test/a.jpg"}}]}]}`,

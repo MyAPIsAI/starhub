@@ -59,13 +59,13 @@ func TestNoUnguardedSQLiteSyntaxInProduction(t *testing.T) {
 		"sqlite_master",
 	}
 	allowedFiles := map[string]bool{
-		filepath.Join("model", "dialect.go"):                 true,
-		filepath.Join("model", "database_indexes.go"):        true,
-		filepath.Join("model", "database_backup.go"):         true,
-		filepath.Join("model", "database_init_test.go"):      true,
-		filepath.Join("model", "dialect_test.go"):            true,
-		filepath.Join("model", "dialect_integration_test.go"): true,
-		filepath.Join("model", "local_routing_write_test.go"): true,
+		filepath.Join("model", "dialect.go"):                      true,
+		filepath.Join("model", "database_indexes.go"):             true,
+		filepath.Join("model", "database_backup.go"):              true,
+		filepath.Join("model", "database_init_test.go"):           true,
+		filepath.Join("model", "dialect_test.go"):                 true,
+		filepath.Join("model", "dialect_integration_test.go"):     true,
+		filepath.Join("model", "local_routing_write_test.go"):     true,
 		filepath.Join("model", "resource_binding_change_test.go"): true,
 	}
 	for _, pkg := range packages {

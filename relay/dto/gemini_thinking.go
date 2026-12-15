@@ -21,9 +21,9 @@ const (
 )
 
 type geminiThinkingCapabilities struct {
-	kind        geminiThinkingKind
-	minBudget   int
-	maxBudget   int
+	kind      geminiThinkingKind
+	minBudget int
+	maxBudget int
 }
 
 func geminiThinkingCapabilitiesFor(model string) geminiThinkingCapabilities {

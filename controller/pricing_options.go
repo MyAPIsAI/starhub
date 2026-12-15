@@ -34,8 +34,8 @@ func UpdatePricingOptions(w http.ResponseWriter, r *http.Request) {
 	version, err := model.SavePricingOptionsIfVersion(r.Context(), req.Options, actor, *req.ExpectedVersion)
 	if err != nil {
 		switch {
-		case errors.Is(err,model.ErrVideoPolicyWrite):
-			common.ApiError(w,http.StatusConflict,err.Error())
+		case errors.Is(err, model.ErrVideoPolicyWrite):
+			common.ApiError(w, http.StatusConflict, err.Error())
 		case errors.Is(err, model.ErrInvalidPricingOptions):
 			common.ApiError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, model.ErrOptionVersionConflict):

@@ -24,10 +24,10 @@ func serviceAccountJSON(t *testing.T, key *rsa.PrivateKey, email, project, regio
 	}
 	pemKey := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 	payload := map[string]any{
-		"project_id":    project,
-		"private_key":   string(pemKey),
-		"client_email":  email,
-		"token_uri":     "https://oauth2.googleapis.com/token",
+		"project_id":     project,
+		"private_key":    string(pemKey),
+		"client_email":   email,
+		"token_uri":      "https://oauth2.googleapis.com/token",
 		"token_endpoint": tokenEndpoint,
 	}
 	if region != "" {
