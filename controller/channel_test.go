@@ -224,11 +224,20 @@ func TestFetchTaskPluginChannelModels(t *testing.T) {
 	if count != 0 {
 		t.Fatal("draft discovery created a channel")
 	}
-	otherSource := strings.ReplaceAll(stored.Source, `version: "1.1.0"`, `version: "1.2.0"`)
-	otherSource = strings.ReplaceAll(otherSource, `auth: "bearer"`, `auth: "x-api-key"`)
+	patchStart := strings.LastIndex(stored.Version, ".") + 1
+	patch, err := strconv.Atoi(stored.Version[patchStart:])
+	if err != nil {
+		t.Fatalf("invalid example plugin version %q: %v", stored.Version, err)
+	}
+	otherVersion := stored.Version[:patchStart] + strconv.Itoa(patch+1)
+	otherSource := strings.Replace(stored.Source, `version: "`+stored.Version+`"`, `version: "`+otherVersion+`"`, 1)
+	otherSource = strings.Replace(otherSource, `auth: "bearer"`, `auth: "x-api-key"`, 1)
 	compiled, err := taskplugin.Compile(context.Background(), otherSource)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if compiled.Meta.Version != otherVersion || compiled.Meta.Auth != "x-api-key" {
+		t.Fatalf("alternate plugin metadata: version=%q auth=%q", compiled.Meta.Version, compiled.Meta.Auth)
 	}
 	other, err := model.SaveTaskPlugin(otherSource, compiled.Meta)
 	if err != nil {
