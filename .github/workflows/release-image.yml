@@ -1,0 +1,49 @@
+name: Verified release image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  image:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build and verify the release image
+        shell: bash
+        run: |
+          revision=$(git rev-parse HEAD)
+          test "$revision" = "$GITHUB_SHA"
+          image="starhub:$revision"
+          built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          docker build --build-arg "VCS_REF=$revision" --build-arg "BUILD_DATE=$built_at" --tag "$image" .
+          label=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
+          test "$label" = "$revision"
+          container=$(docker run -d --rm -p 127.0.0.1::3000 -e STARHUB_ENV=development -e STARHUB_BIND_ADDRESS=0.0.0.0 "$image")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          address=$(docker port "$container" 3000/tcp)
+          if ! curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused --max-time 5 "http://$address/api/health" > health.json; then
+            docker logs "$container"
+            exit 1
+          fi
+          jq -e --arg revision "$revision" '.data.build.revision == $revision' health.json
+          mkdir release
+          docker save -o release/starhub.tar "$image"
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          jq -n --arg revision "$revision" --arg image "$image" --arg image_id "$image_id" --arg built_at "$built_at" \
+            '{revision: $revision, image: $image, image_id: $image_id, built_at: $built_at}' > release/image.json
+          (cd release && sha256sum starhub.tar > starhub.tar.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starhub-image-${{ github.sha }}
+          path: release/
+          if-no-files-found: error

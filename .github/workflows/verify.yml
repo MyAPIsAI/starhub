@@ -3,6 +3,7 @@ name: Verify
 on:
   push:
   pull_request:
+  workflow_call:
   schedule:
     # Nightly at 03:00 UTC
     - cron: "0 3 * * *"

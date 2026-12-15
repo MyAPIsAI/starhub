@@ -189,6 +189,26 @@ services:
       - ./deploy:/etc/starhub:ro
 ```
 
+### 正式发布镜像
+
+在 GitHub Actions 对待发布的分支或标签运行 **Verified release image**。工作流会对同一提交运行 Verify，全部必需任务通过后才构建镜像。构建完成后启动隔离容器，核对 OCI revision 标签和 `/api/health` 上报的提交号，最后上传 `starhub-image-<完整提交号>` 制品。
+
+在部署机器上解压制品，核对归档校验和及加载后的镜像 ID，再用制品中的提交标签启动服务。
+
+```bash
+set -euo pipefail
+sha256sum -c starhub.tar.sha256
+docker load -i starhub.tar
+export STARHUB_IMAGE=$(jq -er .image image.json)
+test "$(docker image inspect --format '{{.Id}}' "$STARHUB_IMAGE")" = "$(jq -er .image_id image.json)"
+docker compose --env-file .env.docker up -d --no-build starhub
+test "$(docker inspect --format '{{.Image}}' "$(docker compose --env-file .env.docker ps -q starhub)")" = "$(jq -er .image_id image.json)"
+curl --fail --silent --show-error --retry 15 --retry-connrefused http://127.0.0.1:3008/api/health |
+  jq -e --arg revision "$(jq -er .revision image.json)" '.data.build.revision == $revision'
+```
+
+健康检查地址按部署实际端口填写。归档校验和、镜像 ID 和提交号都应与所选制品一致。
+
 ### 镜像 tag 说明
 
 Compose 默认使用：
