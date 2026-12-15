@@ -998,20 +998,6 @@ export default function AuthDialog() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setAccount("root");
-                                  setPassword("123456");
-                                  setError("");
-                                }}
-                              >
-                                {c(
-                                  "填入管理员账号",
-                                  "Use admin account",
-                                  "استخدم حساب المسؤول",
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
                                   changeMode("reset");
                                 }}
                               >
