@@ -11,7 +11,7 @@ import {
 import { PublicHeader } from "../../components/product-shell";
 import { Button } from "../../components/ui/button";
 import { type DirectoryRate } from "../../config/model-directory";
-import { plazaAmounts } from "../../lib/plaza-pricing";
+import { plazaAmounts, plazaUnavailableCopy } from "../../lib/plaza-pricing";
 import { CatalogPriceComparison } from "../../components/catalog-price-comparison";
 import { ModelIdCopy } from "../../components/model-id-copy";
 import { DirectoryPrice } from "../../components/directory-price";
@@ -98,6 +98,7 @@ export default function ModelDetail() {
     : null;
   const supportsClient = Boolean(model?.protocols.length);
   const canConnect = Boolean(model?.online && supportsClient);
+  const unavailable = plazaUnavailableCopy(model?.unavailable_reason, lang);
   const tierPrices =
     model && model.kind !== "smart"
       ? groups.map((item) => ({
@@ -216,31 +217,33 @@ export default function ModelDetail() {
                   </>
                 ) : (
                   <Button variant="secondary" disabled>
-                    {!supportsClient
+                    {model.online
                       ? text(
                           "客户端接入未提供",
                           "Client connection unavailable",
                           "اتصال العميل غير متوفر",
                         )
-                      : text(
+                      : (unavailable?.status ??
+                        text(
                           "当前分组不可接入",
                           "Unavailable in this group",
                           "غير متاح في المجموعة",
-                        )}
+                        ))}
                   </Button>
                 )}
               </div>
             </section>
             {!model.online && (
               <div className="access-notice access-error">
-                {text(
-                  "当前分组没有启用的渠道覆盖此模型，暂不可接入；历史调用和账单继续保留。",
-                  "No enabled channel serves this model in the current group. Historical requests and bills are retained.",
-                  "لا توجد قناة مفعلة لهذا النموذج في المجموعة الحالية. تبقى الطلبات والفواتير السابقة محفوظة.",
-                )}
+                {unavailable?.detail ??
+                  text(
+                    "此模型在当前分组暂不可接入。",
+                    "This model is currently unavailable in your group.",
+                    "هذا النموذج غير متاح حاليًا في مجموعتك.",
+                  )}
               </div>
             )}
-            {!supportsClient && (
+            {model.online && !supportsClient && (
               <div className="access-notice">
                 {text(
                   "当前分组尚未提供可用的客户端协议，请检查渠道配置。",
@@ -249,7 +252,7 @@ export default function ModelDetail() {
                 )}
               </div>
             )}
-            {supportsClient && (
+            {canConnect && (
               <div className="access-notice">
                 <KeyRound size={18} />
                 <span>
