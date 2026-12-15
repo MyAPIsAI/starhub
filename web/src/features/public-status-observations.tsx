@@ -50,12 +50,15 @@ export function PublicStatusObservations({
           </dd>
         </div>
       </dl>
-      {(model.recent.timing_scope === "legacy" || model.recent.timing_scope === "mixed") && (
-        <p>{text(
-          "耗时包含历史计时口径；不能直接与新口径的端到端耗时比较。",
-          "Timing includes legacy measurements and is not directly comparable to new end-to-end timing.",
-          "تتضمن المدة قياسات تاريخية لا تقارن مباشرة بالتوقيت الجديد من البداية إلى النهاية.",
-        )}</p>
+      {(model.recent.timing_scope === "legacy" ||
+        model.recent.timing_scope === "mixed") && (
+        <p>
+          {text(
+            "耗时包含历史计时口径；不能直接与新口径的端到端耗时比较。",
+            "Timing includes legacy measurements and is not directly comparable to new end-to-end timing.",
+            "تتضمن المدة قياسات تاريخية لا تقارن مباشرة بالتوقيت الجديد من البداية إلى النهاية.",
+          )}
+        </p>
       )}
       <p>
         {text(

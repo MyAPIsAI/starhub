@@ -1,4 +1,4 @@
-export const workspaceManagementPaths: Record<string,string> = {
+export const workspaceManagementPaths: Record<string, string> = {
   "model-pricing": "/console/system/models",
   channels: "/console/system/channels",
   "service-groups": "/console/system/groups",
@@ -31,13 +31,20 @@ const consolePages: Record<string, string> = {
 };
 
 export function consoleSection(pathname: string): string | null {
-  const managed=Object.entries(workspaceManagementPaths).find(([,path])=>path===pathname.replace(/\/$/, ""));
-  if(managed) return managed[0];
+  const managed = Object.entries(workspaceManagementPaths).find(
+    ([, path]) => path === pathname.replace(/\/$/, ""),
+  );
+  if (managed) return managed[0];
   if (!/^\/(?:preview\/)?console(?:\/|$)/.test(pathname)) return null;
-  const page = pathname.replace(/^\/(?:preview\/)?console\/?/, "").replace(/\/$/, "");
+  const page = pathname
+    .replace(/^\/(?:preview\/)?console\/?/, "")
+    .replace(/\/$/, "");
   return Object.hasOwn(consolePages, page) ? consolePages[page] : null;
 }
 
-export function destination(location: { search: string; hash: string }, pathname: string) {
+export function destination(
+  location: { search: string; hash: string },
+  pathname: string,
+) {
   return { pathname, search: location.search, hash: location.hash };
 }

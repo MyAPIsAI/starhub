@@ -55,7 +55,10 @@ export function useServiceGroupCatalog(enabled: boolean, fresh = false) {
     retry: false,
     queryFn: async ({ signal }) =>
       readServiceGroupCatalog(
-        await apiGet<unknown>("/api/service-group/configuration?overview=1", signal),
+        await apiGet<unknown>(
+          "/api/service-group/configuration?overview=1",
+          signal,
+        ),
       ),
   });
 }

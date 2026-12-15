@@ -151,7 +151,15 @@ export default function AccessCenter({
   });
   const [clock, setClock] = useState(Date.now());
   const navigate = useNavigate();
-  const openPlayground = () => navigate({pathname:"/console/playground",search:new URLSearchParams({key:draft.key,model:draft.model,protocol:protocol ?? "OpenAI"}).toString()});
+  const openPlayground = () =>
+    navigate({
+      pathname: "/console/playground",
+      search: new URLSearchParams({
+        key: draft.key,
+        model: draft.model,
+        protocol: protocol ?? "OpenAI",
+      }).toString(),
+    });
   const [includeSecret, setIncludeSecret] = useState(false);
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState(false);
@@ -818,10 +826,7 @@ export default function AccessCenter({
                     ? text("配置已复制", "Configuration copied", "نُسخ الإعداد")
                     : text("复制配置", "Copy configuration", "نسخ الإعداد")}
                 </Button>
-                <Button
-                  variant="primary"
-                  onClick={openPlayground}
-                >
+                <Button variant="primary" onClick={openPlayground}>
                   {text("测试连接", "Test connection", "اختبار الاتصال")}
                   <ArrowRight size={15} />
                 </Button>
@@ -903,7 +908,9 @@ export default function AccessCenter({
           )}
         </section>
       </div>
-      <Button onClick={openPlayground}>{text("打开调试台", "Open playground", "فتح ساحة الاختبار")}</Button>
+      <Button onClick={openPlayground}>
+        {text("打开调试台", "Open playground", "فتح ساحة الاختبار")}
+      </Button>
       <section className="access-panel access-status">
         <ShieldCheck size={23} />
         <div>

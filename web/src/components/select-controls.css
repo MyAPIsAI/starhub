@@ -9,7 +9,10 @@ select:not([multiple]):is(:not([size]), [size="1"]):not([aria-hidden="true"]) {
   background-position: right 12px center !important;
   background-size: 14px 14px !important;
 }
-[dir="rtl"] select:not([multiple]):is(:not([size]), [size="1"]):not([aria-hidden="true"]) {
+[dir="rtl"]
+  select:not([multiple]):is(:not([size]), [size="1"]):not(
+    [aria-hidden="true"]
+  ) {
   background-position: left 12px center !important;
 }
 select:not([multiple])::picker-icon {

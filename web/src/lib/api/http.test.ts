@@ -182,18 +182,16 @@ describe("rate-limit retry metadata", () => {
   it("preserves the actual hourly retry interval", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json(
-            {
-              success: false,
-              message: "too many SMS attempts",
-              retry_after: 3547,
-            },
-            { status: 429, headers: { "Retry-After": "3547" } },
-          ),
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            success: false,
+            message: "too many SMS attempts",
+            retry_after: 3547,
+          },
+          { status: 429, headers: { "Retry-After": "3547" } },
         ),
+      ),
     );
     await expect(
       apiPost("/api/user/phone-verification", { phone: "fixture" }),

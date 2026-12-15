@@ -115,7 +115,7 @@ export function simulateDemoResponse(
 /** Export exactly the request fields the simulator reads; JSON handles quotes/newlines. */
 export function requestPayload(request: DemoRequest) {
   return {
-    ...(request.stream ? {stream: true} : {}),
+    ...(request.stream ? { stream: true } : {}),
     model: request.model,
     messages: request.messages,
     temperature: request.temperature,

@@ -12,7 +12,15 @@ describe("workspace routes", () => {
     expect(consoleSection("/preview/console/keys")).toBe("keys");
   });
   it("preserves opaque query parameters and fragments", () => {
-    expect(destination({search:"?trace=a%2Fb&page=3", hash:"#detail"}, "/console/usage/logs"))
-      .toEqual({pathname:"/console/usage/logs",search:"?trace=a%2Fb&page=3",hash:"#detail"});
+    expect(
+      destination(
+        { search: "?trace=a%2Fb&page=3", hash: "#detail" },
+        "/console/usage/logs",
+      ),
+    ).toEqual({
+      pathname: "/console/usage/logs",
+      search: "?trace=a%2Fb&page=3",
+      hash: "#detail",
+    });
   });
 });

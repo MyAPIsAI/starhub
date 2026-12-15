@@ -29,7 +29,8 @@ const fixture = vi.hoisted(() => ({
   smartAccess: true,
   active: true,
   responsesConfirmed: false,
-  responsesStatus: undefined as TokenChoices["choices"][number]["responses_status"],
+  responsesStatus:
+    undefined as TokenChoices["choices"][number]["responses_status"],
   rows: [] as PreviewRequestLike[],
 }));
 vi.mock("../lib/api/key-adapter", () => ({
@@ -159,7 +160,11 @@ describe("connection links respect authorized smart options", () => {
   });
   it.each([
     ["unverified", "Responses（响应接口）尚未验证", "运行 Responses 连接测试"],
-    ["unsupported", "渠道已确认不支持 Responses（响应接口）", "配置支持 Responses 的渠道"],
+    [
+      "unsupported",
+      "渠道已确认不支持 Responses（响应接口）",
+      "配置支持 Responses 的渠道",
+    ],
     [undefined, "此密钥没有可用的 Codex 模型", "请检查渠道协议"],
   ] as const)("shows the Codex status for %s", (state, title, detail) => {
     fixture.responsesStatus = state;

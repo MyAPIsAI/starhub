@@ -1171,12 +1171,32 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
           </div>
 
           <div>
-            <label htmlFor="admin-incident-severity">{text("公告类型", "Notice type", "نوع الإشعار")}</label>
-            <select id="admin-incident-severity" className="select-trigger" value={incSeverity} disabled={createIncidentMut.isPending} onChange={(event) => setIncSeverity(event.target.value)}>
-              <option value="info">{text("普通公告（不影响服务）", "Information (no service impact)", "معلومات (دون تأثير على الخدمة)")}</option>
-              <option value="warning">{text("服务降级", "Service degradation", "تراجع الخدمة")}</option>
-              <option value="critical">{text("严重故障", "Critical incident", "حادث حرج")}</option>
-              <option value="maintenance">{text("维护", "Maintenance", "صيانة")}</option>
+            <label htmlFor="admin-incident-severity">
+              {text("公告类型", "Notice type", "نوع الإشعار")}
+            </label>
+            <select
+              id="admin-incident-severity"
+              className="select-trigger"
+              value={incSeverity}
+              disabled={createIncidentMut.isPending}
+              onChange={(event) => setIncSeverity(event.target.value)}
+            >
+              <option value="info">
+                {text(
+                  "普通公告（不影响服务）",
+                  "Information (no service impact)",
+                  "معلومات (دون تأثير على الخدمة)",
+                )}
+              </option>
+              <option value="warning">
+                {text("服务降级", "Service degradation", "تراجع الخدمة")}
+              </option>
+              <option value="critical">
+                {text("严重故障", "Critical incident", "حادث حرج")}
+              </option>
+              <option value="maintenance">
+                {text("维护", "Maintenance", "صيانة")}
+              </option>
             </select>
           </div>
           <div>
@@ -1199,7 +1219,9 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               className="select-trigger"
               style={{ width: "100%" }}
             >
-              <option value="">{text("未指定", "Unspecified", "غير محدد")}</option>
+              <option value="">
+                {text("未指定", "Unspecified", "غير محدد")}
+              </option>
               <option value="OpenAI">OpenAI</option>
               <option value="Anthropic">Anthropic</option>
               <option value="Google">Google</option>

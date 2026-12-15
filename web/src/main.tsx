@@ -1,5 +1,13 @@
-import { adminTabForPath, adminPaths, adminDestination, legacyAdminTab } from "./lib/admin-routes";
-import { RouteRedirect, PreviewConsoleRedirect } from "./components/route-redirect";
+import {
+  adminTabForPath,
+  adminPaths,
+  adminDestination,
+  legacyAdminTab,
+} from "./lib/admin-routes";
+import {
+  RouteRedirect,
+  PreviewConsoleRedirect,
+} from "./components/route-redirect";
 import React, { useEffect, useRef, lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import {
@@ -179,92 +187,126 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function SystemWorkspace() {
-  const location=useLocation();
-  const tab=adminTabForPath(location.pathname);
-  return tab ? <AdminOnly><AdminPortal routeTab={tab} /></AdminOnly> : <ConsolePreview />;
+  const location = useLocation();
+  const tab = adminTabForPath(location.pathname);
+  return tab ? (
+    <AdminOnly>
+      <AdminPortal routeTab={tab} />
+    </AdminOnly>
+  ) : (
+    <ConsolePreview />
+  );
 }
 
 function AdminEntry() {
-  const location=useLocation();
-  const tab=legacyAdminTab(location.search,location.hash);
-  return adminPaths[tab] ? <Navigate replace state={location.state} to={adminDestination(tab,location)} /> : <AdminPortal />;
+  const location = useLocation();
+  const tab = legacyAdminTab(location.search, location.hash);
+  return adminPaths[tab] ? (
+    <Navigate
+      replace
+      state={location.state}
+      to={adminDestination(tab, location)}
+    />
+  ) : (
+    <AdminPortal />
+  );
 }
 
 function RoutedApp() {
-  return <><RouteContext /><Suspense fallback={<div className="route-loading" role="status">{i18n.t("loading")}</div>}><Outlet /></Suspense><PublicFooter /><ManualCopyDialog /></>;
+  return (
+    <>
+      <RouteContext />
+      <Suspense
+        fallback={
+          <div className="route-loading" role="status">
+            {i18n.t("loading")}
+          </div>
+        }
+      >
+        <Outlet />
+      </Suspense>
+      <PublicFooter />
+      <ManualCopyDialog />
+    </>
+  );
 }
 
-const router = createBrowserRouter(createRoutesFromElements(
-  <Route element={<RoutedApp />}>
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<RoutedApp />}>
+      {/* Public Marketing & Specs */}
+      <Route path="/" element={<BrandHome />} />
+      <Route path="/preview/home" element={<BrandHome />} />
+      <Route path="/models" element={<ModelSquare />} />
+      <Route path="/models/:id" element={<ModelDetail />} />
+      <Route path="/status" element={<StatusPage />} />
+      <Route path="/docs" element={<DocsPage />} />
+      <Route path="/docs/:slug" element={<DocsPage />} />
+      <Route path="/legal/:doc" element={<LegalPage />} />
 
-                {/* Public Marketing & Specs */}
-                <Route path="/" element={<BrandHome />} />
-                <Route path="/preview/home" element={<BrandHome />} />
-                <Route path="/models" element={<ModelSquare />} />
-                <Route path="/models/:id" element={<ModelDetail />} />
-                <Route path="/status" element={<StatusPage />} />
-                <Route path="/docs" element={<DocsPage />} />
-                <Route path="/docs/:slug" element={<DocsPage />} />
-                <Route path="/legal/:doc" element={<LegalPage />} />
+      {/* Authentication */}
+      <Route path="/login" element={<BrandHome />} />
+      <Route path="/register" element={<BrandHome />} />
+      <Route path="/forgot-password" element={<BrandHome />} />
 
-                {/* Authentication */}
-                <Route path="/login" element={<BrandHome />} />
-                <Route path="/register" element={<BrandHome />} />
-                <Route path="/forgot-password" element={<BrandHome />} />
+      {/* Console */}
+      <Route
+        path="/service-quality"
+        element={<RouteRedirect to="/console/service-quality" />}
+      />
+      <Route
+        path="/smart-routing"
+        element={<RouteRedirect to="/console/smart-routing" />}
+      />
+      <Route
+        path="/console/system/*"
+        element={
+          <RequireAuth>
+            <SystemWorkspace />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/console/*"
+        element={
+          <RequireAuth>
+            <ConsolePreview />
+          </RequireAuth>
+        }
+      />
+      <Route path="/preview/console/*" element={<PreviewConsoleRedirect />} />
 
-                {/* Console */}
-                <Route
-                  path="/service-quality"
-                  element={<RouteRedirect to="/console/service-quality" />}
-                />
-                <Route
-                  path="/smart-routing"
-                  element={<RouteRedirect to="/console/smart-routing" />}
-                />
-                <Route path="/console/system/*" element={<RequireAuth><SystemWorkspace /></RequireAuth>} />
-                <Route
-                  path="/console/*"
-                  element={
-                    <RequireAuth>
-                      <ConsolePreview />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/preview/console/*"
-                  element={<PreviewConsoleRedirect />}
-                />
+      {/* Operations back office (M9): reachable only as the system admin. */}
+      <Route
+        path="/finance"
+        element={
+          <RequireAuth>
+            <FinanceOnly>
+              <FinancePortal />
+            </FinanceOnly>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireAuth>
+            <AdminOnly>
+              <AdminEntry />
+            </AdminOnly>
+          </RequireAuth>
+        }
+      />
 
-                {/* Operations back office (M9): reachable only as the system admin. */}
-                <Route
-                  path="/finance"
-                  element={
-                    <RequireAuth>
-                      <FinanceOnly>
-                        <FinancePortal />
-                      </FinanceOnly>
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/admin/*"
-                  element={
-                    <RequireAuth>
-                      <AdminOnly>
-                        <AdminEntry />
-                      </AdminOnly>
-                    </RequireAuth>
-                  }
-                />
+      {/* Design System */}
+      <Route path="/design-system" element={<DesignSystem />} />
 
-                {/* Design System */}
-                <Route path="/design-system" element={<DesignSystem />} />
-
-                {/* Catch-all */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-
-  </Route>
-), { future: { v7_relativeSplatPath: true } });
+      {/* Catch-all */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>,
+  ),
+  { future: { v7_relativeSplatPath: true } },
+);
 
 function App() {
   const { language, theme } = usePreferences();
@@ -315,7 +357,10 @@ function App() {
     <DirectionProvider dir={language === "ar" ? "rtl" : "ltr"}>
       <TooltipProvider delayDuration={250}>
         <MotionConfig reducedMotion="user">
-          <RouterProvider router={router} future={{v7_startTransition:true}} />
+          <RouterProvider
+            router={router}
+            future={{ v7_startTransition: true }}
+          />
 
           <Toaster
             theme={theme}

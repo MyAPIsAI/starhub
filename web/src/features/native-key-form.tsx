@@ -1,5 +1,5 @@
 import "./native-key-form.css";
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "../components/ui/overlay";
@@ -521,7 +521,10 @@ export function NativeKeyForm({
                   </ul>
                 </details>
               )}
-              <div className="native-key-models" aria-describedby="native-model-help">
+              <div
+                className="native-key-models"
+                aria-describedby="native-model-help"
+              >
                 <h3>{c("模型授权", "Model permissions", "صلاحيات النماذج")}</h3>
                 <p>
                   {c(
@@ -620,7 +623,9 @@ export function NativeKeyForm({
                     </label>
                   ))}
               </div>
-              <h3>{c("消费与周期", "Spending and period", "الإنفاق والفترة")}</h3>
+              <h3>
+                {c("消费与周期", "Spending and period", "الإنفاق والفترة")}
+              </h3>
               <label>
                 {period === "never"
                   ? c(

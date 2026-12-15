@@ -770,7 +770,19 @@
   }
 }
 
-.portal-copy .portal-subtitle { font-size: 12px; margin-top: 8px; }
-.portal-ribbon { stroke-width: .7; opacity: .16; }
-.is-selected .portal-ribbon { opacity: .65; }
-.portal-actions .xy-btn-blue { background: #514fe0; border-color: #7774ef; color: white; }
+.portal-copy .portal-subtitle {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.portal-ribbon {
+  stroke-width: 0.7;
+  opacity: 0.16;
+}
+.is-selected .portal-ribbon {
+  opacity: 0.65;
+}
+.portal-actions .xy-btn-blue {
+  background: #514fe0;
+  border-color: #7774ef;
+  color: white;
+}

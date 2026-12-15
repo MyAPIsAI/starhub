@@ -102,7 +102,9 @@ export function bindingChangeRequest(review: BindingChangeReview) {
     expected_publication_id: review.row.publication_id,
     operation: review.operation,
     request_id: review.request_id,
-    ...(review.operation === "release" ? { restore_ordinary_routing: true } : {}),
+    ...(review.operation === "release"
+      ? { restore_ordinary_routing: true }
+      : {}),
   };
 }
 

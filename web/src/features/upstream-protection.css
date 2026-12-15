@@ -41,6 +41,6 @@
 .upstream-field-group h3,
 .upstream-status-heading {
   grid-column: 1 / -1;
-  margin: .75rem 0 0;
-  font-size: .95rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
 }
