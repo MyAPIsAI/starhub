@@ -259,6 +259,8 @@ func gatewayFailureMessage(code string) string {
 		return "The model is not in the API key's model whitelist."
 	case "unsupported_stream_format":
 		return "Native Gemini streaming requires alt=sse."
+	case "missing_api_key":
+		return "No API key was provided with the request."
 	case "invalid_api_key":
 		return "The API key is missing or invalid."
 	case "token_disabled":

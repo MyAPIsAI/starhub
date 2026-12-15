@@ -488,7 +488,7 @@ function DocsContent() {
       cursorTroubleshooting,
     ].join(" "),
     errors:
-      "401 invalid_api_key token_disabled token_expired 402 insufficient_balance 403 token_quota_exhausted auto_group_empty group_not_available 400 invalid_request_body invalid_json invalid_multipart model_required 429 rate_limit_exceeded 502 upstream_unavailable upstream_credential_rejected upstream_quota_exhausted upstream_model_unavailable upstream_rate_limited upstream_request_rejected upstream_response_incomplete api_error UNAVAILABLE retry_budget_exhausted upstream_result_uncertain 503 no_available_channel 500 pre_consume_failed channel_selection_failed Authorization Bearer JSON multipart SSE",
+      "401 missing_api_key invalid_api_key token_disabled token_expired 402 insufficient_balance 403 token_quota_exhausted auto_group_empty group_not_available 400 invalid_request_body invalid_json invalid_multipart model_required 429 rate_limit_exceeded 502 upstream_unavailable upstream_credential_rejected upstream_quota_exhausted upstream_model_unavailable upstream_rate_limited upstream_request_rejected upstream_response_incomplete api_error UNAVAILABLE retry_budget_exhausted upstream_result_uncertain 503 no_available_channel 500 pre_consume_failed channel_selection_failed Authorization Bearer JSON multipart SSE",
     billing:
       policy.wallet +
       " balance precision usage totals request logs export details account balance 2 4 6 9 display reconciliation",
@@ -1113,6 +1113,15 @@ function DocsContent() {
               </p>
               <div className="docs-errors">
                 {[
+                  [
+                    "401",
+                    "missing_api_key",
+                    text(
+                      "请求未携带 API 密钥。请在 Authorization 请求头中使用 Bearer token，或在 x-api-key 中传入密钥。",
+                      "The request carried no API key. Send it as the Authorization Bearer token or via the x-api-key header.",
+                      "لم يحمل الطلب مفتاح API. أرسله كرمز Bearer في ترويسة Authorization أو عبر ترويسة x-api-key.",
+                    ),
+                  ],
                   [
                     "401",
                     "invalid_api_key",

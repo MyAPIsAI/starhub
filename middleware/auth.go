@@ -136,9 +136,11 @@ func tokenAuth(next http.Handler, readOnly, control bool) http.Handler {
 			}
 		}
 		if key == "" {
+			// Anonymous calls (no key presented at all) get a distinct
+			// code so clients can tell "send a key" from "bad key".
 			writeRelayRequestError(w, r, http.StatusUnauthorized,
-				"authentication_error", "invalid_api_key",
-				"missing Authorization: Bearer header")
+				"authentication_error", "missing_api_key",
+				"missing API key; send Authorization: Bearer <key> or x-api-key")
 			return
 		}
 		token, err := model.GetTokenByKey(key)

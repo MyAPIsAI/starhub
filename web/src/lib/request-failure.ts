@@ -113,6 +113,12 @@ const messages: Record<string, [string, string, string, string]> = {
     "لم يُضبط سعر النموذج ولا يمكن استدعاؤه بعد. اختر نموذجاً مسعراً أو تواصل مع المسؤول.",
     "이 모델의 가격이 설정되지 않아 호출할 수 없습니다. 가격이 설정된 모델을 선택하거나 관리자에게 문의하세요.",
   ],
+  missing_api_key: [
+    "请求未携带密钥。请在认证请求头中传入 API 密钥后再试。",
+    "The request carried no API key. Send it in an authentication header and retry.",
+    "لم يحمل الطلب مفتاحًا. أرسل مفتاح API في ترويسة المصادقة ثم أعد المحاولة.",
+    "요청에 API 키가 없습니다. 인증 헤더에 키를 담아 다시 시도하세요.",
+  ],
   invalid_api_key: [
     "密钥缺失或无效。请检查接口地址与认证请求头。",
     "The API key is missing or invalid. Check the endpoint and authentication headers.",
