@@ -1,4 +1,6 @@
 import { ConsoleTime } from "../components/console-time";
+import { LocalizedTextFields } from "../components/localized-text-fields";
+import type { LocalizedText } from "../lib/localized-text";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, Plus } from "lucide-react";
@@ -263,6 +265,7 @@ function IncidentManagementView({
   const [status, setStatus] = useState("investigating");
   const [severity, setSeverity] = useState("warning");
   const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<LocalizedText>({});
   const [publicMessage, setPublicMessage] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [notice, setNotice] = useState("");
@@ -281,6 +284,7 @@ function IncidentManagementView({
     setStatus(incident.severity === "info" ? "published" : incident.status);
     setSeverity(incident.severity);
     setMessage("");
+    setMessages({});
     setPublicMessage(false);
     setNotice("");
   };
@@ -288,6 +292,7 @@ function IncidentManagementView({
     if (mutation.isPending || busy.current) return;
     if (
       message ||
+      Object.values(messages).some((value) => value.trim()) ||
       publicMessage ||
       status !== editing?.status ||
       severity !== editing?.severity
@@ -482,6 +487,7 @@ function IncidentManagementView({
                 id: editing.id,
                 status,
                 message: message.trim(),
+                messages: publicMessage ? messages : undefined,
                 expected_revision: editing.revision!,
                 public: publicMessage,
                 ...(severity === editing.severity ? {} : { severity }),
@@ -618,6 +624,25 @@ function IncidentManagementView({
             rows={4}
             required
           />
+          {publicMessage && (
+            <details>
+              <summary>
+                {text(
+                  "公开说明译文",
+                  "Public message translations",
+                  "ترجمات الرسالة العامة",
+                )}
+              </summary>
+              <LocalizedTextFields
+                label={text("更新说明", "Update message", "رسالة التحديث")}
+                values={messages}
+                maxLength={8192}
+                multiline
+                disabled={mutation.isPending}
+                onChange={setMessages}
+              />
+            </details>
+          )}
         </form>
       </Modal>
       <ConfirmDialog

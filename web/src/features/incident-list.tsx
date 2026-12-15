@@ -55,10 +55,19 @@ export function IncidentList({
         incidents.map((incident) => {
           const date = new Date(incident.updated_at * 1000);
           const validDate = Number.isFinite(date.getTime());
+          const title = publicView ? incident.titles?.[lang] : undefined;
+          const latest = publicView ? incident.latest_update : undefined;
+          const description = publicView
+            ? latest
+              ? latest.messages?.[lang]
+              : incident.descriptions?.[lang]
+            : undefined;
           return (
             <article key={incident.id} data-incident-id={incident.id}>
               <header className="incident-heading">
-                <Heading className="incident-title">{incident.title}</Heading>
+                <Heading className="incident-title" dir="auto">
+                  {title ?? incident.title}
+                </Heading>
                 <span
                   className="incident-status"
                   data-incident-status={incident.status}
@@ -68,12 +77,19 @@ export function IncidentList({
                     : (labels[incident.status] ?? incident.status)}
                 </span>
               </header>
-              <p className="incident-description">
-                {publicView && incident.latest_update
-                  ? incident.latest_update.message
-                  : incident.description}
+              <p className="incident-description" dir="auto">
+                {description ?? latest?.message ?? incident.description}
               </p>
               <div className="incident-meta">
+                {publicView && lang !== "zh" && (!title || !description) && (
+                  <span>
+                    {text(
+                      "含原文",
+                      "Includes original text",
+                      "يتضمن النص الأصلي",
+                    )}
+                  </span>
+                )}
                 {incident.severity !== "info" && (
                   <span>
                     {text("受影响供应商", "Impacted vendor", "المزوّد المتأثر")}

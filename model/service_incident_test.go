@@ -187,25 +187,29 @@ func TestIncidentSummariesSelectLatestUpdatePerIncident(t *testing.T) {
 
 func TestPublicIncidentSummariesNeverPublishLegacyOrInternalMessages(t *testing.T) {
 	newTestDB(t)
-	incident := &ServiceIncident{Title: "Public incident", Description: "Reviewed original notice"}
+	incident := &ServiceIncident{Title: "Public incident", Description: "Reviewed original notice",
+		Titles: LocalizedText{"en": " English title "}, Descriptions: LocalizedText{"ar": "Arabic description"}}
 	if err := CreateIncident(incident); err != nil {
 		t.Fatal(err)
 	}
-	add := func(message string, public bool) {
+	add := func(message string, messages LocalizedText, public bool) {
 		t.Helper()
-		if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusMonitoring, Message: message, Public: public}); err != nil {
+		if err := AddIncidentUpdate(&ServiceIncidentUpdate{IncidentID: incident.ID, Status: IncidentStatusMonitoring, Message: message, Messages: messages, Public: public}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	add("Legacy private diagnostic", false)
+	add("Legacy private diagnostic", nil, false)
 	rows, err := ListPublicIncidentSummaries()
 	if err != nil || len(rows) != 1 || rows[0].LatestUpdate != nil {
 		t.Fatalf("legacy message became public: %+v %v", rows, err)
 	}
-	add("Explicitly reviewed public message", true)
-	add("Later confidential diagnostic", false)
+	if rows[0].Titles["en"] != "English title" || rows[0].Descriptions["ar"] != "Arabic description" {
+		t.Fatalf("public translations were not normalized and saved: %+v", rows[0])
+	}
+	add("Explicitly reviewed public message", LocalizedText{"ko": "Translated public update"}, true)
+	add("Later confidential diagnostic", nil, false)
 	rows, err = ListPublicIncidentSummaries()
-	if err != nil || rows[0].LatestUpdate == nil || rows[0].LatestUpdate.Message != "Explicitly reviewed public message" || !rows[0].LatestUpdate.Public {
+	if err != nil || rows[0].LatestUpdate == nil || rows[0].LatestUpdate.Message != "Explicitly reviewed public message" || !rows[0].LatestUpdate.Public || rows[0].LatestUpdate.Messages["ko"] != "Translated public update" {
 		t.Fatalf("wrong public message: %+v %v", rows, err)
 	}
 	admin, err := ListIncidentSummaries(20)

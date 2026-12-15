@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPut } from "./http";
+import type { LocalizedText } from "../localized-text";
 import {
   parseIncidentDetails,
   parseIncidentList,
@@ -15,6 +16,8 @@ export interface ServiceIncident {
   id: number;
   title: string;
   description: string;
+  titles?: LocalizedText;
+  descriptions?: LocalizedText;
   component: string;
   status: string;
   severity: string;
@@ -30,6 +33,7 @@ export interface IncidentUpdate {
   incident_id: number;
   status: string;
   message: string;
+  messages?: LocalizedText;
   created_at: number;
   public?: boolean;
 }
@@ -63,6 +67,7 @@ export function useAddIncidentUpdate() {
       id: number;
       status: string;
       message: string;
+      messages?: LocalizedText;
       expected_revision: number;
       public: boolean;
       severity?: string;
@@ -71,6 +76,7 @@ export function useAddIncidentUpdate() {
         await apiPut<unknown>(`/api/incident/${input.id}`, {
           status: input.status,
           message: input.message,
+          messages: input.messages,
           expected_revision: input.expected_revision,
           public: input.public,
           ...(input.severity === undefined ? {} : { severity: input.severity }),
@@ -118,6 +124,8 @@ export function useCreateIncident() {
     mutationFn: (input: {
       title: string;
       description: string;
+      titles?: LocalizedText;
+      descriptions?: LocalizedText;
       component: string;
       severity?: string;
     }) => apiPost<ServiceIncident>("/api/incident", input),

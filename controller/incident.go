@@ -9,18 +9,21 @@ import (
 )
 
 type createIncidentRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Severity    string `json:"severity"`
-	Component   string `json:"component"`
+	Titles       model.LocalizedText `json:"titles"`
+	Descriptions model.LocalizedText `json:"descriptions"`
+	Title        string              `json:"title"`
+	Description  string              `json:"description"`
+	Severity     string              `json:"severity"`
+	Component    string              `json:"component"`
 }
 
 type addIncidentUpdateRequest struct {
-	Severity         string `json:"severity"`
-	Status           string `json:"status"`
-	Message          string `json:"message"`
-	ExpectedRevision *int64 `json:"expected_revision"`
-	Public           bool   `json:"public"`
+	Messages         model.LocalizedText `json:"messages"`
+	Severity         string              `json:"severity"`
+	Status           string              `json:"status"`
+	Message          string              `json:"message"`
+	ExpectedRevision *int64              `json:"expected_revision"`
+	Public           bool                `json:"public"`
 }
 
 // CreateIncidentHandler handles POST /api/incident (AdminAuth + Audit).
@@ -30,11 +33,13 @@ func CreateIncidentHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	incident := &model.ServiceIncident{
-		Title:       req.Title,
-		Description: req.Description,
-		Severity:    req.Severity,
-		Component:   req.Component,
-		CreatedBy:   requestUserID(r),
+		Titles:       req.Titles,
+		Descriptions: req.Descriptions,
+		Title:        req.Title,
+		Description:  req.Description,
+		Severity:     req.Severity,
+		Component:    req.Component,
+		CreatedBy:    requestUserID(r),
 	}
 	if err := model.CreateIncident(incident); err != nil {
 		common.ApiError(w, http.StatusBadRequest, err.Error())
@@ -58,6 +63,7 @@ func AddIncidentUpdateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	update := &model.ServiceIncidentUpdate{
+		Messages:   req.Messages,
 		Severity:   req.Severity,
 		IncidentID: id,
 		Status:     req.Status,

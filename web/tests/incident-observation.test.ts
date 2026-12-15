@@ -69,4 +69,18 @@ describe("saved incident observations", () => {
     ])
       expect(() => parseIncidentUpdate(value, input)).toThrow();
   });
+  it("checks that the public update acknowledgement contains the submitted translations", () => {
+    const input = {
+      id: 1,
+      status: update.status,
+      message: update.message,
+      messages: { en: " English text " },
+    };
+    const saved = { ...update, messages: { en: "English text" } };
+    expect(parseIncidentUpdate(saved, input)).toEqual(saved);
+    expect(() => parseIncidentUpdate(update, input)).toThrow();
+    expect(() =>
+      parseIncidentList([{ ...incident, titles: { en: 1 } }]),
+    ).toThrow();
+  });
 });

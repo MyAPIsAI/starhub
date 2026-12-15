@@ -63,6 +63,8 @@ import { ApiError } from "../../lib/api/http";
 import { useAdminIncidents, useCreateIncident } from "../../lib/api/incident";
 import { IncidentList } from "../../features/incident-list";
 import { IncidentManagement } from "../../features/incident-management";
+import { LocalizedTextFields } from "../../components/localized-text-fields";
+import type { LocalizedText } from "../../lib/localized-text";
 import { channelTypeOptions, channelTypeOption } from "../../lib/channel-types";
 
 const newChannelForm = (type = 1): ChannelInput => ({
@@ -251,6 +253,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const [incVendor, setIncVendor] = useState("");
   const [incSeverity, setIncSeverity] = useState("info");
   const [incContent, setIncContent] = useState("");
+  const [incTitles, setIncTitles] = useState<LocalizedText>({});
+  const [incDescriptions, setIncDescriptions] = useState<LocalizedText>({});
 
   const handleTopUpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -359,6 +363,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
       {
         title: incTitle.trim(),
         description: incContent.trim(),
+        titles: incTitles,
+        descriptions: incDescriptions,
         component: incSeverity === "info" ? "" : incVendor,
         severity: incSeverity,
       },
@@ -367,6 +373,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
           setIncidentOpen(false);
           setIncTitle("");
           setIncContent("");
+          setIncTitles({});
+          setIncDescriptions({});
         },
       },
     );
@@ -1261,6 +1269,30 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               required
             />
           </div>
+          <details>
+            <summary>
+              {text(
+                "公开公告译文",
+                "Public notice translations",
+                "ترجمات الإشعار العام",
+              )}
+            </summary>
+            <LocalizedTextFields
+              label={text("公告标题", "Notice title", "عنوان الإشعار")}
+              values={incTitles}
+              maxLength={256}
+              disabled={createIncidentMut.isPending}
+              onChange={setIncTitles}
+            />
+            <LocalizedTextFields
+              label={text("事件说明", "Notice description", "وصف الإشعار")}
+              values={incDescriptions}
+              maxLength={8192}
+              multiline
+              disabled={createIncidentMut.isPending}
+              onChange={setIncDescriptions}
+            />
+          </details>
         </form>
       </Modal>
 

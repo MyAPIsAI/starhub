@@ -3,6 +3,11 @@ import type {
   IncidentUpdate,
   ServiceIncident,
 } from "./api/incident";
+import {
+  isLocalizedText,
+  translationLanguages,
+  type LocalizedText,
+} from "./localized-text";
 
 const object = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
@@ -15,6 +20,8 @@ const record = (v: unknown): v is ServiceIncident =>
   ["title", "description", "component", "status", "severity"].every(
     (key) => typeof v[key] === "string",
   ) &&
+  (v.titles === undefined || isLocalizedText(v.titles)) &&
+  (v.descriptions === undefined || isLocalizedText(v.descriptions)) &&
   integer(v.created_at) &&
   integer(v.updated_at) &&
   (v.revision === undefined || integer(v.revision));
@@ -26,6 +33,7 @@ const update = (v: unknown): v is IncidentUpdate =>
   v.incident_id > 0 &&
   typeof v.status === "string" &&
   typeof v.message === "string" &&
+  (v.messages === undefined || isLocalizedText(v.messages)) &&
   integer(v.created_at) &&
   (v.public === undefined || typeof v.public === "boolean");
 
@@ -68,13 +76,24 @@ export function parseIncidentDetails(
 
 export function parseIncidentUpdate(
   value: unknown,
-  input: { id: number; status: string; message: string },
+  input: {
+    id: number;
+    status: string;
+    message: string;
+    messages?: LocalizedText;
+  },
 ): IncidentUpdate {
   if (
     !update(value) ||
     value.incident_id !== input.id ||
     value.status !== input.status ||
-    value.message !== input.message
+    value.message !== input.message ||
+    (input.messages &&
+      translationLanguages.some(
+        ([language]) =>
+          (value.messages?.[language] ?? "") !==
+          (input.messages?.[language]?.trim() ?? ""),
+      ))
   )
     throw Error("Incident update result could not be confirmed");
   return value;
