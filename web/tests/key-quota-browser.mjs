@@ -75,6 +75,7 @@ try {
       STARHUB_PORT: String(port),
       STARHUB_ROOT_PASSWORD: "BrowserInitialQuota92",
       STARHUB_BIND_ADDRESS: "127.0.0.1",
+      STARHUB_STAFF_SECURITY_ENFORCED: "true",
       STARHUB_REGION_PROFILE: "",
       STARHUB_CRYPTO_SECRET: "test-only-key-quota-encryption-fixture",
       RESOURCE_CATALOG_NOTIFY_URL: "",
@@ -83,6 +84,7 @@ try {
   await ready(`http://127.0.0.1:${port}/api/plaza/models`);
   vite = await createViteServer({
     root,
+    cacheDir: path.join(temp, "vite-cache"),
     logLevel: "error",
     server: {
       host: "127.0.0.1",
@@ -192,6 +194,9 @@ try {
   });
   await api("PUT", "/api/region-profile", {
     id: "uae",
+    expected_revision:
+      (await api("GET", "/api/region-profile")).find((row) => row.id === "uae")
+        ?.revision ?? 0,
     name: "United Arab Emirates",
     timezone: "Asia/Dubai",
     enabled: true,
@@ -205,7 +210,10 @@ try {
   const row = (id) => page.locator(`[data-key-id="${id}"]`).first();
   async function keyAction(id, action) {
     await row(id).locator('[data-key-action="more"]').click();
-    await row(id).getByRole("menu").locator(`[data-key-action="${action}"]`).click();
+    await row(id)
+      .getByRole("menu")
+      .locator(`[data-key-action="${action}"]`)
+      .click();
   }
 
   async function keys() {
@@ -373,6 +381,7 @@ try {
           data.models[0].model === "browser-period-model",
       );
       assert.equal(await page.locator(".key-usage-bars > div").count(), 30);
+      await page.locator("[data-key-period-history] tbody tr").nth(1).waitFor();
       assert.equal(
         await page.locator("[data-key-period-history] tbody tr").count(),
         2,
@@ -560,7 +569,11 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 });
       const before = await api("GET", "/api/wallet/v2");
       await page.goto(base + "/admin?tab=customers");
-      await page.getByText(`#${created.user_id}`, { exact: true }).locator("..").locator(".accounts-username").click();
+      await page
+        .getByText(`#${created.user_id}`, { exact: true })
+        .locator("..")
+        .locator(".accounts-username")
+        .click();
       await page
         .locator(`[data-admin-money-user="${created.user_id}"]`)
         .click();
@@ -600,7 +613,8 @@ try {
       assert.equal(summary.api_recorded_reserved_nano, "0");
       assert.equal(summary.wallet_balance_nano, "10000000000");
       assert.equal(summary.verified_payments_available, false);
-      await page.goto(base + "/admin?tab=finance");
+      await page.goto(base + "/finance");
+      await page.locator(".finance-archive > summary").click();
       await page.locator('[data-metric="api-available"]').waitFor();
       await page.locator('[data-metric="api-available"] summary').click();
       assert.equal(
@@ -622,6 +636,7 @@ try {
         await page.setViewportSize({ width, height: 844 });
         await nextReadWindow();
         await page.reload();
+        await page.locator(".finance-archive > summary").click();
         await page.locator('[data-metric="api-available"]').waitFor();
         await page
           .locator('[data-metric="api-available"]')
