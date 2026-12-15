@@ -60,6 +60,7 @@ func plazaGroupSLA(r *http.Request, group string, userID int64) (*model.ServiceG
 //	price_max       maximum input price, USD per 1M tokens
 //	modes           comma-separated: per_token | per_request | tiered
 //	available_only  1 to hide models the caller's group cannot reach
+//	chat_completions_only  1 to show only models compatible with /v1/chat/completions
 //	discounted_only 1 to keep only models with a published discount
 //	sort            recommended | discount_desc | price_asc | context_desc | newest | name_asc
 //	page, page_size pagination, page_size capped server-side
@@ -78,7 +79,9 @@ func PlazaListModels(w http.ResponseWriter, r *http.Request) {
 
 	f := parsePlazaFilters(r)
 	filtered := make([]plazaRow, 0, len(rows))
+	hasAvailable := false
 	for i := range rows {
+		hasAvailable = hasAvailable || rows[i].IsAvailable
 		if f.matches(&rows[i]) {
 			filtered = append(filtered, rows[i])
 		}
@@ -98,12 +101,13 @@ func PlazaListModels(w http.ResponseWriter, r *http.Request) {
 	}
 
 	common.ApiSuccess(w, map[string]any{
-		"total":     total,
-		"page":      page,
-		"page_size": pageSize,
-		"group":     group,
-		"group_sla": groupSLA,
-		"items":     filtered[start:end],
+		"has_available_models": hasAvailable,
+		"total":                total,
+		"page":                 page,
+		"page_size":            pageSize,
+		"group":                group,
+		"group_sla":            groupSLA,
+		"items":                filtered[start:end],
 	})
 }
 

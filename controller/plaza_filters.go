@@ -18,6 +18,7 @@ type plazaFilters struct {
 	priceMax       float64
 	modes          map[string]bool
 	availableOnly  bool
+	chatOnly       bool
 	discountedOnly bool
 }
 
@@ -31,6 +32,7 @@ func parsePlazaFilters(r *http.Request) plazaFilters {
 		priceMax:       atof(q.Get("price_max")),
 		modes:          splitSet(q.Get("modes")),
 		availableOnly:  q.Get("available_only") == "1",
+		chatOnly:       q.Get("chat_completions_only") == "1",
 		discountedOnly: q.Get("discounted_only") == "1",
 	}
 	return f
@@ -61,6 +63,9 @@ func (f *plazaFilters) matches(row *plazaRow) bool {
 		return false
 	}
 	if f.availableOnly && !row.IsAvailable {
+		return false
+	}
+	if f.chatOnly && !row.SupportsChatCompletions {
 		return false
 	}
 	if f.discountedOnly && discountRatio(row) <= 0 {

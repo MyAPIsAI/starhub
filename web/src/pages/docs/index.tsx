@@ -22,6 +22,7 @@ import {
   Search,
 } from "lucide-react";
 import { PublicHeader } from "../../components/product-shell";
+import { Button } from "../../components/ui/button";
 import { copyText } from "../../features/code-example";
 import { usePreferences } from "../../lib/preferences";
 import { usePlazaModels } from "../../lib/api/plaza";
@@ -128,7 +129,7 @@ const quickstartCurl = (
   -H "Authorization: Bearer $MYAPIS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "${model}",
+    "model": ${JSON.stringify(model).replaceAll("'", "'\\''")},
     "messages": [{"role": "user", "content": "Hello!"}],
     "stream": true
   }'`;
@@ -141,7 +142,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="${model}",
+    model=${JSON.stringify(model)},
     messages=[{"role": "user", "content": "Hello!"}],
     max_tokens=64,
     stream=True
@@ -277,48 +278,44 @@ function DocsContent() {
   // visitors can copy them and get a callable identifier. The query only
   // runs while the quickstart article is open.
   const quickstartModels = usePlazaModels(
-    { page: 1, page_size: 50, available_only: 1 },
+    { page: 1, page_size: 1, available_only: 1, chat_completions_only: 1 },
     activeTab === "quickstart",
   );
-  const exampleModel = useMemo(() => {
-    const items = quickstartModels.data?.items ?? [];
-    return (
-      items.find(
-        (row) =>
-          row.pricing.mode === "per_token" &&
-          (row.pricing.input_per_m !== null ||
-            row.pricing.output_per_m !== null) &&
-          row.protocols.some((protocol) =>
-            protocol.toLowerCase().includes("openai"),
-          ),
-      ) ??
-      items.find(
-        (row) =>
-          row.pricing.mode === "per_token" ||
-          row.pricing.mode === "per_request",
-      ) ??
-      items[0] ??
-      null
-    );
-  }, [quickstartModels.data]);
-  const exampleModelId = exampleModel?.id ?? "gpt-4.1";
+  const exampleModel = quickstartModels.isSuccess
+    ? quickstartModels.data.items.find(
+        (row) => row.is_available && row.supports_chat_completions,
+      )
+    : undefined;
+  const exampleModelId = exampleModel?.id ?? "<MODEL_ID>";
   const quickstartModelNote = exampleModel
     ? text(
-        `示例中的 ${exampleModelId} 取自当前公开目录中已报价且可用的模型；请以你所在分组实际可调用的模型为准。`,
-        `The example quotes ${exampleModelId}, a priced and available model from the current public catalog; use a model your own group can actually call.`,
-        `يستخدم المثال ${exampleModelId}، نموذجًا مسعّرًا ومتاحًا في الدليل العام الحالي؛ استخدم نموذجًا تستطيع مجموعتك استدعاؤه فعلًا.`,
+        `示例使用目录中支持 Chat Completions 的 ${exampleModelId}。实际调用取决于你的服务分组和密钥授权。`,
+        `This example uses ${exampleModelId} from the catalog for Chat Completions. Your service group and API key determine access.`,
+        `يستخدم المثال ${exampleModelId} من الدليل لإكمال المحادثة. يعتمد الوصول على مجموعة الخدمة ومفتاح API الخاص بك.`,
       )
-    : quickstartModels.isFetched
+    : quickstartModels.isPending
       ? text(
-          "当前目录暂无已报价可用的模型，示例仍使用占位标识。请先切换分组或联系管理员配置模型。",
-          "The catalog currently has no priced, available model, so the example keeps a placeholder identifier. Switch groups or ask an administrator to configure models first.",
-          "لا يوجد حاليًا نموذج مسعّر ومتاح في الدليل، لذا يحتفظ المثال بمعرّف نائب. بدّل المجموعة أو اطلب من المسؤول تهيئة النماذج أولًا.",
+          "正在读取模型目录，示例暂用占位标识 <MODEL_ID>。",
+          "Loading the model catalog. The example uses the placeholder <MODEL_ID> for now.",
+          "جارٍ تحميل دليل النماذج. يستخدم المثال مؤقتًا العنصر النائب <MODEL_ID>.",
         )
-      : text(
-          "示例使用占位模型标识；实际调用前请从模型广场选择可用模型。",
-          "Examples use a placeholder model identifier; pick an available model from the model plaza before calling.",
-          "تستخدم الأمثلة معرّف نموذج نائبًا؛ اختر نموذجًا متاحًا من ساحة النماذج قبل الاستدعاء.",
-        );
+      : quickstartModels.isError
+        ? text(
+            "模型目录加载失败，示例暂用占位标识 <MODEL_ID>。",
+            "The model catalog could not be loaded. The example uses the placeholder <MODEL_ID>.",
+            "تعذر تحميل دليل النماذج. يستخدم المثال العنصر النائب <MODEL_ID>.",
+          )
+        : quickstartModels.data?.has_available_models
+          ? text(
+              "当前目录暂无支持 Chat Completions 的可用聊天模型。请用实际可调用的聊天模型替换 <MODEL_ID>。",
+              "The catalog has no available Chat Completions model. Replace <MODEL_ID> with a chat model you can call.",
+              "لا يتوفر نموذج لإكمال المحادثة في الدليل. استبدل <MODEL_ID> بنموذج محادثة يمكنك استدعاؤه.",
+            )
+          : text(
+              "当前目录暂无可用模型。示例中的 <MODEL_ID> 是占位标识。",
+              "The catalog has no available models. <MODEL_ID> is a placeholder.",
+              "لا توجد نماذج متاحة في الدليل. <MODEL_ID> عنصر نائب.",
+            );
   const current = articles.find((article) => article.id === activeTab)!;
   const cursorLead = text(
     "在 Cursor 中使用自己的网关密钥接入兼容 Chat Completions 的聊天模型。请先创建具有目标模型权限的密钥，并确认该模型在所选服务分组中有可用渠道。",
@@ -787,7 +784,26 @@ function DocsContent() {
                   "اضبط مفتاحك كمتغير بيئة ثم أرسل طلب محادثة.",
                 )}
               </p>
-              <p className="docs-lead">{quickstartModelNote}</p>
+              <p
+                className="docs-lead"
+                role={quickstartModels.isError ? "alert" : "status"}
+              >
+                {quickstartModelNote}
+              </p>
+              {quickstartModels.isError && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={quickstartModels.isFetching}
+                  onClick={() => void quickstartModels.refetch()}
+                >
+                  {text(
+                    "重试加载目录",
+                    "Retry loading the catalog",
+                    "إعادة تحميل الدليل",
+                  )}
+                </Button>
+              )}
               <CodeBlock
                 title={text("cURL（命令行请求）", "cURL", "cURL")}
                 code={quickstartCurl(exampleModelId)}

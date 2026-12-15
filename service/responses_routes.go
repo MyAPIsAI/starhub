@@ -22,7 +22,7 @@ func HasNonChatTags(tags []string) bool {
 }
 
 func ChannelAllowsResponses(ch *model.Channel, name string, meta *model.ModelMeta) bool {
-	if setting.TaskPricingPolicy(name) != nil || !channelAllowsTextGeneration(ch, name) {
+	if setting.TaskPricingPolicy(name) != nil || !ChannelAllowsTextGeneration(ch, name) {
 		return false
 	}
 	if meta != nil && meta.ModelType != "" {

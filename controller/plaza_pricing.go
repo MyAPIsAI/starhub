@@ -205,15 +205,16 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 // plazaRow is one model as the plaza API presents it. Prices are always USD;
 // currency conversion is a presentation concern and belongs to the client.
 type plazaRow struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Vendor        string   `json:"vendor"`
-	VendorDisplay string   `json:"vendor_display"`
-	Description   string   `json:"description"`
-	Tags          []string `json:"tags"`
-	ContextLength int64    `json:"context_length"`
-	MaxOutput     int64    `json:"max_output"`
-	Protocols     []string `json:"protocols"`
+	ID                      string   `json:"id"`
+	Name                    string   `json:"name"`
+	Vendor                  string   `json:"vendor"`
+	VendorDisplay           string   `json:"vendor_display"`
+	Description             string   `json:"description"`
+	Tags                    []string `json:"tags"`
+	ContextLength           int64    `json:"context_length"`
+	MaxOutput               int64    `json:"max_output"`
+	Protocols               []string `json:"protocols"`
+	SupportsChatCompletions bool     `json:"supports_chat_completions"`
 
 	Pricing plazaPricingJSON `json:"pricing"`
 
@@ -298,9 +299,24 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	// degrades the ranking, it must not fail the catalog.
 	calls, _ := model.ModelCallCounts()
 	prices := setting.ResolvePricingModels(names, group, userGroup)
-	var videoChannels []model.Channel
-	if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&videoChannels).Error; err != nil {
+	var enabledChannels []model.Channel
+	if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&enabledChannels).Error; err != nil {
 		return nil, err
+	}
+	chatModels := make(map[string]bool)
+	for i := range enabledChannels {
+		ch := &enabledChannels[i]
+		if !containsString(model.ChannelGroups(ch), group) {
+			continue
+		}
+		if _, err := relay.GetChatAdaptor(ch.Type); err != nil {
+			continue
+		}
+		for _, name := range model.SplitList(ch.Models) {
+			if !strings.HasPrefix(name, "text-embedding-") && service.ChannelAllowsTextGeneration(ch, name) {
+				chatModels[name] = true
+			}
+		}
 	}
 
 	rows := make([]plazaRow, 0, len(names))
@@ -339,7 +355,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		video := prices[name].TaskPolicy != nil || ark.IsVideoModel(name) || name == "sora" || strings.HasPrefix(name, "sora-") || m != nil && m.ModelType == "video"
-		for _, ch := range videoChannels {
+		for _, ch := range enabledChannels {
 			if containsString(model.SplitList(ch.Models), name) && ch.ModelCapabilities[name] == "VideoGeneration" {
 				video = true
 			}
@@ -359,6 +375,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.ChannelCount = cov.ChannelCount
 			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
 				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}].channels) > 0)
+				row.SupportsChatCompletions = chatModels[name] && !service.HasNonChatTags(row.Tags) && containsString(row.Protocols, "OpenAI")
 			}
 		}
 
@@ -403,8 +420,8 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 				row.Tags = append(row.Tags, "video")
 			}
 			compatibleGroups := map[string]bool{}
-			for i := range videoChannels {
-				ch := &videoChannels[i]
+			for i := range enabledChannels {
+				ch := &enabledChannels[i]
 				if containsString(model.SplitList(ch.Models), name) && model.VideoPolicyChannelReady(ch, name, prices[name].TaskPolicy) {
 					for _, g := range model.ChannelGroups(ch) {
 						compatibleGroups[g] = true

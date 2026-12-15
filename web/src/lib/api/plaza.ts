@@ -51,6 +51,7 @@ export interface PlazaRow {
   context_length: number;
   max_output: number;
   protocols: string[];
+  supports_chat_completions?: boolean;
   pricing: PlazaPricing;
   available_groups: string[];
   is_available: boolean;
@@ -64,6 +65,7 @@ export interface PlazaRow {
 
 export interface PlazaListResponse {
   total: number;
+  has_available_models?: boolean;
   page: number;
   page_size: number;
   group: string;
@@ -120,6 +122,7 @@ export interface PlazaQuery {
   price_max?: number;
   modes?: string;
   available_only?: number;
+  chat_completions_only?: number;
   discounted_only?: number;
   sort?: string;
   page?: number;

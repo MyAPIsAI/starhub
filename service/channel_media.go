@@ -32,7 +32,8 @@ func IsChannelVideoModel(ch *model.Channel, name string) bool {
 	return channelMediaKind(ch, name, ch.RuntimeModel) == "VideoGeneration"
 }
 
-func channelAllowsTextGeneration(ch *model.Channel, name string) bool {
+// ChannelAllowsTextGeneration excludes known media-only and embedding models.
+func ChannelAllowsTextGeneration(ch *model.Channel, name string) bool {
 	switch channelMediaKind(ch, name, ch.RuntimeModel) {
 	case "", "LLM", "VLM":
 		return true
