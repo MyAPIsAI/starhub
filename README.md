@@ -155,7 +155,7 @@ The image is built in multiple stages and includes the console, runs as a non-ro
 
 ### Management API Compatibility Notes
 
-A regular admin can read users, but only root can modify them. When setting a user's `quota` or a token's `remain_quota` (including switching on unlimited quota), submit the `expected_quota` you read: omitting it returns 400, a balance that has since changed returns 409, and the whole modification does not take effect. When updating a token's `group`, `model_limits`, `allow_ips` or `auto_groups`, or a channel's `base_url`, omitting the field means no change while an empty string means clear it. An explicit zero quota at token creation is preserved.
+A regular admin can read users, but only root can modify them. When setting a user's `quota` or a token's `remain_quota` (including switching on unlimited quota), submit the `expected_quota` you read: omitting it returns 400, a balance that has since changed returns 409, and the whole modification does not take effect. Token creation requires a nonempty `model_limits` list of available model IDs. Omit it on update to preserve grants. Empty lists grant no access and cannot be submitted. New models require an explicit grant. When updating a token's `group`, `allow_ips` or `auto_groups`, or a channel's `base_url`, omitting the field means no change while an empty string means clear it. An explicit zero quota at token creation is preserved.
 
 The console shows `quota` as actually charged, and `unfunded_quota` separately as uncollected usage; the smallest 1 quota displays as $0.000002. Runtime metrics are a process snapshot, and the daily trend comes from UTC consumption aggregation.
 

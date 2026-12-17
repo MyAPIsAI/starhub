@@ -58,7 +58,7 @@ export function NativeKeyForm({
   const [name, setName] = useState(item?.name ?? ""),
     [group, setGroup] = useState(item?.tier ?? initialGroup ?? ""),
     [models, setModels] = useState<string[] | null>(
-      item?.allowedModels ?? null,
+      item ? (item.allowedModels ?? []) : null,
     ),
     [quota, setQuota] = useState(() => keySpendingLimitValue(item)),
     [period, setPeriod] = useState<"never" | "daily" | "monthly">(
@@ -199,11 +199,12 @@ export function NativeKeyForm({
     setBusy(true);
     setError("");
     try {
+      const policy = {
+        group: effectiveGroup,
+        model_limits: selected.join(","),
+      };
       const payload = {
         name: name.trim(),
-        ...(policyChanged
-          ? { group: effectiveGroup, model_limits: selected.join(",") }
-          : {}),
         allow_ips: ips
           .split("\n")
           .map((x) => x.trim())
@@ -225,13 +226,14 @@ export function NativeKeyForm({
       if (item) {
         await update.mutateAsync({
           ...payload,
+          ...(policyChanged ? policy : {}),
           id: Number(item.id),
           expected_revision: item.managementRevision,
           expected_quota: item.quota,
         });
         onClose();
       } else {
-        const token = await create.mutateAsync(payload);
+        const token = await create.mutateAsync({ ...payload, ...policy });
         setCreated(token);
         onCreated?.(token);
       }
@@ -447,8 +449,14 @@ export function NativeKeyForm({
                     setGroup(e.target.value);
                     setModelSearch("");
                     setModels(
-                      e.target.value === item?.tier
-                        ? (item.allowedModels ?? null)
+                      item
+                        ? (item.allowedModels ?? []).filter((model) =>
+                            choices?.choices.some(
+                              (choice) =>
+                                choice.group === e.target.value &&
+                                choice.model === model,
+                            ),
+                          )
                         : null,
                     );
                   }}

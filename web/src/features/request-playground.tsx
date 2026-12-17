@@ -53,6 +53,7 @@ import {
   type DemoProtocol,
 } from "../lib/request-contract";
 import { copyText } from "./code-example";
+import { isVideoModelId } from "./channel-media-models";
 import "../components/request-playground.css";
 import {
   useRegionRuntime,
@@ -252,13 +253,31 @@ function PlaygroundView({
     (!keyId ? (keys.find((key) => key.active) ?? keys[0]) : undefined);
   const options: { id: string; name: string; kind: "specified" | "smart" }[] =
     [];
+  let videoSelected = isVideoModelId(model);
+  let hasVideoChoice = false;
+  let hasRestrictedChoice = false;
+  let restrictedModel = false;
   if (currentKey && !choicesQuery.isError) {
     for (const choice of choicesQuery.data?.choices ?? []) {
+      if (choice.group !== currentKey.tier) continue;
+      const video = choice.video_task ?? isVideoModelId(choice.model);
+      if (choice.model === model) videoSelected = video;
       if (
-        choice.group === currentKey.tier &&
+        currentKey.modelAccess !== "all" &&
+        !currentKey.allowedModels?.includes(choice.model)
+      ) {
+        if (!video && choice.protocols.includes(protocol)) {
+          hasRestrictedChoice = true;
+          if (choice.model === model) restrictedModel = true;
+        }
+        continue;
+      }
+      if (video) {
+        hasVideoChoice = true;
+        continue;
+      }
+      if (
         choice.protocols.includes(protocol) &&
-        (currentKey.modelAccess === "all" ||
-          currentKey.allowedModels?.includes(choice.model)) &&
         !options.some((option) => option.id === choice.model)
       )
         options.push({
@@ -270,6 +289,32 @@ function PlaygroundView({
     if (currentKey.smartAccess && options.length)
       options.push({ id: "myapis-auto", name: "MyAPIs Auto", kind: "smart" });
   }
+  const showVideoHint =
+    videoSelected || (!model && !options.length && hasVideoChoice);
+  const blocked = showVideoHint || restrictedModel;
+  const manageGrants = (
+    <Link to="/console/keys">
+      {i18n.language === "ko"
+        ? "모델 권한 관리"
+        : c("管理模型授权", "Manage model access", "إدارة أذونات النماذج")}
+    </Link>
+  );
+  const restrictedHint =
+    i18n.language === "ko"
+      ? "다른 키를 선택하거나 키 관리에서 이 모델을 허용하세요."
+      : c(
+          "请选择其他密钥，或在密钥管理中勾选此模型并保存。",
+          "Choose another key or select this model in key settings and save.",
+          "اختر مفتاحًا آخر أو حدّد هذا النموذج في إعدادات المفتاح واحفظ التغييرات.",
+        );
+  const videoHint =
+    i18n.language === "ko"
+      ? "채팅 모델을 선택하세요. 동영상을 생성하려면 요금 설정을 확인한 후 /v1/video/generations 로 작업을 제출하세요."
+      : c(
+          "请选择支持对话的模型。要生成视频，请确认已配置视频任务价格，然后通过 /v1/video/generations 提交任务。",
+          "Choose a chat model here. To generate a video, check that pricing is configured and submit a task to /v1/video/generations.",
+          "اختر نموذج محادثة هنا. لإنشاء فيديو، اضبط تسعير الفيديو أولاً ثم أرسل مهمة إلى /v1/video/generations.",
+        );
   const selectedModel = findClientModel(options, model);
   const grant = usePlaygroundGrant(
     currentKey ? Number(currentKey.id) : undefined,
@@ -306,12 +351,14 @@ function PlaygroundView({
     ...(chainId ? { chainId } : {}),
     sessionId,
   };
-  const code = buildCurlRequest(
-    request,
-    typeof window !== "undefined"
-      ? `${policy?.canonical_origin || window.location.origin}/v1`
-      : undefined,
-  );
+  const code = blocked
+    ? ""
+    : buildCurlRequest(
+        request,
+        typeof window !== "undefined"
+          ? `${policy?.canonical_origin || window.location.origin}/v1`
+          : undefined,
+      );
   const [copied, setCopied] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"result" | "code">("result");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -450,6 +497,7 @@ function PlaygroundView({
   };
   const send = async () => {
     if (
+      blocked ||
       !currentKey?.active ||
       !prompt.trim() ||
       !model ||
@@ -956,7 +1004,12 @@ function PlaygroundView({
                   >
                     {!selectedModel && (
                       <option value={model}>
-                        {model} · {c("当前不可用", "Unavailable", "غير متاح")}
+                        {model && `${model} · `}
+                        {showVideoHint
+                          ? i18n.language === "ko"
+                            ? "동영상 작업"
+                            : c("视频任务", "Video task", "مهمة فيديو")
+                          : c("当前不可用", "Unavailable", "غير متاح")}
                       </option>
                     )}
                     {options.map((m) => (
@@ -969,6 +1022,18 @@ function PlaygroundView({
                     ))}
                   </select>
                 </Field>
+                {hasRestrictedChoice && !restrictedModel && !showVideoHint && (
+                  <p className="verify-hint">
+                    {i18n.language === "ko"
+                      ? "일부 모델에 대한 권한이 없습니다."
+                      : c(
+                          "当前密钥未授权部分模型。",
+                          "Some models aren’t enabled for this key.",
+                          "بعض النماذج غير مفعّلة لهذا المفتاح.",
+                        )}{" "}
+                    {manageGrants}
+                  </p>
+                )}
                 {selectedModel?.kind === "smart" && (
                   <p className="verify-hint">
                     {c(
@@ -1234,7 +1299,43 @@ function PlaygroundView({
               node.scrollHeight - node.scrollTop - node.clientHeight < 100;
           }}
         >
-          {!turns.length && !last && !busy ? (
+          {restrictedModel ? (
+            <div className="playground-welcome" role="status">
+              <span className="playground-welcome-icon">
+                <CircleAlert size={21} />
+              </span>
+              <h2>
+                {i18n.language === "ko"
+                  ? "현재 키에 이 모델의 권한이 없습니다"
+                  : c(
+                      "当前密钥未授权此模型",
+                      "This key doesn’t have access to this model",
+                      "لا يملك هذا المفتاح إذن استخدام النموذج",
+                    )}
+              </h2>
+              <p>
+                <bdi>{model}</bdi>
+              </p>
+              <p>{restrictedHint}</p>
+              {manageGrants}
+            </div>
+          ) : showVideoHint ? (
+            <div className="playground-welcome" role="status">
+              <span className="playground-welcome-icon">
+                <CircleAlert size={21} />
+              </span>
+              <h2>
+                {i18n.language === "ko"
+                  ? "텍스트 채팅에서는 동영상을 생성할 수 없습니다"
+                  : c(
+                      "文本调试台不支持视频生成",
+                      "Video generation is unavailable in text chat",
+                      "إنشاء الفيديو غير متاح في المحادثة النصية",
+                    )}
+              </h2>
+              <p>{videoHint}</p>
+            </div>
+          ) : !turns.length && !last && !busy ? (
             <div className="playground-welcome">
               <span className="playground-welcome-icon">
                 <Terminal size={21} />
@@ -1374,11 +1475,21 @@ function PlaygroundView({
                 className="verify-prompt"
                 value={prompt}
                 disabled={busy}
-                placeholder={c(
-                  "输入消息，Enter（回车）发送，Shift + Enter（组合键）换行",
-                  "Message · Enter to send, Shift + Enter for a new line",
-                  "اكتب رسالة · Enter للإرسال وShift + Enter لسطر جديد",
-                )}
+                placeholder={
+                  blocked
+                    ? i18n.language === "ko"
+                      ? "먼저 채팅 모델을 선택하세요"
+                      : c(
+                          "请先选择对话模型",
+                          "Select a chat model first",
+                          "اختر نموذج محادثة أولاً",
+                        )
+                    : c(
+                        "输入消息，Enter（回车）发送，Shift + Enter（组合键）换行",
+                        "Message · Enter to send, Shift + Enter for a new line",
+                        "اكتب رسالة · Enter للإرسال وShift + Enter لسطر جديد",
+                      )
+                }
                 onChange={(event) => setPrompt(event.target.value)}
                 onKeyDown={(event) => {
                   if (
@@ -1396,6 +1507,7 @@ function PlaygroundView({
                 variant="primary"
                 disabled={
                   busy ||
+                  blocked ||
                   !currentKey?.active ||
                   !prompt.trim() ||
                   !model ||
@@ -1419,24 +1531,26 @@ function PlaygroundView({
                 </Button>
               )}
             </div>
-            <div className="playground-composer-note">
-              <span>
-                {!unlocked
-                  ? c(
-                      "请先解锁密钥，再发送请求",
-                      "Unlock the key before sending",
-                      "افتح المفتاح قبل الإرسال",
-                    )
-                  : c(
-                      "当前登录会话已解锁 · 实际调用会计费",
-                      "Unlocked for this session · usage charges apply",
-                      "مفتوح لهذه الجلسة · تُطبق رسوم الاستخدام",
-                    )}
-              </span>
-              <span>
-                <kbd>Enter</kbd> {c("发送", "Send", "إرسال")}
-              </span>
-            </div>
+            {!blocked && (
+              <div className="playground-composer-note">
+                <span>
+                  {!unlocked
+                    ? c(
+                        "请先解锁密钥，再发送请求",
+                        "Unlock the key before sending",
+                        "افتح المفتاح قبل الإرسال",
+                      )
+                    : c(
+                        "当前登录会话已解锁 · 实际调用会计费",
+                        "Unlocked for this session · usage charges apply",
+                        "مفتوح لهذه الجلسة · تُطبق رسوم الاستخدام",
+                      )}
+                </span>
+                <span>
+                  <kbd>Enter</kbd> {c("发送", "Send", "إرسال")}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -1638,38 +1752,46 @@ function PlaygroundView({
           <h2>
             {c("导出当前请求", "Export current request", "تصدير الطلب الحالي")}
           </h2>
-          <p className="verify-hint">
-            {c(
-              "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
-              "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
-              "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
-            )}
-          </p>
-          <Button
-            size="small"
-            onClick={async () => {
-              if (
-                await copyText(
-                  code,
-                  c(
-                    "配置已复制，尚未验证接通",
-                    "Configuration copied, connection unverified",
-                    "تم النسخ دون تأكيد الاتصال",
-                  ),
-                  t("copyFailed"),
-                )
-              )
-                setCopied(true);
-            }}
-          >
-            <Copy size={13} />
-            {copied
-              ? c("已复制配置", "Configuration copied", "تم نسخ الإعداد")
-              : c("复制命令", "Copy command", "نسخ الأمر")}
-          </Button>
-          <pre dir="ltr" tabIndex={0}>
-            <code>{code}</code>
-          </pre>
+          {blocked ? (
+            <p className="verify-hint">
+              {restrictedModel ? restrictedHint : videoHint}
+            </p>
+          ) : (
+            <>
+              <p className="verify-hint">
+                {c(
+                  "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
+                  "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
+                  "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
+                )}
+              </p>
+              <Button
+                size="small"
+                onClick={async () => {
+                  if (
+                    await copyText(
+                      code,
+                      c(
+                        "配置已复制，尚未验证接通",
+                        "Configuration copied, connection unverified",
+                        "تم النسخ دون تأكيد الاتصال",
+                      ),
+                      t("copyFailed"),
+                    )
+                  )
+                    setCopied(true);
+                }}
+              >
+                <Copy size={13} />
+                {copied
+                  ? c("已复制配置", "Configuration copied", "تم نسخ الإعداد")
+                  : c("复制命令", "Copy command", "نسخ الأمر")}
+              </Button>
+              <pre dir="ltr" tabIndex={0}>
+                <code>{code}</code>
+              </pre>
+            </>
+          )}
         </section>
       </aside>
     </section>

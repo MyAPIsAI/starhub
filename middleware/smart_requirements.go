@@ -256,6 +256,8 @@ func (req smartRequirements) available(name, group string) (bool, error) {
 	}
 }
 
+var errSmartModelDenied = errors.New("the model is not in the token's model whitelist")
+
 func chooseSmartModel(r *http.Request, requirements smartRequirements) (string, error) {
 	group, _ := r.Context().Value(common.CtxUsingGroup).(string)
 	tokenID, _ := r.Context().Value(common.CtxTokenID).(int64)
@@ -279,15 +281,11 @@ func chooseSmartModel(r *http.Request, requirements smartRequirements) (string, 
 	}
 	limits, _ := r.Context().Value(common.CtxTokenModelLimits).(string)
 	subset, _ := r.Context().Value(common.CtxSmartCandidates).(string)
+	candidates := model.SplitList(limits)
+	if pinned != "" && !modelInList(pinned, candidates) {
+		return "", errSmartModelDenied
+	}
 	for _, candidateGroup := range groups {
-		candidates := model.SplitList(limits)
-		if limits == "" {
-			var err error
-			candidates, err = model.ListModelsByGroup(candidateGroup)
-			if err != nil {
-				return "", err
-			}
-		}
 		best, bestQuota := "", int64(1<<62)
 		bestUnit, bestScore := math.Inf(1), float64(-1)
 		for _, name := range candidates {

@@ -23,7 +23,7 @@ func TestNativeGeminiCatalogHonorsAuthorizationPaginationAndReadOnlyQuota(t *tes
 			t.Fatal(err)
 		}
 	}
-	if err := model.UpdateTokenFields(f.token.ID, map[string]any{"model_limits": "gemini-a,gemini-b,region-hidden,openai-only", "remain_quota": 0}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).Updates(map[string]any{"model_limits": "gemini-a,gemini-b,region-hidden,openai-only", "remain_quota": 0}).Error; err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("STARHUB_REGION_PROFILE", "native-catalog")
@@ -105,7 +105,7 @@ func TestNativeGeminiCatalogHonorsAuthorizationPaginationAndReadOnlyQuota(t *tes
 	if err := model.DB.Model(&model.Log{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("listing created usage records: %d %v", count, err)
 	}
-	if err := model.UpdateTokenFields(f.token.ID, map[string]any{"status": 2}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).Updates(map[string]any{"status": 2}).Error; err != nil {
 		t.Fatal(err)
 	}
 	if w := call("/v1beta/models", f.token.PlaintextKey()); w.Code != http.StatusUnauthorized {

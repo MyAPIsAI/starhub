@@ -39,7 +39,7 @@ func testSmartCapabilityAdmission(t *testing.T, path, capability, fields string,
 		{"legacy unknown", "veyra-auto", "", false, 503},
 		{"known candidate", "myapis-auto", "", true, 200},
 		{"legacy known candidate", "veyra-auto", "", true, 200},
-		{"unknown-only whitelist", "myapis-auto", "unverified", true, 403},
+		{"unknown-only whitelist", "myapis-auto", "unverified", true, 503},
 		{"explicit unknown model", "unverified", "unverified", false, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

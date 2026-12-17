@@ -35,7 +35,7 @@ func TestSmartRoutingNestedContentCapabilities(t *testing.T) {
 					t.Fatal(err)
 				}
 				if tc.want == "capable" {
-					if code, _ := routeSmart(t, body, "/v1/messages", "X-MyAPIs-Chain-Id", chain, 1, ""); code != 503 {
+					if code, _ := routeSmart(t, body, "/v1/messages", "X-MyAPIs-Chain-Id", chain, 1, smartFixtureGrants); code != 503 {
 						t.Fatalf("vision requirement ignored for pinned text model: %d", code)
 					}
 					if _, err := model.PinRoutingChain(2, "default", chain, "capable"); err != nil {
@@ -77,11 +77,11 @@ func TestNestedImagesDoNotReplacePinnedSmartModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := `{"model":"myapis-auto","messages":[{"role":"user","content":"review"}],"tools":[{"name":"lookup","input_schema":{"type":"object"}}],"max_tokens":8}`
-	if code, actual := routeSmart(t, first, "/v1/messages", "X-MyAPIs-Chain-Id", "pinned-image", 1, ""); code != 204 || actual != "cheap" {
+	if code, actual := routeSmart(t, first, "/v1/messages", "X-MyAPIs-Chain-Id", "pinned-image", 1, smartFixtureGrants); code != 204 || actual != "cheap" {
 		t.Fatalf("unexpected initial model: %d %s", code, actual)
 	}
 	next := `{"model":"veyra-auto","messages":[{"role":"user","content":"review"},{"role":"user","content":[{"type":"tool_result","tool_use_id":"call_1","content":[{"type":"image","source":{"type":"base64","data":"AA=="}}]}]}],"max_tokens":8}`
-	if code, actual := routeSmart(t, next, "/v1/messages", "X-MyAPIs-Chain-Id", "pinned-image", 1, ""); code != 503 || actual != "" {
+	if code, actual := routeSmart(t, next, "/v1/messages", "X-MyAPIs-Chain-Id", "pinned-image", 1, smartFixtureGrants); code != 503 || actual != "" {
 		t.Fatalf("incompatible pin was reused or replaced: %d %s", code, actual)
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"testing"
 )
 
+const smartFixtureGrants = "cheap,capable,video-only,audio-cheap,audio-capable"
+
 func smartFixture(t *testing.T) {
 	setupAutoRoutingDB(t)
 	for _, ch := range []model.Channel{
@@ -80,7 +82,7 @@ func TestSmartRoutingRequirements(t *testing.T) {
 		{"explicit model unchanged", `{"model":"cheap","max_tokens":128}`, "/v1/chat/completions", "X-MyAPIs-Capability", "vision", "cheap", 204},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, model := routeSmart(t, tc.body, tc.path, tc.header, tc.value, 1, "")
+			code, model := routeSmart(t, tc.body, tc.path, tc.header, tc.value, 1, smartFixtureGrants)
 			if code != tc.code || model != tc.want {
 				t.Fatalf("status=%d model=%q want=%d/%q", code, model, tc.code, tc.want)
 			}
@@ -92,7 +94,7 @@ func TestSmartRoutingCarriesRetryConstraints(t *testing.T) {
 	smartFixture(t)
 	r := httptest.NewRequest(http.MethodPost, "/v1/audio/speech", strings.NewReader(`{"model":"myapis-auto","input":"review"}`))
 	r.Header.Set("Content-Type", "application/json")
-	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default"))
+	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenModelLimits, "audio-cheap,audio-capable"))
 	called := false
 	Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
@@ -117,18 +119,18 @@ func TestSmartRoutingCarriesRetryConstraints(t *testing.T) {
 func TestSmartToolChainRemainsAuthorizedAndPinned(t *testing.T) {
 	smartFixture(t)
 	body := `{"model":"myapis-auto","max_tokens":8}`
-	code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 1, "")
+	code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 1, smartFixtureGrants)
 	if code != 204 || actual != "cheap" {
 		t.Fatalf("initial chain: %d %s", code, actual)
 	}
 	if err := setting.UpdateRatio(setting.OptionKeyModelRatio, `{"cheap":10,"capable":0.1}`); err != nil {
 		t.Fatal(err)
 	}
-	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-Veyra-Chain-Id", "review-chain", 1, "")
+	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-Veyra-Chain-Id", "review-chain", 1, smartFixtureGrants)
 	if code != 204 || actual != "cheap" {
 		t.Fatalf("price change broke pin: %d %s", code, actual)
 	}
-	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 2, "")
+	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 2, smartFixtureGrants)
 	if code != 204 || actual != "capable" {
 		t.Fatalf("token chains leaked: %d %s", code, actual)
 	}
@@ -137,7 +139,7 @@ func TestSmartToolChainRemainsAuthorizedAndPinned(t *testing.T) {
 		t.Fatal("pinned model escaped updated allowlist")
 	}
 	body = `{"model":"myapis-auto","messages":[{"role":"user","content":[{"type":"image_url"}]}],"max_tokens":8}`
-	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 1, "")
+	code, actual = routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "review-chain", 1, smartFixtureGrants)
 	if code == 204 || actual != "" {
 		t.Fatal("incompatible continuation silently changed models")
 	}
@@ -163,7 +165,7 @@ func TestSmartRoutingMetadataFailureStopsDispatch(t *testing.T) {
 	if err := model.DB.Migrator().DropTable(&model.ModelMeta{}); err != nil {
 		t.Fatal(err)
 	}
-	code, selected := routeSmart(t, `{"model":"myapis-auto","max_tokens":8}`, "/v1/chat/completions", "", "", 1, "")
+	code, selected := routeSmart(t, `{"model":"myapis-auto","max_tokens":8}`, "/v1/chat/completions", "", "", 1, smartFixtureGrants)
 	if code != 500 || selected != "" {
 		t.Fatalf("metadata failure bypassed routing: %d %s", code, selected)
 	}

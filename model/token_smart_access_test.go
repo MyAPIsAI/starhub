@@ -7,9 +7,19 @@ import (
 )
 
 func TestSmartAccessNilAllowsSmartRouting(t *testing.T) {
-	tok := &Token{ModelLimits: ""}
+	tok := &Token{ModelLimits: "gpt-4o"}
 	if !tok.AllowsSmartRouting() {
 		t.Fatal("nil SmartAccess should allow smart routing (backward compat)")
+	}
+}
+
+func TestEmptyTokenModelLimitsGrantNothing(t *testing.T) {
+	enabled := true
+	for _, limits := range []string{"", " , ", "myapis-auto,veyra-auto"} {
+		token := Token{ModelLimits: limits, SmartAccess: &enabled, SmartCandidates: "new-model"}
+		if token.AllowsModel("new-model") || token.AllowsSmartRouting() {
+			t.Fatalf("invalid model snapshot %q granted access", limits)
+		}
 	}
 }
 

@@ -100,6 +100,7 @@ export function tokenToPreviewKey(
   token: Token,
   plaintextKey?: string,
 ): PreviewKey {
+  const allowedModels = splitList(token.model_limits);
   const used = quotaMoneyNano(token.used_quota_nano, token.used_quota);
   const pending = quotaMoneyNano(
     token.pending_quota_nano,
@@ -131,11 +132,9 @@ export function tokenToPreviewKey(
     keyMasked: token.key,
     keySecret: plaintextKey ?? token.key,
     type: "client",
-    smartAccess: token.smart_access === true,
-    modelAccess: token.model_limits ? "custom" : "all",
-    allowedModels: token.model_limits
-      ? splitList(token.model_limits)
-      : undefined,
+    smartAccess: token.smart_access === true && allowedModels.length > 0,
+    modelAccess: "custom",
+    allowedModels,
     quotaLimit_usd: limit === null ? null : Number(limit) / NANO_PER_USD,
     quotaLimit_nano: limit,
     quotaPeriod: token.quota_period ?? "never",

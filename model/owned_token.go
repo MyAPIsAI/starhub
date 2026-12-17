@@ -20,6 +20,7 @@ type OwnedTokenChoice struct {
 	Group           string   `json:"group"`
 	Model           string   `json:"model"`
 	Protocols       []string `json:"protocols"`
+	VideoTask       *bool    `json:"video_task,omitempty"`
 	ResponsesStatus string   `json:"responses_status,omitempty"`
 }
 type OwnedTokenChoices struct {
@@ -60,7 +61,11 @@ func readOwnedTokenChoices(tx *gorm.DB, owner int64) (*OwnedTokenChoices, error)
 		return nil, err
 	}
 	var abilities []Ability
-	if err := tx.Where("enabled = ?", true).Order("\"group\", model, channel_id").Find(&abilities).Error; err != nil {
+	if err := tx.Table("abilities AS a").Select("a.*").
+		Joins("JOIN channels AS c ON c.id = a.channel_id").
+		Where("a.enabled = ? AND c.status = ?", true, common.ChannelStatusEnabled).
+		Where("NOT EXISTS (SELECT 1 FROM model_listings ml WHERE ml.model = a.model AND ml.listed = ?)", false).
+		Where(resourceGatewayAbilityCondition("a")).Order("a.\"group\", a.model, a.channel_id").Find(&abilities).Error; err != nil {
 		return nil, err
 	}
 	var definitions []ServiceGroupConfig
@@ -213,64 +218,8 @@ func MutateOwnedToken(owner int64, operation, action string, id int64, revision,
 			result = Token{UserID: owner, Status: 1, ExpiredTime: -1, Key: common.GenerateTokenKey()}
 		}
 		if action == "create" || action == "update" {
-			group := result.Group
-			if v, ok := fields["group"]; ok {
-				group = v.(string)
-			}
-			if group == "" {
-				var u User
-				if err := tx.First(&u, owner).Error; err != nil {
-					return err
-				}
-				group = u.Group
-				if group == "" {
-					group = "default"
-				}
-			}
-			groups := []string{group}
-			if group == "auto" {
-				auto := result.AutoGroups
-				if v, ok := fields["auto_groups"]; ok {
-					auto = v.(string)
-				}
-				groups = SplitList(auto)
-				if len(groups) == 0 {
-					return fmt.Errorf("auto group requires groups")
-				}
-			}
-			_, groupChanged := fields["group"]
-			_, autoChanged := fields["auto_groups"]
-			limits, limitsChanged := fields["model_limits"]
-			if action == "create" || groupChanged || autoChanged || limitsChanged {
-				models := result.ModelLimits
-				if limitsChanged {
-					models = limits.(string)
-				}
-				if action == "create" && models == "" {
-					return fmt.Errorf("select explicit models for a new key")
-				}
-				for _, g := range groups {
-					exists := false
-					for _, c := range choices.Choices {
-						if c.Group == g {
-							exists = true
-						}
-					}
-					if !exists {
-						return fmt.Errorf("group is unavailable")
-					}
-					for _, m := range SplitList(models) {
-						found := false
-						for _, c := range choices.Choices {
-							if c.Group == g && c.Model == m {
-								found = true
-							}
-						}
-						if !found {
-							return fmt.Errorf("model is unavailable in the selected group")
-						}
-					}
-				}
+			if err := validateTokenPolicy(tx, &result, fields, action == "create", choices); err != nil {
+				return err
 			}
 		}
 		switch action {

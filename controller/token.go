@@ -137,9 +137,9 @@ func CreateToken(w http.ResponseWriter, r *http.Request) {
 	if unlimited {
 		token.RemainQuota, token.RemainQuotaRemainderNano = 0, 0
 	}
-	if err := model.InsertToken(token); err != nil {
+	if err := model.IssueToken(token); err != nil {
 		status := 500
-		if errors.Is(err, model.ErrTokenPeriodPolicy) || errors.Is(err, model.ErrTokenPeriodBusy) {
+		if errors.Is(err, model.ErrTokenModelPolicy) || errors.Is(err, model.ErrTokenPeriodPolicy) || errors.Is(err, model.ErrTokenPeriodBusy) {
 			status = 400
 		}
 		common.ApiError(w, status, err.Error())
@@ -382,7 +382,7 @@ func UpdateToken(w http.ResponseWriter, r *http.Request) {
 			common.ApiError(w, http.StatusConflict, "balance changed; reload and confirm again")
 			return
 		}
-		if errors.Is(err, model.ErrTokenPeriodPolicy) || errors.Is(err, model.ErrTokenPeriodBusy) {
+		if errors.Is(err, model.ErrTokenModelPolicy) || errors.Is(err, model.ErrTokenPeriodPolicy) || errors.Is(err, model.ErrTokenPeriodBusy) {
 			common.ApiError(w, 400, err.Error())
 			return
 		}

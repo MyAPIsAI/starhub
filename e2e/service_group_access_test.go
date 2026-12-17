@@ -40,7 +40,7 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 	if err := model.UpdateUserFields(env.rootID, map[string]any{"group": "private", "quota": int64(2_000_000)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.UpdateTokenFields(env.tokenID, map[string]any{"group": "private", "unlimited_quota": true}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", env.tokenID).Updates(map[string]any{"group": "private", "unlimited_quota": true, "model_limits": "gpt-4o"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	group := &model.ServiceGroupConfig{GroupID: "private", Name: "Private", Enabled: true, Visibility: "custom", AccountIDs: "acct-1,01,+1", Multiplier: "0.5"}
@@ -129,7 +129,7 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 	if err := model.UpsertServiceGroup(group); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.UpdateTokenFields(env.tokenID, map[string]any{"group": common.AutoGroup, "auto_groups": "private,default"}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", env.tokenID).Updates(map[string]any{"group": common.AutoGroup, "auto_groups": "private,default"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	if response := doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, payload); response.Status != 200 || privateHits.Load() != 1 || commonHits.Load() != 1 {
@@ -140,7 +140,7 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 	if err := model.UpsertServiceGroup(group); err != nil {
 		t.Fatal(err)
 	}
-	if err := model.UpdateTokenFields(env.tokenID, map[string]any{"group": "private"}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", env.tokenID).Updates(map[string]any{"group": "private"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	if response := doRequest(env.base, "POST", "/v1/chat/completions", env.apiKey, payload); response.Status != 403 || privateHits.Load() != 1 {

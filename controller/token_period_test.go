@@ -69,7 +69,8 @@ func TestCreatePeriodicKeyValidatesQuotaPolicyAndMasksOutput(t *testing.T) {
 			t.Fatalf("invalid period accepted: %d %s", w.Code, w.Body)
 		}
 	}
-	w := call(CreateToken, testRequest{method: "POST", target: "/api/token", userID: u.ID, role: 1, body: `{"name":"monthly","quota_period":"monthly","period_quota_limit":50}`})
+	mustChannel(t, "available", "gpt-4o", "key", 1)
+	w := call(CreateToken, testRequest{method: "POST", target: "/api/token", userID: u.ID, role: 1, body: `{"name":"monthly","model_limits":"gpt-4o","quota_period":"monthly","period_quota_limit":50}`})
 	var result map[string]any
 	decodeData(t, w, &result)
 	if w.Code != 200 || result["quota_period"] != "monthly" || result["period_quota_limit"] != float64(50) || result["quota_timezone"] != "UTC" {
@@ -100,10 +101,11 @@ func TestOwnedTokenUsageRejectsForeignKeysAndInvalidPages(t *testing.T) {
 
 func TestTokenNanoBudgetHTTPAndExactBalanceFence(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "nano-budget", common.RoleUser, 100)
 	for _, body := range []string{
-		`{"name":"nano","remain_quota_nano":"1"}`,
-		`{"name":"nano-period","quota_period":"daily","period_quota_limit_nano":"2001"}`,
+		`{"name":"nano","model_limits":"gpt-4o","remain_quota_nano":"1"}`,
+		`{"name":"nano-period","model_limits":"gpt-4o","quota_period":"daily","period_quota_limit_nano":"2001"}`,
 	} {
 		w := call(CreateToken, testRequest{method: "POST", target: "/api/token", userID: u.ID, role: 1, body: body})
 		if w.Code != 200 {
@@ -154,7 +156,7 @@ func TestOneNanoAccountAndKeyCanPayForExactlyOneHTTPCall(t *testing.T) {
 	if _, err := model.RedeemCodeMoney("RD-last-nano", user.ID); err != nil {
 		t.Fatal(err)
 	}
-	token := &model.Token{UserID: user.ID, Name: "last-nano", Status: 1, RemainQuotaRemainderNano: 1}
+	token := &model.Token{UserID: user.ID, Name: "last-nano", ModelLimits: "last-nano-model", Status: 1, RemainQuotaRemainderNano: 1}
 	if err := model.InsertToken(token); err != nil {
 		t.Fatal(err)
 	}

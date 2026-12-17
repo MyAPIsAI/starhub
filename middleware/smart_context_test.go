@@ -32,13 +32,13 @@ func TestSmartContextIncludesToolPayloads(t *testing.T) {
 		if _, err := model.PinRoutingChain(1, "default", fmt.Sprintf("context-%d", i), "cheap"); err != nil {
 			t.Fatal(err)
 		}
-		if code, _ := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", fmt.Sprintf("context-%d", i), 1, ""); code != 503 {
+		if code, _ := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", fmt.Sprintf("context-%d", i), 1, smartFixtureGrants); code != 503 {
 			t.Fatalf("oversized continuation accepted by small pinned model: %d", code)
 		}
 		if _, err := model.PinRoutingChain(2, "default", fmt.Sprintf("context-%d", i), "capable"); err != nil {
 			t.Fatal(err)
 		}
-		code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", fmt.Sprintf("context-%d", i), 2, "")
+		code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", fmt.Sprintf("context-%d", i), 2, smartFixtureGrants)
 		if code != 204 || actual != "capable" {
 			t.Fatalf("tool payload not counted: %d %s", code, actual)
 		}
@@ -47,7 +47,7 @@ func TestSmartContextIncludesToolPayloads(t *testing.T) {
 	if _, err := model.PinRoutingChain(1, "default", "oversized-tool", "capable"); err != nil {
 		t.Fatal(err)
 	}
-	if code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "oversized-tool", 1, ""); code != 503 || actual != "" {
+	if code, actual := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "oversized-tool", 1, smartFixtureGrants); code != 503 || actual != "" {
 		t.Fatalf("oversized tool input admitted: %d %s", code, actual)
 	}
 }

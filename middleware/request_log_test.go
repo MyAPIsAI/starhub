@@ -7,7 +7,7 @@ import (
 )
 
 func TestRequestLogOnlyObservesPlaygroundRelay(t *testing.T) {
-	for _, action := range []string{"unlock", "status", "chat/completions", "responses", "messages", "gemini/generateContent", "gemini/streamGenerateContent", "gemini/unknown"} {
+	for _, action := range []string{"unlock", "status", "chat/completions", "responses", "messages", "gemini/generateContent", "gemini/streamGenerateContent", "gemini/fixture:generateContent", "gemini/fixture:streamGenerateContent", "gemini/unknown"} {
 		t.Run(action, func(t *testing.T) {
 			want := action != "unlock" && action != "status" && action != "gemini/unknown"
 			req := httptest.NewRequest(http.MethodPost, "/api/playground/3/"+action, nil)

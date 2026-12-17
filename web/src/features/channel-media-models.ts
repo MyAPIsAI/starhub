@@ -3,13 +3,17 @@ import { isArkVideoModel } from "./ark-video-models";
 
 type MediaChannel = Pick<AdminChannel, "type" | "model_capabilities">;
 
+export function isVideoModelId(id: string): boolean {
+  return isArkVideoModel(id) || /^sora(?:-|$)/.test(id);
+}
+
 export function isChannelVideoModel(
   channel: MediaChannel,
   id: string,
 ): boolean {
   return channel.model_capabilities?.[id]
     ? channel.model_capabilities[id] === "VideoGeneration"
-    : isArkVideoModel(id) || /^sora(?:-|$)/.test(id);
+    : isVideoModelId(id);
 }
 
 export function isChannelImageModel(

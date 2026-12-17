@@ -82,7 +82,7 @@ try {
   const partial = await api("POST", "/api/channel", { name: "Partial fixture", type: 1, models: "gpt-4o-mini,gpt-4o", key: "single-good", base_url: upstreamURL });
   const full = await api("POST", "/api/channel", { name: "Full fixture", type: 1, models: "gpt-4", key: "bad-fixture-key\ngood-fixture-key", key_mode: "round_robin", base_url: upstreamURL });
   const closed = await api("POST", "/api/channel", { name: "Closed fixture", type: 1, models: "closed-model", key: "closed-key", status: 2, base_url: upstreamURL });
-  const token = await api("POST", "/api/token", { name: "status-test", unlimited_quota: true });
+  const token = await api("POST", "/api/token", { name: "status-test", model_limits: "gpt-4o-mini,gpt-4o,gpt-4", unlimited_quota: true });
   const relay = (model) => context.request.post(base + "/v1/chat/completions", {
     headers: { Authorization: `Bearer ${token.key}` }, data: { model, messages: [{ role: "user", content: "hello" }] },
   });

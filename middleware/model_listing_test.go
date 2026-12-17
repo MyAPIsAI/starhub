@@ -21,7 +21,7 @@ func TestModelUnlistingRejectsExplicitRequestsBeforeDispatch(t *testing.T) {
 		}
 		request := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"listing-fixture","messages":[{"role":"user","content":"test"}]}`))
 		request.Header.Set("Content-Type", "application/json")
-		request = request.WithContext(common.WithValues(request.Context(), common.CtxUsingGroup, "default"))
+		request = request.WithContext(common.WithValues(request.Context(), common.CtxUsingGroup, "default", common.CtxTokenModelLimits, "listing-fixture"))
 		response := httptest.NewRecorder()
 		Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })).ServeHTTP(response, request)
 		want := 403

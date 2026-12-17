@@ -23,12 +23,13 @@ func mustJSON(t *testing.T, v any) string {
 
 func TestCreateTokenDefaults(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "alice", common.RoleUser, 1000)
 
 	rr := call(CreateToken, testRequest{
 		method: http.MethodPost,
 		target: "/api/token",
-		body:   `{"name":"my-key"}`,
+		body:   `{"name":"my-key","model_limits":"gpt-4o"}`,
 		userID: u.ID,
 		role:   common.RoleUser,
 	})
@@ -57,12 +58,13 @@ func TestCreateTokenDefaults(t *testing.T) {
 
 func TestCreateTokenUnlimitedZeroesRemainQuota(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "alice", common.RoleUser, 1000)
 
 	rr := call(CreateToken, testRequest{
 		method: http.MethodPost,
 		target: "/api/token",
-		body:   `{"name":"unlimited","unlimited_quota":true,"remain_quota":9999}`,
+		body:   `{"name":"unlimited","model_limits":"gpt-4o","unlimited_quota":true,"remain_quota":9999}`,
 		userID: u.ID,
 		role:   common.RoleUser,
 	})
@@ -129,12 +131,13 @@ func TestCreateTokenAutoGroupValidation(t *testing.T) {
 
 func TestCreateTokenAutoGroupAccepted(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "alice", common.RoleUser, 1000)
 
 	rr := call(CreateToken, testRequest{
 		method: http.MethodPost,
 		target: "/api/token",
-		body: fmt.Sprintf(`{"name":"auto-key","group":%q,"auto_groups":"default"}`,
+		body: fmt.Sprintf(`{"name":"auto-key","model_limits":"gpt-4o","group":%q,"auto_groups":"default"}`,
 			common.AutoGroup),
 		userID: u.ID,
 		role:   common.RoleUser,
@@ -394,13 +397,14 @@ func TestUpdateTokenGroupValidation(t *testing.T) {
 
 func TestUpdateTokenAutoGroupAcceptedAndUsable(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "alice", common.RoleUser, 1000)
 	tk := mustToken(t, u.ID, 500)
 
 	rr := call(UpdateToken, testRequest{
 		method: http.MethodPut,
 		target: "/api/token",
-		body:   fmt.Sprintf(`{"id":%d,"group":%q,"auto_groups":"default"}`, tk.ID, common.AutoGroup),
+		body:   fmt.Sprintf(`{"id":%d,"group":%q,"auto_groups":"default","model_limits":"gpt-4o"}`, tk.ID, common.AutoGroup),
 		userID: u.ID,
 		role:   common.RoleUser,
 	})
@@ -427,6 +431,7 @@ func TestUpdateTokenAutoGroupAcceptedAndUsable(t *testing.T) {
 
 func TestUpdateTokenAutoGroupsValidation(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	u := newUser(t, "alice", common.RoleUser, 1000)
 	tk := mustToken(t, u.ID, 500)
 
@@ -442,7 +447,7 @@ func TestUpdateTokenAutoGroupsValidation(t *testing.T) {
 	rr = call(UpdateToken, testRequest{
 		method: http.MethodPut,
 		target: "/api/token",
-		body:   fmt.Sprintf(`{"id":%d,"auto_groups":"default"}`, tk.ID),
+		body:   fmt.Sprintf(`{"id":%d,"auto_groups":"default","model_limits":"gpt-4o"}`, tk.ID),
 		userID: u.ID,
 		role:   common.RoleUser,
 	})

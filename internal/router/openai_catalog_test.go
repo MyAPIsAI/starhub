@@ -40,17 +40,17 @@ func TestOpenAIModelsHonorsTokenAndCatalogScopes(t *testing.T) {
 		want                            []string
 	}{
 		{"single model in shared group", "default", "", "glm-5.3", []string{"glm-5.3"}},
-		{"legacy unrestricted key", "default", "", "", []string{"glm-5.2", "glm-5.3", "kimi-k3"}},
+		{"legacy empty grants deny all", "default", "", "", []string{}},
 		{"trimmed exact whitelist", "default", "", " glm-5.3, glm-5.3 ", []string{"glm-5.3"}},
 		{"nonempty blank whitelist denies all", "default", "", " , ", []string{}},
 		{"whitelist cannot grant catalog scope", "default", "", "region-hidden,backup-model,private-model,disabled-model,missing", []string{}},
 		{"auto groups preserve whitelist", common.AutoGroup, "default,backup", "glm-5.3,backup-model,private-model", []string{"backup-model", "glm-5.3"}},
-		{"auto groups merge without duplicates", common.AutoGroup, "default,backup", "", []string{"backup-model", "glm-5.2", "glm-5.3", "kimi-k3"}},
+		{"auto groups merge without duplicates", common.AutoGroup, "default,backup", "glm-5.2,glm-5.3,kimi-k3,backup-model", []string{"backup-model", "glm-5.2", "glm-5.3", "kimi-k3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := model.UpdateTokenFields(f.token.ID, map[string]any{
+			if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).Updates(map[string]any{
 				"group": tc.group, "auto_groups": tc.autoGroups, "model_limits": tc.limits,
-			}); err != nil {
+			}).Error; err != nil {
 				t.Fatal(err)
 			}
 			r := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
@@ -75,9 +75,9 @@ func TestOpenAIModelsHonorsTokenAndCatalogScopes(t *testing.T) {
 			}
 		})
 	}
-	if err := model.UpdateTokenFields(f.token.ID, map[string]any{
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).Updates(map[string]any{
 		"group": "default", "auto_groups": "", "model_limits": "glm-5.3",
-	}); err != nil {
+	}).Error; err != nil {
 		t.Fatal(err)
 	}
 	r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"glm-5.2","messages":[{"role":"user","content":"test"}]}`))

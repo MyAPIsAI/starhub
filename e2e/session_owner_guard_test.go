@@ -13,11 +13,12 @@ import (
 
 func TestSessionOwnerHeaderRejectsBeforeLegacyKeyWrites(t *testing.T) {
 	env := setupRelayApp(t)
+	createChannelID(t, env, map[string]any{"name": "guard", "key": "local", "models": "alpha", "group": "default"})
 	owner, session := exportTestUser(t, env.base, "header-owner")
 	_, other := exportTestUser(t, env.base, "header-other")
 	request := func(cookie, method, path string, headers []string) int {
 		t.Helper()
-		req, _ := http.NewRequest(method, env.base+path, strings.NewReader(`{"name":"guarded-header-key","unlimited_quota":true}`))
+		req, _ := http.NewRequest(method, env.base+path, strings.NewReader(`{"name":"guarded-header-key","model_limits":"alpha","unlimited_quota":true}`))
 		req.Header.Set("Content-Type", "application/json")
 		for _, value := range headers {
 			req.Header.Add("X-StarHub-Expected-User-ID", value)

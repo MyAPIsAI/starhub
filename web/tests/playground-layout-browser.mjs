@@ -55,6 +55,20 @@ try {
               status: 1,
               language,
             };
+          else if (path === "/api/public/region")
+            data = {
+              id: "default", revision: 0, default_language: language,
+              supported_languages: ["zh", "en", "ar", "ko"], feature_flags: {},
+              timezone: "UTC", country_code: "", legal_version: "",
+              registration_enabled: true, phone_login_enabled: false,
+              runtime_policy: {
+                profile_id: "default", revision: 0, brand_name: "MyAPIs",
+                brand_byline: "", canonical_origin: "", session_ttl_seconds: 604800,
+                cookie_same_site: "lax", cookie_secure_only: false,
+                browser_content_allowed: true, browser_retention_seconds: 86400,
+                responses_storage_allowed: true, async_content_allowed: true,
+              },
+            };
           else if (path === "/api/wallet/v2")
             data = {
               schema: "wallet_v2",
@@ -75,6 +89,17 @@ try {
               user_id: 1,
               revision: "b".repeat(64),
               choices: [
+                {
+                  group: "default",
+                  model: "doubao-seed-2.0-pro",
+                  protocols: ["OpenAI"],
+                },
+                {
+                  group: "default",
+                  model: "doubao-seedance-2.0",
+                  protocols: ["OpenAI"],
+                  video_task: true,
+                },
                 {
                   group: "default",
                   model: "gpt-4.1",
@@ -105,7 +130,7 @@ try {
                   used_quota_nano: "1000000000",
                   pending_quota_nano: "200000000",
                   unlimited_quota: false,
-                  model_limits: "gpt-4.1",
+                  model_limits: "gpt-4.1,doubao-seedance-2.0",
                   created_at: 1,
                   management_schema: "owned_token_v1",
                   management_revision: "a".repeat(64),
@@ -241,6 +266,36 @@ try {
       await page.locator(".verify-unlock button").click();
       await page.locator(".verify-unlock").waitFor({ state: "hidden" });
       await expect(page.locator("#verify-model")).toHaveValue("gpt-4.1");
+      await expect(page.locator('#verify-model option[value="doubao-seedance-2.0"]')).toHaveCount(0);
+      await page.locator(".verify-advanced summary").click();
+      await expect(page.locator('#verify-model option[value="doubao-seed-2.0-pro"]')).toHaveCount(0);
+      await page.locator("#verify-custom-model").fill("doubao-seed-2.0-pro");
+      if (width === 390) await settings.click();
+      await page.locator("#verify-prompt").fill("Grant test");
+      await expect(sendButton).toBeDisabled();
+      await page.locator("#verify-prompt").press("Enter");
+      await expect(page.locator(".playground-welcome")).toContainText("doubao-seed-2.0-pro");
+      await expect(page.locator('.playground-welcome a[href="/console/keys"]')).toBeVisible();
+      await expect(page.locator(".verify-code pre")).toHaveCount(0);
+      assert.equal(calls.length, 0);
+      await page.screenshot({ path: `test-results/playground-layout/grants-${language}-${width}.png` });
+      await openSettings();
+      await page.locator("#verify-custom-model").fill("doubao-seedance-2.0");
+      if (width === 390) await settings.click();
+      await page.locator("#verify-prompt").fill("Video test");
+      await expect(sendButton).toBeDisabled();
+      await page.locator("#verify-prompt").press("Enter");
+      await expect(page.locator(".playground-welcome")).toContainText("/v1/video/generations");
+      await expect(page.locator(".verify-code pre")).toHaveCount(0);
+      await page.reload();
+      await expect(page.locator(".playground-welcome")).toContainText("/v1/video/generations");
+      await expect(sendButton).toBeDisabled();
+      assert.equal(calls.length, 0);
+      await page.screenshot({ path: `test-results/playground-layout/video-${language}-${width}.png` });
+      await openSettings();
+      await page.locator("#verify-model").selectOption("gpt-4.1");
+      await expect(sendButton).toBeEnabled();
+      await page.locator("#verify-prompt").fill("");
       if (width === 390) await settings.click();
       await page.evaluate(() => {
         document.querySelector(".playground-settings").scrollTop = 0;
@@ -251,8 +306,9 @@ try {
           left = await page.locator(".playground-settings").boundingBox(),
           chat = await page.locator(".playground-chat").boundingBox(),
           right = await page.locator(".playground-inspector").boundingBox();
-        assert.equal(Math.round(studio.y), 64);
-        assert.equal(Math.round(studio.height), 847);
+        const zone = await page.locator(".console-time-context").boundingBox();
+        assert.equal(Math.round(studio.y), Math.round(zone.y + zone.height));
+        assert.equal(Math.round(studio.height), 911 - Math.round(studio.y));
         assert.equal(Math.round(left.width), 272);
         assert.equal(Math.round(right.width), 300);
         assert.ok(
@@ -342,6 +398,9 @@ try {
       await page.reload();
       await openSettings();
       await expect(page.locator("#verify-include-history")).not.toBeChecked();
+      await expect(page.locator("#verify-protocol")).toHaveValue("Gemini");
+      await expect(page.locator(".verify-conversation summary")).toContainText("1");
+      await page.locator("#verify-protocol").selectOption("OpenAI");
       assert.match(
         await page.locator(".verify-conversation summary").innerText(),
         /2/,

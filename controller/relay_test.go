@@ -178,7 +178,7 @@ func TestListModelsShape(t *testing.T) {
 	mustChannel(t, "main", "gpt-4o,claude-3", "sk-up", common.ChannelStatusEnabled)
 
 	r := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
-	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, common.DefaultGroup))
+	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, common.DefaultGroup, common.CtxTokenModelLimits, "gpt-4o,claude-3"))
 	rr := httptest.NewRecorder()
 	ListModels(rr, r)
 

@@ -51,7 +51,7 @@ func TestSmartResponsesCapabilities(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				code, selected := routeSmart(t, string(body), "/v1/responses", "", "", 1, "")
+				code, selected := routeSmart(t, string(body), "/v1/responses", "", "", 1, "native")
 				if code != tc.want || (code == 204 && selected != "native") || (code != 204 && selected != "") {
 					t.Fatalf("status=%d model=%q, want %d", code, selected, tc.want)
 				}
@@ -85,7 +85,7 @@ func TestResponsesHistoryKeepsOriginalModel(t *testing.T) {
 		t.Fatalf("revoked model reused: %d", code)
 	}
 	trimmed := `{"model":"myapis-auto","input":[{"type":"function_call_output","call_id":"call_1","output":"done"}]}`
-	if code, _ := routeSmart(t, trimmed, "/v1/responses", "", "", 1, ""); code != 400 {
+	if code, _ := routeSmart(t, trimmed, "/v1/responses", "", "", 1, "native"); code != 400 {
 		t.Fatalf("trimmed history silently repinned: %d", code)
 	}
 	if err := model.DB.Model(&model.RoutingChain{}).Where("token_id = ?", 1).Update("expires_at", 1).Error; err != nil {

@@ -67,6 +67,7 @@ func TestP6ManagementContract(t *testing.T) {
 		t.Fatalf("successful actor lost: %+v", last)
 	}
 
+	createChannelID(t, env, map[string]any{"name": "grants", "key": "local", "models": "gpt-4o-mini", "group": "default"})
 	created := request("POST", "/api/token/", memberSession, map[string]any{"name": "zero", "remain_quota": 0, "model_limits": "gpt-4o-mini", "allow_ips": "127.0.0.1", "group": "default", "auto_groups": "default"}, 200)
 	var token struct {
 		Data model.Token `json:"data"`
@@ -83,9 +84,10 @@ func TestP6ManagementContract(t *testing.T) {
 	if stored.ModelLimits == "" {
 		t.Fatal("omitted field was cleared")
 	}
-	request("PUT", "/api/token/", memberSession, map[string]any{"id": stored.ID, "group": "", "model_limits": "", "allow_ips": "", "auto_groups": ""}, 200)
+	request("PUT", "/api/token/", memberSession, map[string]any{"id": stored.ID, "group": "", "model_limits": "", "allow_ips": "", "auto_groups": ""}, 400)
+	request("PUT", "/api/token/", memberSession, map[string]any{"id": stored.ID, "group": "", "allow_ips": "", "auto_groups": ""}, 200)
 	stored, _ = model.GetTokenByID(stored.ID)
-	if stored.Group != "" || stored.ModelLimits != "" || stored.AllowIps != "" || stored.AutoGroups != "" {
+	if stored.Group != "" || stored.ModelLimits != "gpt-4o-mini" || stored.AllowIps != "" || stored.AutoGroups != "" {
 		t.Fatal("explicit empty fields not cleared")
 	}
 	request("PUT", "/api/token/", memberSession, map[string]any{"id": stored.ID, "remain_quota": 10}, 400)

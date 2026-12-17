@@ -24,6 +24,15 @@ type ResponsesRoute struct {
 // ListResponsesRoutes loads each channel's credential and probe data once, even
 // when the channel grants many model and group pairs.
 func ListResponsesRoutes(ctx context.Context, name string) ([]ResponsesRoute, error) {
+	return listProtocolRoutes(ctx, name, "", true)
+}
+
+// ListPlaygroundRoutes checks one model and group without loading channel credentials.
+func ListPlaygroundRoutes(ctx context.Context, name, group string) ([]ResponsesRoute, error) {
+	return listProtocolRoutes(ctx, name, group, false)
+}
+
+func listProtocolRoutes(ctx context.Context, name, group string, includeCredentials bool) ([]ResponsesRoute, error) {
 	var routes []ResponsesRoute
 	err := readSnapshot(DB.WithContext(ctx), func(tx *gorm.DB) error {
 		query := tx.Table("abilities AS a").
@@ -42,6 +51,9 @@ func ListResponsesRoutes(ctx context.Context, name string) ([]ResponsesRoute, er
 		if name != "" {
 			query = query.Where("a.model = ?", name)
 		}
+		if group != "" {
+			query = query.Where(`a."group" = ?`, group)
+		}
 		if err := query.Find(&routes).Error; err != nil {
 			return err
 		}
@@ -54,10 +66,13 @@ func ListResponsesRoutes(ctx context.Context, name string) ([]ResponsesRoute, er
 				ids = append(ids, route.ChannelID)
 			}
 		}
+		columns := []string{"id", "type", "model_capabilities"}
+		if includeCredentials {
+			columns = append(columns, "base_url", "api_version", "key", "multi_key_status", "protocol_probes", "responses_probe_states")
+		}
 		for batch := range slices.Chunk(ids, 500) {
 			var rows []Channel
-			err := tx.Select("id", "type", "base_url", "api_version", "key", "multi_key_status",
-				"model_capabilities", "protocol_probes", "responses_probe_states").
+			err := tx.Select(columns).
 				Where("id IN ? AND status = ?", batch, common.ChannelStatusEnabled).Find(&rows).Error
 			if err != nil {
 				return err
@@ -83,4 +98,13 @@ func ListResponsesRoutes(ctx context.Context, name string) ([]ResponsesRoute, er
 
 func (r ResponsesRoute) AllowsResponses() bool {
 	return !r.Managed || resourceGatewayPolicyForRoute(r.Policy).Allows("/v1/responses", nil, 0, 0)
+}
+
+func (r ResponsesRoute) VideoOnlyPublication() bool {
+	if !r.Managed {
+		return false
+	}
+	policy := resourceGatewayPolicyForRoute(r.Policy)
+	return policy.Allows("/v1/video/generations", nil, 0, 0) &&
+		!policy.Allows("/v1/chat/completions", nil, 0, 0) && !policy.Allows("/v1/responses", nil, 0, 0)
 }

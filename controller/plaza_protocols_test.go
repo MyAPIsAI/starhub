@@ -44,7 +44,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	ch := &model.Channel{
 		Type:   channel.ChannelTypeOpenAI,
 		Key:    "fixture",
-		Models: "typed-text,legacy-text,typed-image,hinted-video,chat-only,mixed,managed-chat,managed-responses",
+		Models: "typed-text,legacy-text,typed-image,hinted-video,doubao-seedance-2.0,chat-only,mixed,managed-chat,managed-responses",
 		Group:  "default,vip",
 		Status: common.ChannelStatusEnabled,
 		ModelCapabilities: map[string]string{
@@ -53,6 +53,11 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	}
 	if err := model.InsertChannel(ch); err != nil {
 		t.Fatal(err)
+	}
+	video, err := model.ListPlaygroundRoutes(context.Background(), "doubao-seedance-2.0", "default")
+	if err != nil || len(video) != 1 || video[0].Channel.Key != "" ||
+		!videoTaskRoutes(video).isVideo(responsesRouteKey{"doubao-seedance-2.0", "default"}, nil) {
+		t.Fatalf("expected a scoped video route without credentials: count=%d err=%v", len(video), err)
 	}
 	for name, kind := range map[string]string{"typed-text": "text", "typed-image": "image"} {
 		if err := model.UpsertModelMeta(&model.ModelMeta{Model: name, ModelType: kind}); err != nil {
@@ -67,7 +72,7 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 		}
 	}
 	managed := &model.Channel{
-		Type: channel.ChannelTypeArk, Key: "fixture", Models: "managed-chat,managed-responses",
+		Type: channel.ChannelTypeArk, Key: "fixture", Models: "managed-chat,managed-responses,managed-video",
 		Group: "managed,other", Status: common.ChannelStatusEnabled,
 	}
 	if err := model.InsertChannel(managed); err != nil {
@@ -78,13 +83,17 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
-	for name, capabilities := range map[string]string{"managed-chat": `["text"]`, "managed-responses": `["responses"]`} {
+	for name, capabilities := range map[string]string{"managed-chat": `["text"]`, "managed-responses": `["responses"]`, "managed-video": `["video"]`} {
 		if err := model.DB.Create(&model.ResourceGatewayRoute{
 			ChannelID: managed.ID, Group: "managed", Model: name, UpstreamModel: "provider-" + name,
 			Capabilities: capabilities, Protocols: `["OpenAI"]`,
 		}).Error; err != nil {
 			t.Fatal(err)
 		}
+	}
+	published, err := model.ListPlaygroundRoutes(context.Background(), "managed-video", "managed")
+	if err != nil || len(published) != 1 || !videoTaskRoutes(published).isVideo(responsesRouteKey{"managed-video", "managed"}, nil) {
+		t.Fatalf("managed video alias was not recognized: count=%d err=%v", len(published), err)
 	}
 	unverified := &model.Channel{
 		Type: channel.ChannelTypeOpenAI, Key: "fixture", Models: "custom-untested,mixed", Group: "default",
@@ -124,6 +133,14 @@ func TestResponsesRoutesFollowModelTypeAndResourcePolicy(t *testing.T) {
 	})
 	var choices model.OwnedTokenChoices
 	decodeData(t, res, &choices)
+	for name, want := range map[string]bool{"doubao-seedance-2.0": true, "hinted-video": true, "typed-text": false} {
+		index := slices.IndexFunc(choices.Choices, func(choice model.OwnedTokenChoice) bool {
+			return choice.Model == name && choice.Group == "default"
+		})
+		if index < 0 || choices.Choices[index].VideoTask == nil || *choices.Choices[index].VideoTask != want {
+			t.Errorf("expected video_task=%t for %s", want, name)
+		}
+	}
 	for _, test := range []struct {
 		name, status string
 		available    bool

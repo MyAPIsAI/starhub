@@ -327,10 +327,14 @@ func New() http.Handler {
 							middleware.ModelRateLimitWithOverrides(
 								http.HandlerFunc(handler)))))))
 	}
-	mux.Handle("POST /api/playground/{id}/chat/completions", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundOpenAI, controller.RelayChat), "/v1/chat/completions")))
-	mux.Handle("POST /api/playground/{id}/responses", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundOpenAI, controller.RelayResponses), "/v1/responses")))
-	mux.Handle("POST /api/playground/{id}/messages", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundClaude, controller.RelayClaudeChat), "/v1/messages")))
-	mux.Handle("POST /api/playground/{id}/gemini/{method}", middleware.UserAuth(controller.PlaygroundRelay(relayChain(dto.InboundGemini, controller.RelayGemini), "/v1beta/models/")))
+	playgroundText := func(inbound dto.InboundFormat, handler http.HandlerFunc, path string) http.Handler {
+		chain := relayChain(inbound, controller.PlaygroundText(inbound, handler))
+		return middleware.UserAuth(controller.PlaygroundRelay(chain, path))
+	}
+	mux.Handle("POST /api/playground/{id}/chat/completions", playgroundText(dto.InboundOpenAI, controller.RelayChat, "/v1/chat/completions"))
+	mux.Handle("POST /api/playground/{id}/responses", playgroundText(dto.InboundOpenAI, controller.RelayResponses, "/v1/responses"))
+	mux.Handle("POST /api/playground/{id}/messages", playgroundText(dto.InboundClaude, controller.RelayClaudeChat, "/v1/messages"))
+	mux.Handle("POST /api/playground/{id}/gemini/{method}", playgroundText(dto.InboundGemini, controller.RelayGemini, "/v1beta/models/"))
 	mux.Handle("POST /v1/chat/completions", relayChain(dto.InboundOpenAI, controller.RelayChat))
 	mux.Handle("POST /v1/responses", relayChain(dto.InboundOpenAI, controller.RelayResponses))
 	mux.Handle("POST /v1/responses/compact", relayChain(dto.InboundOpenAI, controller.RelayResponses))

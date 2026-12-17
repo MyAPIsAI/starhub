@@ -126,7 +126,7 @@ func p7PerfEnv(t *testing.T, upstreamURL string) (base, apiKey string) {
 	})
 	setOption(t, env, "model_price", `{"gpt-image-1":0.001}`)
 	res := doRequest(env.base, "POST", "/api/token/", env.session, map[string]any{
-		"name": "perf", "remain_quota": 100_000_000,
+		"name": "perf", "model_limits": "gpt-image-1", "remain_quota": 100_000_000,
 	})
 	if res.Status != 200 {
 		t.Fatalf("create perf token failed: %d %s", res.Status, res.Body)

@@ -111,6 +111,24 @@ func (f *playgroundFixture) unlock(t *testing.T) {
 
 const playgroundChatBody = `{"model":"playground-model","messages":[{"role":"user","content":"Hi"}],"max_tokens":32}`
 
+func TestPlaygroundRejectsVideoBeforeChargingOrForwarding(t *testing.T) {
+	f := newPlaygroundFixture(t)
+	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "playground-model", ModelType: "video"}); err != nil {
+		t.Fatal(err)
+	}
+	f.unlock(t)
+	for _, action := range []string{"chat/completions", "messages", "responses", "gemini/playground-model:generateContent"} {
+		w := f.call("POST", f.path(action), playgroundChatBody, f.session)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "/v1/video/generations") {
+			t.Fatalf("%s: %d %s", action, w.Code, w.Body)
+		}
+	}
+	token, err := model.GetTokenByID(f.token.ID)
+	if err != nil || token.RemainQuota != f.token.RemainQuota || token.UsedQuota != 0 || f.hits.Load() != 0 {
+		t.Fatalf("video request reached billing or upstream: hits=%d err=%v", f.hits.Load(), err)
+	}
+}
+
 func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 	f := newPlaygroundFixture(t)
 	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, ""); w.Code != 401 {

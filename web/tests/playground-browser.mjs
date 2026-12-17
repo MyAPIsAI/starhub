@@ -50,6 +50,8 @@ try {
     }
     if (input.stream || req.url.includes(":streamGenerateContent")) {
       res.setHeader("Content-Type", "text/event-stream");
+      // Ensure the measured first-content latency exceeds the timer resolution on loopback.
+      await new Promise((resolve) => setTimeout(resolve, 25));
       const event = data => res.write("data: " + JSON.stringify(data) + "\n\n");
       if (req.url.includes(":streamGenerateContent")) {
         event({candidates:[{content:{parts:[{text:"Playground stream OK"}]}}]});
@@ -207,8 +209,9 @@ try {
       .used_quota_nano;
   const before = await usage();
   await page.goto(base + "/console/playground");
-  await expect(page.locator("#verify-key")).toHaveValue(String(token.id));
+  await expect(page.locator("#verify-key")).toHaveValue(String(token.id), { timeout: 15000 });
   await expect(page.locator("#verify-model")).toHaveValue("glm-5.2");
+  await page.locator("#verify-prompt").fill("Reply with the fixture response.");
   await expect(send()).toBeDisabled();
   assert.equal(upstreamCalls.length, 0);
   await page.locator("#verify-password").fill("WrongPassword93");
@@ -225,7 +228,6 @@ try {
   await expect(send()).toBeEnabled();
   await expect(page.locator("#verify-password")).toHaveCount(0);
   assert.equal(upstreamCalls.length, 0);
-  await page.locator("#verify-prompt").fill("Reply with the fixture response.");
   await send().click();
   await expect(page.locator(".verify-output")).toHaveText(
     "Playground upstream OK",
@@ -334,21 +336,21 @@ try {
   });
   await api("POST", "/api/user/2fa/skip");
   await confirmSession();
-  await expect(page.locator("#verify-key")).toHaveValue(String(token.id));
+  await expect(page.locator("#verify-key")).toHaveValue(String(token.id), { timeout: 15000 });
   await expect(page.locator("#verify-prompt")).toHaveValue(latestDraft);
   const drafts = await page.evaluate(
     ({ owner, other }) => ({
       owner: JSON.parse(
-        sessionStorage.getItem("veyra-request-draft-v4:" + owner),
+        sessionStorage.getItem("veyra-request-draft-v5:" + owner),
       ),
       other: JSON.parse(
-        sessionStorage.getItem("veyra-request-draft-v4:" + other),
+        sessionStorage.getItem("veyra-request-draft-v5:" + other),
       ),
     }),
     { owner: token.user_id, other: otherOwner.id },
   );
-  assert.equal(drafts.owner.prompt, latestDraft);
-  assert.equal(drafts.other.prompt, "Other account private draft.");
+  assert.equal(drafts.owner.value.prompt, latestDraft);
+  assert.equal(drafts.other.value.prompt, "Other account private draft.");
   report.checks.push(
     "switching accounts in the same tab isolates drafts and restores the correct owner's key and latest input",
   );
@@ -381,7 +383,9 @@ try {
   await expect(send()).toBeEnabled();
   await expect(page.locator("#verify-prompt")).toHaveValue(latestDraft);
   await page.unroute(relayPath);
-  assert.equal(await page.locator(".verify-output").count(), 0);
+  // The last completed turn survives session refresh, the delayed response must not replace it.
+  await expect(page.locator(".verify-output")).toHaveText("Playground upstream OK");
+  await expect(page.locator(".verify-workspace")).not.toContainText("Stale session output");
   assert.equal(upstreamCalls.length, 1);
   assert.equal(await usage(), successQuota);
   report.checks.push(
@@ -399,6 +403,10 @@ try {
     for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width: 320, height: 900 });
       await page.reload();
+      const settings = page.locator(".playground-settings-toggle");
+      await expect(settings).toBeVisible();
+      if ((await settings.getAttribute("aria-expanded")) !== "true")
+        await settings.click();
       await expect(page.locator("#verify-password")).toBeVisible();
       await page.evaluate(
         async ({ language, theme }) => {
@@ -463,9 +471,9 @@ try {
       await page.locator("#verify-password").fill("PlaygroundChanged93");
       await page.locator("#verify-password").press("Enter");
     }
+    await page.locator("#verify-prompt").fill("Stream a real fixture response.");
     await expect(send()).toBeEnabled();
     await page.locator("#verify-stream").check();
-    await page.locator("#verify-prompt").fill("Stream a real fixture response.");
     await send().click();
     await expect(page.locator(".verify-output")).toHaveText("Playground stream OK");
     await expect(page.locator(".verify-outcome")).not.toHaveClass(/is-error/);

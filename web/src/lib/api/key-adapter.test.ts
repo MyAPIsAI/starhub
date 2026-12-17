@@ -54,6 +54,17 @@ describe("backend smart-routing capability", () => {
       ]);
     },
   );
+  it("keeps empty legacy grants closed even if smart access is set", () => {
+    const key = tokenToPreviewKey({
+      ...token,
+      smart_access: true,
+      model_limits: " , ",
+    });
+    expect(key.modelAccess).toBe("custom");
+    expect(key.allowedModels).toEqual([]);
+    expect(key.smartAccess).toBe(false);
+    expect(getClientModels(key, "openai")).toEqual([]);
+  });
   it("does not turn a virtual-only allowlist into actual model access", () => {
     const key = tokenToPreviewKey({
       ...token,

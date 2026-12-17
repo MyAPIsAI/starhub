@@ -36,6 +36,10 @@ func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (
 	if err != nil {
 		return nil, err
 	}
+	return responsesCoverage(candidates, confirmedOnly), nil
+}
+
+func responsesCoverage(candidates []model.ResponsesRoute, confirmedOnly bool) map[responsesRouteKey]responsesRouteCoverage {
 	routes := make(map[responsesRouteKey]responsesRouteCoverage)
 	for _, candidate := range candidates {
 		ch := *candidate.Channel
@@ -57,5 +61,5 @@ func readResponsesRoutes(ctx context.Context, name string, confirmedOnly bool) (
 		coverage.unsupported = coverage.unsupported || credentials.Unsupported
 		routes[key] = coverage
 	}
-	return routes, nil
+	return routes
 }

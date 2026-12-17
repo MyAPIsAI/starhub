@@ -9,7 +9,68 @@ import (
 	"starhub/common"
 	"starhub/middleware"
 	"starhub/model"
+	"starhub/relay/dto"
+	"starhub/service"
+	"starhub/setting"
 )
+
+// OpenAI compatibility alone does not distinguish chat from asynchronous video.
+type videoRouteMap map[responsesRouteKey]bool
+
+func videoTaskRoutes(candidates []model.ResponsesRoute) videoRouteMap {
+	routes := make(videoRouteMap)
+	for _, candidate := range candidates {
+		key := responsesRouteKey{candidate.Model, candidate.Group}
+		ch := *candidate.Channel
+		ch.RuntimeModel = candidate.Policy.UpstreamModel
+		// A mixed group can still provide a chat route for the same public ID.
+		video := candidate.VideoOnlyPublication() || service.IsChannelVideoModel(&ch, candidate.Model)
+		if previous, seen := routes[key]; !seen || previous {
+			routes[key] = video
+		}
+	}
+	return routes
+}
+
+func (routes videoRouteMap) isVideo(key responsesRouteKey, meta *model.ModelMeta) bool {
+	if setting.TaskPricingPolicy(key.model) != nil || meta != nil && (meta.ModelType == "video" || containsString(meta.TagList(), "video")) {
+		return true
+	}
+	if video, known := routes[key]; known {
+		return video
+	}
+	return service.IsChannelVideoModel(&model.Channel{}, key.model)
+}
+
+// PlaygroundText runs after distribution resolves the model and validates key access.
+func PlaygroundText(inbound dto.InboundFormat, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		key := responsesRouteKey{
+			model: ctxValueString(r.Context(), common.CtxRequestModel),
+			group: ctxValueString(r.Context(), common.CtxUsingGroup),
+		}
+		candidates, err := model.ListPlaygroundRoutes(r.Context(), key.model, key.group)
+		if err != nil {
+			dto.WriteRelayError(w, 503, inbound, "server_error", "model_lookup_failed", "model routes unavailable")
+			return
+		}
+		var meta *model.ModelMeta
+		if len(candidates) > 0 {
+			meta = &model.ModelMeta{ModelType: candidates[0].ModelType, Tags: candidates[0].Tags}
+		} else {
+			meta, _, err = model.GetModelMeta(key.model)
+			if err != nil {
+				dto.WriteRelayError(w, 503, inbound, "server_error", "model_lookup_failed", "model metadata unavailable")
+				return
+			}
+		}
+		if videoTaskRoutes(candidates).isVideo(key, meta) {
+			dto.WriteRelayError(w, 400, inbound, "invalid_request_error", "video_task_required", "This model requires a video task. Use POST /v1/video/generations with video pricing configured.")
+			return
+		}
+		next(w, r)
+	}
+}
 
 // Bind grants to configuration revisions so disabling and re-enabling a key
 // cannot revive its old authorization. Usage settlement does not change this revision.

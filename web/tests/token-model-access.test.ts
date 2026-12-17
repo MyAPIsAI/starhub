@@ -14,7 +14,7 @@ const token: Token = {
   remain_quota: 0,
   unlimited_quota: false,
   used_quota: 0,
-  model_limits: "",
+  model_limits: "vendor/server-only:model",
   allow_ips: "",
   auto_groups: "",
   created_at: 0,
@@ -116,6 +116,8 @@ describe("server model connection suggestions", () => {
   });
   it("requires exact model allowlists and never promotes a virtual-only or prefix grant", () => {
     for (const model_limits of [
+      "",
+      " , ",
       "vendor/server-only",
       "myapis-auto,veyra-auto",
       "other-model",

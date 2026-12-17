@@ -100,7 +100,7 @@ try {
   assert.equal(await state(),"unknown");
   report.checks.push("anonymous empty databases show no configured public models and no static catalog or fabricated healthy state");
   const ch = await api("POST","/api/channel",{name:"Public fixture",type:1,key:"fixture-only",models:"status-good",base_url:`http://127.0.0.1:${upstream.address().port}`});
-  const token = await api("POST","/api/token",{name:"status-fixture",unlimited_quota:true});
+  const token = await api("POST","/api/token",{name:"status-fixture",model_limits:"status-good",unlimited_quota:true});
   const relay = (model) => admin.request.post(base + "/v1/chat/completions",{headers:{Authorization:`Bearer ${token.key}`},data:{model,messages:[{role:"user",content:"hello"}],max_tokens:8}});
   assert.equal((await relay("status-good")).status(),200);
   const streaming = await admin.request.post(base + "/v1/chat/completions",{headers:{Authorization:`Bearer ${token.key}`},data:{model:"status-good",messages:[{role:"user",content:"hello"}],max_tokens:8,stream:true}});

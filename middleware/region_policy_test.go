@@ -30,7 +30,7 @@ func TestDeploymentRegionBlocksExplicitAndSmartCandidatesBeforeAdmission(t *test
 		t.Helper()
 		r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"`+name+`","messages":[{"role":"user","content":"test"}]}`))
 		r.Header.Set("Content-Type", "application/json")
-		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1)))
+		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1), common.CtxTokenModelLimits, "allowed,blocked"))
 		w := httptest.NewRecorder()
 		Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if got, _ := r.Context().Value(common.CtxRequestModel).(string); got == "blocked" {
@@ -81,7 +81,7 @@ func TestUnavailableRegionRejectsModelAdmissionWithoutFinancialEffects(t *testin
 			t.Setenv("STARHUB_REGION_PROFILE", region)
 			r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"allowed","messages":[{"role":"user","content":"fixture"}]}`))
 			r.Header.Set("Content-Type", "application/json")
-			r = r.WithContext(common.WithValues(r.Context(), common.CtxUserID, user.ID, common.CtxTokenID, token.ID, common.CtxUsingGroup, "default"))
+			r = r.WithContext(common.WithValues(r.Context(), common.CtxUserID, user.ID, common.CtxTokenID, token.ID, common.CtxUsingGroup, "default", common.CtxTokenModelLimits, "allowed"))
 			called := false
 			response := httptest.NewRecorder()
 			Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(response, r)

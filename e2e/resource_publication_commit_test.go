@@ -199,7 +199,7 @@ func TestResourcePublicationActualPolicyReceiptAndGatewayEffects(t *testing.T) {
 	vipTokenResp := publicationAPIData[struct {
 		ID  int64  `json:"id"`
 		Key string `json:"key"`
-	}](t, doRequest(env.base, "POST", "/api/token", env.session, map[string]any{"name": "Published VIP", "group": "vip", "unlimited_quota": true}))
+	}](t, doRequest(env.base, "POST", "/api/token", env.session, map[string]any{"name": "Published VIP", "model_limits": "beta", "group": "vip", "unlimited_quota": true}))
 	vipKey := vipTokenResp.Key
 	if res := chat(vipKey, "beta"); res.Status != 200 {
 		t.Fatalf("published VIP beta failed: %d %s", res.Status, res.Body)

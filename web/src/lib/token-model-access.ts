@@ -37,7 +37,7 @@ export function reusableModelToken(
       (token.expired_time <= 0 || token.expired_time * 1000 > now) &&
       (group === quoteGroup ||
         (group === "auto" && list(token.auto_groups).includes(quoteGroup))) &&
-      (limits.length === 0 || limits.includes(model))
+      limits.includes(model)
     );
   });
 }

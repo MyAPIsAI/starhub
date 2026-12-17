@@ -42,11 +42,13 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 500, "model metadata unavailable")
 		return
 	}
-	responsesRoutes, err := readResponsesRoutes(r.Context(), "", true)
+	candidates, err := model.ListResponsesRoutes(r.Context(), "")
 	if err != nil {
 		common.ApiError(w, 500, "model protocol choices unavailable")
 		return
 	}
+	responsesRoutes := responsesCoverage(candidates, true)
+	videoRoutes := videoTaskRoutes(candidates)
 	for i := range state.Choices {
 		choice := &state.Choices[i]
 		if item, ok := coverage[choice.Model]; ok {
@@ -57,7 +59,9 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 					tags = append(tags, meta.ModelType)
 				}
 			}
-			responses := responsesRoutes[responsesRouteKey{choice.Model, choice.Group}]
+			key := responsesRouteKey{choice.Model, choice.Group}
+			responses := responsesRoutes[key]
+			choice.VideoTask = new(videoRoutes.isVideo(key, metadata[choice.Model]))
 			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags, len(responses.channels) > 0)
 			choice.ResponsesStatus = responses.status()
 		}

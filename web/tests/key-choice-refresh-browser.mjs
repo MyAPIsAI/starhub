@@ -298,6 +298,49 @@ try {
   report.checks.push(
     "removed selections are cleared and replacement models require an explicit selection",
   );
+  await api("PUT", "/api/option", {
+    key: "group_ratio",
+    value: JSON.stringify({ default: 1, secondary: 1, detached: 1 }),
+  });
+  await api("PUT", "/api/channel", {
+    id: channel.id,
+    models: "glm-5.2,refresh-new",
+  });
+  for (const [group, models] of [
+    ["secondary", "glm-5.2,new-only"],
+    ["detached", "new-only"],
+  ]) {
+    await api("POST", "/api/channel", {
+      name: group,
+      type: 1,
+      key: "fixture-key",
+      base_url: upstreamBase,
+      models,
+      group,
+      status: 1,
+    });
+  }
+  await page.goto(base + "/console/keys");
+  const edited = keys.find((key) => key.name === "Review refresh en");
+  await page
+    .locator('[data-key-id="' + edited.id + '"] [data-key-more]')
+    .click();
+  await page.locator('[data-key-action="edit"]:visible').click();
+  const groupSelect = dialog.locator("#native-key-group");
+  const checkbox = (name) =>
+    dialog.getByText(name, { exact: true }).locator("..").locator("input");
+  await expect(checkbox("refresh-new")).not.toBeChecked();
+  await groupSelect.selectOption("secondary");
+  await expect(checkbox("glm-5.2")).toBeChecked();
+  await expect(checkbox("new-only")).not.toBeChecked();
+  await groupSelect.selectOption("detached");
+  await expect(checkbox("new-only")).not.toBeChecked();
+  await groupSelect.selectOption("default");
+  await expect(checkbox("glm-5.2")).toBeChecked();
+  await expect(checkbox("refresh-new")).not.toBeChecked();
+  report.checks.push(
+    "switching groups preserves only existing grants, including an empty intersection",
+  );
   assert.deepEqual(report.pageErrors, []);
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {

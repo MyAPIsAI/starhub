@@ -58,10 +58,10 @@ func TestDistributeMultipartModel(t *testing.T) {
 		malformed                      bool
 		status                         int
 	}{
-		{"auto", "myapis-auto", "default", "", false, http.StatusNoContent},
+		{"auto", "myapis-auto", "default", "whisper-1,other-model", false, http.StatusNoContent},
 		{"restricted auto", "myapis-auto", "default", "whisper-1", false, http.StatusNoContent},
-		{"explicit", "whisper-1", "default", "", false, http.StatusNoContent},
-		{"denied", "myapis-auto", "default", "other-model", false, http.StatusForbidden},
+		{"explicit", "whisper-1", "default", "whisper-1,other-model", false, http.StatusNoContent},
+		{"denied", "myapis-auto", "default", "other-model", false, http.StatusServiceUnavailable},
 		{"no candidates", "myapis-auto", "empty", "", false, http.StatusServiceUnavailable},
 		{"malformed", "myapis-auto", "default", "", true, http.StatusBadRequest},
 	} {

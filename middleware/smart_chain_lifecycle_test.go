@@ -29,7 +29,7 @@ func TestExplicitSmartContinuationRequiresUnexpiredPin(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if code, _ := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "lifecycle", 1, ""); code != 400 {
+		if code, _ := routeSmart(t, body, "/v1/chat/completions", "X-MyAPIs-Chain-Id", "lifecycle", 1, smartFixtureGrants); code != 400 {
 			t.Fatalf("%s explicit continuation status=%d", state, code)
 		}
 	}
@@ -46,7 +46,7 @@ func TestSmartSelectionDoesNotRenewBinding(t *testing.T) {
 	}
 	r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"myapis-auto","max_tokens":8}`))
 	r.Header.Set("X-MyAPIs-Chain-Id", "no-admission")
-	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1)))
+	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1), common.CtxTokenModelLimits, "cheap,capable"))
 	Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) })).ServeHTTP(httptest.NewRecorder(), r)
 	var pin model.RoutingChain
 	if err := model.DB.First(&pin).Error; err != nil {

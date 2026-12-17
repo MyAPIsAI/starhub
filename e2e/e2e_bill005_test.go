@@ -56,7 +56,7 @@ func TestBILL005ConcurrentPreConsume(t *testing.T) {
 	}
 	// Create a token with the same limited quota.
 	res = doRequest(env.base, "POST", "/api/token/", env.session,
-		map[string]any{"name": "bill005", "remain_quota": budget})
+		map[string]any{"name": "bill005", "model_limits": "gpt-bill-005", "remain_quota": budget})
 	if res.Status != 200 {
 		t.Fatalf("create token failed: %d %s", res.Status, res.Body)
 	}

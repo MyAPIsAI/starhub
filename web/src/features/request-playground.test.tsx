@@ -47,6 +47,17 @@ vi.mock("../lib/api/token-choices", () => ({
           protocols: ["OpenAI", "Anthropic"],
         },
         { group: "standard", model: "glm-5.2", protocols: ["OpenAI"] },
+        {
+          group: "standard",
+          model: "doubao-seedance-2.0",
+          protocols: ["OpenAI"],
+        },
+        {
+          group: "standard",
+          model: "custom-video",
+          protocols: ["OpenAI"],
+          video_task: true,
+        },
       ],
     },
     isError: fixture.choicesError,
@@ -323,6 +334,35 @@ describe("playground smart entry matching", () => {
     expect(modelOptions(html)).toContain('value="glm-5.2" selected=""');
     expect(modelOptions(html)).not.toContain("Unavailable");
   });
+  it("keeps an ungranted model visible and links to key settings without exporting a request", () => {
+    fixture.modelAccess = "custom";
+    fixture.allowedModels = ["gpt-4.1"];
+    const html = render("glm-5.2");
+    expect(modelOptions(html)).toContain('value="glm-5.2" selected=""');
+    expect(html).toContain("This key doesn’t have access");
+    expect(html).toContain('href="/console/keys"');
+    expect(html).not.toContain("/chat/completions");
+    expect(modelOptions(render("gpt-4.1"))).not.toContain("glm-5.2");
+  });
+  it("excludes video tasks from chat and smart candidate options", () => {
+    const options = modelOptions(render("glm-5.2"));
+    expect(options).not.toContain("seedance");
+    expect(options).not.toContain("custom-video");
+    fixture.modelAccess = "custom";
+    fixture.allowedModels = ["doubao-seedance-2.0", "custom-video"];
+    expect(modelOptions(render())).not.toContain("myapis-auto");
+    expect(render()).toContain("/v1/video/generations");
+  });
+  it.each(["doubao-seedance-2.0", "custom-video", "sora-2"])(
+    "keeps %s visible without exporting a chat request",
+    (model) => {
+      const html = render(model);
+      expect(modelOptions(html)).toContain(`value="${model}" selected=""`);
+      expect(html).toContain("/v1/video/generations");
+      expect(html).not.toContain("/chat/completions");
+      expect(html).not.toContain("Copy command");
+    },
+  );
   it("requires unlocking a masked key instead of simulating a request", () => {
     const html = render("glm-5.2");
     expect(html).toContain('id="verify-password"');

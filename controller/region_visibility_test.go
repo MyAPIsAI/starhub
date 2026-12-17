@@ -27,7 +27,7 @@ func TestRegionVisibilityMatchesCatalogAndRelayListings(t *testing.T) {
 	}
 	for _, handler := range []http.HandlerFunc{PlazaListModels, ListModels} {
 		r := httptest.NewRequest("GET", "/api/plaza/models", nil)
-		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default"))
+		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenModelLimits, "region-allowed,region-hidden"))
 		w := httptest.NewRecorder()
 		handler(w, r)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "region-allowed") || strings.Contains(w.Body.String(), "region-hidden") {

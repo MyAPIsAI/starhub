@@ -67,8 +67,14 @@ func observesRelay(r *http.Request) bool {
 	playgroundRelay := false
 	if suffix, ok := strings.CutPrefix(r.URL.Path, "/api/playground/"); ok {
 		_, action, found := strings.Cut(suffix, "/")
-		playgroundRelay = found && (action == "chat/completions" || action == "responses" || action == "messages" ||
-			action == "gemini/generateContent" || action == "gemini/streamGenerateContent")
+		playgroundRelay = found && (action == "chat/completions" || action == "responses" || action == "messages")
+		// Gemini playground calls carry the model ID in the final path segment.
+		if method, ok := strings.CutPrefix(action, "gemini/"); ok && !strings.Contains(method, "/") {
+			if i := strings.LastIndexByte(method, ':'); i > 0 {
+				method = method[i+1:]
+			}
+			playgroundRelay = method == "generateContent" || method == "streamGenerateContent"
+		}
 	}
 	return r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/v1/") ||
 		strings.HasPrefix(r.URL.Path, "/v1beta/models/") || playgroundRelay) &&

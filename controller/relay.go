@@ -1896,7 +1896,7 @@ func ListModels(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, name := range models {
-			if limits == "" || slices.Contains(allowedModels, name) {
+			if slices.Contains(allowedModels, name) {
 				available[name] = struct{}{}
 			}
 		}

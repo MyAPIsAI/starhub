@@ -28,7 +28,7 @@ func TestSmartNonChatEndpointsRequireCapabilities(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
-					code, actual := routeSmart(t, `{"model":"`+alias+`","input":"review","max_tokens":8}`, path, "", "", 1, "")
+					code, actual := routeSmart(t, `{"model":"`+alias+`","input":"review","max_tokens":8}`, path, "", "", 1, "review-model")
 					want := 503
 					if state == "valid" {
 						want = 204
@@ -60,7 +60,7 @@ func TestSmartCapabilityAliasesStayWithinTheirEndpoints(t *testing.T) {
 			if err := model.UpsertModelMeta(&model.ModelMeta{Model: "review-model", Tags: tc.tag}); err != nil {
 				t.Fatal(err)
 			}
-			code, _ := routeSmart(t, `{"model":"myapis-auto","input":"review","max_tokens":8}`, tc.path, "X-MyAPIs-Capability", tc.capability, 1, "")
+			code, _ := routeSmart(t, `{"model":"myapis-auto","input":"review","max_tokens":8}`, tc.path, "X-MyAPIs-Capability", tc.capability, 1, "review-model")
 			if code != tc.want {
 				t.Fatalf("capability alias crossed endpoints: %d want=%d", code, tc.want)
 			}

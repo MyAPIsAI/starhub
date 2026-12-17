@@ -397,9 +397,16 @@
   border-block-end: 1px solid var(--border);
 }
 
+@media (min-width: 1024px) {
+  .xy-workspace-body:has(> .xy-main[data-console-section="playground"]) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+}
 .myapis-workspace .xy-main[data-console-section="playground"] {
   max-width: 1524px;
-  height: calc(100dvh - 64px);
+  flex: 1;
   min-height: 0;
   padding: 0 32px;
 }
@@ -988,7 +995,7 @@
   }
   .playground-chat {
     min-height: 620px;
-    height: calc(100dvh - 130px);
+    height: calc(100dvh - 166px);
   }
   .playground-chat-heading {
     padding-inline: 8px;

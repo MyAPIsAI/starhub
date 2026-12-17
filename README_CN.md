@@ -156,7 +156,7 @@ docker run --rm -p 3000:3000 -v starhub-data:/data -e STARHUB_ROOT_PASSWORD=chan
 
 ### 管理接口兼容性说明
 
-普通管理员可以查询用户，只有 root 可以修改用户。设置用户 `quota` 或令牌 `remain_quota`（包括开启不限额）时，提交读取时的 `expected_quota`：遗漏返回 400，余额已变化返回 409，整次修改不生效。更新令牌的 `group`、`model_limits`、`allow_ips`、`auto_groups` 或渠道的 `base_url` 时，省略表示不修改，空字符串表示清空。令牌创建的显式零额度会被保留。
+普通管理员可以查询用户，只有 root 可以修改用户。设置用户 `quota` 或令牌 `remain_quota`（包括开启不限额）时，提交读取时的 `expected_quota`：遗漏返回 400，余额已变化返回 409，整次修改不生效。创建令牌必须通过 `model_limits` 提交非空的可用模型 ID 列表。更新时省略该字段保留原授权，禁止清空。历史空列表不授权任何模型，后续新增模型需要单独授权。更新令牌的 `group`、`allow_ips`、`auto_groups` 或渠道的 `base_url` 时，省略表示不修改，空字符串表示清空。令牌创建的显式零额度会被保留。
 
 控制台将 `quota` 展示为实扣、`unfunded_quota` 单独展示为未收费用，最小 1 quota 显示为 $0.000002；运行指标是进程快照，日趋势来自 UTC 消费聚合。
 

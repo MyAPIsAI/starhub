@@ -87,6 +87,9 @@ func UpdateTokenFieldsWithQuota(id int64, fields map[string]any, expected *int64
 		if err := tx.First(&token, id).Error; err != nil {
 			return err
 		}
+		if err := validateTokenPolicy(tx, &token, fields, false, nil); err != nil {
+			return err
+		}
 		if _, changed := fields["remain_quota"]; changed {
 			if len(expectedNano) > 0 {
 				exact, err := common.ParseNano(expectedNano[0])

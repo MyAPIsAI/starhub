@@ -65,7 +65,7 @@ func TestHeaderlessToolContinuationNeedsExistingHistory(t *testing.T) {
 		`{"model":"myapis-auto","messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"call_1","content":"result"}]}],"max_tokens":8}`,
 	} {
 		r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(body))
-		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1)))
+		r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1), common.CtxTokenModelLimits, "cheap,capable"))
 		rec := httptest.NewRecorder()
 		Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Fatal("unknown continuation was dispatched") })).ServeHTTP(rec, r)
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "X-MyAPIs-Chain-Id") {

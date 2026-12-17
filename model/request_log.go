@@ -284,6 +284,8 @@ func relayLogScope(db *gorm.DB) *gorm.DB {
 		request_path LIKE '/api/playground/%/chat/completions' OR
 		request_path LIKE '/api/playground/%/responses' OR
 		request_path LIKE '/api/playground/%/messages' OR
+		request_path LIKE '/api/playground/%/gemini/_%:generateContent' OR
+		request_path LIKE '/api/playground/%/gemini/_%:streamGenerateContent' OR
 		request_path LIKE '/api/playground/%/gemini/generateContent' OR
 		request_path LIKE '/api/playground/%/gemini/streamGenerateContent')`)
 }

@@ -64,15 +64,15 @@ func TestTokenAuthRechecksGroupAccessAndFiltersAutoSequence(t *testing.T) {
 	for _, path := range []string{"/v1/chat/completions", "/v1/messages", "/v1/responses", "/v1beta/models/gpt-4o:generateContent"} {
 		call(path, 403, nil)
 	}
-	if err := model.UpdateTokenFields(token.ID, map[string]any{"group": common.AutoGroup, "auto_groups": "private,disabled,missing,common,legacy"}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", token.ID).Updates(map[string]any{"group": common.AutoGroup, "auto_groups": "private,disabled,missing,common,legacy"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	call("/v1/chat/completions", 204, []string{"common", "legacy"})
-	if err := model.UpdateTokenFields(token.ID, map[string]any{"auto_groups": "private,disabled,missing"}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", token.ID).Updates(map[string]any{"auto_groups": "private,disabled,missing"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	call("/v1/chat/completions", 403, nil)
-	if err := model.UpdateTokenFields(token.ID, map[string]any{"group": "disabled"}); err != nil {
+	if err := model.DB.Model(&model.Token{}).Where("id = ?", token.ID).Updates(map[string]any{"group": "disabled"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	call("/v1/chat/completions", 403, nil)

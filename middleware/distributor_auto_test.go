@@ -37,7 +37,7 @@ func TestDistributeAutoModelPreservesJSONFields(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-MyAPIs-Chain-Id", "json-preservation")
-	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1)))
+	r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenID, int64(1), common.CtxTokenModelLimits, "gpt-4o"))
 	called := false
 	handler := Distribute(dto.InboundOpenAI)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
@@ -107,18 +107,19 @@ func TestDistributeAutoModelGroupCandidates(t *testing.T) {
 		name, group, limits, requested, selected string
 		status                                   int
 	}{
-		{"unrestricted current group", "default", "", "myapis-auto", "gpt-4o-mini", http.StatusNoContent},
-		{"isolated other group", "other", "", "myapis-auto", "gemini-1.5-flash", http.StatusNoContent},
+		{"empty grants deny an explicit model", "default", "", "gpt-4o", "", http.StatusForbidden},
+		{"all current grants", "default", "gpt-4o,gpt-4o-mini", "myapis-auto", "gpt-4o-mini", http.StatusNoContent},
+		{"isolated other group", "other", "gemini-1.5-flash", "myapis-auto", "gemini-1.5-flash", http.StatusNoContent},
 		{"explicit allowlist stays narrow", "default", "gpt-4o", "myapis-auto", "gpt-4o", http.StatusNoContent},
 		{"legacy entry is not an actual candidate", "default", "veyra-auto,gpt-4o", "myapis-auto", "gpt-4o", http.StatusNoContent},
-		{"cross-group allowlist cannot expand", "default", "gemini-1.5-flash", "myapis-auto", "", http.StatusForbidden},
-		{"unavailable allowlist cannot expand", "default", "deepseek-chat", "myapis-auto", "", http.StatusForbidden},
-		{"nonempty blank allowlist cannot expand", "default", " , ", "myapis-auto", "", http.StatusForbidden},
-		{"explicit model stays unchanged", "default", "", "gpt-4o", "gpt-4o", http.StatusNoContent},
+		{"cross-group allowlist cannot expand", "default", "gemini-1.5-flash", "myapis-auto", "", http.StatusServiceUnavailable},
+		{"unavailable allowlist cannot expand", "default", "deepseek-chat", "myapis-auto", "", http.StatusServiceUnavailable},
+		{"nonempty blank allowlist cannot expand", "default", " , ", "myapis-auto", "", http.StatusServiceUnavailable},
+		{"explicit model stays unchanged", "default", "gpt-4o", "gpt-4o", "gpt-4o", http.StatusNoContent},
 		{"explicit model still needs authorization", "default", "gpt-4o", "gpt-4o-mini", "", http.StatusForbidden},
-		{"legacy alias current group", "default", "", "veyra-auto", "gpt-4o-mini", http.StatusNoContent},
+		{"legacy alias current group", "default", "gpt-4o,gpt-4o-mini", "veyra-auto", "gpt-4o-mini", http.StatusNoContent},
 		{"legacy alias narrow allowlist", "default", "gpt-4o", "veyra-auto", "gpt-4o", http.StatusNoContent},
-		{"legacy alias cross-group denial", "default", "gemini-1.5-flash", "veyra-auto", "", http.StatusForbidden},
+		{"legacy alias cross-group denial", "default", "gemini-1.5-flash", "veyra-auto", "", http.StatusServiceUnavailable},
 		{"legacy alias virtual-only allowlist", "default", "veyra-auto", "veyra-auto", "", http.StatusServiceUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,7 +223,7 @@ func TestDistributeAutoModelListFailure(t *testing.T) {
 	for _, inbound := range []dto.InboundFormat{dto.InboundOpenAI, dto.InboundClaude} {
 		t.Run(string(inbound), func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{"model":"myapis-auto"}`))
-			r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default"))
+			r = r.WithContext(common.WithValues(r.Context(), common.CtxUsingGroup, "default", common.CtxTokenModelLimits, "gpt-4o"))
 			handler := Distribute(inbound)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				t.Fatal("database errors must stop distribution")
 			}))

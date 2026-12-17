@@ -212,7 +212,7 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 	}
 
 	// 5. create token
-	res = doRequest(base, "POST", "/api/token/", session, map[string]any{"name": "e2e-key"})
+	res = doRequest(base, "POST", "/api/token/", session, map[string]any{"name": "e2e-key", "model_limits": "gpt-4o-mini"})
 	if res.Status != 200 {
 		t.Fatalf("create token failed: %d %s", res.Status, res.Body)
 	}
@@ -312,8 +312,8 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 		t.Fatalf("bad key should give 401 envelope, got %d %s", res.Status, res.Body)
 	}
 	res = doRequest(base, "POST", "/v1/chat/completions", apiKey, map[string]any{"model": "nonexistent-model", "messages": []string{}})
-	if res.Status != 503 || !strings.Contains(res.Body, "no_available_channel") {
-		t.Fatalf("unknown model should give 503 no_available_channel, got %d %s", res.Status, res.Body)
+	if res.Status != 403 || !strings.Contains(res.Body, "model_not_allowed") {
+		t.Fatalf("ungranted model should give 403 model_not_allowed, got %d %s", res.Status, res.Body)
 	}
 	tokenAfter, _ := model.GetTokenByID(tokenID)
 	if common.QuotaMoney(tokenAfter.RemainQuota, tokenAfter.RemainQuotaRemainderNano).Int64() != common.QuotaMoney(token.RemainQuota, token.RemainQuotaRemainderNano).Int64() {
@@ -321,7 +321,7 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 	}
 
 	// 11. insufficient token quota
-	res = doRequest(base, "POST", "/api/token/", session, map[string]any{"name": "poor-token", "remain_quota": 5})
+	res = doRequest(base, "POST", "/api/token/", session, map[string]any{"name": "poor-token", "model_limits": "gpt-4o-mini", "remain_quota": 5})
 	if res.Status != 200 {
 		t.Fatalf("create poor token failed: %d %s", res.Status, res.Body)
 	}
@@ -471,7 +471,7 @@ func TestP0EndToEndRelayFlow(t *testing.T) {
 	}
 
 	// 20. the registered user relays through an own token
-	res = doRequest(base, "POST", "/api/token/", aliceSession, map[string]any{"name": "alice-key"})
+	res = doRequest(base, "POST", "/api/token/", aliceSession, map[string]any{"name": "alice-key", "model_limits": "gpt-4o-mini"})
 	if res.Status != 200 {
 		t.Fatalf("alice create token failed: %d %s", res.Status, res.Body)
 	}
@@ -674,25 +674,28 @@ func setupRelayApp(t *testing.T) p1Env {
 		t.Fatal(err)
 	}
 	loginResp.Data.Session = fixtureSession(t, root)
-	res = doRequest(app.URL, "POST", "/api/token/", loginResp.Data.Session, map[string]any{"name": "p1-key"})
-	if res.Status != 200 {
-		t.Fatalf("create token failed: %d %s", res.Status, res.Body)
-	}
-	var tokenResp struct {
-		Data struct {
-			ID  int64  `json:"id"`
-			Key string `json:"key"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(res.Body), &tokenResp); err != nil || tokenResp.Data.Key == "" {
-		t.Fatalf("bad token response: %s", res.Body)
+	// Seed a fixed grant snapshot before individual relay fixtures install channels.
+	token := &model.Token{UserID: root.ID, Name: "p1-key", Status: 1, ExpiredTime: -1, RemainQuota: common.DefaultTokenQuota,
+		ModelLimits: strings.Join([]string{
+			"alpha", "beta", "anthropic.claude-3-5-sonnet", "cached-model", "claude-3-5-sonnet",
+			"gemini-1.5-flash", "glm-5.2", "glm-5.3", "kimi-k3", "deepseek-v4.1-flash-1017",
+			"gpt-4o", "gpt-4o-broken", "gpt-4o-fail", "gpt-4o-mini", "gpt-4o-realtime",
+			"gpt-bad", "gpt-bill-001", "gpt-bill-003", "gpt-bill-004", "gpt-bill-005",
+			"gpt-bill-007", "gpt-bill-test", "gpt-cancel-test", "gpt-committed-test", "gpt-image-1",
+			"gpt-image-2", "gpt-net", "gpt-fail", "gpt-retry-4xx", "guarded/custom", "m",
+			"model-alice", "model-bob", "native-test", "public-model", "rerank-model",
+			"retry-400", "retry-500", "retry-budget", "retry-connect", "sora-2",
+			"sora-2-pro", "text-embedding-3-small", "tts-1", "whisper-1", "no-such-model",
+		}, ",")}
+	if err := model.InsertToken(token); err != nil {
+		t.Fatal(err)
 	}
 	return p1Env{
 		base:    app.URL,
 		session: loginResp.Data.Session,
 		rootID:  loginResp.Data.User.ID,
-		tokenID: tokenResp.Data.ID,
-		apiKey:  tokenResp.Data.Key,
+		tokenID: token.ID,
+		apiKey:  token.PlaintextKey(),
 	}
 }
 
@@ -1290,7 +1293,7 @@ func TestP2ConcurrentPreConsumeNoOverdraft(t *testing.T) {
 		t.Fatalf("tighten user quota failed: %d %s", res.Status, res.Body)
 	}
 	res = doRequest(env.base, "POST", "/api/token/", env.session,
-		map[string]any{"name": "concurrent", "remain_quota": budget})
+		map[string]any{"name": "concurrent", "model_limits": "gpt-4o-mini", "remain_quota": budget})
 	if res.Status != 200 {
 		t.Fatalf("create concurrent token failed: %d %s", res.Status, res.Body)
 	}

@@ -24,9 +24,6 @@ func (t *Token) AllowsSmartRouting() bool {
 	if t.SmartAccess != nil && !*t.SmartAccess {
 		return false
 	}
-	if t.ModelLimits == "" {
-		return true
-	}
 	for _, name := range t.ModelLimitList() {
 		if name != "myapis-auto" && name != "veyra-auto" {
 			return true
@@ -54,7 +51,7 @@ type Token struct {
 	RemainQuota                      int64  `gorm:"not null;default:0" json:"remain_quota"`
 	UnlimitedQuota                   bool   `gorm:"not null;default:false" json:"unlimited_quota"`
 	UsedQuota                        int64  `gorm:"not null;default:0" json:"used_quota"`
-	// ModelLimits is a comma-separated model whitelist; empty means no limit.
+	// ModelLimits is a comma-separated model whitelist; empty grants no models.
 	// A sub-key can be restricted to cheaper models only.
 	ModelLimits string `gorm:"size:1024;not null;default:''" json:"model_limits"`
 	// AllowIps is a comma-separated IP whitelist; empty means no limit.
@@ -104,12 +101,29 @@ func ValidateAllowIpsCount(allowIps string) error {
 	return nil
 }
 
+// IssueToken validates account-visible grants in the same transaction as issuance.
+func IssueToken(t *Token) error {
+	return insertToken(t, true)
+}
+
+// InsertToken persists an existing grant snapshot without resolving the catalog.
 func InsertToken(t *Token) error {
+	return insertToken(t, false)
+}
+
+func insertToken(t *Token, issue bool) error {
 	if len(t.SmartCandidates) > 1024 {
 		return errors.New("smart candidate list is too long")
 	}
 	// Check per-account key limit inside a transaction to avoid TOCTOU race.
 	return DB.Transaction(func(tx *gorm.DB) error {
+		if issue {
+			fields := map[string]any{"model_limits": t.ModelLimits}
+			if err := validateTokenPolicy(tx, t, fields, true, nil); err != nil {
+				return err
+			}
+			t.ModelLimits = fields["model_limits"].(string)
+		}
 		var count int64
 		if err := tx.Model(&Token{}).Where("user_id = ?", t.UserID).Count(&count).Error; err != nil {
 			return err
@@ -231,7 +245,7 @@ func UpdateTokenFields(id int64, fields map[string]any) error {
 	if len(fields) == 0 {
 		return nil
 	}
-	if periodPolicyFields(fields) {
+	if periodPolicyFields(fields) || tokenPolicyChanged(fields) {
 		return UpdateTokenFieldsWithQuota(id, fields, nil)
 	}
 	fields["revision"] = gorm.Expr("revision + 1")
@@ -272,7 +286,7 @@ func IncreaseTokenUsedQuota(id int64, amount int64) error {
 		Updates(map[string]any{"used_quota": gorm.Expr("used_quota + ?", amount)}).Error
 }
 
-// ModelLimitList returns the model whitelist as a slice; empty means no limit.
+// ModelLimitList returns the model whitelist as a slice; empty grants no models.
 func (t *Token) ModelLimitList() []string {
 	return SplitList(t.ModelLimits)
 }
@@ -287,13 +301,9 @@ func (t *Token) AutoGroupList() []string {
 	return SplitList(t.AutoGroups)
 }
 
-// AllowsModel reports whether the token may use the model (ModelLimits empty
-// means everything is allowed).
+// AllowsModel requires an explicit grant for the requested model.
 func (t *Token) AllowsModel(model string) bool {
 	limits := t.ModelLimitList()
-	if len(limits) == 0 {
-		return true
-	}
 	for _, m := range limits {
 		if m == model {
 			return true

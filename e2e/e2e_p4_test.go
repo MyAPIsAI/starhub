@@ -64,7 +64,7 @@ func TestP4TokenGovernance(t *testing.T) {
 		"models": "gpt-4o-mini", "group": "vip", "priority": 10,
 	})
 	res = doRequest(env.base, "POST", "/api/token/", env.session, map[string]any{
-		"name": "auto-token", "group": "auto", "auto_groups": "vip,default",
+		"name": "auto-token", "model_limits": "gpt-4o-mini", "group": "auto", "auto_groups": "vip,default",
 	})
 	if res.Status != 200 {
 		t.Fatalf("create auto token failed: %d %s", res.Status, res.Body)
@@ -122,7 +122,7 @@ func TestP4GroupGroupRatio(t *testing.T) {
 
 	// Create a token in the vip group.
 	res := doRequest(env.base, "POST", "/api/token/", env.session, map[string]any{
-		"name": "vip-token", "group": "vip",
+		"name": "vip-token", "model_limits": "gpt-4o-mini", "group": "vip",
 	})
 	if res.Status != 200 {
 		t.Fatalf("create vip token failed: %d %s", res.Status, res.Body)
@@ -292,7 +292,7 @@ func TestP4RedemptionAndAffCode(t *testing.T) {
 	})
 
 	res = doRequest(env.base, "POST", "/api/token/", invitee2Session, map[string]any{
-		"name": "invitee2-key",
+		"name": "invitee2-key", "model_limits": "gpt-4o-mini",
 	})
 	if res.Status != 200 {
 		t.Fatalf("invitee2 create token failed: %d %s", res.Status, res.Body)
@@ -372,7 +372,7 @@ func TestP4TokenRateLimit(t *testing.T) {
 	}
 
 	// Create a token.
-	res := doRequest(env.base, "POST", "/api/token/", env.session, map[string]any{"name": "rl-key"})
+	res := doRequest(env.base, "POST", "/api/token/", env.session, map[string]any{"name": "rl-key", "model_limits": "gpt-4o-mini"})
 	if res.Status != 200 {
 		t.Fatalf("create token failed: %d %s", res.Status, res.Body)
 	}

@@ -14,6 +14,7 @@ export interface TokenChoices {
     group: string;
     model: string;
     protocols: string[];
+    video_task?: boolean;
     responses_status?: "unverified" | "unsupported";
   }[];
   groups?: { group: string; ratio: number; state: string }[];
@@ -50,6 +51,7 @@ export function readTokenChoices(value: unknown, owner: number): TokenChoices {
         !c.group ||
         typeof c.model !== "string" ||
         !c.model ||
+        (c.video_task !== undefined && typeof c.video_task !== "boolean") ||
         (c.responses_status !== undefined &&
           c.responses_status !== "unverified" &&
           c.responses_status !== "unsupported") ||

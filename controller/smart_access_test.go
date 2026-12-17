@@ -8,15 +8,21 @@ import (
 
 func TestTokenSmartAccessContract(t *testing.T) {
 	newTestDB(t)
+	mustChannel(t, "available", "gpt-4o", "key", 1)
 	user := newUser(t, "smart-contract", common.RoleUser, 1000000)
 	for _, tc := range []struct {
 		limits  string
 		allowed bool
 	}{
-		{"", true}, {"gpt-4o", true}, {"myapis-auto", false}, {"veyra-auto", false}, {"myapis-auto,veyra-auto", false}, {"veyra-auto,gpt-4o", true},
+		{"", false}, {"gpt-4o", true}, {"myapis-auto", false}, {"veyra-auto", false}, {"myapis-auto,veyra-auto", false}, {"veyra-auto,gpt-4o", false},
 	} {
 		var created map[string]any
-		decodeData(t, call(CreateToken, testRequest{method: http.MethodPost, target: "/api/token", body: mustJSON(t, map[string]any{"name": "review", "model_limits": tc.limits}), userID: user.ID, role: common.RoleUser}), &created)
+		response := call(CreateToken, testRequest{method: http.MethodPost, target: "/api/token", body: mustJSON(t, map[string]any{"name": "review", "model_limits": tc.limits}), userID: user.ID, role: common.RoleUser})
+		if !tc.allowed {
+			expectStatus(t, response, 400)
+			continue
+		}
+		decodeData(t, response, &created)
 		if created["smart_access"] != tc.allowed {
 			t.Fatalf("create capability mismatch: limits=%q got=%v", tc.limits, created["smart_access"])
 		}

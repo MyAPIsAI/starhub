@@ -168,6 +168,10 @@ func distribute(inbound dto.InboundFormat, defaultModel string) func(http.Handle
 					observation.Entry.Protocol = "OpenAI"
 				}
 			}
+			if disabled, _ := r.Context().Value(common.CtxSmartRoutingDisabled).(bool); isAutoModel(requestedModel) && disabled {
+				fail(403, "smart_routing_disabled", "smart routing is disabled for this token")
+				return
+			}
 			if isAutoModel(requestedModel) && !region.FeatureEnabled("smart_routing") {
 				fail(403, "smart_routing_disabled", "smart routing is disabled in this region")
 				return
@@ -206,6 +210,10 @@ func distribute(inbound dto.InboundFormat, defaultModel string) func(http.Handle
 				}
 				best, err := chooseSmartModel(r, requirements)
 				if err != nil {
+					if errors.Is(err, errSmartModelDenied) {
+						fail(http.StatusForbidden, "model_not_allowed", err.Error())
+						return
+					}
 					if errors.Is(err, errSmartChainHistory) || errors.Is(err, model.ErrRoutingChainExpired) {
 						fail(http.StatusBadRequest, "routing_chain_history_required", err.Error())
 						return
@@ -239,14 +247,10 @@ func distribute(inbound dto.InboundFormat, defaultModel string) func(http.Handle
 				}
 			}
 
-			// Token model whitelist: a sub-key can be restricted to a subset of
-			// models. The limits string is set by TokenAuth; empty means no limit.
-			if limits, _ := r.Context().Value(common.CtxTokenModelLimits).(string); limits != "" {
-				if !modelInList(modelName, model.SplitList(limits)) {
-					fail(http.StatusForbidden, "model_not_allowed",
-						"the model is not in the token's model whitelist")
-					return
-				}
+			limits, _ := r.Context().Value(common.CtxTokenModelLimits).(string)
+			if !isAutoModel(modelName) && !modelInList(modelName, model.SplitList(limits)) {
+				fail(http.StatusForbidden, "model_not_allowed", "the model is not in the token's model whitelist")
+				return
 			}
 
 			// Never use the virtual entry as an upstream fallback model.

@@ -258,6 +258,7 @@ func tokenAuth(next http.Handler, readOnly, control bool) http.Handler {
 			common.CtxUserGroup, user.Group,
 			common.CtxAutoGroups, autoGroups,
 			common.CtxTokenModelLimits, token.ModelLimits,
+			common.CtxSmartRoutingDisabled, !token.AllowsSmartRouting(),
 			common.CtxSmartCandidates, token.SmartCandidates)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

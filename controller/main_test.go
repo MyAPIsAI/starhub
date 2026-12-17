@@ -70,9 +70,17 @@ func newUser(t *testing.T, username string, role int, quota int64) *model.User {
 // mustToken inserts a token owned by userID with the given balance.
 func mustToken(t *testing.T, userID, remainQuota int64) *model.Token {
 	t.Helper()
+	// Freeze the channel fixtures at issuance. Some handlers install their
+	// standard test channels later or exercise stored responses without a channel.
+	var models []string
+	if err := model.DB.Model(&model.Ability{}).Distinct("model").Order("model").Pluck("model", &models).Error; err != nil {
+		t.Fatal(err)
+	}
+	models = append(models, "gpt-4o", "gpt-4o-mini", "claude-3", "gemini-test", "telemetry-model", "public-video", "sora-2", "period-model", "model-a", "model-b")
 	tk := &model.Token{
 		UserID:      userID,
 		Name:        "key",
+		ModelLimits: strings.Join(models, ","),
 		Status:      common.StatusEnabled,
 		ExpiredTime: -1,
 		RemainQuota: remainQuota,

@@ -681,6 +681,7 @@ try {
       });
       const token = await api("POST", "/api/token", {
         name: "Rotation key",
+        model_limits: "rotation-fixture",
         unlimited_quota: true,
       });
       const rotationEnv = {

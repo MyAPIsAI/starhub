@@ -42,9 +42,9 @@ export function gatewayPolicyGuide(text: Text) {
       [
         "model_limits",
         text(
-          "授权模型标识，英文逗号分隔。空值不额外限制模型，仍受分组、渠道和能力检查；仅列智能入口不能授权其实际模型。",
-          "Comma-separated authorized model IDs. Empty adds no model restriction, while group, channel and capability checks still apply. Listing only a smart alias does not authorize concrete models.",
-          "معرّفات النماذج المصرح بها بفواصل إنجليزية. الفراغ لا يضيف تقييدًا، لكن فحوص المجموعة والقناة والقدرات تبقى سارية. الاسم الذكي وحده لا يصرح بالنماذج الفعلية.",
+          "创建时必须填写当前分组可用的实际模型 ID，用英文逗号分隔。更新时省略此字段保留原授权，不可清空。新增模型须另行授权。",
+          "Provide concrete model IDs available in the group, separated by commas. Required on creation. Omit on update to keep existing grants. Empty lists are rejected. New models require explicit authorization.",
+          "أدخل معرّفات النماذج الفعلية المتاحة في المجموعة مفصولة بفواصل إنجليزية عند الإنشاء. احذف الحقل عند التحديث للاحتفاظ بالأذونات. لا تُقبل القائمة الفارغة وتحتاج النماذج الجديدة إلى إذن صريح.",
         ),
       ],
       [

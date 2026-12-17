@@ -36,7 +36,7 @@ func TestSmartRerankRequiresKnownCapabilities(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				code, actual := routeSmart(t, `{"model":"`+alias+`","query":"review","documents":["review document"]}`, "/v1/rerank", "", "", 1, "")
+				code, actual := routeSmart(t, `{"model":"`+alias+`","query":"review","documents":["review document"]}`, "/v1/rerank", "", "", 1, "review-model")
 				if code != tc.want || (code == 204 && actual != "review-model") || (code != 204 && actual != "") {
 					t.Fatalf("status=%d model=%q want=%d", code, actual, tc.want)
 				}

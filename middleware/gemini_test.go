@@ -60,7 +60,7 @@ func TestSmartGeminiCapabilities(t *testing.T) {
 				}
 			}
 			body := `{"contents":[{"parts":[{"text":"hello"}]}],"generationConfig":{"maxOutputTokens":8}` + tc.extra + `}`
-			code, selected := routeNativeGemini(t, "myapis-auto", body, "", 1)
+			code, selected := routeNativeGemini(t, "myapis-auto", body, "native", 1)
 			if code != tc.want || (code == 204 && selected != "native") {
 				t.Fatalf("capability result = %d %s, want %d", code, selected, tc.want)
 			}
@@ -82,17 +82,17 @@ func TestGeminiHistoryPinsAcrossPathAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := `{"contents":[{"role":"user","parts":[{"text":"history"}]}],"generationConfig":{"maxOutputTokens":8}}`
-	if code, chosen := routeNativeGemini(t, "myapis-auto", first, "", 1); code != 204 || chosen != "cheap" {
+	if code, chosen := routeNativeGemini(t, "myapis-auto", first, "cheap,capable", 1); code != 204 || chosen != "cheap" {
 		t.Fatalf("first request = %d %s", code, chosen)
 	}
 	if err := setting.UpdateRatio(setting.OptionKeyModelRatio, `{"cheap":100,"capable":0.1}`); err != nil {
 		t.Fatal(err)
 	}
 	next := `{"contents":[{"role":"user","parts":[{"text":"history"}]},{"role":"model","parts":[{"functionCall":{"name":"lookup","args":{}}}]},{"role":"user","parts":[{"functionResponse":{"name":"lookup","response":{"result":"done"}}}]}],"generationConfig":{"maxOutputTokens":8}}`
-	if code, chosen := routeNativeGemini(t, "veyra-auto", next, "", 1); code != 204 || chosen != "cheap" {
+	if code, chosen := routeNativeGemini(t, "veyra-auto", next, "cheap,capable", 1); code != 204 || chosen != "cheap" {
 		t.Fatalf("history switched model = %d %s", code, chosen)
 	}
-	if code, _ := routeNativeGemini(t, "myapis-auto", next, "", 2); code != 400 {
+	if code, _ := routeNativeGemini(t, "myapis-auto", next, "cheap,capable", 2); code != 400 {
 		t.Fatalf("other token reused pin: %d", code)
 	}
 	if code, _ := routeNativeGemini(t, "myapis-auto", next, "capable", 1); code != 403 {

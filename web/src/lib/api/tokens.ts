@@ -66,7 +66,7 @@ export interface TokenCreateInput {
   unlimited_quota?: boolean;
   expired_time?: number;
   group?: string;
-  model_limits?: string;
+  model_limits: string;
   allow_ips?: string;
   auto_groups?: string;
 }

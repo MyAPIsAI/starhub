@@ -64,7 +64,7 @@ func TestFundingSourceActualSimulationCannotCertifyFundsOrMintAPIQuota(t *testin
 	if len(ledger) != 1 || ledger[0]["funding_source"] != "simulation" || ledger[0]["api_quota_eligible"] != false || ledger[0]["amount_nano"] != "10000000000" {
 		t.Fatalf("ledger trust or repeated credit: %+v", ledger)
 	}
-	token := publicationAPIData[model.Token](t, doRequest(env.base, "POST", "/api/token", session, map[string]any{"name": "Unfunded API token", "group": "default", "unlimited_quota": true}))
+	token := publicationAPIData[model.Token](t, doRequest(env.base, "POST", "/api/token", session, map[string]any{"name": "Unfunded API token", "model_limits": "alpha", "group": "default", "unlimited_quota": true}))
 	response := doRequest(env.base, "POST", "/v1/chat/completions", token.PlaintextKey(), map[string]any{"model": "alpha", "messages": []map[string]string{{"role": "user", "content": "local"}}, "max_tokens": 10})
 	owner, err := model.GetUserByID(user.ID)
 	stored, errWallet := model.GetOrCreateWallet(user.ID)
