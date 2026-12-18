@@ -357,6 +357,36 @@ try {
       await expect(page.locator(".bc-wallet-statistics")).toContainText(
         "$25.00",
       );
+      if (language === "zh" && width === 1920) {
+        for (const limit of [639, 640, 641, 1100, 1101, 1279, 1280, 1281]) {
+          await page.setViewportSize({ width: limit, height: 900 });
+          const columns = await page.evaluate(() =>
+            [
+              ".bc-topup-presets",
+              ".bc-topup-inputs",
+              ".bc-summary-grid",
+              ".bc-history-overview",
+            ].map(
+              (selector) =>
+                getComputedStyle(
+                  document.querySelector(selector),
+                ).gridTemplateColumns.split(" ").length,
+            ),
+          );
+          const wide = limit >= 1280 ? 2 : 1;
+          assert.deepEqual(
+            columns,
+            [limit >= 640 ? 4 : 2, limit >= 640 ? 2 : 1, wide, wide],
+            String(limit),
+          );
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+          );
+        }
+        await page.setViewportSize({ width, height: 1000 });
+      }
       const walletCard = page.locator(".bc-wallet-card");
       assert.equal(
         await walletCard.evaluate(

@@ -13,13 +13,13 @@
   inset-inline-start: 50%;
   transform: translate(-50%, -50%);
   z-index: 81;
-  width: min(460px, calc(100vw - 40px));
-  max-height: calc(100dvh - 48px);
+  width: min(416px, calc(100vw - 32px));
+  max-height: min(90dvh, 760px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 28px 100px rgb(9 24 61 / 22%);
@@ -424,7 +424,7 @@
 }
 @media (max-width: 540px) {
   .auth-dialog {
-    width: calc(100vw - 24px);
+    width: min(416px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
     border-radius: 18px;
   }

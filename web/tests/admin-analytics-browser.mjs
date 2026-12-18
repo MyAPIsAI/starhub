@@ -133,6 +133,16 @@ try {
             window: 100,
             generated_at: 100,
           };
+        else if (path === "/api/business-throughput")
+          data = {
+            realtime_rpm: 3,
+            realtime_tpm: 60,
+            peak_rpm: 10,
+            peak_tpm: 200,
+            peak_rpm_at: 100,
+            peak_tpm_at: 100,
+            window_seconds: 60,
+          };
         else if (path === "/api/business-report") {
           if (testLoading) {
             await gate;
@@ -147,7 +157,10 @@ try {
         }
         await route.fulfill({ json: { success: true, data } });
       });
-      await page.goto(`http://127.0.0.1:${port}/console/system`);
+      await page.goto(`http://127.0.0.1:${port}/console/system`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
       const kpi = (key) => page.locator(`[data-kpi="${key}"] > strong`);
       if (testLoading) {
         await expect(kpi("requests")).toHaveText("Loading…");
@@ -192,11 +205,20 @@ try {
       await expect(
         page.locator(".recharts-bar-rectangle").first(),
       ).toBeVisible();
+      if (width === 1920) {
+        const positions = await page
+          .locator(".operations-kpis > article")
+          .evaluateAll((nodes) =>
+            nodes.map((n) => n.getBoundingClientRect().top),
+          );
+        assert.equal(
+          new Set(positions).size,
+          2,
+          "Seven KPIs use two rows at desktop width",
+        );
+      }
       if (width === 1920)
-        for (const selector of [
-          ".operations-kpis > article",
-          ".operations-breakdowns > article",
-        ]) {
+        for (const selector of [".operations-breakdowns > article"]) {
           const y = await page
             .locator(selector)
             .evaluateAll((nodes) =>

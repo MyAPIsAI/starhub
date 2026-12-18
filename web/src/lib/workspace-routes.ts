@@ -28,6 +28,7 @@ const consolePages: Record<string, string> = {
   "system/gateway": "gateway-settings",
   "system/upstream": "upstream-health",
   "system/sync": "configuration-sync",
+  "system/requests": "requests",
 };
 
 export function consoleSection(pathname: string): string | null {

@@ -1,7 +1,3 @@
-.myapis-workspace .xy-main[data-console-section=""] {
-  max-width: 1524px;
-  padding: 32px 32px 80px;
-}
 .console-overview {
   min-width: 0;
 }
@@ -121,10 +117,10 @@
   margin-bottom: 16px;
 }
 .overview-card {
-  border: 1px solid var(--border-strong);
-  border-radius: 15px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 2px 5px #18295404;
+  box-shadow: var(--card-shadow);
   min-width: 0;
 }
 .overview-wallet {
@@ -167,7 +163,7 @@
 }
 .overview-wallet > strong {
   display: block;
-  font-size: 40px;
+  font-size: clamp(20px, 10cqi, 40px);
   line-height: 1.2;
   margin-top: 8px;
   font-weight: 650;
@@ -795,9 +791,6 @@
   }
 }
 @media (max-width: 767px) {
-  .myapis-workspace .xy-main[data-console-section=""] {
-    padding: 24px 18px 80px;
-  }
   .overview-heading {
     flex-wrap: wrap;
     align-items: flex-start;
@@ -896,4 +889,23 @@
   .overview-connection > i {
     display: none;
   }
+}
+
+.overview-wallet {
+  container-type: inline-size;
+}
+.overview-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.overview-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

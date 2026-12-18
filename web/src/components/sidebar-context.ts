@@ -2,14 +2,22 @@ import { createContext, useSyncExternalStore } from "react";
 
 export const SidebarCollapsedContext = createContext(false);
 const desktopQuery = "(min-width: 1024px)";
-function subscribeDesktop(callback: () => void) {
-  const media = window.matchMedia(desktopQuery);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
+const wideQuery = "(min-width: 1280px)";
+
+function subscribeSidebar(callback: () => void) {
+  const media = [desktopQuery, wideQuery].map((query) =>
+    window.matchMedia(query),
+  );
+  media.forEach((item) => item.addEventListener("change", callback));
+  return () =>
+    media.forEach((item) => item.removeEventListener("change", callback));
 }
-function desktopSnapshot() {
-  return window.matchMedia(desktopQuery).matches;
+
+function sidebarMode() {
+  if (!window.matchMedia(desktopQuery).matches) return "mobile";
+  return window.matchMedia(wideQuery).matches ? "wide" : "compact";
 }
-export function useDesktopSidebar() {
-  return useSyncExternalStore(subscribeDesktop, desktopSnapshot, () => false);
+
+export function useSidebarMode() {
+  return useSyncExternalStore(subscribeSidebar, sidebarMode, () => "mobile");
 }

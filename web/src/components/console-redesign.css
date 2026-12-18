@@ -1,33 +1,21 @@
 /* Workspace redesign: calm canvas, clear hierarchy and purposeful blue accents. */
 .xy-console {
-  --canvas: #f6f8fc;
-  --surface: #fff;
-  --surface-raised: #fff;
-  --subtle: #f6f8fb;
-  --text: #192333;
-  --secondary: #334155;
-  --muted: #53657d;
-  --border: #eaf0f6;
-  --border-strong: #d7e0ec;
-  --radius-md: 9px;
-  --radius-lg: 15px;
-  --success: #047857;
-  --success-soft: #ebf8f2;
+  --glow-start: rgb(91 104 245 / 11%);
+  --glow-end: rgb(240 96 156 / 7%);
   min-height: 100vh;
   color: var(--text);
-  background: var(--canvas);
-  font-size: 15px;
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(1100px 480px at 82% -180px, var(--glow-start), transparent 70%),
+    radial-gradient(700px 400px at 30% -200px, var(--glow-end), transparent 70%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  font-size: 14px;
+  line-height: 1.5;
 }
 [data-theme="dark"] .xy-console {
-  --canvas: #10141d;
-  --surface: #191f2a;
-  --surface-raised: #202837;
-  --subtle: #1f2734;
-  --text: #edf1fa;
-  --secondary: #b1bdd1;
-  --muted: #a4b4ca;
-  --border: #2b3444;
-  --border-strong: #39465c;
+  --glow-start: rgb(110 124 255 / 16%);
+  --glow-end: rgb(255 110 190 / 7%);
   --success: #62d6ab;
   --success-soft: #1e3a34;
 }
@@ -1170,7 +1158,7 @@
   gap: 18px;
   flex-wrap: wrap;
 }
-.xy-main > div:not(.xy-overview):not(.extension-page) h1 {
+.xy-main > div:not(.xy-overview, .extension-page, .bc-page) h1 {
   font-size: 26px !important;
   font-weight: 600 !important;
   letter-spacing: -0.035em;
@@ -1637,7 +1625,7 @@
     flex-direction: column;
     align-items: flex-start !important;
   }
-  .xy-main > div:not(.xy-overview):not(.extension-page) h1 {
+  .xy-main > div:not(.xy-overview, .extension-page, .bc-page) h1 {
     font-size: 24px !important;
   }
   .xy-main

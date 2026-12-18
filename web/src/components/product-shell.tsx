@@ -1,13 +1,19 @@
 import { useModelPricing } from "../lib/model-pricing";
 import { modelCatalog } from "../lib/platform-catalog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowRight,
   ArrowUpRight,
+  Globe,
   Menu,
   Search,
   Moon,
@@ -74,6 +80,11 @@ export function ProductBrand({ compact = false }: { compact?: boolean }) {
   );
 }
 export function PublicHeader() {
+  const layout = useOutletContext<{ inConsole?: boolean } | null>();
+  return layout?.inConsole ? null : <SiteHeader />;
+}
+
+function SiteHeader() {
   const { t } = useTranslation();
   const { pathname, search, hash } = useLocation();
   const language = usePreferences((s) => s.language);
@@ -153,7 +164,11 @@ export function PublicHeader() {
       label: t("navModels"),
       active: pathname.startsWith("/models"),
     },
-    { to: "/docs", label: t("navDocs"), active: pathname === "/docs" },
+    {
+      to: "/docs",
+      label: t("navDocs"),
+      active: pathname === "/docs" || pathname.startsWith("/docs/"),
+    },
     { to: "/status", label: t("navStatus"), active: pathname === "/status" },
   ];
   useEffect(() => setMenuOpen(false), [pathname, hash]);
@@ -276,6 +291,7 @@ export function Preferences() {
   }
   return (
     <div className="product-preferences">
+      <Globe className="preference-globe" size={16} aria-hidden="true" />
       <Select
         label={t("language")}
         value={language}
@@ -357,7 +373,11 @@ export function Quickstart({
     </Modal>
   );
 }
-export function ProductSearch() {
+export function ProductSearch({
+  shortcutDisabled = false,
+}: {
+  shortcutDisabled?: boolean;
+}) {
   const { t } = useTranslation(),
     navigate = useNavigate();
   const modelIds = modelCatalog(useModelPricing((s) => s.config)).map(
@@ -372,13 +392,19 @@ export function ProductSearch() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (e.defaultPrevented) return;
         e.preventDefault();
+        if (
+          shortcutDisabled ||
+          (!open && document.querySelector('[aria-modal="true"]'))
+        )
+          return;
         setOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [open, shortcutDisabled]);
   const go = (path: string) => {
     setOpen(false);
     navigate(path);
@@ -392,7 +418,7 @@ export function ProductSearch() {
       >
         <Search size={15} />
         <span>{t("pSearch")}</span>
-        <kbd>⌘ K</kbd>
+        <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K"}</kbd>
       </button>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>

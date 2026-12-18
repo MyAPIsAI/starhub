@@ -1,4 +1,5 @@
 import { exactNano } from "./money";
+import { calendarDate, displayTimeZone } from "./console-time";
 import {
   qualityRowState,
   qualityStates,
@@ -156,4 +157,104 @@ export function overviewQualitySummary(rows: OverviewQualityRow[]) {
     units: units.length,
     passed: units.filter((row) => qualityRowState(row) === "pass").length,
   };
+}
+
+export function overviewLocalClock(now: number, zone: string) {
+  return {
+    date: calendarDate(now, zone),
+    hour: Number(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: displayTimeZone(zone),
+        hour: "2-digit",
+        hourCycle: "h23",
+      }).format(now),
+    ),
+  };
+}
+
+export function readOverviewKeyReport(
+  data: OverviewReport,
+  from: number,
+  until: number,
+) {
+  if (
+    !data ||
+    data.from !== from ||
+    data.until !== until ||
+    data.dimension !== "day_token" ||
+    data.timezone !== "UTC" ||
+    data.time_basis !== "created_at" ||
+    !Array.isArray(data.rows)
+  )
+    throw Error("Invalid key trend scope");
+  const seen = new Set<string>();
+  for (const row of data.rows) {
+    const match = /^(\d{4}-\d{2}-\d{2})\/(\d+)$/.exec(row.value);
+    const at = match ? Date.parse(match[1] + "T00:00:00Z") / 1000 : NaN;
+    if (
+      !match ||
+      !Number.isFinite(at) ||
+      at < from ||
+      at >= until ||
+      new Date(at * 1000).toISOString().slice(0, 10) !== match[1] ||
+      seen.has(row.value) ||
+      !Number.isSafeInteger(row.requests) ||
+      row.requests < 0 ||
+      BigInt(exactNano(row.amount_nano)) < 0n
+    )
+      throw Error("Invalid key trend row");
+    seen.add(row.value);
+  }
+  return data;
+}
+
+export function overviewKeyTrend(
+  report: OverviewReport,
+  metric: "cost" | "requests",
+) {
+  const totals = new Map<string, bigint>();
+  for (const row of report.rows) {
+    const id = row.value.split("/")[1];
+    totals.set(
+      id,
+      (totals.get(id) ?? 0n) +
+        (metric === "cost" ? BigInt(row.amount_nano) : BigInt(row.requests)),
+    );
+  }
+  const ids = [...totals.keys()].sort((a, b) =>
+    totals.get(a)! > totals.get(b)!
+      ? -1
+      : totals.get(a)! < totals.get(b)!
+        ? 1
+        : a.localeCompare(b),
+  );
+  const series = ids.slice(0, 5);
+  if (ids.length > 5) series.push("other");
+  const points = new Map<string, Record<string, string | number>>();
+  for (let at = report.from; at < report.until; at += 86400) {
+    const date = new Date(at * 1000).toISOString().slice(0, 10);
+    points.set(date, {
+      date,
+      ...Object.fromEntries(
+        series.flatMap((_, index) => [
+          ["series" + index, 0],
+          ["exact" + index, "0"],
+        ]),
+      ),
+    });
+  }
+  for (const row of report.rows) {
+    const [date, id] = row.value.split("/");
+    const index = Math.min(
+      series.indexOf(id) < 0 ? 5 : series.indexOf(id),
+      series.length - 1,
+    );
+    const point = points.get(date)!;
+    const exact =
+      BigInt(point["exact" + index]) +
+      (metric === "cost" ? BigInt(row.amount_nano) : BigInt(row.requests));
+    point["exact" + index] = exact.toString();
+    point["series" + index] = Number(exact) / (metric === "cost" ? 1e9 : 1);
+  }
+  return { series, points: [...points.values()] };
 }

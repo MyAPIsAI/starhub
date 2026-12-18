@@ -34,7 +34,7 @@ type UsageReport struct {
 
 func ValidUsageDimension(value string) bool {
 	switch value {
-	case "hour", "day", "model", "token", "group", "vendor", "call_type", "request_mode":
+	case "hour", "day", "day_token", "model", "token", "group", "vendor", "call_type", "request_mode":
 		return true
 	}
 	return false
@@ -79,6 +79,8 @@ func ReadUsageReport(ctx context.Context, filter LogFilters, dimension string) (
 			value = time.Unix(entry.CreatedAt, 0).UTC().Format("2006-01-02T15:00:00Z")
 		case "day":
 			value = time.Unix(entry.CreatedAt, 0).UTC().Format("2006-01-02")
+		case "day_token":
+			value = time.Unix(entry.CreatedAt, 0).UTC().Format("2006-01-02") + "/" + strconv.FormatInt(max(0, entry.TokenID), 10)
 		case "model":
 			value = entry.Model
 		case "token":

@@ -18,8 +18,8 @@ import {
   Wallet,
 } from "lucide-react";
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -36,13 +36,16 @@ import { apiGet } from "../lib/api/http";
 import { useLogs, resolveVendor } from "../lib/api/usage";
 import { VendorMark } from "../components/vendor-mark";
 import { OverviewRecentCalls } from "./overview-recent-calls";
-import { formatMoney } from "../lib/money";
+import { formatMoney, formatConsoleMoney } from "../lib/money";
 import { keyQuotaSummary } from "../lib/key-quota-summary";
 import type { PreviewKey } from "../lib/product-preview";
 import {
   overviewQualitySummary,
   overviewTotals,
   overviewWindow,
+  overviewLocalClock,
+  overviewKeyTrend,
+  readOverviewKeyReport,
   readOverviewQuality,
   readOverviewReport,
   type OverviewQuality,
@@ -69,6 +72,7 @@ export default function ConsoleOverview({
   onRecharge: () => void;
 }) {
   const language = usePreferences((state) => state.language);
+  const zone = usePreferences((state) => state.displayTimeZone);
   const text = (zh: string, en: string, ar: string, ko = en) =>
     language === "zh"
       ? zh
@@ -136,6 +140,37 @@ export default function ConsoleOverview({
         "model",
       ),
   });
+  const keyUsage = useQuery({
+    queryKey: ["overview-key-trend", identity, modelFrom, period.until],
+    enabled: identity[1] !== null,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      readOverviewKeyReport(
+        await apiGet<OverviewReport>(
+          `/api/user/usage-report?from=${modelFrom}&until=${period.until}&dimension=day_token`,
+          signal,
+        ),
+        modelFrom,
+        period.until,
+      ),
+  });
+  const keyTrend =
+    keyUsage.data && !keyUsage.isError
+      ? overviewKeyTrend(keyUsage.data, metric)
+      : null;
+  const seriesColors = [
+    "#4c54d9",
+    "#f0608c",
+    "#16aa87",
+    "#e9a01c",
+    "#286edc",
+    "#8791a3",
+  ];
+  const keyLabel = (id: string) =>
+    id === "other" || id === "0"
+      ? text("其他密钥", "Other keys", "مفاتيح أخرى", "기타 키")
+      : (keys.find((key) => key.id === id)?.name ??
+        text(`密钥 #${id}`, `Key #${id}`, `المفتاح #${id}`, `키 #${id}`));
   const models =
     modelCosts.data && !modelCosts.isError
       ? [...modelCosts.data.rows].sort((a, b) =>
@@ -163,8 +198,7 @@ export default function ConsoleOverview({
     qualityMonth.data && !qualityMonth.isError
       ? overviewQualitySummary(qualityMonth.data.rows)
       : null;
-  const date = new Date(now).toISOString().slice(0, 10);
-  const hour = new Date(now).getUTCHours();
+  const { date, hour } = overviewLocalClock(now, zone);
   const greeting =
     hour < 6
       ? text("夜深了", "Good night", "مساء الخير", "늦은 밤입니다")
@@ -263,7 +297,7 @@ export default function ConsoleOverview({
         <span>
           <Server size={16} />
           {text(
-            "MyAPIs（统一网关）",
+            "MyAPIs 网关",
             "MyAPIs gateway",
             "بوابة MyAPIs",
             "MyAPIs 통합 게이트웨이",
@@ -273,7 +307,7 @@ export default function ConsoleOverview({
         <span>
           <Boxes size={16} />
           {text(
-            "多模型服务",
+            "模型提供商",
             "Multiple models",
             "خدمات نماذج متعددة",
             "멀티 모델 서비스",
@@ -333,7 +367,11 @@ export default function ConsoleOverview({
                     : text("正常", "Normal", "طبيعي", "정상")}
             </span>
           </div>
-          <strong>{balanceKnown ? formatMoney(balance) : "—"}</strong>
+          <strong
+            title={balanceKnown ? formatMoney(balance, "detail") : undefined}
+          >
+            {balanceKnown ? formatConsoleMoney(balance) : "—"}
+          </strong>
           <p>
             {!totals || !balanceKnown
               ? text(
@@ -377,7 +415,7 @@ export default function ConsoleOverview({
             "이번 달 사용 금액",
           )}
           value={value(
-            totals ? formatMoney(totals.monthNano) : null,
+            totals ? formatConsoleMoney(totals.monthNano) : null,
             usage.isPending,
           )}
           note={text(
@@ -479,7 +517,13 @@ export default function ConsoleOverview({
                     ? formatMoney(totals.chartNano, "total")
                     : totals.chartCalls.toLocaleString()
                   : "—"}{" "}
-                · {text("按日期统计", "By date", "حسب التاريخ", "날짜별 통계")}
+                ·{" "}
+                {text(
+                  "按密钥统计 · UTC",
+                  "By key · UTC",
+                  "حسب المفتاح · UTC",
+                  "키별 통계 · UTC",
+                )}
               </p>
             </div>
             <div className="overview-chart-actions">
@@ -528,37 +572,21 @@ export default function ConsoleOverview({
             </div>
           </div>
           <div className="overview-chart-legend">
-            <i />
-            {text("全部密钥", "All keys", "كل المفاتيح", "모든 키")}
+            {keyTrend?.series.map((id, index) => (
+              <span key={id}>
+                <i style={{ background: seriesColors[index] }} />
+                {keyLabel(id)}
+              </span>
+            ))}
           </div>
           <div className="overview-chart" dir="ltr">
-            {totals ? (
+            {keyTrend ? (
               <>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={totals.chart}
+                  <BarChart
+                    data={keyTrend.points}
                     margin={{ top: 16, right: 8, left: 0, bottom: 8 }}
                   >
-                    <defs>
-                      <linearGradient
-                        id="overviewUsageFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="var(--brand)"
-                          stopOpacity={0.16}
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="var(--brand)"
-                          stopOpacity={0.01}
-                        />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid
                       vertical={false}
                       stroke="var(--border-strong)"
@@ -592,27 +620,33 @@ export default function ConsoleOverview({
                       contentStyle={{
                         background: "var(--surface)",
                         border: "1px solid var(--border)",
-                        borderRadius: 8,
+                        borderRadius: 10,
                         color: "var(--text)",
                       }}
-                      formatter={(_value: number, _name: string, item) => [
-                        metric === "cost"
-                          ? formatMoney(item.payload.amount_nano, "total")
-                          : item.payload.requests.toLocaleString(),
-                        text("全部密钥", "All keys", "كل المفاتيح", "모든 키"),
-                      ]}
+                      formatter={(_value: number, name: string, item) => {
+                        const index = Number(name.replace("series", ""));
+                        const exact = String(item.payload["exact" + index]);
+                        return [
+                          metric === "cost"
+                            ? formatMoney(exact, "detail")
+                            : exact,
+                          keyLabel(keyTrend.series[index]),
+                        ];
+                      }}
                     />
-                    <Area
-                      dataKey={metric}
-                      stroke="var(--brand)"
-                      fill="url(#overviewUsageFill)"
-                      strokeWidth={2}
-                      type="linear"
-                      isAnimationActive={false}
-                    />
-                  </AreaChart>
+                    {keyTrend.series.map((id, index) => (
+                      <Bar
+                        key={id}
+                        dataKey={"series" + index}
+                        stackId="keys"
+                        fill={seriesColors[index]}
+                        maxBarSize={36}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </BarChart>
                 </ResponsiveContainer>
-                {!totals.chartCalls && (
+                {totals && !totals.chartCalls && (
                   <span className="overview-chart-empty">
                     {text(
                       "所选范围内暂无数据",
@@ -626,11 +660,15 @@ export default function ConsoleOverview({
             ) : (
               <div
                 className="overview-empty"
-                role={usage.isError ? "alert" : "status"}
+                role={keyUsage.isError ? "alert" : "status"}
               >
-                {usage.isError ? unavailable : loading}
-                {usage.isError && (
-                  <button onClick={() => void usage.refetch()}>
+                {keyUsage.isError ? unavailable : loading}
+                {keyUsage.isError && (
+                  <button
+                    onClick={() =>
+                      void Promise.all([keyUsage.refetch(), usage.refetch()])
+                    }
+                  >
                     {text("重试", "Retry", "إعادة المحاولة", "재시도")}
                   </button>
                 )}

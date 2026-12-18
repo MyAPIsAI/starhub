@@ -1,5 +1,5 @@
-import { SidebarCollapsedContext, useDesktopSidebar } from "./sidebar-context";
-import { ConsoleTimeZone } from "./console-time";
+import { SidebarCollapsedContext, useSidebarMode } from "./sidebar-context";
+import { WorkspaceAccountMenu } from "./workspace-account-menu";
 import "./console-time.css";
 import { useSidebarPreferences } from "../lib/sidebar-preferences";
 import { ManagementSectionNavigation } from "./management-section-navigation";
@@ -8,9 +8,8 @@ import { Link, useLocation } from "react-router-dom";
 import { Menu, X, Wallet, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ProductBrand, ProductSearch, Preferences } from "./product-shell";
 import { usePreferences } from "../lib/preferences";
-import { useSystemAccess, sessionUsername } from "../lib/system-access";
 import { useSpendableWallet } from "../lib/api/money-wallet";
-import { formatMoney } from "../lib/money";
+import { formatMoney, formatConsoleMoney } from "../lib/money";
 import "./console-redesign.css";
 import "./workspace-layout.css";
 
@@ -34,15 +33,13 @@ export function WorkspaceLayout({
         : language === "ko"
           ? ko
           : en;
-  const session = useSystemAccess((s) => s.session);
-  const username =
-    sessionUsername(session) ?? text("账号中心", "Account", "الحساب", "계정");
   const wallet = useSpendableWallet();
   const [open, setOpen] = useState(false);
-  const desktop = useDesktopSidebar();
+  const mode = useSidebarMode();
+  const desktop = mode !== "mobile";
   const preference = useSidebarPreferences((s) => s.collapsed);
   const setCollapsed = useSidebarPreferences((s) => s.setCollapsed);
-  const collapsed = desktop && preference;
+  const collapsed = desktop && (preference ?? mode === "compact");
   useEffect(() => {
     if (desktop) setOpen(false);
   }, [desktop]);
@@ -79,8 +76,15 @@ export function WorkspaceLayout({
       }
     };
     if (open) document.addEventListener("keydown", escape);
-    if (open) sidebar.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const frame = open
+      ? requestAnimationFrame(() => {
+          sidebar.current
+            ?.querySelector<HTMLButtonElement>(".xy-mobile-close")
+            ?.focus();
+        })
+      : undefined;
     return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
       document.removeEventListener("keydown", escape);
       if (body.current) body.current.inert = false;
       document.body.style.overflow = previousOverflow;
@@ -93,6 +97,25 @@ export function WorkspaceLayout({
         data-management={management}
         data-sidebar-collapsed={collapsed}
       >
+        <a
+          className="skip-link"
+          tabIndex={open ? -1 : 0}
+          href="#workspace-content"
+          onClick={(event) => {
+            event.preventDefault();
+            const main = body.current?.querySelector("main");
+            if (!main) return;
+            main.tabIndex = -1;
+            main.focus();
+          }}
+        >
+          {text(
+            "跳到主要内容",
+            "Skip to main content",
+            "تخطي إلى المحتوى",
+            "본문으로 건너뛰기",
+          )}
+        </a>
         {open && (
           <button
             className="xy-sidebar-shade"
@@ -191,30 +214,10 @@ export function WorkspaceLayout({
             <PanelLeftOpen size={16} />
           </button>
           <div className="xy-sidebar-bottom">
-            <Link
-              className="xy-profile"
-              to="/console/account"
-              aria-label={collapsed ? username : undefined}
-              title={collapsed ? username : undefined}
-            >
-              <span className="xy-profile-avatar" aria-hidden="true">
-                {Array.from(username).slice(0, 2).join("").toUpperCase()}
-              </span>
-              <div>
-                <strong>{username}</strong>
-                <small>
-                  {text(
-                    management ? "平台管理员" : "账号中心",
-                    management ? "Platform administrator" : "Account center",
-                    management ? "مسؤول المنصة" : "مركز الحساب",
-                    management ? "플랫폼 관리자" : "계정 센터",
-                  )}
-                </small>
-              </div>
-            </Link>
+            <WorkspaceAccountMenu footer />
           </div>
         </aside>
-        <div ref={body} className="xy-workspace-body">
+        <div ref={body} id="workspace-content" className="xy-workspace-body">
           <header className="xy-topbar">
             <div className="workspace-topbar-leading">
               <div className="xy-breadcrumb">
@@ -235,8 +238,8 @@ export function WorkspaceLayout({
                 <Link to={management ? "/console/system" : "/console"}>
                   {management
                     ? text(
-                        "平台管理",
-                        "Administration",
+                        "系统管理",
+                        "System administration",
                         "إدارة المنصة",
                         "플랫폼 관리",
                       )
@@ -250,27 +253,31 @@ export function WorkspaceLayout({
                 </span>
                 <strong>{title}</strong>
               </div>
-              <ProductSearch />
+              <ProductSearch shortcutDisabled={open} />
             </div>
             <div className="xy-topbar-actions">
-              {!management && (
+              {
                 <Link className="workspace-wallet" to="/console/billing">
                   <Wallet size={15} />
-                  <span>
+                  <span
+                    title={
+                      wallet.data && !wallet.error
+                        ? formatMoney(wallet.data.balance_nano, "detail")
+                        : undefined
+                    }
+                  >
                     {wallet.data && !wallet.error
-                      ? formatMoney(wallet.data.balance_nano, "total")
+                      ? formatConsoleMoney(wallet.data.balance_nano)
                       : "—"}
                   </span>
                   <b>{text("充值", "Top up", "شحن", "충전")}</b>
                 </Link>
-              )}
+              }
               <Preferences />
+              <WorkspaceAccountMenu />
             </div>
           </header>
           <ManagementSectionNavigation />
-          <div className="console-time-context">
-            <ConsoleTimeZone />
-          </div>
           {children}
         </div>
       </div>

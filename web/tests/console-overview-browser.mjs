@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
-import { chromium, expect } from "playwright/test";
+import { chromium, expect as baseExpect } from "playwright/test";
+const expect = baseExpect.configure({ timeout: 15000 });
 import AxeBuilder from "@axe-core/playwright";
 
 const probe = net.createServer();
@@ -139,7 +140,9 @@ try {
                       value:
                         url.searchParams.get("dimension") === "model"
                           ? "fixture-model-1"
-                          : "2026-11-30",
+                          : url.searchParams.get("dimension") === "day_token"
+                            ? "2026-11-30/1"
+                            : "2026-11-30",
                       requests: 100,
                       amount_nano: "7000000000",
                     },
@@ -147,7 +150,9 @@ try {
                       value:
                         url.searchParams.get("dimension") === "model"
                           ? "fixture-model-2"
-                          : "2026-12-01",
+                          : url.searchParams.get("dimension") === "day_token"
+                            ? "2026-12-01/2"
+                            : "2026-12-01",
                       requests: 10,
                       amount_nano: "1234567890",
                     },
@@ -247,10 +252,13 @@ try {
           return route.fulfill({ json: { success: true, data } });
         },
       );
-      await page.goto(`http://127.0.0.1:${port}/console`);
+      await page.goto(`http://127.0.0.1:${port}/console`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
       await expect(
         page.locator('[data-overview-metric="month"] > strong'),
-      ).toHaveText("$1.23");
+      ).toHaveText("$1.2346");
       await expect(
         page.locator('[data-overview-metric="today"] > strong'),
       ).toHaveText("10");

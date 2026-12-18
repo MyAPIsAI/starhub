@@ -46,7 +46,7 @@ import {
 } from "../lib/api/billing";
 import { useRedeemCode } from "../lib/api/redemption";
 import { ApiError } from "../lib/api/http";
-import { formatMoney, formatWalletSummary, quotaMoneyNano } from "../lib/money";
+import { formatMoney, formatConsoleMoney, quotaMoneyNano } from "../lib/money";
 import {
   billingDate,
   filterLedger,
@@ -406,13 +406,6 @@ function BillingCenterView({
       <header className="bc-heading">
         <div>
           <h1>{c("余额与充值", "Balance & top-ups", "الرصيد والشحن")}</h1>
-          <p>
-            {c(
-              "预付费，按实际用量结算。真实 API 余额与模拟支付分别记录。",
-              "Prepaid, billed on actual usage. API funds and simulated payments are recorded separately.",
-              "دفع مسبق حسب الاستخدام الفعلي. رصيد الواجهة والدفع المحاكى منفصلان.",
-            )}
-          </p>
         </div>
         <div className="bc-heading-actions">
           <Button
@@ -513,12 +506,12 @@ function BillingCenterView({
               dir="ltr"
               tabIndex={balanceKnown ? 0 : undefined}
               className={
-                balanceKnown && formatMoney(balance).length > 14
+                balanceKnown && formatConsoleMoney(balance).length > 14
                   ? "is-wide"
                   : undefined
               }
             >
-              {balanceKnown ? formatMoney(balance) : "—"}
+              {balanceKnown ? formatConsoleMoney(balance) : "—"}
             </strong>
           </div>
           <p className="bc-runway">
@@ -552,7 +545,7 @@ function BillingCenterView({
                       : formatMoney(amount, "detail")
                   }
                 >
-                  {amount === undefined ? "—" : formatWalletSummary(amount)}
+                  {amount === undefined ? "—" : formatConsoleMoney(amount)}
                 </strong>
                 <small>{note}</small>
               </div>
@@ -590,7 +583,6 @@ function BillingCenterView({
                 onClick={() => setAmount(String(value))}
               >
                 <strong dir="ltr">${value.toLocaleString()}</strong>
-                <small>{c("模拟金额", "Demo amount", "مبلغ تجريبي")}</small>
               </button>
             ))}
           </div>
@@ -619,7 +611,7 @@ function BillingCenterView({
               <CreditCard size={16} />
               <span>
                 {c(
-                  "银行卡 · 模拟收银台",
+                  "模拟银行卡支付，勿填真实卡号",
                   "Bank card · Demo checkout",
                   "بطاقة مصرفية · دفع تجريبي",
                 )}
@@ -657,121 +649,127 @@ function BillingCenterView({
                   onRecharge(undefined, validatedAmount.amount_usd);
               }}
             >
-              {c(
-                "继续模拟支付",
-                "Continue simulated payment",
-                "متابعة الدفع المحاكى",
-              )}{" "}
-              {validatedAmount.ok
-                ? formatMoney(validatedAmount.amount_nano)
-                : ""}
+              <span>
+                {c(
+                  "继续模拟支付",
+                  "Continue simulated payment",
+                  "متابعة الدفع المحاكى",
+                )}{" "}
+                {validatedAmount.ok && (
+                  <bdi dir="ltr">
+                    {formatMoney(validatedAmount.amount_nano)}
+                  </bdi>
+                )}
+              </span>
               <ArrowRight size={14} />
             </Button>
           </div>
-          <p className="bc-topup-note">
-            <ShieldCheck size={14} />
-            {c(
-              "不提交真实银行卡信息；模拟充值不会增加 API 可用余额。",
-              "No real card details. Simulated top-ups do not increase API funds.",
-              "دون بيانات بطاقات فعلية. الشحن المحاكى لا يزيد رصيد الواجهة.",
-            )}
-          </p>
-          <details className="bc-redemption">
-            <summary>
+          <div className="bc-topup-options">
+            <p className="bc-topup-note">
+              <ShieldCheck size={14} />
               {c(
-                "使用兑换码",
-                "Use a redemption code",
-                "استخدام رمز الاسترداد",
+                "模拟充值不增加 API 余额。",
+                "No real card details. Simulated top-ups do not increase API funds.",
+                "دون بيانات بطاقات فعلية. الشحن المحاكى لا يزيد رصيد الواجهة.",
               )}
-            </summary>
+            </p>
+            <details className="bc-redemption">
+              <summary>
+                {c(
+                  "使用兑换码",
+                  "Use a redemption code",
+                  "استخدام رمز الاسترداد",
+                )}
+              </summary>
 
-            <section className="bc-redeem-card">
-              <div
-                style={{
-                  display: "flex",
-                  gap: "var(--space-2)",
-                  alignItems: "flex-end",
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 200 }}>
-                  <label
-                    htmlFor="redeem-code-input"
-                    style={{
-                      display: "block",
-                      fontSize: "var(--text-xs)",
-                      fontWeight: 600,
-                      marginBottom: 4,
-                    }}
-                  >
-                    {c("兑换码", "Redemption code", "رمز الاسترداد")}
-                  </label>
-                  <input
-                    id="redeem-code-input"
-                    className="input"
-                    value={redeemCode}
-                    onChange={(e) => {
-                      setRedeemCode(e.target.value);
+              <section className="bc-redeem-card">
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "var(--space-2)",
+                    alignItems: "flex-end",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <label
+                      htmlFor="redeem-code-input"
+                      style={{
+                        display: "block",
+                        fontSize: "var(--text-xs)",
+                        fontWeight: 600,
+                        marginBottom: 4,
+                      }}
+                    >
+                      {c("兑换码", "Redemption code", "رمز الاسترداد")}
+                    </label>
+                    <input
+                      id="redeem-code-input"
+                      className="input"
+                      value={redeemCode}
+                      onChange={(e) => {
+                        setRedeemCode(e.target.value);
+                        setRedeemMsg("");
+                        setRedeemState(null);
+                      }}
+                      placeholder="RD-xxxxxxxxxxxx"
+                      style={{ width: "100%" }}
+                    />
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={!redeemCode.trim() || redeemMut.isPending}
+                    onClick={() => {
                       setRedeemMsg("");
                       setRedeemState(null);
+                      redeemMut.mutate(redeemCode.trim(), {
+                        onSuccess: (res) => {
+                          setRedeemState("success");
+                          setRedeemMsg(
+                            c(
+                              "兑换成功",
+                              `Redeemed ${formatMoney(quotaMoneyNano(res.quota_nano, res.quota), "detail")}`,
+                              "تم الاسترداد",
+                            ),
+                          );
+                          setRedeemCode("");
+                        },
+                        onError: (err) => {
+                          setRedeemState("error");
+                          setRedeemMsg(
+                            err instanceof ApiError
+                              ? err.message
+                              : c(
+                                  "兑换失败",
+                                  "Redemption failed",
+                                  "فشل الاسترداد",
+                                ),
+                          );
+                        },
+                      });
                     }}
-                    placeholder="RD-xxxxxxxxxxxx"
-                    style={{ width: "100%" }}
-                  />
+                  >
+                    {c("兑换", "Redeem", "استرد")}
+                  </Button>
                 </div>
-                <Button
-                  variant="secondary"
-                  disabled={!redeemCode.trim() || redeemMut.isPending}
-                  onClick={() => {
-                    setRedeemMsg("");
-                    setRedeemState(null);
-                    redeemMut.mutate(redeemCode.trim(), {
-                      onSuccess: (res) => {
-                        setRedeemState("success");
-                        setRedeemMsg(
-                          c(
-                            "兑换成功",
-                            `Redeemed ${formatMoney(quotaMoneyNano(res.quota_nano, res.quota), "detail")}`,
-                            "تم الاسترداد",
-                          ),
-                        );
-                        setRedeemCode("");
-                      },
-                      onError: (err) => {
-                        setRedeemState("error");
-                        setRedeemMsg(
-                          err instanceof ApiError
-                            ? err.message
-                            : c(
-                                "兑换失败",
-                                "Redemption failed",
-                                "فشل الاسترداد",
-                              ),
-                        );
-                      },
-                    });
-                  }}
-                >
-                  {c("兑换", "Redeem", "استرد")}
-                </Button>
-              </div>
-              {redeemMsg && (
-                <p
-                  role={redeemState === "error" ? "alert" : "status"}
-                  style={{
-                    margin: "8px 0 0 0",
-                    fontSize: "var(--text-sm)",
-                    color:
-                      redeemState === "error"
-                        ? "var(--danger)"
-                        : "var(--success)",
-                  }}
-                >
-                  {redeemMsg}
-                </p>
-              )}
-            </section>
-          </details>
+                {redeemMsg && (
+                  <p
+                    role={redeemState === "error" ? "alert" : "status"}
+                    style={{
+                      margin: "8px 0 0 0",
+                      fontSize: "var(--text-sm)",
+                      color:
+                        redeemState === "error"
+                          ? "var(--danger)"
+                          : "var(--success)",
+                    }}
+                  >
+                    {redeemMsg}
+                  </p>
+                )}
+              </section>
+            </details>
+          </div>
         </section>
       </div>
       {balanceKnown && BigInt(walletQuery.data!.reserved_nano) > 0n && (
@@ -793,16 +791,6 @@ function BillingCenterView({
         </div>
       )}
       <BillingBalanceHistory query={history} text={c} />
-      <div className="bc-demo-note">
-        <Info size={14} />
-        <span>
-          {c(
-            "下方充值订单仍为支付模拟，不产生真实扣款，也不会增加 API 余额。",
-            "Top-up orders below use payment simulation. They do not charge real funds or add API funds.",
-            "طلبات الشحن أدناه تجريبية. لا تخصم أموالًا حقيقية ولا تضيف رصيد الواجهة.",
-          )}
-        </span>
-      </div>
       {!!pending.length && (
         <div className="bc-pending-banner">
           <Clock3 size={19} />
@@ -906,6 +894,16 @@ function BillingCenterView({
               </Button>
             )}
           </div>
+        </div>
+        <div className="bc-demo-note">
+          <Info size={14} />
+          <span>
+            {c(
+              "模拟充值不会真实扣款，也不会增加 API 余额。",
+              "Top-up orders use payment simulation. They do not charge real funds or add API funds.",
+              "طلبات الشحن تجريبية. لا تخصم أموالًا حقيقية ولا تضيف رصيد الواجهة.",
+            )}
+          </span>
         </div>
         {tab === "api" ? (
           <MoneyLedger text={c} compact />
@@ -1370,6 +1368,13 @@ function BillingCenterView({
         )}
       >
         <div className="bc-guide">
+          <p>
+            {c(
+              "预付费，按实际用量结算。真实 API 余额与模拟支付分别记录。",
+              "Prepaid, billed on actual usage. API funds and simulated payments are recorded separately.",
+              "دفع مسبق حسب الاستخدام الفعلي. رصيد الواجهة والدفع المحاكى منفصلان.",
+            )}
+          </p>
           <div className="bc-guide-lead">
             <ShieldCheck size={22} />
             <p>

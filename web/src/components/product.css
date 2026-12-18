@@ -108,6 +108,9 @@
 .preview-note > a:hover {
   color: #38bdf8;
 }
+.preference-globe {
+  display: none;
+}
 .product-preferences {
   display: flex;
   align-items: center;

@@ -54,6 +54,7 @@ import { ManualCopyDialog } from "./components/manual-copy-dialog";
 import { loginReturnURL } from "./lib/auth-return";
 import { PublicFooter } from "./components/public-footer";
 
+const ResourceWorkspace = lazy(() => import("./components/resource-workspace"));
 const DesignSystem = lazy(() => import("./pages/design-system"));
 const BrandHome = lazy(() => import("./pages/brand-home"));
 const ModelSquare = lazy(() => import("./pages/models/index"));
@@ -188,6 +189,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 function SystemWorkspace() {
   const location = useLocation();
+  if (location.pathname.replace(/\/$/, "") === "/console/system/requests")
+    return (
+      <AdminOnly>
+        <ConsolePreview />
+      </AdminOnly>
+    );
   const tab = adminTabForPath(location.pathname);
   return tab ? (
     <AdminOnly>
@@ -213,6 +220,13 @@ function AdminEntry() {
 }
 
 function RoutedApp() {
+  const { pathname, state } = useLocation();
+  const signedIn = useSystemAccess((s) => s.session.accountId !== null);
+  const { status } = useSessionRestore();
+  const inWorkspace =
+    (signedIn || status !== "ready") &&
+    state?.inConsole === true &&
+    /^\/(models|docs|status)(?:\/|$)/.test(pathname);
   return (
     <>
       <RouteContext />
@@ -223,9 +237,15 @@ function RoutedApp() {
           </div>
         }
       >
-        <Outlet />
+        {inWorkspace ? (
+          <RequireAuth>
+            <ResourceWorkspace />
+          </RequireAuth>
+        ) : (
+          <Outlet />
+        )}
       </Suspense>
-      <PublicFooter />
+      {!inWorkspace && <PublicFooter />}
       <ManualCopyDialog />
     </>
   );

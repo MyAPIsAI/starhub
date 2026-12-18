@@ -1,9 +1,9 @@
-import { ConsoleTime } from "../components/console-time";
+import { BusinessThroughput } from "./business-throughput";
+import { systemItems, navigationText } from "../lib/workspace-navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -15,7 +15,7 @@ import {
 } from "recharts";
 import { apiGet } from "../lib/api/http";
 import { isAdmin, useSessionQueryIdentity } from "../lib/system-access";
-import { formatMoney } from "../lib/money";
+import { formatMoney, formatConsoleMoney } from "../lib/money";
 import {
   businessBreakdown,
   businessShare,
@@ -84,8 +84,7 @@ export function BusinessReport() {
     : "—";
   const number = (v: number | undefined) =>
     v === undefined ? unavailable : v.toLocaleString(i18n.language);
-  const money = (v: string) =>
-    BigInt(v) > 0n && BigInt(v) < 5000000n ? "<$0.01" : formatMoney(v);
+  const money = (v: string) => formatConsoleMoney(v);
   const unknown = text("未知", "Unknown", "غير معروف", "알 수 없음");
   const other = (n: number) =>
     text(`其他 ${n} 项`, `${n} others`, `${n} أخرى`, `기타 ${n}개`);
@@ -277,47 +276,16 @@ export function BusinessReport() {
   ];
   return (
     <section className="operations-dashboard">
-      <div className="operations-context">
-        <span>
-          {text(
-            "经营 · 平台统计",
-            "Business · Platform analytics",
-            "الأعمال · إحصاءات المنصة",
-            "운영 · 플랫폼 통계",
-          )}
-        </span>
-        <span>
-          {identity[3] === 100
-            ? text(
-                "超级管理员",
-                "Root administrator",
-                "المسؤول الرئيسي",
-                "최고 관리자",
-              )
-            : text("管理员", "Administrator", "المسؤول", "관리자")}
-        </span>
-      </div>
-      <p className="operations-scope">
-        {text(
-          "全平台经营概览 · 按 UTC 完成时间统计",
-          "Platform overview · UTC completion time",
-          "نظرة عامة للمنصة · حسب وقت الاكتمال UTC",
-          "전체 플랫폼 개요 · UTC 완료 시간 기준",
-        )}
-      </p>
       <header className="operations-heading">
         <div>
           <h1>
-            {text("运营看板", "Analytics", "لوحة العمليات", "운영 대시보드")}
-          </h1>
-          <p>
             {text(
-              "所有账号的实际调用与扣费概览。",
-              "Recorded requests and collected charges across all accounts.",
-              "الطلبات المسجلة والرسوم المحصلة لجميع الحسابات.",
-              "모든 계정의 실제 호출 및 청구 개요입니다.",
+              "运营概览",
+              "Operations overview",
+              "نظرة العمليات",
+              "운영 개요",
             )}
-          </p>
+          </h1>
         </div>
         <div className="operations-tools">
           <Button
@@ -332,22 +300,7 @@ export function BusinessReport() {
               "운영 통계 새로고침",
             )}
           >
-            <RefreshCw size={14} />
-            <span>
-              {text(
-                "每 5 分钟更新",
-                "Updates every 5 min",
-                "تحديث كل 5 دقائق",
-                "5분마다 업데이트",
-              )}
-              {query.dataUpdatedAt > 0 && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <ConsoleTime value={query.dataUpdatedAt} precision="minute" />
-                </>
-              )}
-            </span>
+            <span>{text("刷新", "Refresh", "تحديث", "새로고침")}</span>
           </Button>
           <div
             className="operations-period"
@@ -370,17 +323,13 @@ export function BusinessReport() {
               >
                 {days === 1
                   ? text("今天", "Today", "اليوم", "오늘")
-                  : text(
-                      `近 ${days} 天`,
-                      `${days} days`,
-                      `${days} أيام`,
-                      `최근 ${days}일`,
-                    )}
+                  : `${days}D`}
               </button>
             ))}
           </div>
         </div>
       </header>
+      <BusinessThroughput from={start} until={end} />
       {!valid && (
         <p role="alert">
           {text(
@@ -409,13 +358,16 @@ export function BusinessReport() {
             data-kpi={card.key}
           >
             <h2>{card.label}</h2>
-            <strong className="mono" dir="ltr" title={card.note}>
+            <strong dir="ltr" title={card.note}>
               {card.value}
             </strong>
           </article>
         ))}
       </div>
-      <article className="operations-card operations-trend">
+      <article
+        className="operations-card operations-trend"
+        data-empty={Boolean(data && !data.usage.groups.length)}
+      >
         <h2>
           {text(
             "消耗趋势",
@@ -602,6 +554,26 @@ export function BusinessReport() {
             .slice(0, 10) ?? [],
         )}
       </div>
+      <nav
+        className="operations-quick-links"
+        aria-label={text(
+          "管理快捷入口",
+          "Administration shortcuts",
+          "اختصارات الإدارة",
+          "관리 바로가기",
+        )}
+      >
+        {systemItems
+          .filter((item) => !["analytics", "sync"].includes(item.id))
+          .map((item) => (
+            <Link key={item.id} to={item.to}>
+              {navigationText(
+                item.label,
+                i18n.language as "zh" | "en" | "ar" | "ko",
+              )}
+            </Link>
+          ))}
+      </nav>
     </section>
   );
 }

@@ -5,7 +5,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   Search,
   Cpu,
@@ -152,6 +152,7 @@ export default function ModelSquare() {
   const text = (zh: string, en: string, ar: string) =>
     lang === "zh" ? zh : lang === "ar" ? ar : en;
   const pricing = useModelPricing((s) => s.config);
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const [initialView] = useState(savedView);
   const viewParam = params.get("view");
@@ -161,8 +162,8 @@ export default function ModelSquare() {
     if (viewParam === "list" || viewParam === "cards") return;
     const next = new URLSearchParams(params);
     next.set("view", initialView);
-    setParams(next, { replace: true });
-  }, [params, setParams, viewParam, initialView]);
+    setParams(next, { replace: true, state });
+  }, [state, params, setParams, viewParam, initialView]);
   const search = params.get("q") ?? "";
   const vendorParam = params.get("vendor") ?? "";
   const plazaFilters = usePlazaFilters();
@@ -174,8 +175,8 @@ export default function ModelSquare() {
     if (vendor === vendorParam) return;
     const next = new URLSearchParams(params);
     next.set("vendor", vendor);
-    setParams(next, { replace: true });
-  }, [params, setParams, vendor, vendorParam]);
+    setParams(next, { replace: true, state });
+  }, [state, params, setParams, vendor, vendorParam]);
   const tag = params.get("tag") ?? "";
   const availableOnly = params.get("available") === "1";
   const sort = params.get("sort") ?? "recommended";
@@ -216,7 +217,7 @@ export default function ModelSquare() {
       if (!value) next.delete(key);
       else next.set(key, value);
     }
-    setParams(next, { replace });
+    setParams(next, { replace, state });
   };
   const setView = (next: CatalogView) => {
     try {
@@ -287,6 +288,7 @@ export default function ModelSquare() {
     const canConnect = model.online && model.protocols.length > 0;
     return (
       <Link
+        state={canConnect ? undefined : state}
         className="catalog-try"
         to={
           canConnect
@@ -677,7 +679,9 @@ export default function ModelSquare() {
                     <Sparkles size={28} />
                     <div>
                       <div className="catalog-auto-name">
-                        <Link to={detailUrl(model)}>{model.name}</Link>
+                        <Link state={state} to={detailUrl(model)}>
+                          {model.name}
+                        </Link>
                         <span>
                           {text("智能路由", "Smart routing", "توجيه ذكي")}
                         </span>
@@ -690,7 +694,11 @@ export default function ModelSquare() {
                         )}
                       </p>
                     </div>
-                    <Link className="catalog-auto-action" to={detailUrl(model)}>
+                    <Link
+                      className="catalog-auto-action"
+                      state={state}
+                      to={detailUrl(model)}
+                    >
                       {text("了解策略", "Routing details", "تفاصيل التوجيه")}
                       <ArrowUpRight size={15} />
                     </Link>
@@ -713,7 +721,11 @@ export default function ModelSquare() {
                     </span>
                     {renderKind(model)}
                   </div>
-                  <Link className="catalog-model-name" to={detailUrl(model)}>
+                  <Link
+                    className="catalog-model-name"
+                    state={state}
+                    to={detailUrl(model)}
+                  >
                     <h2>{model.name}</h2>
                     <ArrowUpRight size={17} />
                   </Link>
@@ -769,7 +781,7 @@ export default function ModelSquare() {
                             )}
                       </span>
                     </div>
-                    <Link to={detailUrl(model)}>
+                    <Link state={state} to={detailUrl(model)}>
                       {text(
                         "质量指标见详情",
                         "Quality details",
@@ -821,7 +833,11 @@ export default function ModelSquare() {
                       <span>{vendorLabel(localizedVendor(model))}</span>
                       {renderKind(model)}
                     </div>
-                    <Link className="catalog-model-name" to={detailUrl(model)}>
+                    <Link
+                      className="catalog-model-name"
+                      state={state}
+                      to={detailUrl(model)}
+                    >
                       <span>{model.name}</span>
                       <ArrowUpRight size={14} />
                     </Link>
@@ -941,6 +957,7 @@ export default function ModelSquare() {
               {rankQuery.data.items.map((item) => (
                 <Link
                   key={item.model.id}
+                  state={state}
                   to={`/models/${encodeURIComponent(item.model.id)}`}
                   style={{
                     display: "flex",

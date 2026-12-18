@@ -1,15 +1,20 @@
 import { SidebarCollapsedContext } from "./sidebar-context";
-import { useContext, useEffect, useId, useRef } from "react";
-import { useSidebarPreferences } from "../lib/sidebar-preferences";
+import { useContext, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, Settings2, Scale } from "lucide-react";
+import { Scale } from "lucide-react";
 import { usePreferences } from "../lib/preferences";
-import { canReadFinance, isAdmin, useSystemAccess } from "../lib/system-access";
+import {
+  canReadFinance,
+  isAdmin,
+  ROLE_ROOT,
+  useSystemAccess,
+} from "../lib/system-access";
 import { usePublicStatus } from "../lib/api/status";
 import {
   navigationItemActive,
   navigationText,
   resourceItems,
+  systemItems,
   visibleManagementGroups,
   workspaceItems,
   type NavigationItem,
@@ -26,54 +31,43 @@ export function WorkspaceNavigation({
   const account = useSystemAccess((s) => s.session.accountId);
   const location = useLocation();
   const status = usePublicStatus();
+  const root = useRef<HTMLDivElement>(null);
   const text = (zh: string, en: string, ar: string, ko: string) =>
     navigationText([zh, en, ar, ko], language);
-  const management =
-    location.pathname === "/console/system" ||
-    location.pathname.startsWith("/console/system/");
-  const { workspaceOpen, expandedGroups, setWorkspaceOpen, setGroupOpen } =
-    useSidebarPreferences();
-  const prefix = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const groups = account !== null ? visibleManagementGroups(role) : [];
-  const activeGroup = groups.find((group) =>
-    group.items.some((item) => navigationItemActive(item, location.pathname)),
-  )?.id;
+  const administrator = account !== null && isAdmin(role);
+  const extras = visibleManagementGroups(role)
+    .flatMap((g) => g.items)
+    .filter((item) => !systemItems.some((primary) => primary.id === item.id));
   useEffect(() => {
-    if (activeGroup) setGroupOpen(activeGroup, true);
-  }, [location.pathname, activeGroup, setGroupOpen]);
-  const workspaceExpanded = workspaceOpen ?? !management;
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const nav = root.current?.closest("nav");
-      const current = root.current?.querySelector<HTMLElement>(
-        '[data-nav-item][aria-current="page"]',
-      );
-      if (!nav || !current || !current.getClientRects().length) return;
-      const bounds = nav.getBoundingClientRect(),
-        item = current.getBoundingClientRect();
-      if (item.top < bounds.top + 8) nav.scrollTop -= bounds.top + 8 - item.top;
-      else if (item.bottom > bounds.bottom - 8)
-        nav.scrollTop += item.bottom - bounds.bottom + 8;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [location.pathname, expandedGroups, workspaceExpanded, collapsed]);
-  const label = (item: NavigationItem) => navigationText(item.label, language);
-  const renderItem = (item: NavigationItem, nested = false) => {
-    const active = navigationItemActive(item, location.pathname);
+    const nav = root.current?.closest("nav");
+    const current = root.current?.querySelector<HTMLElement>(
+      '[data-nav-item][aria-current="page"]',
+    );
+    if (!nav || !current) return;
+    const bounds = nav.getBoundingClientRect(),
+      item = current.getBoundingClientRect();
+    if (item.top < bounds.top) nav.scrollTop -= bounds.top - item.top;
+    else if (item.bottom > bounds.bottom)
+      nav.scrollTop += item.bottom - bounds.bottom;
+  }, [location.pathname, collapsed]);
+  const renderItem = (item: NavigationItem) => {
+    const label = navigationText(item.label, language);
     const Icon = item.icon;
     return (
       <Link
         key={item.id}
         data-nav-item={item.id}
-        className={`xy-nav-link ${nested ? "is-nested" : ""} ${active ? "is-active" : ""}`}
+        className={`xy-nav-link ${navigationItemActive(item, location.pathname) ? "is-active" : ""}`}
         to={item.to}
-        title={collapsed ? label(item) : undefined}
-        aria-label={collapsed ? label(item) : undefined}
-        aria-current={active ? "page" : undefined}
+        state={resourceItems.includes(item) ? { inConsole: true } : undefined}
+        title={collapsed ? label : undefined}
+        aria-label={collapsed ? label : undefined}
+        aria-current={
+          navigationItemActive(item, location.pathname) ? "page" : undefined
+        }
       >
         <Icon size={16} />
-        <span className="workspace-nav-text">{label(item)}</span>
+        <span className="workspace-nav-text">{label}</span>
         {item.id === "keys" && keyWarningCount > 0 && (
           <span className="xy-nav-badge">{keyWarningCount}</span>
         )}
@@ -112,28 +106,45 @@ export function WorkspaceNavigation({
         className="workspace-nav-section"
         aria-label={text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
       >
-        {management && !collapsed ? (
-          <button
-            className="workspace-group-toggle"
-            aria-expanded={workspaceExpanded}
-            aria-controls={`${prefix}-workspace`}
-            onClick={() => setWorkspaceOpen(!workspaceExpanded)}
-          >
-            {text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
-            <ChevronDown size={14} />
-          </button>
-        ) : (
-          <span className="xy-nav-label">
-            {text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
-          </span>
-        )}
-        <div
-          id={`${prefix}-workspace`}
-          hidden={!collapsed && management && !workspaceExpanded}
-        >
-          {workspaceItems.map((item) => renderItem(item))}
-        </div>
+        <span className="xy-nav-label">
+          {text("工作空间", "Workspace", "مساحة العمل", "작업 공간")}
+        </span>
+        {workspaceItems.map(renderItem)}
       </section>
+      {administrator && (
+        <section
+          className="workspace-nav-section"
+          data-system-navigation
+          aria-label={text(
+            "系统管理",
+            "System administration",
+            "إدارة النظام",
+            "시스템 관리",
+          )}
+        >
+          <div className="workspace-system-label">
+            <span className="xy-nav-label">
+              {text(
+                "系统管理",
+                "System administration",
+                "إدارة النظام",
+                "시스템 관리",
+              )}
+            </span>
+            <small className="workspace-admin-badge">
+              {role === ROLE_ROOT
+                ? text(
+                    "超级管理员",
+                    "Super admin",
+                    "المسؤول الرئيسي",
+                    "최고 관리자",
+                  )
+                : text("管理员", "Admin", "مسؤول", "관리자")}
+            </small>
+          </div>
+          {systemItems.map(renderItem)}
+        </section>
+      )}
       <section
         className="workspace-nav-section"
         aria-label={text("资源", "Resources", "الموارد", "리소스")}
@@ -141,22 +152,12 @@ export function WorkspaceNavigation({
         <span className="xy-nav-label">
           {text("资源", "Resources", "الموارد", "리소스")}
         </span>
-        {resourceItems.map((item) => renderItem(item))}
+        {resourceItems.map(renderItem)}
         {account !== null && canReadFinance(role) && !isAdmin(role) && (
           <Link
             className="xy-nav-link"
             to="/finance"
             title={
-              collapsed
-                ? text(
-                    "财务概览",
-                    "Finance overview",
-                    "نظرة مالية",
-                    "재무 개요",
-                  )
-                : undefined
-            }
-            aria-label={
               collapsed
                 ? text(
                     "财务概览",
@@ -174,82 +175,26 @@ export function WorkspaceNavigation({
           </Link>
         )}
       </section>
-      {account !== null && isAdmin(role) && (
+      {administrator && (
         <section
           className="workspace-nav-section"
+          data-management-extras
           aria-label={text(
-            "平台管理",
-            "Administration",
-            "إدارة المنصة",
-            "플랫폼 관리",
+            "扩展管理",
+            "Additional administration",
+            "إدارة إضافية",
+            "추가 관리",
           )}
         >
           <span className="xy-nav-label">
-            {text("平台管理", "Administration", "إدارة المنصة", "플랫폼 관리")}
+            {text(
+              "扩展管理",
+              "Additional administration",
+              "إدارة إضافية",
+              "추가 관리",
+            )}
           </span>
-          <Link
-            data-administration-entry
-            title={
-              collapsed
-                ? text(
-                    "平台管理",
-                    "Administration",
-                    "إدارة المنصة",
-                    "플랫폼 관리",
-                  )
-                : undefined
-            }
-            aria-label={
-              collapsed
-                ? text(
-                    "平台管理",
-                    "Administration",
-                    "إدارة المنصة",
-                    "플랫폼 관리",
-                  )
-                : undefined
-            }
-            className={`xy-nav-link ${management ? "is-area-active" : ""}`}
-            aria-current={management ? "location" : undefined}
-            to="/console/system"
-          >
-            <Settings2 size={16} />
-            <span className="workspace-nav-text">
-              {text(
-                "平台管理",
-                "Administration",
-                "إدارة المنصة",
-                "플랫폼 관리",
-              )}
-            </span>
-            <small className="workspace-admin-badge">
-              {text("管理员", "Admin", "مسؤول", "관리자")}
-            </small>
-          </Link>
-          {management &&
-            groups.map((group) => (
-              <section key={group.id} data-nav-group={group.id}>
-                {!collapsed && (
-                  <button
-                    className="workspace-group-toggle"
-                    aria-expanded={expandedGroups.includes(group.id)}
-                    aria-controls={`${prefix}-${group.id}`}
-                    onClick={() =>
-                      setGroupOpen(group.id, !expandedGroups.includes(group.id))
-                    }
-                  >
-                    {navigationText(group.label, language)}
-                    <ChevronDown size={12} />
-                  </button>
-                )}
-                <div
-                  id={`${prefix}-${group.id}`}
-                  hidden={!collapsed && !expandedGroups.includes(group.id)}
-                >
-                  {group.items.map((item) => renderItem(item, true))}
-                </div>
-              </section>
-            ))}
+          {extras.map(renderItem)}
         </section>
       )}
     </div>

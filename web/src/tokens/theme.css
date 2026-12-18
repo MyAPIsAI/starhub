@@ -4,7 +4,7 @@
 
 :root {
   --neutral-1: #ffffff;
-  --neutral-2: #f8fafd;
+  --neutral-2: #f8fafc;
   --neutral-3: #f1f5f9;
   --neutral-4: #e2e8f0;
   --neutral-5: #cbd5e1;
@@ -19,28 +19,30 @@
   --surface: var(--neutral-1);
   --surface-raised: var(--neutral-1);
   --subtle: var(--neutral-3);
-  --text: var(--neutral-11);
-  --muted: #53657d;
+  --text: #172033;
+  --muted: #667085;
   --secondary: #334155;
-  --border: #e8ecf3;
+  --border: #e4e8f0;
   --border-strong: #cbd5e1;
   --grid-dot: rgba(15, 23, 42, 0.08);
-  --brand: #514fe0;
-  --brand-hover: #403bc4;
-  --brand-soft: #eeedff;
+  --accent-rgb: 76 84 217;
+  --brand: rgb(var(--accent-rgb));
+  --card-shadow: 0 1px 2px rgb(13 15 23 / 4%), 0 14px 34px -22px rgb(13 15 23 / 16%);
+  --brand-hover: #3f48c4;
+  --brand-soft: #eef2ff;
   --on-brand: #ffffff;
   --success: #047857;
-  --success-soft: #ecfdf5;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --danger: #b42318;
-  --danger-soft: #fef2f2;
-  --info: var(--brand);
-  --info-soft: var(--brand-soft);
-  --chart-1: #2563eb;
-  --chart-2: #10b981;
-  --chart-3: #f59e0b;
-  --chart-4: #64748b;
+  --success-soft: #e8f7f0;
+  --warning: #b26008;
+  --warning-soft: #fef4e2;
+  --danger: #d0303c;
+  --danger-soft: #feecee;
+  --info: #286edc;
+  --info-soft: #eaf3ff;
+  --chart-1: #4c54d9;
+  --chart-2: #f0608c;
+  --chart-3: #16aa87;
+  --chart-4: #e9a01c;
   --code-key: #2563eb;
   --code-string: #059669;
   --code-number: #d97706;
@@ -117,10 +119,10 @@
 }
 
 [data-theme="dark"] {
-  --neutral-1: #19181d;
-  --neutral-2: #111114;
-  --neutral-3: #211f28;
-  --neutral-4: #332e3f;
+  --neutral-1: #0d0f16;
+  --neutral-2: #07080c;
+  --neutral-3: #141721;
+  --neutral-4: #202433;
   --neutral-5: #2c344d;
   --neutral-6: #3f4a6c;
   --neutral-7: #64748b;
@@ -132,15 +134,17 @@
   --canvas: var(--neutral-2);
   --surface: var(--neutral-1);
   --surface-raised: var(--neutral-3);
-  --text: var(--neutral-11);
+  --text: #f2f4fa;
   --muted: #a4b4ca;
   --secondary: #b8c4d6;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border: #202433;
+  --border-strong: #343a50;
   --grid-dot: rgba(255, 255, 255, 0.08);
-  --brand: #a6a3ff;
-  --brand-hover: #c2bfff;
-  --brand-soft: rgba(124, 114, 250, 0.16);
+  --accent-rgb: 139 151 255;
+  --brand: rgb(var(--accent-rgb));
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 0 rgb(0 0 0 / 50%);
+  --brand-hover: #acb6ff;
+  --brand-soft: #1b1f3c;
   --on-brand: #17132e;
   --success: #6ee7b7;
   --success-soft: rgba(16, 185, 129, 0.15);

@@ -1,6 +1,64 @@
 .operations-dashboard {
   min-width: 0;
 }
+.operations-throughput {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-block-end: 22px;
+}
+.operations-throughput header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.operations-throughput header > span {
+  font-size: 11px;
+  color: var(--success);
+  background: var(--success-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.operations-throughput .operations-throughput-value {
+  font-size: 12px;
+  margin-block: 8px 4px;
+}
+.operations-throughput-value strong {
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 600;
+}
+.operations-throughput time {
+  margin-inline-start: 8px;
+}
+.operations-throughput-retry {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+}
+.operations-dashboard .operations-heading {
+  margin-block-end: 22px;
+  align-items: center;
+}
+.operations-dashboard .operations-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block-end: 22px;
+}
+.operations-dashboard .operations-card {
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+}
+@media (max-width: 639px) {
+  .operations-throughput {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operations-dashboard .operations-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .operations-context {
   display: flex;
   justify-content: space-between;
@@ -327,5 +385,130 @@
   }
   .operations-rankings {
     grid-template-columns: 1fr;
+  }
+}
+
+.operations-period {
+  order: -1;
+}
+.operations-quick-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-block-start: 20px;
+}
+.operations-quick-links a {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.operations-dashboard .operations-heading h1 {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.operations-dashboard .operations-tools .button {
+  height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+}
+.operations-dashboard .operations-period {
+  padding: 2px;
+  border-radius: 12px;
+}
+.operations-dashboard .operations-period button {
+  padding: 4px 10px;
+  line-height: 18px;
+}
+.operations-throughput .operations-card {
+  padding: 18px 20px;
+}
+.operations-throughput .operations-card h2 {
+  font-size: 13px !important;
+  line-height: 20px;
+}
+.operations-throughput .operations-throughput-value {
+  line-height: 34px;
+  margin: 8px 0 4px;
+}
+.operations-throughput-value strong {
+  line-height: 34px;
+}
+.operations-throughput .operations-card > p:last-of-type {
+  line-height: 18px;
+  margin: 0;
+}
+.operations-dashboard .operations-kpis .operations-card {
+  padding: 18px 20px;
+  min-height: 102px;
+  container-type: inline-size;
+}
+.operations-dashboard .operations-kpis strong {
+  font-size: clamp(17px, 13cqi, 28px);
+  line-height: 1.2;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.operations-dashboard .operations-kpis h2 {
+  line-height: 19px;
+}
+.operations-trend[data-empty="true"] .operations-chart {
+  height: 140px;
+}
+.operations-trend[data-empty="true"] .operations-empty {
+  min-height: 140px;
+}
+.operations-trend[data-empty="true"] .operations-legend {
+  margin: 0;
+}
+.operations-breakdown:has(.operations-empty) {
+  min-height: 118px;
+}
+.operations-breakdown .operations-empty {
+  min-height: 52px;
+  padding: 12px;
+}
+
+.operations-dashboard .operations-heading {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.operations-throughput .operations-card {
+  padding-block: 16px;
+}
+.operations-trend {
+  position: relative;
+}
+.operations-trend > p {
+  font-size: 11px;
+}
+.operations-trend .operations-chart-data {
+  margin-top: 0;
+}
+.operations-trend .operations-chart-data > summary {
+  position: absolute;
+  inset-inline-end: 20px;
+  top: 20px;
+  font-size: 11px;
+}
+.operations-trend .operations-data-scroll {
+  margin-top: 12px;
+}
+.operations-dashboard :is([data-kpi="recharge"], [data-kpi="spend"]) strong {
+  font-size: clamp(15px, 9.2cqi, 28px);
+}
+@media (max-width: 639px) {
+  .operations-dashboard .operations-kpis .operations-card {
+    min-height: 76px;
+    padding: 12px;
   }
 }

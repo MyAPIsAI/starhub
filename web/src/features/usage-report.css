@@ -97,10 +97,6 @@
   margin-block: 0.75rem;
 }
 
-.myapis-workspace .xy-main[data-console-section="usage"] {
-  max-width: 1524px;
-  padding: 32px 32px 80px;
-}
 .usage-dashboard .usage-heading {
   display: flex;
   align-items: center;
@@ -493,9 +489,6 @@
   }
 }
 @media (max-width: 640px) {
-  .myapis-workspace .xy-main[data-console-section="usage"] {
-    padding: 24px 16px 40px;
-  }
   .usage-dashboard .usage-heading {
     align-items: flex-start;
     flex-wrap: wrap;

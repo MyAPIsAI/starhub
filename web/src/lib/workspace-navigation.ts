@@ -312,3 +312,46 @@ export function visibleManagementGroups(role: SystemRole): NavigationGroup[] {
     }))
     .filter((group) => group.items.length);
 }
+
+// Shared console destinations match the reference; additional tools stay reachable.
+export const systemItems: NavigationItem[] = [
+  {
+    ...managementGroups[0].items[0],
+    label: ["运营概览", "Operations overview", "نظرة العمليات", "운영 개요"],
+  },
+  {
+    ...managementGroups[0].items[1],
+    label: [
+      "账号管理与对账",
+      "Accounts and reconciliation",
+      "الحسابات والمطابقة",
+      "계정 및 대사",
+    ],
+  },
+  managementGroups[1].items[0],
+  managementGroups[1].items[1],
+  {
+    ...managementGroups[1].items[2],
+    label: ["渠道资源", "Channel resources", "موارد القنوات", "채널 리소스"],
+  },
+  {
+    id: "requests",
+    to: "/console/system/requests",
+    label: [
+      "请求与尝试",
+      "Requests and attempts",
+      "الطلبات والمحاولات",
+      "요청 및 시도",
+    ],
+    icon: Activity,
+  },
+  {
+    ...managementGroups[2].items[0],
+    label: [
+      "运维与系统设置",
+      "Operations and settings",
+      "العمليات والإعدادات",
+      "운영 및 시스템 설정",
+    ],
+  },
+];

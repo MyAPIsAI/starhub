@@ -1,0 +1,898 @@
+# 前端对齐分析：StarHub vs myapis-T-main
+
+> 目标：将 StarHub 前端样式与布局对齐到 `D:/Workspace/myapis-T-main`。
+> 前 17 个模块记录初次调研。最新状态见“实现状态核实”，首轮测量和第二轮修复见文末。
+
+## 一、两者的本质差异
+
+| 维度 | myapis-T-main（目标） | StarHub（现状） |
+|---|---|---|
+| 工程结构 | pnpm monorepo：`apps/web` + `apps/admin` + `packages/{ui,api-client,i18n,config}` | 单 app，所有代码在 `web/src` |
+| React / Router | React 19 + react-router 8 | React 18 + react-router-dom 6 |
+| Tailwind | **v4**（`@theme` + CSS 变量 token，utility-first） | **v3**（config 极简，几乎不用 utility，靠手写 CSS） |
+| 样式组织 | 集中式：`packages/ui/src/styles/{tokens,tailwind,tables}.css` + 组件内 utility class | 碎片化：**60+ 个手写 CSS 文件**（product.css 2740 行、refinement.css、console-redesign.css、各 feature 自带 css…） |
+| 组件库 | 统一的 `packages/ui`：Button/Dialog/DataTable/Select/Tabs/Toast/FilterBar/EmptyState… 40+ 组件 | 只有 `components/ui` 下 6 个文件（button、primitives、states…），各页面大量自绘 |
+| 设计 token | `--canvas/--surface/--fg/--accent/--ok…`（RGB 三元组），明暗双套 | `--neutral-1~12/--brand/--text/--muted` 另一套命名，暗色仅部分覆盖 |
+| 字体 | Inter + Noto Sans Arabic/KR + JetBrains Mono | Inter Variable + IBM Plex Arabic + JetBrains Mono |
+| 暗色模式 | 完整的 `[data-theme="dark"]` token 体系 | theme.css 有暗色块，但大量手写 CSS 未适配 |
+| 壳层布局 | `features/shell`：ConsoleShell（可折叠侧栏 + 命令面板 + BalancePill + ThemeSwitcher）、PublicHeader/PublicLayout | `product-shell.tsx` + `workspace-layout.tsx` + `management-navigation.tsx` 多套并存 |
+
+## 二、需要改动的地方（按层级）
+
+**1. 构建与工程（改动面最大，但属一次性）**
+- 迁移到 pnpm workspace，或至少在 StarHub 内建立等价分层：`ui 组件包 / app 页面` 分离
+- Tailwind v3 → v4：删 `tailwind.config.js`，改用 `@import "tailwindcss"` + `@theme` 声明
+- React 18→19、react-router-dom 6→react-router 8（`Link/NavLink` 等 API 需跟改）
+
+**2. 设计 token 体系（对齐核心）**
+- 用 myapis 的 `tokens.css` 命名替换 StarHub 的 `--neutral-*/--brand/--text` 方案：即 `--canvas/--surface/--surface-2/--line/--fg/--fg-2/--accent/--accent-soft/--ok/--warn/--bad/--info/--chart-1~4/--status-*`
+- 阴影统一为 `--sx-card-shadow/--sx-pop-shadow`，圆角统一为 `--radius-card:16px/--radius-control:12px/--radius-pill` 等
+- 补齐暗色 token，使所有页面免改即暗色可用
+
+**3. 手写 CSS 大清理（工作量最大）**
+- `components/*.css`（约 60+ 文件、上万行）需逐个改为 token + utility class 或共享组件；重点：`product.css`(2740 行)、`refinement.css`、`console-redesign.css`、`home-redesign.css`、`workspace-layout.css`、各 `*-center.css / *-workspace.css`
+- 消灭页面级一次性类名，收敛到共享样式（tables.css / typography.css / shadows.css）
+
+**4. 组件库对齐**
+- 引入/移植 myapis `packages/ui` 的组件：Button、Input、Select、Dialog、Drawer、Tabs、DataTable、FilterBar、SearchInput、SegmentedControl、EmptyState/ErrorState、Toast、Skeleton、Tag、Badge、ConfirmDialog、Combobox、DateRangePicker
+- StarHub 现有自绘部分（tier-model-picker、catalog-price-comparison 等）改为基于这些基件组合
+- 图表：StarHub 用 recharts 直用；myapis 有封装图表包（TrendChart/MiniBars/QuotaMeter/ShareChart/CalendarStrip），需要替换
+
+**5. 壳层与导航布局**
+- 用 myapis `ConsoleShell` 模式替换 StarHub 的 `product-shell` + `workspace-layout` + `management-navigation` 多套壳：可折叠侧栏、面包屑、BalancePill、AvatarMenu、CommandPalette(⌘K)、ThemeSwitcher、LanguageSwitcher、SkipToContent
+- 公共页（首页/模型/文档/状态）对齐 `PublicHeader`（滚动透明→毛玻璃）+ `PublicFooter`
+
+**6. 行为/体验细节**
+- 命令面板、侧栏折叠记忆、响应式侧栏（useResponsiveSidebar）
+- i18n：myapis 为 `@myapis/i18n` 按命名空间分包；StarHub 是单 i18n 实例，需要按命名空间重组文案 key
+- a11y：focus-visible 样式、skip-to-content、aria 标注体系
+
+## 三、建议的迁移顺序（仅分析，不动手）
+
+1. **Token 先行**：引入 myapis tokens.css + Tailwind v4 theme 映射，建立新旧变量别名层，旧 CSS 逐步切换变量
+2. **组件下沉**：把 `components/ui` 扩充为 myapis ui 等价物，新页面只用新组件
+3. **壳层替换**：先换 ConsoleShell/PublicHeader，获得整体观感对齐
+4. **逐页清理**：按页面把手写 CSS 删除、改用 token+组件（60+ 文件，是大头）
+5. **工程升级**：React 19 / router 8 / pnpm workspace 可最后做，也可与第 1 步合并
+
+**风险点**：StarHub 页面数量远多于 myapis（features 下 ~120 个 tsx），全量对齐工作量大；建议先锁定"视觉三要素"（token、壳层、基础组件）拿到 80% 观感一致，再逐页精修。
+
+---
+
+# 逐模块对照
+
+（以下每个模块一个独立大段落，逐个追加。）
+
+---
+
+## 模块 1：壳层与布局（Shell / Layout）
+
+**myapis 目标形态**（`apps/web/src/features/shell/`）
+- `ConsoleShell.tsx`：单一路径壳。左侧栏分三组（Workspace / System(管理员可见，含角色 pill) / Resources），导航项为 `NavLink` + Tailwind utility：高 40px、`rounded-control-sm`、激活态 `bg-accent-soft text-accent`、图标 `h-4 w-4`、折叠态仅图标 + `title` 提示。侧栏可折叠（`useResponsiveSidebar` + 持久化），移动端抽屉式。
+- 顶栏：面包屑（`/` 分隔）、`BalancePill`、`CommandPalette`(⌘K)、`ThemeSwitcher`、`LanguageSwitcher`、`AvatarMenu`；还有 `BalanceBanner`、`DisabledAccountBanner`、`SkipToContent`、滚动感知毛玻璃 `PublicHeader` + `PublicFooter`。
+- 全部用 utility class + token，无独立 CSS 文件（除全局 tokens/tailwind/tables）。
+
+**StarHub 现状**
+- 公共页使用 PublicHeader 相关组件，控制台和管理区共用 WorkspaceLayout，管理子导航承载额外入口。
+- 样式分散在 `workspace-layout.css`(386 行) + `console-redesign.css`(1958 行) + `public-header.css`(222 行) + `product.css`(2740 行)，类名体系为 `.xy-sidebar/.xy-topbar/.xy-profile/.workspace-*`，手工媒体查询与硬编码色值较多。
+- 工作台已使用基于 cmdk 的 ProductSearch，支持 Ctrl/⌘+K。命令内容仍需按角色复核。
+
+**逐项对照与改动点**
+1. 保持共享工作台，统一导航组与激活态，保留管理入口和已有深链接。
+2. 侧栏项样式：`.xy-nav-link/.workspace-group-toggle` 等全部替换为 utility 模式（`h-10 rounded-control-sm bg-accent-soft text-accent …`），折叠逻辑迁移到 `useResponsiveSidebar` 等价 hook。
+3. 顶栏已有面包屑、余额、语言、主题和账号入口，继续核对头像菜单和搜索命令。
+4. 跳转正文已实现，另行核对低余额和账户停用提示。
+5. 删除 `console-redesign.css`、`workspace-layout.css`、`public-header.css` 中被替代的规则（预估可删 2000+ 行），保留的少量布局规则迁入全局 `styles/`。
+6. 公共页头脚：以 myapis `PublicHeader`（`isHomeSurfacePath`、滚动 overHero→毛玻璃）+ `PublicFooter` 替换 `product-shell.tsx` 内的 PublicHeader 与 `public-footer.tsx`。
+7. 品牌块：`ProductBrand`（含 canonical link 副作用）迁移为 `BrandLogo`，保留 canonical 逻辑。
+
+---
+
+## 模块 2：公共首页（Home）
+
+**myapis 目标形态**（`features/home/`）
+- `HomePage.tsx` 仅 131 行，组装 8 个分区组件：`HeroSection`（Canvas 宇宙轨道动画 `mountCosmicScene`、HERO 大标题 "One API. / A World of AI Models."、featured 模型卡）、`VendorMarqueeSection`、`CapabilitiesSection`、`ModelShowcaseSection`、`WorkflowSection`、`IntegrationCodeSection`、`StatementSection`、`ClosingCtaSection`。
+- 样式集中在一个 `home.css`(821 行)，大量使用 `--sx-shine` 渐变、radial glow、`--sx-display` 标题字体、`text-hero/text-section` clamp 字号；组件内类名 `home-*` 语义化分区。
+- 数据走 `useHomeData`，滚动联动走 `useHomeScroll`。
+
+**StarHub 现状**
+- 首页由 `pages/brand-home.tsx` 和 `components/home-portal.tsx` 组合，分别负责正文和首屏过渡。
+- CSS 三份：`home-redesign.css`(1941 行) + `home-portal.css`(788 行) + `reference-home.css`(224 行)，类名 `xy-home/reference-*/portal-*` 三套体系。
+- 无 Canvas 动效；代码示例块用自有 `code-example.tsx`。
+
+**逐项对照与改动点**
+1. 按现有首页组件的分工逐段复核，保留滚动过渡、暂停与减少动态效果偏好。
+2. 分区对齐：按 myapis 8 个分区 重排信息架构；Hero 增加 cosmic canvas 场景（可移植 `mountCosmicScene` 与 `--sx-shine` 系列变量）。
+3. 字体/字号：标题接入 `--sx-display`/`--sx-head` 与 `text-hero/text-section` clamp 体系，替换现有硬编码 `font-size`。
+4. `IntegrationCodeSection` 替换 StarHub `code-example.tsx` 的首页用法（`code-example` 其他页面用法保留至 Docs 模块统一处理）。
+5. VendorMarquee/Capabilities 等无对应物的区块按 myapis 组件移植，接入 StarHub 的平台 catalog 数据源。
+6. 滚动感知 PublicHeader overHero 行为与首页 Hero 高度联动（`useHomeScroll`）。
+
+---
+
+## 模块 3：认证（Auth）
+
+**myapis 目标形态**（`features/auth/`）
+- 独立路由页面：`LoginPage`(601 行)、`RegisterPage`(605 行)、`ForgotPasswordPage`(420 行)、`LegalPage`，另有 99 行的轻量 `AuthModal`；公共布局 `AuthLayout`，组件含 `PasswordInput`、`AuthCaptchaPlugin`、`RedirectBanner`。
+- 表单用受控组件 + 专用 hooks（`useVerificationCode` 验证码倒计时、`useAuthNamespace`），支持邮箱/手机双通道（`normalizePhone` + phoneProfile）、captcha token 生命周期管理。
+- 样式集中 `auth.css` 仅 220 行，输入/按钮复用 `@myapis/ui` 的 Input/Button/FormField。
+
+**StarHub 现状**
+- 单文件巨块：`pages/auth/auth-dialog.tsx` 1191 行 + `auth-dialog.css` 537 行，Radix Dialog 形态（`.auth-backdrop/.auth-dialog-header/.auth-wordmark` 等私有类名）。
+- 登录/注册/找回混在一个对话框状态机里；另有 `phone-code-fields.tsx` + `phone-code-fields.css`、`staff-security-setup.tsx`（2FA 设置）分散在 features。
+- 字段错误/hint 用 `.auth-field-error/.auth-field-hint` 自绘，未走统一 FormField。
+
+**逐项对照与改动点**
+1. 拆分为页面级路由：`/login`、`/register`、`/forgot`（及 reset）独立页面 + `AuthLayout`；保留弹窗形态时用 99 行级 `AuthModal` 薄壳。
+2. 1191 行的 auth-dialog 按职责拆出 `PasswordInput`、验证码 hook、重定向横幅；密码强度复用 ui `PasswordStrength`。
+3. 表单控件全部换 `@myapis/ui` 的 Input/FormField/Button，删除 `auth-dialog.css` 中重复的控件样式（预估可删 300+ 行）。
+4. 手机验证码：`phone-code-fields` 对齐 ui 的 `PhoneInput` + `SmsCodeInput` 组合。
+5. 2FA/员工安全设置页迁入账号中心 Security 区（见账号模块）。
+6. i18n：auth 文案独立命名空间（myapis `useAuthNamespace` 模式）。
+
+---
+
+## 模块 4：模型广场与详情（Models）
+
+**myapis 目标形态**（`features/models/`）
+- `ModelsPage.tsx`(579 行) + `ModelDetailPage.tsx`(425 行)，单一 `models.css` 242 行。
+- 组件化：`ModelCardItem`/`ModelListRow`（卡片与列表双视图）、`FavoriteButton` + `useModelFavorites` 收藏、`CompareTray`+`CompareModal` 多模型对比、`GroupPriceTable` 分组价格、`PriceComparisonBlock`、`ModelDailyStatus`、`ModelCodeExamples`、`VendorMark`。
+- 数据 hooks：`useModelsData`、`useCatalogPages`。
+
+**StarHub 现状**
+- `pages/models/index.tsx` 1019 行 + `detail.tsx` 1077 行，页面内大量内联区块。
+- CSS 牵扯 6 个文件共 ~1860 行（`model-pricing/access-center/catalog-browser/catalog-aligned/directory-price/model-id-copy`），与组件 `catalog-price-summary.tsx`、`catalog-price-comparison.tsx`、`directory-price.tsx`、`model-id-copy.tsx`、`vendor-mark.tsx`、`tier-model-picker.tsx` 交叉引用。
+- 无收藏、无对比 tray；价格展示逻辑（`plaza-pricing`、`model-pricing` lib）与视图耦合。
+
+**逐项对照与改动点**
+1. 页面拆分：index 拆出 `ModelCardItem/ModelListRow`，detail 拆出 `GroupPriceTable/ModelCodeExamples/ModelDailyStatus`。
+2. CSS 六合一：`model-pricing/access-center/catalog-browser/catalog-aligned/directory-price/model-id-copy` 收敛为单个 `models.css`（目标 ≤300 行），控件样式移交 ui 组件。
+3. 新增能力：收藏（`useModelFavorites`）、对比托盘 `CompareTray` + `CompareModal`，复用 StarHub 现有 `catalog-price-comparison.tsx` 的数据逻辑。
+4. `VendorMark`/`ModelIdCopy` 保留功能但改用 myapis 同名组件的样式与结构（`vendor-mark.css`/`model-id-copy.css` 删除）。
+5. 价格摘要：`catalog-price-summary.tsx`/`directory-price.tsx` 对齐 `PriceComparisonBlock`/`GroupPriceTable` 的表格样式（走全局 `tables.css`）。
+6. 详情页接入 `ModelCodeExamples`（与 Docs 的代码示例统一组件）。
+
+---
+
+## 模块 5：文档页（Docs）
+
+**myapis 目标形态**（`features/docs/`）
+- `DocsPage.tsx` 400 行：左侧目录 + MDX 渲染内容区；`mdxParser.ts` + `MdxRenderer` 自研轻量 MDX 渲染；内容文件按语言分目录（`content/{ar,en,ko,zh}`）。
+- 内嵌数据组件：`ErrorCodesTable`（错误码表，数据源 `errors.gen.json`）、`PublicModelsTable`；样式集中 `docs.css` 346 行。
+
+**StarHub 现状**
+- `pages/docs/index.tsx` 单文件 1808 行，指南内容以 TS 字符串内联（`claude-code-guide.ts` 等 4 个 ts 内容文件），样式依赖全局 `product.css` 与 refinement。
+- 代码示例复用 `features/code-example.tsx`，但样式与 Docs 耦合在全局 CSS 中。
+
+**逐项对照与改动点**
+1. 内容外置：将 4 个内联 guide ts 拆为按语言分目录的内容文件（md/mdx），接入 `mdxParser`+`MdxRenderer` 等价实现。
+2. 页面骨架换成 myapis DocsPage 的「侧目录 + 内容 + 锚点高亮」布局，样式收敛到单一 `docs.css`。
+3. 新增 `ErrorCodesTable`（对齐后端错误码）与 `PublicModelsTable` 复用模型目录数据。
+4. 删除 product.css 中的 docs 相关规则（迁移后预估可删数百行）。
+
+---
+
+## 模块 6：状态页（Status）
+
+**myapis 目标形态**（`features/status/`）
+- `StatusPage.tsx` 689 行 + `status.css` 396 行；组件：`Announcements`、`IncidentCard`、`ModelStatusRow`、`StatusLegend`、`CalculationRulesDialog`、`VendorBadge`；数据 hook `useStatusData`。
+- 使用 token `--status-good/warn/serious/critical/empty` 五色体系渲染可用性条。
+
+**StarHub 现状**
+- `pages/status.tsx` 607 行 + `status.css` 614 行，另有 `features/incident-list.tsx`、`public-status-observations.tsx` 两个外挂组件，样式分散（`incident-list.css`、`public-status-observations.css`）。
+- 状态色为本地硬编码，未走 `--status-*` token。
+
+**逐项对照与改动点**
+1. 三合一：`incident-list`、`public-status-observations` 并入 StatusPage 组件树（对应 `IncidentCard`/`Announcements`），删除两个独立 CSS。
+2. 状态色全面切换到 `--status-*` token（含暗色），删本地色值。
+3. 可用性条对齐 `ModelStatusRow` + `StatusLegend` 结构；新增 `CalculationRulesDialog`（可用性口径说明）。
+4. 数据层合并为单个 `useStatusData` 等价 hook。
+
+---
+
+## 模块 7：控制台总览（Overview）
+
+**myapis 目标形态**（`features/overview/`）
+- `OverviewPage.tsx` 221 行，组装：`BalanceMetrics`（余额/用量指标卡 184 行）、`OverviewTrend`（趋势图 126 行）、`Onboarding`（新手引导 86 行）、`AccountActivity`；样式集中 `overview.css` 650 行；图表用 ui 图表包。
+
+**StarHub 现状**
+- `console-overview.tsx` 1046 行 + `console-overview.css` 899 行，另依赖全局 `console-redesign.css`(1958 行) 中的总览规则；`overview-recent-calls.tsx`、`console-time.tsx` 外挂。
+- 指标卡/趋势用 recharts 直绘，样式类 `.console-*` 私有。
+
+**逐项对照与改动点**
+1. 页面拆分为 `BalanceMetrics/OverviewTrend/Onboarding/AccountActivity` 四块；`overview-recent-calls` 并入 `AccountActivity`。
+2. 趋势图换 ui `TrendChart`/`MiniBars`，删本地 recharts 定制样式。
+3. `console-overview.css` 收敛（目标 ≤400 行），卡片/网格走 token + utility；`console-redesign.css` 中总览相关规则删除。
+4. `console-time`（时区切换）保留功能，样式迁入顶栏或概述页工具行。
+
+---
+
+## 模块 8：密钥管理（Keys）
+
+**myapis 目标形态**（`features/keys/`）
+- `KeysPage` 220 行（列表页骨架）+ `KeyList` 356 行 + `KeyDetail` 378 行 + `KeyEditor` 549 行 + `KeyDialogs` 238 行 + `KeyBudget`/`KeyMenu`/`KeyIcon`/`Parts`；数据与格式化在 `data.ts/form.ts/format.ts/keySummary.ts`。
+- 预算、模型访问、额度展示均为子组件；表格走 ui `DataTable`。
+
+**StarHub 现状**
+- `key-list.tsx` 992 行 + `key-list.css` 814 行；`create-key.tsx`/`edit-key.tsx` 只是壳，实际编辑逻辑在 `native-key-form.tsx`(大表单) 与 `key-model-access.tsx`(341 行)；`token-quota-details.tsx` 425 行、`key-recent-usage.tsx`、`key-task.css` 435 行外挂。
+- 列表为自绘表格，未用统一 DataTable。
+
+**逐项对照与改动点**
+1. 结构对齐：`KeysPage/KeyList/KeyDetail/KeyEditor/KeyDialogs` 拆分；`native-key-form` 重组为 `KeyEditor`（表单控件换 ui Input/Select/FormField）。
+2. `key-model-access.tsx` → 对齐 `keyAccess` 子组件 + ui `ModelPicker`；`token-quota-details` → `KeyBudget` + ui `QuotaMeter`。
+3. `key-recent-usage` 并入 `KeyDetail`。
+4. 列表换 ui `DataTable`，删除 `key-list.css` 中表格自绘（与 `key-task.css` 合计可删 ~1000 行）。
+5. 密钥创建后的一次性展示对齐 `KeyDialogs`（`manual-copy-dialog.tsx` 合并进来）。
+
+---
+
+## 模块 9：Playground
+
+**myapis 目标形态**（`features/playground/`）
+- `Playground.tsx` 486 行 + `Parameters.tsx` 183 行（参数面板）+ `ResultPanel.tsx` 208 行（结果/代码片段 `snippets.ts`）；样式 `playground.css`；请求层 `request.ts/gateway.ts` 独立。
+
+**StarHub 现状**
+- `request-playground.tsx` 单文件 1799 行 + `request-playground.css` 1030 行，参数、结果、代码片段全部内联。
+
+**逐项对照与改动点**
+1. 拆为 `Playground/Parameters/ResultPanel` 三组件 + `request/gateway/snippets` 逻辑文件。
+2. CSS 1030 行收敛：控件换 ui 组件，布局走 utility，保留少量编辑器定制样式。
+3. 代码片段生成对齐 `snippets.ts`（curl/python/node 模板）。
+
+---
+
+## 模块 10：用量与请求记录（Usage）
+
+**myapis 目标形态**（`features/usage/`）
+- `UsagePage` 133 行骨架；`Report.tsx` 324（报表）+ `Logs.tsx` 343（请求日志）+ `Filters.tsx` 223（筛选条 ui `FilterBar`）+ `Exports.tsx` 459（导出）+ `ChargeLines/RecordColumns/RecordTiming/RecordRefresh`。
+- 表格列定义与数据解耦（`RecordColumns/exportColumns`）。
+
+**StarHub 现状**
+- `usage-report.tsx` 1037 行 + `usage-report.css` 560 行；`request-history.tsx` 728 行 + css 326 行；`request-inspector.tsx` 937 行（请求详情检查器）。三者功能与 myapis Report/Logs/RecordTiming 对应但实现自绘。
+
+**逐项对照与改动点**
+1. `usage-report` 拆为 `Report + Filters + ChargeLines`，筛选条换 ui `FilterBar` + `DateRangePicker`。
+2. `request-history` + `request-inspector` 重组为 `Logs + RecordColumns + RecordTiming + RecordRefresh`，详情用 ui `Drawer`（对齐 myapis `RequestAttemptsDrawer` 的交互）。
+3. 导出功能对齐 `Exports.tsx`（列配置 `exportColumns` 与导出逻辑分离）。
+4. 三个 CSS 收敛为单一 `usage.css`，表格走全局 `tables.css`。
+
+---
+
+## 模块 11：账单与充值（Billing）
+
+**myapis 目标形态**（`features/billing/`）
+- `BillingPage` 骨架；`BalanceCard`（余额卡）、`BalanceTrend`（余额趋势）、`MonthFunds`（月度资金）、`BillingRecords`（记录表）、`TopupForm`（充值表单）、`ExportLedger`（台账导出）、`EntryIcon`；样式集中 `billing.css`；金额展示用 ui `AccountAmount`。
+
+**StarHub 现状**
+- `billing-center.tsx` 1580 行 + `billing-center.css` 1215 行；`recharge-flow.tsx` 1098 行 + `recharge-flow.css` 933 行；`money-ledger.tsx` 408 行；`billing-balance-history.tsx`、`frozen-billing-details.tsx` 外挂。
+
+**逐项对照与改动点**
+1. 拆分：`billing-center` → `BalanceCard/BalanceTrend/MonthFunds/BillingRecords`；`billing-balance-history`、`frozen-billing-details` 并入对应子组件。
+2. `recharge-flow` → `TopupForm`（单页/单弹层，控件换 ui 组件），`recharge-flow.css` 933 行大减。
+3. `money-ledger` 对齐 `BillingRecords` + `ExportLedger`，表格走 DataTable。
+4. 金额渲染统一 ui `AccountAmount`（方向、货币符号、千分位）。
+5. 两个大 CSS 收敛为单 `billing.css`（合计 2148 行 → 目标 ≤500 行）。
+
+---
+
+## 模块 12：账号中心（Account）
+
+**myapis 目标形态**（`features/account/`）
+- `AccountPage` 骨架；子区：`Profile`、`Security`（+`SecuritySummary`）、`Credentials`（凭据/密码）、`Devices`、`AccountIdentity`、`AdminTwoFactor`、`Deletion`（注销）；样式集中 `account.css`。
+
+**StarHub 现状**
+- 用户侧：`account-center.tsx` 718 行 + `account-center.css` 1179 行，`account-security/phone/deactivation/closure-preview/activity-filters/security-history` 7 个外挂文件。
+- 管理侧：`account-detail.tsx` 1240 行 + `account-detail.css` 522 行、`account-directory.tsx` 398 行（账号列表）。
+
+**逐项对照与改动点**
+1. 用户账号中心按 `Profile/Security/Credentials/Devices/Deletion` 分区重组；7 个外挂文件并入对应分区。
+2. `staff-security-setup`（2FA）并入 `Security`/`AdminTwoFactor`。
+3. 管理侧 `account-directory`（列表）走 DataTable + `FilterBar`；`account-detail` 拆为与 myapis `system` 模块账号详情对齐的分区卡片。
+4. `account-center.css` 1179 行 + `account-detail.css` 522 行收敛为单 `account.css`。
+5. 安全历史/活动筛选换 ui `FilterBar` + DataTable。
+
+---
+
+## 模块 13：服务质量（Quality）
+
+**myapis 目标形态**（`features/quality/`）
+- `QualityList` + `QualityDetail` + `DailyTrend` + `UnitTable` + `Parts`；数据 `useQuality`；样式 `quality.css` 单文件。
+
+**StarHub 现状**
+- 核验实际加载的 quality-report.css 与 quality-contracts.css，service-quality.css 为待确认的清理候选。
+
+**逐项对照与改动点**
+1. 按 `QualityList/QualityDetail/DailyTrend/UnitTable` 重组路由与组件。
+2. 先复核质量报告与合同页面实际使用的图表和表格，确认旧样式无引用后再考虑清理。
+3. `quality-contracts`（SLA 合约）myapis 无直接对应，保留功能但样式并入 `quality.css`，控件换 ui。
+
+---
+
+## 模块 14：系统管理（System / Admin）
+
+**myapis 目标形态**（`features/system/`，48 个文件）
+- 页面级：`SystemOverviewPage`（+`SystemOverviewCharts`）、`SystemAccountsPage`、`SystemModelsPage`、`SystemGroupsPage`、`SystemChannelsPage`、`SystemRequestsPage`、`SystemOpsPage`。
+- 业务对话框/面板：`AddChannelModal`、`AddResourceModal`、`EditResourceModal`、`BalanceAdjustModal`、`AccountStatusDialog`、`CatalogControls/CatalogDetails`、`ModelPricingEditor`、`PriceSimulator`、`ReconcilePanel`、`RegionProfileForm`、`GatewaySettings`、`LegalPublisher`、`RequestTable`/`RequestAttemptsDrawer`、`ResourceInstancesTable`；样式集中 `system.css` + `accountList.css`。
+
+**StarHub 现状**
+- `pages/admin/index.tsx` 单文件 1618 行做总调度；频道：`channel-workspace.tsx` 887 行 + css 1008 行（另有 channel-* 十余个外挂组件与 CSS）；模型：`standard-models.tsx` 937 行 + css 685 行 + `model-*` 十余个文件；服务组：`service-groups*.tsx/css` 多文件；另有 `gateway-settings.tsx/css`、`synchronization-dashboard`、`configuration-sync`、`audit-log`、`redemption-codes`、`incident-management` 等各自为政。
+
+**逐项对照与改动点**
+1. 管理端按 myapis 7 个 System 页面重排路由；`pages/admin/index.tsx` 瘦身为路由表 + lazy。
+2. 频道：`channel-workspace` + 外挂组件重组为 `SystemChannelsPage` + `AddChannelModal/EditResourceModal`；`channel-workspace.css` 1008 行收敛。
+3. 模型管理：`standard-models` + `model-*` 系列对齐 `SystemModelsPage` + `CatalogControls/CatalogDetails/ModelPricingEditor/PriceSimulator`；价格编辑器复用 ui `CatalogFields/ResourceControls`。
+4. 服务组对齐 `SystemGroupsPage`（`GroupAccessEditor`）。
+5. 网关设置：`gateway-settings.tsx` 对齐 `system/GatewaySettings` + ui `GatewaySettings` 业务组件；`sms-configuration` 保留为设置子区，样式并入。
+6. 请求巡检对齐 `SystemRequestsPage` + `RequestAttemptsDrawer`。
+7. 对账/财务报表对齐 `ReconcilePanel`（见财务模块）。
+8. 各 `*.css`（channel/standard-models/service-groups/gateway-settings/sync 等，合计数千行）收敛到 `system.css` 单一文件。
+
+---
+
+## 模块 15：财务门户（Finance）
+
+**myapis 目标形态**：无独立 finance portal；财务能力在 `system/ReconcilePanel`（对账）与 `billing`（台账导出）中。
+
+**StarHub 现状**
+- `pages/finance/index.tsx` 壳 + `finance-overview.tsx` 348 行 + `finance-reconciliation.tsx` 627 行 + `finance-history.tsx` 477 行，配 `finance-overview.css`、`finance-reconciliation.css`、`money-ledger.css`。
+- 权限模型：`canReadFinance` 独立角色入口。
+
+**逐项对照与改动点**
+1. 决策点：保留独立 finance portal，或将三页并入控制台 System 区（对齐 myapis 拓扑）。建议并入 System，减少一套壳。
+2. `finance-reconciliation` 对齐 `ReconcilePanel`（面板式、DataTable、ui 控件）。
+3. `finance-overview/history` 的指标卡与图表换 token + ui 图表；CSS 收敛进 `system.css`/`billing.css`。
+
+---
+
+## 模块 16：StarHub 独有模块（myapis 无直接对应）
+
+这些模块没有一对一目标，但仍需按 token + ui 组件 + 集中样式 的规则对齐，样式各自收敛为单文件、控件换 ui：
+
+| StarHub 模块 | 文件 | 对齐要点 |
+|---|---|---|
+| 资源库存/发布 | `resource-inventory*`、`resource-publication*`、`resource-placement-manager`、`resource-binding-*`、`resource-entry-sync`、`resource-regions` | 对应 myapis `AddResourceModal/EditResourceModal/ResourceInstancesTable/RegionProfileForm` 的部分能力；表格化 + DataTable；多个 css 合并为 `resources.css` |
+| 路由/亲和性 | `resource-routing`、`routing-affinity-*`、`routing-fleet`、`routing-tier-events`、`routing-diagnostics`、`routing-sync-status`、`channel-routing-notice` | 编辑器类对齐 ui `Form/Dialog`；css 合并为 `routing.css` |
+| 事件管理 | `incident-management.tsx` 669 行 + `incident-list` | 对齐 status 模块组件（IncidentCard），管理表格走 DataTable |
+| 兑换码 | `redemption-codes.tsx` 590 行 | DataTable + FilterBar + Dialog；css 收敛 |
+| 审计日志 | `audit-log.tsx` 406 行 | DataTable + FilterBar + DateRangePicker；css 收敛 |
+| 任务插件 | `task-plugins.tsx` 437 行 + `task-plugin-channel` | 表格/表单控件换 ui |
+| 区域运行 | `region-profile-dashboard`、`region-runtime-control` | 对齐 `RegionProfileForm` 风格；css 合并 |
+| 上游用量/保护 | `upstream-usage-*`、`upstream-protection` | 图表换 ui 图表包；css 收敛 |
+| 同步/配置 | `synchronization-dashboard`、`configuration-sync` | 对齐 myapis `SystemOpsPage`；css 合并入 system.css |
+| 设置类 | `gateway-settings`、`sms-configuration`、`settings-pricing`、`server-*-pricing`、`video-pricing-editor`、`model-pricing-admin` | 对齐 `GatewaySettings` + ui `GatewaySettings/ResourceControls`；多个 css 合并为 `settings.css` |
+| 其他组件 | `demo-scenarios`、`extension-page`、`form-specimens`、`design-system` 页 | 保留为内部工具页，样式接入 token（不做精修） |
+
+---
+
+## 模块 17：基础设施收尾（Tokens / UI 包 / i18n / 图表 / 构建）
+
+1. **Tokens**：`src/tokens/theme.css` 全量替换为 myapis `tokens.css` 方案；新增 `styles/tailwind.css`（v4 `@theme inline` 映射）、`styles/tables.css`、`styles/typography.css`、`styles/shadows.css`。
+2. **UI 组件包**：将 myapis `packages/ui/src/components` 的 40+ 组件移植到 `src/components/ui`（或建 workspace 包），现有 6 个文件被替换；业务组件（`AccountAmount/CatalogFields/GatewaySettings/ModelPicker/PhoneInput/PasswordStrength` 等）按需在 features 内重建。
+3. **图表**：recharts 直用 → ui 图表包（`TrendChart/MiniBars/QuotaMeter/ShareChart/CalendarStrip/HourStrip`），`model-request-trend.tsx` 等逐个替换。
+4. **i18n**：单实例 → 命名空间分包（`common/shell/auth/keys/...`），`check:i18n` 脚本适配新结构。
+5. **暗色**：token 双套就绪后，逐页清除手写色值，验证 `[data-theme="dark"]`。
+6. **构建升级**：Tailwind v4、React 19、react-router 8、（可选）pnpm workspace；升级后跑 `go build ./... && go test ./...` 与 web 侧 `typecheck/test:unit` 全量验证。
+7. **测试**：现有 40+ 个 `test:browser:*` 脚本的选择器依赖旧类名（`.xy-*` 等），需随 DOM 结构变更批量更新；myapis 使用 vitest browser 模式，可逐步迁移。
+
+---
+
+## 对照完成度总结
+
+- 已对照模块：壳层、首页、认证、模型、文档、状态、总览、密钥、Playground、用量、账单、账号、质量、系统管理、财务、独有模块、基础设施，共 17 个。
+- 预估可删除手写 CSS：≥ 12000 行（`product.css`/`console-redesign.css`/`home-redesign.css`/`billing-center.css`/`recharge-flow.css`/`service-quality.css`/`account-center.css`/`channel-workspace.css`/`request-playground.css`/`key-list.css` 等十大文件合计已超 1.2 万行）。
+- 优先级建议：基础设施（token+ui+壳）→ 高频页面（总览/密钥/用量/账单）→ 公共页（首页/模型/文档/状态）→ 管理端 → 独有长尾模块。
+
+---
+
+# 实现状态核实（2026-12-18 复核）
+
+以前按 MyAPIs-Demo.html 完成的专项工作与本次 T-main 对照都已进入当前工作区。以下按实际页面能力记录，具体证据及边界见文末两轮核验。
+
+## 逐模块状态
+
+| 模块 | 状态 | 证据与剩余工作 |
+|---|---|---|
+| 1 壳层 | 部分对齐 | 工作台已挂载 ProductSearch、跳转正文、响应式侧栏、时钟及余额入口。搜索内容、账户提示仍需逐项比对 |
+| 2 首页 | 待逐区复核 | BrandHome 使用 HomePortal，二者组成同一首页。按参考项目八个分区比对滚动与动效 |
+| 3 认证 | 部分对齐 | 已有首页认证弹窗及独立入口，核验了尺寸，仍需逐状态复核 |
+| 4 模型 | 部分对齐 | 已有供应商标记、复制、价格摘要与卡片布局。收藏和多模型对比单列 |
+| 5 文档 | 部分对齐 | 已增加宽屏目录、锚点和高亮。内容组织及错误码表仍需复核 |
+| 6 状态页 | 部分对齐 | 已适配工作台入口，状态统计、公告与观测详情待核验 |
+| 7 总览 | 部分对齐 | 已调整正文容器和卡片，图表与近期调用待双项目比对 |
+| 8 密钥 | 部分对齐 | 表格已有容器查询与紧凑布局，需继续核实列数和字段差异 |
+| 9 Playground | 部分对齐 | 1024px 起参数栏 260px，1536px 起三栏。仍需对比各面板内部样式 |
+| 10 用量 | 部分对齐 | 已调整正文容器，报表、历史和详情仍需逐页比对 |
+| 11 账单 | 已局部实测 | 充值预设和输入区在 640px 切换，顶部与中部在 1280px 切换。首轮与第二轮实测分别记录 |
+| 12 账号中心 | 部分对齐 | 主网格随视口切换，1536px 起右栏 360px，账号各状态待比对 |
+| 13 质量 | 待复核 | 实际加载 quality-report.css 和 quality-contracts.css，按这两份样式估算工作量 |
+| 14 系统管理 | 部分对齐 | 已有渠道与模型编辑等专项调整，按权限和实际入口核实其余页面 |
+| 15 财务 | 待复核 | 保留独立入口，按财务角色比对账务内容与操作 |
+| 16 独有模块 | 部分调整 | 已有资源双视图等专项工作，按扩展区域单独验收 |
+| 17 基础设施 | 部分调整 | 已引入兼容颜色变量与布局规格。依赖升级和样式清理独立评估 |
+
+## 结论
+
+原 17 个模块提供范围索引。实施前先核对最新源码、实际加载的样式及浏览器证据。保留已有业务功能和历史入口，避免因缺少同名组件而重复开发。
+
+---
+
+## 补充复核｜前端样式与布局对齐的修正建议（2026-12-17）
+
+**建议保留前文 17 个模块作为页面清单，按本节修正现状判断、改造范围和验收标准。** 本次目标是让 StarHub 的页面布局、排版、组件外观、响应式表现和交互细节与参考项目一致，同时保持现有业务能力、权限和访问路径。前文与本节冲突的实施建议，以本节复核结果为准。
+
+本次核对了 [StarHub 前端](../web/src/)、参考项目的 [Web 应用](../../myapis-T-main/web/apps/web/src/)、[独立管理端](../../myapis-T-main/web/apps/admin/src/) 和 [共享 UI 包](../../myapis-T-main/web/packages/ui/src/)。以下尺寸来自源码声明，尚未进行浏览器并排截图或计算样式核验。涉及最终显示效果的结论仍需按页面验证。
+
+### 1. 先修正现状判断，避免重复开发或误删
+
+| 对应模块 | 源码复核结果 | 建议调整 |
+|---|---|---|
+| 1 · 壳层与导航 | 控制台和管理端已共用 [WorkspaceLayout](../web/src/components/workspace-layout.tsx)，[ManagementNavigation](../web/src/components/management-navigation.tsx) 重新导出了 WorkspaceNavigation。工作台已挂载 ProductSearch，支持 Ctrl/⌘+K，也已有侧栏折叠记忆、移动抽屉、焦点返回和 Esc 关闭 | 沿用共享布局，重点对齐导航分组、激活态、搜索面板内容、头像菜单、窄屏默认折叠和跳转至正文。保留管理子导航及已有深链接 |
+| 2 · 首页 | [BrandHome](../web/src/pages/brand-home.tsx) 将正文作为子内容传入 [HomePortal](../web/src/components/home-portal.tsx)，后者负责首屏、滚动过渡及动效控制。两者共同构成当前首页 | 按首屏与正文分工逐段调整，保留滚动定位、暂停动效和减少动态效果偏好。删除旧样式前先确认实际引用 |
+| 3 · 认证 | 目标 [认证路由](../../myapis-T-main/web/apps/web/src/features/auth/route.tsx) 通过 [HomeAuthModalRoute](../../myapis-T-main/web/apps/web/src/features/auth/AuthModal.tsx) 在首页上方展示登录、注册、找回表单。StarHub 已采用相同呈现方式 | 保留当前弹窗、登录后返回地址及 /forgot-password 等入口，优先对齐遮罩、卡片、表单间距、错误提示和弹窗内部滚动 |
+| 4～6 · 模型、文档、状态 | StarHub 已有模型卡片与列表切换、[文档侧目录和正文](../web/src/pages/docs/index.tsx)、[状态统计规则与逐模型观测](../web/src/pages/status.tsx)。事件公告与逐模型观测承载不同信息 | 对齐卡片、价格表、目录高亮和状态色。统计规则可从折叠说明改为弹窗。模型收藏和多模型对比单列为功能需求 |
+| 7 · 总览 | [ConsoleTimeZone](../web/src/components/console-time.tsx) 显示当前展示时区及回退状态，已挂载在共享工作台 | 对齐时区提示位置、指标卡、趋势和近期调用，保持既有展示时区与统计口径 |
+| 8 · 密钥 | 目标 [KeyList](../../myapis-T-main/web/apps/web/src/features/keys/KeyList.tsx) 用 article 和 CSS Grid 排列各行，通过容器查询重排。StarHub 已能在窄屏将表格行转为网格。ManualCopyDialog 由应用根节点挂载 | 以可用宽度和字段顺序为对齐依据，保留表格语义、键盘操作及全局复制兜底，取消强制换用 DataTable 的要求 |
+| 9～10 · Playground、用量 | [Playground](../web/src/features/request-playground.tsx) 已复用 playground-stream、playground-conversation、api/playground 和 request-contract。目标用量日志在 Logs.tsx 内使用原生表格和 Drawer | 优先调整参数区、结果区、筛选条与详情抽屉。保留请求构造、流式处理、历史回放和失败诊断逻辑 |
+| 11 · 账单 | [BillingCenter](../web/src/features/billing-center.tsx) 还加载了前文漏列的 [billing-dashboard.css](../web/src/features/billing-dashboard.css)，已有余额卡、充值区和趋势布局。目标 TopupForm 内嵌于账单顶部 | 先对齐卡片比例、换行断点和表单密度，保留后续独立充值与订单确认流程 |
+| 13 · 服务质量 | 在当前前端源码中未找到 service-quality.css 的引用。[QualityReport](../web/src/features/quality-report.tsx) 和 [QualityContracts](../web/src/features/quality-contracts.tsx) 分别引入各自样式 | 先核对实际加载的两份 CSS。旧文件单列为清理候选，不能用其 1319 行推断当前页面样式工作量 |
+
+目标 [HomePage](../../myapis-T-main/web/apps/web/src/features/home/HomePage.tsx) 实际渲染 **8 个分区**，顺序为 Hero → VendorMarquee → Statement → Workflow → Capabilities → IntegrationCode → ModelShowcase → ClosingCta。首页导航的滚动阈值由 [PublicHeader](../../myapis-T-main/web/apps/web/src/features/shell/components/PublicHeader.tsx) 自己计算，滚动超过 24px 进入已滚动态，在滚动距离达到 420px 和视口高度 72% 中的较大值时离开首屏态。正文过渡由 useHomeScroll 负责，两者需要分别验收。
+
+### 2. 模块 14～16 补齐独立管理端对照
+
+参考项目同时提供 [控制台内嵌管理页](../../myapis-T-main/web/apps/web/src/features/system/route.tsx) 和 [独立管理端](../../myapis-T-main/web/apps/admin/src/app/router.tsx)。前者适合参考工作台内的导航和页面结构，后者提供完整的业务页面。建议按任务选择参考界面，保留 StarHub 已有的管理入口、子页签和兼容跳转。
+
+| StarHub 页面 | 补充参考来源 | 重点对齐 |
+|---|---|---|
+| 运营看板、账号列表及详情 | [admin-business](../../myapis-T-main/web/apps/admin/src/features/admin-business/route.tsx) 下的 OperationsDashboardPage、AccountsListPage、AccountDetailPage | 指标层级、筛选区、表格密度和详情分区 |
+| 财务对账 | admin-business 的 [ReconciliationPage](../../myapis-T-main/web/apps/admin/src/features/admin-business/components/ReconciliationPage.tsx) 与 Web 端 ReconcilePanel | 账号及日期筛选、差异明细、操作反馈 |
+| 模型管理、服务分组 | [admin-catalog](../../myapis-T-main/web/apps/admin/src/features/admin-catalog/route.tsx) | 目录列表、价格编辑、分组配置 |
+| 渠道与资源 | [admin-resources](../../myapis-T-main/web/apps/admin/src/features/admin-resources/route.tsx) | 渠道列表、资源详情、编辑与确认 |
+| 同步、事件公告、地区档案、审计日志 | [admin-ops](../../myapis-T-main/web/apps/admin/src/features/admin-ops/route.tsx) 的 Sync、Incidents、Region、Audit | 状态分组、筛选、历史记录和详情弹窗 |
+
+上述页面应从“无直接对应”重新归入“有参考页面，需核对字段与操作差异”。对于资源发布、路由亲和性、上游保护、任务插件等扩展功能，可复用相近页面的布局与控件，保留 StarHub 的专有操作。
+
+### 3. 把视觉差异落实到尺寸和断点
+
+下表以默认字号和常规桌面状态为基准。各页面仍需检查局部覆盖、侧栏状态及语言对实际可用宽度的影响。
+
+| 项目 | StarHub 当前声明 | myapis 目标声明 | 处理建议 |
+|---|---|---|---|
+| 桌面侧栏展开 / 折叠 | 224 / 60px | 224 / 60px | 保留 |
+| 移动抽屉 | 280px，最大宽度为视口减 40px | 相同 | 保留 |
+| 控制台顶栏 | 64px | 64px | 保留高度，核对毛玻璃、分隔线与按钮间距 |
+| 普通导航项 | 最小高度 40px，圆角 8px，图标 16px | 高度 40px，圆角 10px，图标 16px | 调整圆角和激活态，单独检查嵌套项与长文案 |
+| 中等桌面宽度 | 主要按已保存偏好折叠 | 1024～1279px 且用户未手动选择时自动折叠 | 补齐默认行为，保留用户明确选择 |
+| 顶栏搜索 | 宽 220px，低于 1280px 收为图标 | 宽 200px，低于 768px 收为图标 | 联合检查面包屑、余额与语言按钮的可用空间 |
+| 总览、密钥、账单主容器 | 最大宽度 1524px，桌面顶部留白 32px | 最大宽度 1540px，顶部留白 28px | 统一容器规则，核对超宽屏左右留白 |
+| 默认认证弹窗 | 最大宽度 460px，圆角 22px | 最大宽度 416px，圆角 20px | 对齐普通表单，单独验证注册长表单和协议内容 |
+| 密钥列表重排 | 视口宽度 1200 / 600px | 容器宽度 920 / 570px | 在同一视口展开、折叠侧栏，验证字段顺序与操作可见性 |
+| 账单顶部布局 | 5∶7，宽度大于 1100px 时双栏 | 5∶7，宽度达到 1280px 时双栏 | 保留比例，重点检查 1101～1279px 区间 |
+| 浅色 / 深色主色 | #514FE0 / #A6A3FF | #4C54D9 / #8B97FF | 按主题统一主色、悬停、选中及焦点状态 |
+
+主要依据为 StarHub 的 [工作台样式](../web/src/components/workspace-layout.css)、[总览样式](../web/src/features/console-overview.css)、[密钥样式](../web/src/features/key-list.css)、[认证样式](../web/src/pages/auth/auth-dialog.css)，以及目标的 [ConsoleShell](../../myapis-T-main/web/apps/web/src/features/shell/components/ConsoleShell.tsx)、[侧栏响应式逻辑](../../myapis-T-main/web/packages/ui/src/components/useResponsiveSidebar.ts)、[密钥样式](../../myapis-T-main/web/apps/web/src/features/keys/keys.css)、[账单样式](../../myapis-T-main/web/apps/web/src/features/billing/billing.css) 和 [认证样式](../../myapis-T-main/web/apps/web/src/features/auth/auth.css)。
+
+### 4. 设计变量与全局样式的迁移边界
+
+**优先处理同名变量的值格式冲突。** StarHub 的 [theme.css](../web/src/tokens/theme.css) 让 --surface、--canvas 等变量解析为完整颜色，旧规则直接使用 `background: var(--surface)`。目标 [tokens.css](../../myapis-T-main/web/packages/ui/src/styles/tokens.css) 存放 RGB 三元组，消费方式是 `background: rgb(var(--surface))`。直接覆盖变量会让现有声明失效。建议先用独立的 RGB 变量承载目标色值，再向旧样式提供完整颜色别名。暗色作用域同步更新原始值及相关别名，逐页核对后再移除兼容层。
+
+迁移时还需核对目标 [app/styles.css](../../myapis-T-main/web/apps/web/src/app/styles.css)、[tailwind.css](../../myapis-T-main/web/packages/ui/src/styles/tailwind.css) 和 [tables.css](../../myapis-T-main/web/packages/ui/src/styles/tables.css)。其中的控制台背景光晕、导航激活指示条、公共页容器、首页局部强制深色、标题字距、表头与单元格间距都会影响最终观感。StarHub 的 [main.tsx](../web/src/main.tsx) 还依次引入 theme、system、product、refinement、select-controls 等全局样式，页面又有局部覆盖。应结合浏览器计算样式确认最终生效规则，分别验证明暗主题、RTL、焦点和减少动态效果。
+
+### 5. 保留业务边界，分开评估工程升级
+
+- **财务访问。** [角色判断](../web/src/lib/system-access.ts) 中 canReadFinance 包含财务、管理员和 Root，isAdmin 仅包含管理员和 Root。保留 /finance 与 /console/system/finance 各自的权限入口。两处已复用 FinanceOverview，可共享布局与控件。若直接并入管理员专属路由，财务角色可能失去访问入口。
+- **员工强制安全设置。** [RequireAuth](../web/src/main.tsx) 在 securitySetupRequired 时优先返回 StaffSecuritySetup。保留该拦截流程，账号中心可复用表单外观，不能成为唯一设置入口。
+- **金额和订单。** 保留纳美元精度、小额提示、冻结与释放明细、历史费率及支付确认流程。调整金额排版、卡片和图表时，保持现有计算、入账与导出口径。
+- **密钥、用量与质量。** 保留授权范围、配额周期、请求失败诊断、结算恢复、合同核算和精确日志跳转。窄屏重排后仍需能访问所有关键字段与操作。
+- **工程升级。** React 19、Router 8、pnpm workspace、i18n 命名空间重组、MDX 内容迁移和测试框架切换独立评估。Tailwind v4 可按目标组件复用程度决定，现有图表可先统一坐标轴、配色、尺寸和提示框。新增收藏、对比托盘等产品能力另行确认范围。
+
+### 6. 重新评估 CSS 工作量
+
+本次按源码目录递归统计 .css 文件及物理行数。components 和 features 是 StarHub 总量的子集。参考项目统计分列 Web 应用与 UI 包，未包括独立管理端和组件内工具类。
+
+| 统计目录 | CSS 文件数 | 物理行数 |
+|---|---:|---:|
+| StarHub · web/src | 90 | 35,514 |
+| StarHub · web/src/components | 38 | 21,663 |
+| StarHub · web/src/features | 49 | 12,144 |
+| myapis · web/apps/web/src | 18 | 7,839 |
+| myapis · web/packages/ui/src | 14 | 1,246 |
+
+前文列举的十份 CSS 共 14,137 行。该数字只反映文件规模，无法据此推导至少可删除 12,000 行。目标项目也保留了 keys.css（731 行）、overview.css（650 行）、billing.css（648 行）等专用样式。建议撤销固定删行量、单文件上限和每模块强制合并为一份 CSS 的要求。清理时区分未引用文件、重复控件样式、跨页共享规则及必要的页面布局，逐项验证替代关系。
+
+### 7. 建议实施顺序与验收方式
+
+1. **建立基线。** 记录双方对应路由、角色、主题、语言、视口、侧栏状态和数据场景。对当前页面截图，标注已一致项、差异尺寸、受影响组件与必须保留的操作。
+2. **统一基础样式和共享布局。** 先处理颜色兼容、字体、圆角、阴影和间距，再调整工作台、公共导航、按钮、表单、表格、弹窗和抽屉。
+3. **选择三个样板页面。** 总览验证指标卡与趋势图，密钥验证容器重排和行内操作，账单验证分栏、表单及精确金额。样板通过后，再推广到用量、账号、Playground、质量和公共页面。
+4. **补齐管理端与特有业务。** 按两套参考界面的页面映射逐项处理，最后清理已被替代的旧样式并回归现有浏览器用例。
+
+每个模块建议补一张验收表，分别记录目标页面、StarHub 页面、已一致项、需调整参数、业务保留项、截图证据和验证结果。桌面与移动端可选用 1920、1440、1280、1024、768、390、320px，另在发生布局切换的断点两侧补测。密钥列表按容器实际宽度检查，账单重点检查 1101～1279px。覆盖浅色与深色、中英韩及阿拉伯文 RTL、加载与空数据、出错与重试、键盘焦点返回、长文本和大金额。以实际渲染、交互可达和原有业务回归结果判断完成度。
+
+---
+
+## 对齐实施与验收细则｜如何验证共有页面与参考项目一致（2026-12-17）
+
+**目标是让每个共有区域都有唯一的参考界面、可测量的参数和可重复的验收场景。** 上一节的源码复核解决了哪些地方需要调整，本节进一步规定实施与验收方法。前文 17 个模块继续作为范围索引。第 1 至 9 项给出参考规格和验收方法，第 10 项记录本轮代码改动、实测结果和未覆盖范围。
+
+### 1. 先确定哪些区域可以逐像素比较
+
+| 分类 | 适用范围 | 验收方式 |
+|---|---|---|
+| A · 双方共有 | 相同入口、相同业务状态下的导航、容器、卡片、表格、表单、弹窗、图表等 | 对照目标截图、元素位置和计算样式，逐项核验正常及交互状态。只在固定环境下对应区域未屏蔽且差异像素为零时，记录为逐像素一致 |
+| B · 共有页面中的扩展 | 时区提示、管理子导航、额外的权限字段、冻结明细、充值订单、SLA 合同等 | 共有部分按 A 类验收。扩展部分明确放置区域、触发方式及对周围布局的影响，分别检查收起、展开与无权限状态 |
+| C · StarHub 独有 | 独有的资源发布、路由亲和性、上游保护、任务插件操作等 | 指定最接近的参考组件和页面类型，检查设计规范、响应式、键盘操作和业务回归，单独报告结果 |
+
+先按页面列出区域和分类，再开始改造。不可在看到差异图后临时把失败区域划入 B 或 C 类。保留扩展业务时，优先复用目标已有的工具栏、详情抽屉或页签。确需增加内容高度时，记录插入点和预期偏移，保留整页截图，避免局部截图掩盖整体错位。目标有而 StarHub 缺少的可见控件，例如模型收藏和多模型对比，应列入功能差异，未实现时不能把整页标成完全一致。
+
+### 2. 固定参考版本、访问入口与外层布局
+
+每个场景记录双方源码版本或目录快照摘要、路由、查询参数、入口、角色、登录态、区域开关、语言、主题和侧栏偏好。目标源码位于 `../myapis-T-main/web`。参考项目更新时保留旧基线，独立审阅新旧差异后再切换，避免把实现侧截图当成新基准。
+
+| StarHub 场景 | 首选参考 | 实施要求 |
+|---|---|---|
+| 首页、认证、协议 | Web 的 `/`、`/login`、`/register`、`/forgot`、`/reset-password`、`/legal/:doc` | 首页上方显示认证弹窗。StarHub 的 `/forgot-password` 对照目标找回流程，保留原地址、登录返回和取消行为 |
+| 直接打开模型、文档、状态 | Web 的 `/models`、`/models/:id`、`/docs`、`/docs/:slug`、`/status` | 使用公共页头、正文、页脚。记录列表进入详情、锚点跳转和返回后的滚动位置 |
+| 已登录用户从控制台资源入口进入 | [ConsoleShell 资源链接](../../myapis-T-main/web/apps/web/src/features/shell/components/ConsoleShell.tsx#L235) 与 [PublicLayout](../../myapis-T-main/web/apps/web/src/features/shell/components/PublicLayout.tsx#L21) | 目标在已登录且导航状态含 `inConsole` 时保留工作台。分别验证侧栏进入、站内跳转、浏览器返回、刷新与复制链接新开，检查侧栏、面包屑、页脚和内容宽度。不能只按 URL 选外壳 |
+| 用户工作台 | Web 的 `/console`、`/console/keys`、`/console/keys/:id`、`/console/playground`、`/console/usage` 及其 logs、exports 子页、billing、account、quality 各页 | 统一按 Web 工作台量取正文和顶栏位置。新增、编辑、查看详情及筛选后返回各建场景，保留原有兼容跳转 |
+| 控制台内嵌管理 | [Web 系统路由](../../myapis-T-main/web/apps/web/src/features/system/route.tsx) 对应的总览、账号、模型、分组、渠道、同步和请求页 | 在 `/console/system/*` 下优先按 Web 外壳和同名业务页验收。既有管理子页、历史入口及权限继续生效 |
+| 独立管理业务与财务 | [Admin 业务页](../../myapis-T-main/web/apps/admin/src/features/admin-business/route.tsx)、[Admin 运维页](../../myapis-T-main/web/apps/admin/src/features/admin-ops/route.tsx) | 账号详情、财务对账、事件、区域和审计等使用上一节映射的业务内容。内嵌在控制台时只参考其内容区，独立管理外壳才采用 AdminShell 尺寸。`/finance` 保留财务角色入口，附加归档等区域按 B 类验收 |
+
+**两套容器应分别量取。** [Web ConsoleShell](../../myapis-T-main/web/apps/web/src/features/shell/components/ConsoleShell.tsx#L458) 主体最大宽 1540px，顶部留白 28px，左右内边距随视口在 16、32、40px 间切换。[AdminShell](../../myapis-T-main/web/apps/admin/src/app/components/AdminShell.tsx#L387) 最大宽 1360px，顶部留白 24px，左右内边距为 16 或 32px。两者均在 640px 起使用 32px，Web 在 1536px 起使用 40px。使用默认根字号换算，验收时同时测量容器边界和内部可用宽度。
+
+[工作台](../web/src/components/workspace-layout.tsx) 保留管理子导航，时区信息已移入顶栏的时钟按钮。对照时同时记录顶栏底边、提示区高度、标题顶边及第一张卡片顶边。先比较无提示的默认状态，再验证低余额、账户停用、管理子页签及长时区提示，确认手机上可读、可访问。
+
+### 3. 建立设计参数与组件规格表
+
+按颜色、文字、尺寸、间距、交互状态分别记录目标值、当前值、差值、实际生效规则及验证结果。以下为默认规格，页面传入的尺寸、媒体查询、主题覆盖和内容撑高需要单独检查。测量顺序为全局样式 → 页面容器 → 组件 → 局部状态，先消除共同偏移，再修正单个元素。
+
+| 对象 | 目标源码中的默认规格 | 验收重点 |
+|---|---|---|
+| 文字 | [主题映射](../../myapis-T-main/web/packages/ui/src/styles/tailwind.css) 定义界面字号 12、13、14、15、16px，正文默认 14px、行高 1.5，首页主标题使用 `clamp(40px, 5.7vw, 82px)` | 记录实际字体、字号、字重、行高、字距、换行数、数字对齐及截断位置 |
+| 颜色与表面 | 沿用上一节的 RGB 兼容方案。按画布、卡面、主次文字、边线、主色、状态色、图表色、局部深色分别映射 | 对比亮暗主题下的计算颜色、透明度、渐变、边框、阴影、焦点环及叠加后的最终截图 |
+| 圆角 | 卡片 16px、筛选区 18px、页头 20px、窗口 22px、分区 14px、控件 12px、小控件 10px、徽标 9px | 记录具体页面覆盖。例如首页认证弹窗为 20px，不能把所有浮层一律设为 22px |
+| [按钮](../../myapis-T-main/web/packages/ui/src/components/Button.tsx) | xs、sm、md、lg 高度依次 28、32、36、44px，单侧水平内边距 8、12、14、20px，字号 12、13、13、15px | 分别检查 primary、secondary、ghost、danger。默认主按钮用 ink 色，悬停才切换强调色，另查深色覆盖、加载图标和文字位置 |
+| [输入框](../../myapis-T-main/web/packages/ui/src/components/Input.tsx) 与 [下拉框](../../myapis-T-main/web/packages/ui/src/components/Select.tsx) | 输入框及常规下拉框高 36px，下拉框小号 32px。共用 [控件样式](../../myapis-T-main/web/packages/ui/src/components/shared.ts)，默认圆角 10px | 标签间距、占位色、焦点环、错误边框、提示行占位、下拉菜单宽度与边缘避让 |
+| [标准表格](../../myapis-T-main/web/packages/ui/src/styles/tables.css) | 表头基准高 40px、字号 12px，正文行基准高 56px、字号 13px、行高 20px，默认单元格上下 10px、左右 16px | 核对列顺序、数字方向、列宽、行分隔、悬停及键盘焦点、分页位置。多行内容允许自然撑高，密钥列表单独按网格验收 |
+| [通用弹窗](../../myapis-T-main/web/packages/ui/src/components/Dialog.tsx) 与 [抽屉](../../myapis-T-main/web/packages/ui/src/components/Drawer.tsx) | 默认宽度分别为 480px 和 560px，标题 17px、行高 26px。认证弹窗单独采用 416px 上限 | 检查遮罩明暗与模糊、边缘留白、标题及关闭按钮、内部滚动、底部操作区、键盘焦点与退出后返回 |
+| 其他公共控件 | 对照 [UI 组件目录](../../myapis-T-main/web/packages/ui/src/components/) 中的复选框、开关、页签、日期选择、搜索、徽标、提示和骨架屏 | 对每种实际使用的尺寸和变体记录默认、悬停、按下、键盘聚焦、选中、禁用、加载及错误状态。无此状态的控件标明不适用 |
+
+**字体需要验证实际加载结果。** 参考 [字体入口](../../myapis-T-main/web/packages/ui/src/fonts.ts)，英文 Inter 使用 400、500、600、700，等宽 JetBrains Mono 使用 400、500、600，阿拉伯文和韩文按语言加载 Noto Sans Arabic、Noto Sans KR。截图前等待语言包和字体加载结束，检查中英文混排、韩文长标题、阿拉伯文 RTL、金额与标识符的阅读方向。中文系统回退字体也要记录。相同的 CSS 字体列表在不同系统上可能产生不同的字宽。
+
+### 4. 逐页核对区域、顺序和断点
+
+每个区域先记录是否出现及出现条件，再量取相对父容器和相对视口的位置、宽高、内外边距、对齐方式、换行及滚动归属。以下按原模块编号列出首轮检查点，页面内的弹窗、抽屉、菜单和详情状态单独截图。
+
+| 模块 | 区域和顺序 | 关键检查点 |
+|---|---|---|
+| 1 · 壳层 | 侧栏品牌、分组、底部账号 → 顶栏、搜索、余额与偏好 → 提示区 → 主体 | 保留 224 / 60px 侧栏、280px 移动抽屉和 64px 顶栏。核验 1024～1279px 未手动选择时的自动折叠、手动选择后的记忆、320px 窄屏按钮可达性 |
+| 2 · 首页 | 按上一节八个分区顺序对照，单独记录首屏、正文覆盖和页脚 | 对照首屏构图、高度、标题换行、模型卡位置、24px 滚动阈值、离开首屏时的导航状态和返回顶部行为 |
+| 3 · 认证 | 遮罩 → 品牌与关闭按钮 → 表单 → 错误提示与切换入口 | 登录、注册、找回、验证码倒计时、协议展开、提交失败、移动键盘遮挡及关闭后位置。保留员工强制设置关卡 |
+| 4 · 模型 | 页头与筛选 → 卡片或列表 → 详情摘要、价格和代码示例 | [卡片网格](../../myapis-T-main/web/apps/web/src/features/models/models.css#L183) 按可用宽度自动排列，最小列宽取容器宽度与 18rem 较小值，间距 1rem。核验长名称、不同价格单位、筛选后进入详情并返回 |
+| 5 · 文档 | 目录 → 正文 → 页内锚点 | [目标布局](../../myapis-T-main/web/apps/web/src/features/docs/docs.css) 在 1024px 起使用 220px 左栏与自适应正文，间距 40px，1280px 起增加 180px 右栏。检查长代码块、表格横滚、锚点遮挡和手机目录 |
+| 6 · 状态 | 摘要、规则、公告、筛选、供应商分组、模型可用性条和逐日详情 | 五种状态颜色和空样本含义分别验证。检查公告为空、存在事故、长模型名称、规则弹窗和观测详情 |
+| 7 · 总览 | [页头 → 条件式引导 → 连接区 → 指标、趋势、近期活动 → 快捷入口](../../myapis-T-main/web/apps/web/src/features/overview/OverviewPage.tsx) | [主网格](../../myapis-T-main/web/apps/web/src/features/overview/overview.css#L556) 在 1024px 起两列，1280px 起四列，宽区与侧区按 3∶1 跨列。分别验证新用户、已有调用、余额不足和趋势请求失败 |
+| 8 · 密钥 | 搜索和筛选 → 名称与密钥、分组、周用量、配额、最近使用、到期、状态、操作 → 详情与编辑 | [列表容器](../../myapis-T-main/web/apps/web/src/features/keys/keys.css#L245) 宽度大于 920px 时按八列展示，571～920px 按两行重排，570px 及以下按四行重排。验证停用、过期、隐藏密钥、配额超长与菜单展开，保留授权和复制保护 |
+| 9 · Playground | 参数、对话、结果与代码 | [目标布局](../../myapis-T-main/web/apps/web/src/features/playground/playground.css#L425) 在 1024px 起使用 260px 参数栏，结果区位于下方；1536px 起为 272px、自适应、300px 三栏。验证流式输出、长代码、失败恢复和各区独立滚动 |
+| 10 · 用量 | 报表、日志、导出 → 筛选、指标、记录、分页、详情抽屉 | [统计卡片](../../myapis-T-main/web/apps/web/src/features/usage/usage.css#L346) 在 1024px 以下切换为两列。检查日期范围、筛选项换行、明细层级、导出列、失败诊断与返回后的筛选条件 |
+| 11 · 账单 | 余额与充值 → 余额趋势与月度资金 → 账单、分页、详情 | 执行下表的边界案例。大额、极小额、冻结与释放分别检查摘要、精确金额和原账本值 |
+| 12 · 账号 | 资料、安全、凭据、设备、注销与历史 | [账号网格](../../myapis-T-main/web/apps/web/src/features/account/account.css#L298) 在 1536px 起使用自适应主栏及 360px 侧栏。检查长设备名、当前会话、二次确认和草稿保护 |
+| 13 · 服务质量 | 指标卡 → 单元表或手机卡片 → 趋势与错误明细 → 合同扩展 | [质量页](../../myapis-T-main/web/apps/web/src/features/quality/quality.css#L499) 指标在 640px 起两列、1280px 起四列，低于 768px 切换为手机卡片。检查样本不足、未知状态、合同与精确日志跳转 |
+| 14～16 · 系统、财务及独有功能 | 逐个使用上一节的管理页面映射，分别对照页头、筛选、列表、详情、编辑与确认 | 财务、管理员及 Root 分开验收。保留已有子导航、表单权限、筛选、历史和回退路径。无一对一参考的区域按 C 类登记 |
+| 17 · 基础设施 | 主题、组件、字体、图表、语言、构建与测试 | 对公共样式变更回跑受影响页面。工程版本升级独立评估，不能用组件替换数量、删行量或构建通过代替视觉证据 |
+
+### 5. 账单页的边界用例与验收示例
+
+对照 [StarHub 账单样式](../web/src/features/billing-dashboard.css) 和 [目标账单样式](../../myapis-T-main/web/apps/web/src/features/billing/billing.css)。外层比例正确时，仍要比较内部按钮、输入区、卡片与文字位置。下表保留初次分析时的差异和验收要求。首轮实测及后续修正见文末。
+
+| 测试条件 | 应达到的结果 | 重点防止的偏差 |
+|---|---|---|
+| 639px、640px、641px | 639px 为两列预设金额和单列输入，640px 起为四列预设金额和双列输入 | 已改为低于 640px 时启用窄屏规则，防止回退到包含 640px 的旧断点 |
+| 1100px、1101px、1279px、1280px | 1280px 以下顶部和中部均单列，1280px 起顶部 5∶7、中部自适应主栏加 360px 侧栏，列间距 16px | 仅验证 1920px 和 390px 会漏掉中间宽度过早切换双栏的问题 |
+| 桌面充值卡 | 目标内边距 20px、圆角 16px，核对渐变背景、线框和卡片阴影 | 充值卡已改为 20px 内边距和 16px 圆角。余额卡仍为 24px 内边距 |
+| 预设金额按钮 | 最小高度 80px、圆角 16px，内边距上下 14px、左右 16px，选中背景为 accent-soft 的 50% 透明度 | 预设已调整为 16px 圆角并增加选中描边。额外检查悬停、键盘聚焦、选中切换和长文字 |
+| 真实业务扩展 | 充值选项、兑换码、订单结果、精确金额与冻结明细保持可访问，核对弹窗及关闭后的状态 | 禁止为了匹配截图隐藏操作、写死金额、改变账单口径或将创建订单视作到账 |
+
+[现有账单浏览器用例](../web/tests/billing-layout-browser.mjs) 已有卡片位置、分页及业务断言。保留这些用例，在相同业务夹具上增加双项目截图比较，分别运行桌面深色、桌面浅色、手机深色和手机浅色，避免主题与视口绑定。
+
+### 6. 图表、动效与交互状态单独验收
+
+- **图表。** 使用同一组时间序列、单位、精度、时区和筛选条件。先核对绘图区边界、坐标轴、刻度和值域，再核对折线曲率、线宽、渐变、网格线、图例、数据点和悬停提示。固定同一索引触发提示框，分别覆盖全零、缺失点、单点和大数。不能通过修改真实数据或计费口径来取得相同曲线。
+- **首屏与滚动。** 参考 [HeroSection](../../myapis-T-main/web/apps/web/src/features/home/components/HeroSection.tsx) 和 [useHomeScroll](../../myapis-T-main/web/apps/web/src/features/home/hooks/useHomeScroll.ts)。在同一视口高度下采集初始帧、滚动 24px 与 25px、离开首屏阈值前后、正文覆盖及返回顶部。首屏阈值取 420px 与视口高度 72% 的较大值。固定时间、随机输入和帧位置后再比对 Canvas。无法稳定复现的帧标明原因，保留关键帧和人工检查结论。
+- **动态交互。** 静态截图等待过渡结束，动效另测开始、中段和结束状态，记录时长、缓动、位移、透明度和裁切。覆盖减少动态效果偏好、后台恢复及移动端。不能以全局禁用动画后的截图代替动效验收。
+- **键盘与触控。** 用键盘和指针分别触发搜索、下拉、页签、抽屉、复制与确认。检查 Tab 次序、焦点环、Esc 关闭、返回触发器、遮罩滚动锁定、触屏上无悬停时的操作入口，以及阿拉伯文方向下箭头和抽屉朝向。
+
+### 7. 双项目截图与尺寸比对流程
+
+1. **固定环境。** 记录参考与实现版本、浏览器构建、操作系统与字体、缩放、视口宽高、设备像素比、触控模式、滚动条、语言、时区、主题、系统动效偏好。按同一环境运行两侧。先将参考页连续采集两次，排查基准自身抖动。
+2. **固定场景。** 使用脱敏的等价数据夹具，两侧接口结构不同则分别适配，保持展示字段、顺序、权限、分页、时间和数值一致。固定当前时间、侧栏偏好、滚动位置、筛选条件及弹窗状态。禁止使用真实密钥、个人信息和支付凭证，禁止实际发起支付或模型请求。
+3. **等待稳定。** 确认语言包、字体、图标、图片和目标业务数据已就绪，检查页面标志元素及连续帧位置。正常场景须确认骨架屏消失，加载场景则主动保持请求未完成。不要依赖统一等待若干秒。
+4. **分别采集。** 保存参考截图、实现截图、差异图和元素数据。固定视口截图检查粘性顶栏、抽屉和底部按钮，整页截图检查分区顺序和滚动长度，局部截图定位组件差异。以角色、可访问名称和稳定区域标识匹配双方元素，允许 DOM 结构不同。
+5. **计算差异。** 记录每个匹配元素的 x、y、宽、高、相对父级偏移、行数和计算样式。原始截图按相同尺寸逐像素比较，尺寸不同先记录失败，不允许拉伸、自动裁齐或平移后报通过。输出差异像素数、有效像素总数及最大几何偏差。
+6. **处理例外。** 优先固定动态值。确实无法固定的内容需提前登记区域、原因及范围，保留未遮挡原图和整页布局检查。报告中列明排除面积及未验证项，局部通过不能推导为整页逐像素一致。
+7. **逐层修正。** 优先排查字体与全局样式，再处理外壳、页面网格、组件和交互状态。每次修正重跑原失败场景与共享此组件的页面，验证业务、键盘和窄屏行为。参考图只随经核对的目标版本变化更新。
+
+### 8. 场景矩阵与判定标准
+
+建议固定以下基础视口，宽高单位为 CSS 像素。高度会影响首屏和弹窗，记录时不可只写宽度。
+
+| 维度 | 基础组合与补测条件 |
+|---|---|
+| 视口 | 1920×1080、1440×900、1280×800、1024×768、768×1024、640×900、390×844、320×568 |
+| 语言与主题 | 中文、英文、韩文、阿拉伯文 RTL 各跑浅色与深色。每个页面每种固定入口与状态形成 8 × 4 × 2 = 64 个基础场景 |
+| 断点 | 在相关页面测试 640、768、1024、1280、1536px 的前 1px、断点本身和后 1px。密钥页另测实际容器宽 569 / 570 / 571px 与 919 / 920 / 921px，覆盖侧栏展开与收起 |
+| 数据与权限 | 正常、空、加载、请求失败、重试、长文案、大金额、零值与未知值。按功能分别验证匿名、普通用户、财务、管理员、Root、需强制安全设置等状态 |
+| 交互 | 初始、悬停、键盘聚焦、选中、禁用、提交中、错误、展开、关闭与返回。对影响布局的状态单独截图，记录前置操作 |
+
+| 结果 | 判定条件 |
+|---|---|
+| 逐像素一致 | 固定场景、同尺寸、无屏蔽、无缩放，原图差异像素为 0。结论只适用于已测场景和区域，交互与业务另行验证 |
+| 严格视觉对齐 | 建议以关键元素位置和尺寸各项绝对偏差不超过 1 个 CSS 像素为几何门槛。字体、颜色、行列数、断点、文字换行及交互状态按目标核验，剩余图像差异逐项记录并复核。此级别不标为逐像素一致 |
+| 扩展区域符合规范 | B 类扩展和 C 类页面通过指定组件及交互规范检查，业务与权限回归通过。单列统计，不计入共有区域的零差异数量 |
+| 待修正 | 存在未解释的差异、遗漏区域、内容截断、错误换行、操作不可达、权限变化或业务回归。需要附差异证据和复测结果 |
+| 待验证 | 参考页无法运行、场景未采集、数据无法匹配或基准不稳定。保留在计划总数中，不能作为通过或剔除 |
+
+**完成度分开统计。** 报告计划场景数、已执行数、未执行数、共有区域逐像素一致数、严格视觉对齐数、扩展规范通过数及业务回归失败数。按场景唯一编号去重，不能将一个场景的多个截图重复计数。只有明确范围内计划的全部 A 类场景均有零差异证据，才能写明“该版本、该环境、该场景集内共有区域逐像素一致”。不同版本、设备及未测状态不外推结论。
+
+### 9. 实施顺序与逐页交付记录
+
+1. **基线与公共布局。** 先跑通一个可重复的双项目场景，再调整字体、颜色、表面、间距、通用控件、顶栏、侧栏和入口上下文。确认公共页面从控制台进入与直接访问两条路径。
+2. **三个样板页面。** 总览验证图表与卡片，密钥验证容器重排和操作，账单验证临界宽度、表单和金额。样板中出现的共性差异回到共享样式修正。
+3. **逐模块推广。** 覆盖用量、账号、Playground、质量、首页、认证、模型、文档、状态，再核对管理与财务。独有功能按指定参考控件逐项验收。
+4. **全量复核。** 汇总未验证场景和业务例外。前端执行类型检查、构建、单元测试、国际化检查与受影响的浏览器和无障碍用例。涉及 Go 或前端嵌入交付时按仓库约定补充构建、静态检查和测试。已有测试通过与双项目视觉一致分别报告。
+
+每个场景复制下表填写。下列账单示例已填入本轮实测值。
+
+| 记录项 | 示例 |
+|---|---|
+| 场景编号与范围 | `billing-presets-640-zh-light`，A 类，充值金额预设与输入区 |
+| 双方入口和环境 | 两侧 `/console/billing`，普通用户，640×900，中文浅色。记录版本、浏览器、字体、像素比和夹具编号 |
+| 目标与业务保护 | 预设金额四列、输入区两列，金额选择与校验可用，不提交真实支付 |
+| 实测与证据 | 两侧充值卡均宽 576px，首个预设按钮均为 126×80px，输入区均为 534×44px。StarHub 在 639px、640px、641px 分别验证预设列数为 2、4、4，输入区列数为 1、2、2。见 [640px 参考图](../web/test-results/alignment/640-reference.png)、[实测图](../web/test-results/alignment/640-starhub.png) 和 [差异图](../web/test-results/alignment/640-diff.png) |
+| 例外及复测 | StarHub 显示模拟收银台及兑换码入口。保留金额与支付说明，使用模拟数据，不提交真实支付 |
+| 当前结论 | 指定元素几何检查通过，整屏仍有像素差异 |
+
+### 10. 首轮实施及实测记录
+
+**本轮完成了共用布局和部分页面的实现，并实测了账单首屏。** 双项目共采集 9 组账单视口。每组比较顶栏、标题、余额卡、余额数字、统计栏、充值卡、首个预设按钮、充值输入区这 8 个元素的边界矩形。72 组元素中有 70 组的横纵坐标、宽高全部相同，另 2 组仅充值卡高度不同。整屏原图逐像素一致的场景为 **0/9**。这些数字只描述此次采样，不能换算成全站完成率。
+
+#### 10.1 已落地的改动
+
+| 区域 | 本轮实施与保留项 |
+|---|---|
+| 主题和工作台 | 调整 [主题变量](../web/src/tokens/theme.css)、[工作台布局](../web/src/components/workspace-layout.css) 与侧栏。工作台顶栏 64px，常用控制台正文最大宽 1540px，左右留白随视口切换。低于 1024px 使用抽屉，1024 至 1279px 默认收起，1280px 起默认展开，已保存的用户选择优先。桌面侧栏收起与展开分别为 60px 和 224px |
+| 入口上下文 | [资源页外壳](../web/src/components/resource-workspace.tsx) 配合登录态与导航状态，保留从控制台打开模型、文档、状态页时的工作台导航。直接访问公开地址仍使用公开页头。模型列表筛选、详情返回和文档站内链接传递导航状态 |
+| 账单 | [余额与充值](../web/src/features/billing-center.tsx) 调整标题操作、余额统计、充值及帮助入口。[布局](../web/src/features/billing-dashboard.css) 在 640px 切换金额预设和输入列数，在 1280px 切换双栏。保留余额精度详情、模拟充值警示、兑换码和原有支付逻辑 |
+| 其他页面 | 总览、密钥、用量、账号和 Playground 调整正文容器。密钥列表按容器宽度重排现有字段。公开页调整页头、认证弹窗、模型卡片及文档目录，支持宽屏文章目录、锚点定位和滚动高亮。此行各页尚未完成双项目逐页截图验收 |
+
+#### 10.2 账单首屏实测
+
+使用 Windows 上的 Chrome 158.0.8127.108，DPR 为 1，中文浅色，UTC，固定时间为 `2026-12-17T07:00:00Z`，普通用户余额为 170 美元。双方分别加载各自的生产构建，共同使用 [对照脚本](../web/tests/alignment-browser.mjs) 提供的本地数据，关闭外部请求和写操作。StarHub 基于 `33365f2` 加本次工作区变更，参考项目无 Git 版本信息，采用同级目录的独立构建副本。参考与当前构建入口 `index.html` 的 SHA-256 前 16 位分别为 `1C9D5E4735D6DFE6` 和 `3F08259235FE84D2`。
+
+| 视口 | 8 个元素中边界矩形完全一致数 | 充值卡高度差（StarHub 减参考） | 整屏差异像素占比 |
+|---|---:|---:|---:|
+| 320×568 | 7 | +44px | 24.57% |
+| 390×844 | 7 | +24px | 24.88% |
+| 640×900 | 8 | 0 | 18.86% |
+| 768×1024 | 8 | 0 | 25.88% |
+| 1024×768 | 8 | 0 | 16.44% |
+| 1279×900 | 8 | 0 | 16.84% |
+| 1280×900 | 8 | 0 | 32.72% |
+| 1440×900 | 8 | 0 | 33.42% |
+| 1920×1080 | 8 | 0 | 37.86% |
+
+**如何解读差异。** 脚本对同尺寸首屏逐点比较 RGBA，不缩放、不屏蔽。单个通道变化也会计入差异。表中比例涵盖文字、图标、抗锯齿、控件、图表及业务内容，不能据此判断同等比例的布局错误。两处窄屏高度差来自付款操作区、模拟支付提示和兑换码入口的合计占高。脚本单独断言这两个偏移值，未将它们记为相同。手机上的余额卡、充值卡起点、预设按钮和输入区位置均与参考一致。下方内容仍需随业务扩展一起复核。
+
+#### 10.3 复测与剩余工作
+
+在 `web` 目录运行 `npm.cmd run build`，然后执行 `node tests/alignment-browser.mjs`。默认读取 `tmp/myapis-alignment-preview/apps/web/dist` 中的参考构建，也可通过环境变量 `MYAPIS_DIST` 指向另一份已构建的参考 Web 应用。输出包含 [测量数据](../web/test-results/alignment/billing.json)、[390px 参考图](../web/test-results/alignment/390-reference.png)、[390px 实测图](../web/test-results/alignment/390-starhub.png)、[1440px 差异图](../web/test-results/alignment/1440-diff.png) 以及其余宽度的成对截图。以上均为首轮归档。第二轮脚本已改用独立输出目录，复测同一轮会覆盖同名文件。文档、临时构建与截图目录均受本仓库 Git 忽略规则影响。
+
+- 前端类型检查、生产构建、国际化校验通过。单元测试 129 个文件通过，1342 项通过，4 项跳过。构建仍有部分产物超过 500 kB 的提示。
+- 总览、密钥、账单、模型、Playground 分别运行了中、英、阿、韩四种语言下 1920px 和 390px 的浏览器回归。对照脚本另查了工作台入口与返回、侧栏偏好、时区弹层、窄屏语言菜单、文档锚点与登录弹窗尺寸。上述交互检查只能证明相应路径可用。
+- 仍需单独比对首页动态效果、模型收藏与对比、密钥字段差异、账单下半页、管理和财务页面、独有功能及暗色、RTL、长文本、不同权限和异常状态。尚未进行全站双项目截图回归、真实支付或完整后端联调。本轮未修改 Go 代码。
+
+## 首轮对齐结果复核｜能否确认与 myapis-T-main 全站 100% 对齐（2026-12-18）
+
+**现有证据可以确认账单页所测的主要元素位置已经对齐，尚不足以确认全站 100% 对齐。** 本节复核 12 月 17 日留存的 [双项目测量数据](../web/test-results/alignment/billing.json) 和 [浏览器对照脚本](../web/tests/alignment-browser.mjs)，沿用上节的构建版本、模拟数据和运行环境。首轮已调整主题、工作台、响应式侧栏、顶栏、账单、密钥、模型、文档和认证弹窗。其中，账单有两套应用在同一组视口下的对照记录，其他页面的证据主要来自 StarHub 自身的布局与交互回归。两类证据应分别记录。
+
+### 1. 70/72 和 0/9 分别说明什么
+
+| 复核对象 | 从原始记录可以确认的结果 | 还不能确认的内容 |
+|---|---|---|
+| 账单主要元素 | 在 9 个视口中，顶栏、标题、余额卡、余额数字、统计栏、首个金额预设和输入区这 7 个元素的横纵坐标、宽高全部相同。充值卡在另外 7 个视口也完全相同，合计 70/72 | 只测了首个金额预设，无法由此确认每个按钮的文字换行、选中态、焦点环和禁用态。顶栏外框相同也无法证明内部操作项逐一相同 |
+| 手机充值卡 | 320px 和 390px 下，两侧卡片起点和宽度一致，StarHub 分别高 44px 和 24px。模拟支付提示、付款操作和兑换码入口需要额外空间 | 仍需确认卡片下方的趋势图、流水与分页是否仅受这一处高度差影响，展开兑换码后是否出现新的错位或操作遮挡 |
+| 账单首屏图像 | 9 组原图均存在差异。1440×900 下 8 个元素的边界矩形全部相同，整屏仍有 433,103 个像素不同，占 33.42% | 不能把差异像素占比直接换算成布局错误率，也不能把 70/72 换算成全站对齐率。各区域的颜色、字体、图标、文案和业务内容还需分别核查 |
+| 工程与交互回归 | 上轮前端构建、类型检查和国际化检查通过，单元测试 1342 项通过、4 项跳过。总览、密钥、账单、模型和 Playground 的四语浏览器回归覆盖了桌面与手机 | 这些检查没有为所有页面提供同场景的参考截图，无法证明暗色主题、阿拉伯语从右向左布局、不同角色及异常状态与参考项目一致 |
+
+### 2. 为什么脚本通过后仍需复核
+
+首轮的几何断言对常规坐标和尺寸允许最多 1 个 CSS 像素的偏差，并对两种手机宽度单独核对已知的充值卡高度差。上面的 70 组完全相同来自对原始坐标和尺寸逐项比较。图像比较记录差异像素数量并输出差异图，首轮脚本没有要求差异像素数为零。因此，即使脚本全部通过，也应同时查看原始测量值和图像。
+
+**首屏截图还有可见范围限制。** 在 320×568 下，充值输入区顶边约为 697px，已超出首屏。390×844 下，输入区底边约为 805px，StarHub 充值卡底边约为 997px，卡片尾部仍需滚动查看。两种宽度的高度差都能从元素测量中读出，单看首屏无法检查完整付款区。复测时应补拍滚动至充值卡底部、展开兑换码以及提交无效金额后的画面，并记录下一张卡片的顶边。若下一张卡片的偏移恰好等于充值卡的高度差，且两卡之间的间距相同，即可将偏移归因于上方扩展内容。若仍有额外偏移，再排查外边距、网格间距和换行。
+
+### 3. 后续逐页复核顺序与完成条件
+
+1. **先补齐账单整页证据。** 对照手机充值卡尾部、趋势图、流水、筛选和分页，保留模拟支付警示与兑换码功能。分别记录收起、展开、错误和空数据状态。为每处可见差异标明原因、影响范围和复测结论。
+2. **复核共用布局和高频页面。** 以总览、密钥、用量、账号和 Playground 为样本，同时检查侧栏默认状态、手动收起、刷新后恢复及手机抽屉。模型、文档和状态页分别从控制台进入及通过公开地址直达，核对页头、侧栏、页脚、正文宽度和返回路径。
+3. **单列尚未覆盖的功能与页面。** 首页动态效果按初始、播放和减少动态效果三种状态采集。模型收藏与对比、密钥字段差异逐项登记。管理后台和财务页面按实际角色与入口取样，区分控制台内嵌布局与独立管理布局。StarHub 独有功能单独验收，不计入双方共有区域的逐像素一致数。
+4. **按证据更新结论。** 每个场景保留双方版本、路由、角色、语言、主题、视口、数据状态、原图、差异图及测量值。共有区域只有在相同条件下逐像素复测为零差异，才能对该场景给出逐像素一致的结论。保留的业务扩展、已知偏移与未测场景继续单列，直到全部计划场景完成复核。
+
+## 第二轮问题定位与修复｜工作台交互、响应式布局及账单下半页（2026-12-18）
+
+**复核范围。** 重新检查上节没有覆盖的短文档锚点、登录恢复过程、抽屉内快捷键、320px 长文案、账号中心临界宽度及充值区之后的布局。以下为修复前的复现条件，沿用上节的本地数据。保留首轮的 70/72 和 0/9 作为当时的采样记录，不将其外推到其他页面。
+
+### 1. 已复现问题及修复要求
+
+| 优先级 | 复现条件和影响 | 验收要求 |
+|---|---|---|
+| P1 | 打开移动导航后按 Ctrl/⌘+K。搜索框获得焦点，但弹窗层级 50 低于导航遮罩 75 和抽屉 80，回车能触发不可见选项 | 抽屉打开时快捷键不激活底层搜索。Esc 关闭抽屉并恢复焦点，随后快捷键可正常打开搜索 |
+| P1 | 320px 英文及回退到英文文案的韩语界面，按钮宽 246px，100 美元和 10,000 美元的内容各需约 256px 和 276px | 允许长文案换行，保持金额及箭头完整，检查内容实际边界，避免只检查页面横向滚动 |
+| P2 | 1440×900 下从控制台进入鉴权与密钥文档，滚动范围仅约 30px。点击前两章后，触底逻辑错误选中了第三章 | 目录点击、直接打开锚点与历史返回均保持正确高亮，手动滚动后仍能更新 |
+| P2 | 从控制台进入模型、文档或状态后刷新，登录恢复期间短暂渲染公开页头和页脚 | 带工作台入口状态的资源页在身份未确认时显示加载状态，确认后使用相应布局。直接访问公开地址的路径继续可用 |
+| P2 | 账号中心在 1101px 开始双栏，参考页面从 1536px 开始 | 1535px 及以下主栏和侧栏上下排列，1536px 起侧栏 360px，检查保存折叠偏好后的显示 |
+| P2 | 账单顶部元素位置一致时，余额趋势与月度资金仍出现独立高度差，图表刻度和日期抽样也不同 | 分开测量充值、趋势、月度资金及流水。保留每日明细、账本口径、模拟提示、兑换码与重试入口 |
+
+### 2. 账单下半页的修复前测量
+
+下表为各卡片高度差，单位为 CSS 像素，正值表示 StarHub 更高。
+
+| 视口 | 充值卡 | 趋势卡 | 本月资金卡 |
+|---|---:|---:|---:|
+| 320×568 | +44 | +20.5 | +63.5 |
+| 390×844 | +24 | +2.5 | +45.5 |
+| 640×900 | 0 | +10.5 | +45.5 |
+| 1440×900 | 0 | +16 | +16 |
+
+以 390px 为例，趋势卡起点偏移 24px，与充值卡额外高度相同。月度资金卡起点偏移 26.5px，另有 2.5px 来自趋势卡。在 1440px 双栏下，两卡同排且相互拉伸，应核查两列自身所需高度。余额 170 美元时，参考纵轴从 0 到 200，每格 50 美元，原图表从 0 到 180，每格 45 美元。刻度调整只影响显示，原始纳美元值、未知数据和业务精度必须保留。
+
+### 3. 回归覆盖和文档校正
+
+旧对照脚本只测首个金额预设，首屏截图未覆盖完整付款区，脚本也未对整屏像素变化设回归条件。补测所有预设、输入错误、兑换码展开、趋势和资金、账单列表、慢速登录恢复、短文档高亮、移动抽屉键盘操作以及多语言窄屏。几何偏差、允许保留的业务扩展与图像变化分别记录，不能以放宽阈值来消除失败。
+
+模块状态应按实际入口与渲染效果判断。工作台已挂载搜索和跳转正文，首页由 BrandHome 与 HomePortal 组合，认证弹窗、文档目录、Playground 响应式布局和账单断点已有实现。服务质量应核对实际导入的 quality-report.css 和 quality-contracts.css。组件命名、文件行数和依赖版本单列为工程事项。
+
+### 4. 第二轮修复与实测
+
+**交互修复。** [工作台抽屉](../web/src/components/workspace-layout.tsx) 打开时焦点进入关闭按钮，[搜索](../web/src/components/product-shell.tsx) 暂停响应全局快捷键。关闭抽屉后焦点回到原按钮，搜索快捷键恢复。减少动态效果模式下禁用抽屉子节点的过渡，避免继承的隐藏状态延迟一帧而丢失焦点。[文档目录](../web/src/pages/docs/index.tsx) 在多个标题共用同一滚动位置时优先显示当前锚点，滚动离开后重新依据正文位置判断。[资源页路由](../web/src/main.tsx) 在工作台入口恢复身份时等待结果，网络异常可重试，明确未登录才回到公开布局。[账号中心](../web/src/features/account-center.css) 从 1536px 起显示 360px 侧栏。
+
+**账单修复。** [充值区](../web/src/features/billing-center.tsx) 允许支付按钮长文案换行，金额保持完整。中文界面将勿填真实卡号的提示移到支付方式旁，保留模拟充值不增加 API 余额的说明及兑换码操作。[余额趋势](../web/src/features/billing-balance-history.tsx) 根据实际余额范围计算 5 个刻度，按图表宽度选取日期，阿拉伯语下镜像显示。每日精确余额入口移到卡片标题行，未知值保留为空缺。[资金区样式](../web/src/features/billing-dashboard.css) 调整行距、内边距和说明位置，模拟订单提示归入流水容器。金额计算、预扣结算、支付流程及后端接口未作变更。
+
+**账单对照。** 采用与首轮一致的固定中文浅色场景。按原 8 个元素统计，边界矩形完全相同的结果从 70/72 提升到 72/72。扩展至每组 14 个元素后，以下 13 个元素在全部 9 个视口中横纵坐标及宽高都相同，共 117 组。它们为顶栏、标题、余额卡、余额数字、统计栏、充值卡、4 个金额按钮、输入区、趋势卡和月度资金卡。第 14 个元素是流水容器，9 组均只有高度不同，实际共计 117/126 组矩形完全相同。图表的坐标标签集合在全部 9 组中一致。
+
+| 视口 | 充值、趋势、月度资金卡高度差 | 流水容器高度差 | 首轮首屏差异像素占比 | 本轮首屏差异像素占比 |
+|---|---:|---:|---:|---:|
+| 320×568 | 均为 0 | +351.67px | 24.57% | 22.47% |
+| 390×844 | 均为 0 | +290.17px | 24.88% | 19.05% |
+| 640×900 | 均为 0 | +229.98px | 18.86% | 16.08% |
+| 768×1024 | 均为 0 | +181.98px | 25.88% | 22.18% |
+| 1024×768 | 均为 0 | +181.98px | 16.44% | 16.39% |
+| 1279×900 | 均为 0 | +181.98px | 16.84% | 13.95% |
+| 1280×900 | 均为 0 | +181.98px | 32.72% | 23.54% |
+| 1440×900 | 均为 0 | +181.98px | 33.42% | 24.35% |
+| 1920×1080 | 均为 0 | +181.98px | 37.86% | 32.40% |
+
+**仍有差异。** 流水容器保留模拟订单、模拟资金记录、独立 API 账本的说明、操作和分页。即使使用空流水数据，这些内容仍会占用空间。脚本对流水容器检查横纵坐标及宽度，记录实际高度，未将其算作完全一致。所有视口的整屏原图仍存在差异，逐像素一致为 0/9。其他页面的交互验证不计入账单双项目统计。
+
+**复测方式。** 在 `web` 目录依次运行 `npm.cmd run build` 和 `node tests/alignment-browser.mjs`。保留上节的参考构建路径设置。第二轮脚本使用 [独立测量记录](../web/test-results/alignment-round2/billing.json)，另存双方首屏、整页和首屏差异图。可对照 [320px 参考整页](../web/test-results/alignment-round2/320-reference-full.png)、[320px StarHub 整页](../web/test-results/alignment-round2/320-starhub-full.png)、[英文最高金额](../web/test-results/alignment-round2/maximum-320-en.png) 和 [阿拉伯文最高金额](../web/test-results/alignment-round2/maximum-320-ar.png)。
+
+- [对照脚本](../web/tests/alignment-browser.mjs) 保留 1 个 CSS 像素的常规容差，删除手机充值卡高度例外。首屏差异比例超过对应首轮记录 1 个百分点时测试失败。此阈值用于提示回归，不能据此判定视觉完全一致。全页截图用于查看折行与下方布局，像素比例仍按相同尺寸的首屏计算。
+- 交互检查覆盖抽屉与快捷键、短文章三处锚点、历史返回、滚动、三种资源页慢速恢复、请求失败重试、会话失效回退、账号中心 7 种宽度，以及中英阿韩 320px 和 390px 的支付按钮、无效金额、兑换码展开及每日余额明细。
+- 前端生产构建、类型检查和国际化校验通过。单元测试 129 个文件共 1342 项通过，4 项跳过。账号和账单各完成四语双尺寸浏览器回归。构建仍有部分产物大于 500 kB 的提示。所有浏览器检查均使用本地模拟数据，未提交真实支付或部署。
+
+## 第二轮修复验收结论｜已解决的问题与剩余视觉差异（2026-12-18）
+
+**原有账单检查项已全部对齐，扩大范围后仍能看到流水区的高度差。** 本节汇总前述六类问题的处理结果，并按相同口径复核 [首轮测量记录](../web/test-results/alignment/billing.json) 和 [第二轮测量记录](../web/test-results/alignment-round2/billing.json)。两轮均使用普通用户、中文浅色、固定时间和模拟金额。以下结论适用于已测构建与场景，未新增一轮浏览器采样。
+
+### 1. 六类问题的验收结果
+
+| 问题 | 修复后可确认的行为 | 验收范围 |
+|---|---|---|
+| 移动导航与搜索冲突 | 打开抽屉后焦点进入关闭按钮。Ctrl/⌘+K 不会激活被遮挡的搜索框。Esc 关闭抽屉后焦点返回菜单按钮，快捷键可再次打开搜索 | 移动抽屉、键盘操作与焦点恢复 |
+| 窄屏支付按钮溢出 | 长文案可以换行，金额保持完整。用 100 和 10,000 美元检查了文字和箭头的实际边界，同时验证无效金额禁用支付及兑换码展开 | 中文、英文、阿拉伯文、韩文，320px 与 390px。见 [英文按钮](../web/test-results/alignment-round2/maximum-320-en.png) 和 [阿拉伯文按钮](../web/test-results/alignment-round2/maximum-320-ar.png) |
+| 短文档目录高亮错误 | 多个标题共享同一滚动终点时，高亮跟随所选锚点。返回上一章节和手动滚动后，目录能相应更新 | 鉴权与密钥文档的三处锚点、直接访问、刷新和历史返回 |
+| 资源页刷新闪烁 | 从控制台进入模型、文档、状态页后刷新，等待登录恢复期间不显示公开页头和页脚。恢复请求失败时可重试，确认会话失效后显示公开页面 | 三种入口均检查了延迟恢复，模型页另测了请求失败和会话失效 |
+| 账号中心过早切换双栏 | 主网格在 1535px 及以下保持单栏，从 1536px 起显示 360px 侧栏 | 1100、1101、1280、1440、1535、1536、1920px 七个宽度 |
+| 账单卡片与图表偏移 | 充值、余额趋势、本月资金三张卡的高度差均归零。四个金额预设的位置和尺寸、图表日期及金额刻度标签集合均与参考项目一致 | 九个中文浅色视口。保留每日余额明细、模拟支付提示、兑换码和原有账务处理 |
+
+### 2. 如何判断本轮改善幅度
+
+**同一批检查项从 70/72 提升到 72/72。** 首轮仅有的两处偏差集中在手机充值卡，320px 下多出 44px，390px 下多出 24px。本轮两处差值均为 0，脚本也取消了针对这两种高度差的例外。按原口径比较，可以确认已消除这两处偏移。
+
+**扩展后的 126 组测量中，全部元素的横坐标、纵坐标和宽度一致，117 组的高度也一致。** 新增检查覆盖其余三个金额预设、趋势卡、月度资金卡和流水容器。剩下的 9 组差异全部来自同一流水容器在不同宽度下的高度。StarHub 保留了模拟订单和资金记录、独立 API 账本、操作说明与分页。这些功能在空数据状态下也会占用空间。后续应分开比较共有表头、数据行和扩展操作区，避免为压缩总高度而隐藏信息或移除操作。
+
+**九个视口的首屏差异像素占比均下降，逐像素一致仍为 0/9。** 其中 1280×900 的降幅最大，从 32.72% 降至 23.54%，减少 9.18 个百分点。1440×900 从 33.42% 降至 24.35%，减少 9.07 个百分点。1024×768 仅减少约 0.05 个百分点，适合优先复查该宽度下的顶栏、折叠侧栏、文字和控件样式。现有统计无法单独确定各类差异的贡献。
+
+### 3. 首屏与整页需分别验收
+
+在 320、390、640、768、1024、1279px 六组视口中，流水容器的顶边均在首屏下方。以 390×844 为例，两侧流水区都从约 1681px 处开始。该区域多出的约 290px 高度不会出现在首屏差异图中。即使在 1440×900 下，流水区也从 870px 处才开始，首屏只能看到顶部 30px。因此，流水区高度差无法解释全部首屏像素差异，首屏通过也无法证明滚动后的内容已经对齐。
+
+后续复核建议先用 [1024px 首屏差异图](../web/test-results/alignment-round2/1024-diff.png) 定位共有区域中的可见偏差，再并排查看 [390px 参考整页](../web/test-results/alignment-round2/390-reference-full.png) 和 [390px StarHub 整页](../web/test-results/alignment-round2/390-starhub-full.png)。流水区应补充非空、多页、长金额、筛选后无结果以及加载失败等场景，逐项检查操作可达性、换行、横向滚动和分页位置。暗色、从右向左布局及其他页面的双项目截图继续独立验收。
+
+**本轮可确认六类已复现问题在上述场景中通过回归。** 上轮生产构建、类型检查和国际化校验通过，单元测试 1342 项通过、4 项跳过。全站仍缺少覆盖全部页面、角色与状态的双项目证据，不能据此宣称全站 100% 对齐。
+
+## 第三轮远程对齐分析与实施｜以 18443 实际控制台为基准（2026-12-18）
+
+### 1. 远程核对结论
+
+当前只完成了部分布局规格调整，导航结构、页面内容和组件细节仍有明显差异。实际查看了 3008 与 18443 两个远程服务中已登录 root 的工作台概览、运营总览、余额与充值三组页面，并核对当前源码。
+
+| 区域 | 18443 参考服务 | 3008 当前服务 | 判断 |
+|---|---|---|---|
+| 左侧导航 | 工作空间 → 系统管理 → 资源；系统管理直接显示七个业务入口 | 工作空间 → 资源 → 平台管理；进入后再显示经营、模型与资源等多组导航 | 导航组织尚未对齐 |
+| 顶栏 | 搜索、余额、语言、主题、头像菜单；进入管理页仍显示余额 | 多出时区按钮；管理页隐藏余额；头像直接跳转账号中心 | 控件与交互都有差异 |
+| 工作台指标卡 | 余额字号随容器变化，辅助信息较精简 | 余额字号更大，增加可用天数等说明 | 卡片高度与内部排版不同 |
+| 工作台消耗趋势 | 按密钥区分的堆叠柱状图 | 全部密钥汇总的面积折线图 | 展示维度、图表类型均不同 |
+| 运营总览 | 标题后先显示实时 RPM、TPM，再显示经营指标 | 先显示经营说明、统计口径，再显示指标；没有吞吐卡 | 页面结构及可见能力有缺口 |
+| 账单主布局 | 余额、充值、趋势、本月资金分栏 | 主要卡片位置和分栏已明显接近 | 上轮调整已有实际效果 |
+| 账单内部 | 图标、金额摘要、支付及流水布局采用参考组件 | 保留模拟充值、兑换码、API 账本说明，部分文字、图标、精度不同 | 继续区分展示差异和业务差异 |
+
+两个系统的余额、调用数量、币种和时区配置本身不同，不能直接用这些数值判断视觉对齐。18443 的 `/console/system/*` 使用 Web 控制台外壳和内嵌管理页面，共有页面以该服务及对应 Web 源码为准；独立 Admin 页面不再替代这些共有页面的参考。
+
+### 2. 此前验证通过而远程仍不一致的原因
+
+1. 此前双项目验收主要集中在账单页，其他页面尚未完成逐页对照，账单元素位置一致不代表全站完成。
+2. `web/tests/alignment-browser.mjs` 使用普通用户夹具，并让参考端管理员身份接口返回 401，因此系统管理导航没有进入对照场景。图像断言限制相对上一轮的差异增幅，不要求视觉一致。
+3. `workspace-navigation.tsx` 仍采用平台管理入口加分组展开；`business-report.tsx` 仍渲染经营说明和原指标布局。即使部署正确，仍会出现这些差异。
+4. 文档同时参考 Web 控制台和独立 Admin 页面，下一轮需收敛到远程实际入口。
+
+本地对齐改动尚有未提交文件，远程镜像是否包含全部改动尚未核实。当前源码本身已经足以解释多处不一致，不能只依靠重新部署解决。Docker 会重新构建前端并嵌入 Go 服务，更新时需发布完整新镜像。
+
+### 3. 实施顺序与业务边界
+
+1. 统一导航和顶栏：工作空间、系统管理七个入口、资源依次排列；额外管理功能放在独立的扩展区域，历史链接和权限保留。对齐角色标识、余额及头像菜单，将时区说明纳入账号菜单。
+2. 重排运营总览：标题、实时 RPM/TPM、经营指标、趋势和排名。新增真实只读吞吐数据，缺失或失败显示未知，不使用演示数值补齐；与原经营口径分开。
+3. 调整工作台总览：卡片排版及按密钥堆叠柱图，保留真实数据与纳美元精度；问候语及标题日期按展示时区处理，统计边界继续明确标注 UTC。
+4. 继续精修账单：保留已接近的主布局，统一图标、金额摘要和流水展示，继续明确模拟充值与 API 余额的区别，不改写账本或把模拟订单当作真实到账。
+5. 补 root、普通用户及财务角色验证；覆盖工作台、运营总览、账单、菜单、管理扩展入口、暗色及窄屏。双项目共有区域按固定数据和环境比较，扩展业务单列，不以旧账单几何通过作为全站验收。
+
+### 4. 本轮实施与验证记录
+
+#### 4.1 已实现的改动
+
+| 范围 | 实施结果 |
+|---|---|
+| 导航与入口 | 主导航改为工作空间 → 系统管理七项 → 资源 → 扩展管理。财务独立入口和 Root 网关权限保留，原模型目录、资源定价、投放、审计等地址仍可访问。新增 `/console/system/requests` 管理入口，复用已有真实日志及详情能力，普通用户不能进入该管理入口 |
+| 顶栏和账号 | 管理页面继续显示真实余额；顶部及底部头像改为账号菜单，提供账号、账单、展示时区与退出。菜单支持 Escape、焦点返回和外部关闭。Windows 搜索提示显示 Ctrl+K，品牌图形及浅色辅助/状态/图表色向参考统一 |
+| 运营总览 | 删除独立占高的经营范围说明，保留指标口径提示；标题、周期/刷新、RPM/TPM、四列经营指标、趋势、分布、排名与管理快捷入口依次排列。修正标题字号、卡片密度、窄屏换行及空数据区高度 |
+| 真实吞吐 | 新增管理员只读 `/api/business-throughput`。实时值统计最近 60 秒完成日志；时段峰值按所选范围内 UTC 自然分钟聚合，TPM 为日志记录的输入与输出词元数之和。排除无账号记录，窗口上限 31 天、查询超时 5 秒，前端每 10 秒读取，失败显示未知并可重试。该口径不包含尚未完成的请求或上游尝试，界面明确标注“完成日志” |
+| 工作台趋势 | 真实本人用量接口增加 `day_token` 聚合，服务端仍强制本人账号，即使调用者是 Root 也不能借该接口读取其他账号。按密钥堆叠柱图，最多五个独立系列加其他系列；精确金额保留 BigInt，绘图才转为数字，提示显示原始精确值。失败重试同步恢复趋势及统计卡 |
+| 问候与金额 | 问候语和标题日期跟随已解析的展示时区，日/月统计继续保持既有 UTC 边界。控制台金额摘要显示二至四位，小额非零值不显示为零，精确详情和实际账本值不变 |
+| 账单 | 保留已对齐的外层尺寸、模拟支付警示、兑换码、资金明细及真实 API 账本。调整摘要精度并为本月资金补充图标，不把模拟充值变成真实充值 |
+| 验收 | 对照脚本支持 Root 和主题；新增运营总览双项目场景，核对双方实际语言及主题后采样，补普通用户、财务、管理员、Root 四角色，七个共有管理入口及扩展权限验证 |
+
+#### 4.2 本轮验证与证据
+
+- 前端单元测试：130 个文件、1345 项通过，4 项既有跳过；新增用例覆盖展示时区跨日、密钥系列精确合并、重复记录拒绝及非零小额格式化。
+- Go 新增专项测试通过：吞吐统计时间边界、管理员权限、窗口校验，以及按日/密钥聚合的本人隔离和精确金额。
+- `go build ./...`、`go vet ./...`、含前端 Go 构建已通过；前端类型检查、生产构建与国际化检查已通过。最终构建及浏览器回归仍按下方收尾记录更新。
+- 工作台概览完成中、英、阿、韩四语 × 1920/390px 的布局、真实夹具指标、控制、无障碍、错误重试和导航检查；运营总览已完成四语桌面/手机 13 项专项检查。
+- 账单双项目九视口几何与坐标标签检查通过，另通过抽屉、快捷键、资源恢复、文档、账号及四语窄屏充值操作回归。数据和图片见 `web/test-results/alignment-round2/`，这是本轮脚本再次运行后的结果，旧第二轮数值留在前文章节作历史记录。
+- Root 双项目证据另存 `web/test-results/alignment-round3/`。同时检查默认桌面、手机深色及补充的中文桌面深色、手机浅色和 320px，禁止主题或语言不一致时继续采样。
+
+#### 4.3 保留边界
+
+本轮修改原项目源文件，保留已有未提交改动，未部署、重启或修改远程数据。上线需重新构建并更新同时包含前端与后端的镜像，新前端依赖新增吞吐接口及 `day_token` 维度，不能仅替换旧服务的静态资源。
+
+对照仍有字体、图标、业务提示、无样本成功率含义、充值账号/付费账号口径、精确明细和独有管理内容等差异。请求入口复用已有日志与诊断，不代表完整复制参考项目的所有尝试记录能力。本轮未新增支付渠道，也没有把“零调用”改写成“成功率为零”。尚未覆盖全站全部页面、状态与角色，不能宣称全站逐像素一致。吞吐对大日志量仍需观察实际查询耗时；超时按未知展示，不退回演示数值。
+
+#### 4.4 最终收尾结果
+
+最终前端定向回归 4 个文件共 22 项通过；经营报表/用量接口的 controller 定向回归通过。Go 全量已完整结束，结果未全绿，分别记录如下，不能用专项通过替代全量结果：
+
+| 检查 | 结果及原因 |
+|---|---|
+| `go build ./...`、`go vet ./...` | 通过 |
+| 前端生产构建、类型检查、国际化检查 | 通过；仍有既有大于 500 kB 产物提示 |
+| controller 定向经营/用量检查 | 通过，包含新增真实吞吐及本人密钥趋势隔离 |
+| `go test ./...` · controller | 累计运行达到默认 10 分钟时限，当时正在进入 `TestPhoneLoginWrongCode`；该用例单独重跑通过（2.878s），不据此宣称整个 controller 套件通过 |
+| `go test ./...` · e2e | `TestResourceEntryTakeoverActualRouter` 在私有 SQLite 备份目录要求处失败 |
+| `go test ./...` · model | `TestVerifiedBackupAndRestoreNeverOverwriteExistingFiles` 创建备份硬链接时被当前 Windows 沙箱拒绝 |
+| `go test ./...` · service | `TestResourceEntryTakeoverRequiresVerifiedBackup` 在私有 SQLite 备份目录要求处失败 |
+
+全量日志：`tmp/alignment-round3-go-test.log`；相关专项：`tmp/alignment-round3-controller-scope.log`；超时所在用例单独复核：`tmp/alignment-round3-controller-timeout-recheck.log`。本轮没有为通过测试而降低备份安全要求或修改无关备份功能。
+
+管理员对照已扩展到 11 组视口/语言/主题组合，四角色检查通过；浅色吞吐状态标签曾被无障碍检查指出对比度不足，已调深成功色并通过 13 项运营总览回归。旧全局 `!important` 标题规则也已对运营总览解除覆盖，手机指标卡密度已按参考收紧。
+
+**最终收尾完成。** 最新生产构建及含前端 Go 构建通过；11 组管理员双项目场景、13 项运营总览专项、九组账单几何及四语窄屏交互均通过，已实际查看新版桌面和手机截图。第三轮图片文件名包含语言、宽度和主题，例如 `zh-1440-light-starhub.png`、`zh-390-dark-starhub.png`，避免相同宽度的明暗场景互相覆盖；对应原图、参考图、差异图及 `admin.json` 均保存在第三轮目录。
+
+本轮 `web/dist/index.html` 的 SHA-256 为 `86CDAAA5203528D5E941E18E65C8CADDD2E2C6BF7495C8AA4C3C1A900EF65FFE`。该值只标识本地构建，不证明远程服务已更新。共有导航顺序、组件可达和已测布局通过，原始截图仍有差异，不把上述通过数换算为全站视觉完成率。远程部署及部署后的实际复核尚未执行。

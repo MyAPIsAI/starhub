@@ -306,8 +306,8 @@ try {
           left = await page.locator(".playground-settings").boundingBox(),
           chat = await page.locator(".playground-chat").boundingBox(),
           right = await page.locator(".playground-inspector").boundingBox();
-        const zone = await page.locator(".console-time-context").boundingBox();
-        assert.equal(Math.round(studio.y), Math.round(zone.y + zone.height));
+        const topbar = await page.locator(".xy-topbar").boundingBox();
+        assert.equal(Math.round(studio.y), Math.round(topbar.y + topbar.height));
         assert.equal(Math.round(studio.height), 911 - Math.round(studio.y));
         assert.equal(Math.round(left.width), 272);
         assert.equal(Math.round(right.width), 300);

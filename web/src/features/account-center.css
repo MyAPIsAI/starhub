@@ -612,10 +612,6 @@
   }
 }
 
-.myapis-workspace .xy-main[data-console-section="settings"] {
-  max-width: 1524px;
-  padding: 32px 32px 80px;
-}
 .account-center {
   max-width: none;
   gap: 20px;
@@ -1098,7 +1094,7 @@
 [dir="rtl"] .ac-device-shortcut > svg:last-child {
   transform: rotate(180deg);
 }
-@media (max-width: 1100px) {
+@media (width < 1536px) {
   .ac-workspace-grid {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
@@ -1123,9 +1119,6 @@
     padding-inline-start: 56px;
     text-align: start;
     overflow-wrap: anywhere;
-  }
-  .myapis-workspace .xy-main[data-console-section="settings"] {
-    padding: 24px 16px 40px;
   }
   .account-center {
     gap: 16px;

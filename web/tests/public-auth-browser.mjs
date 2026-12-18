@@ -49,6 +49,9 @@ async function signIn(page) {
   await page.locator('.auth-form button[type="submit"]').click();
   await page.waitForURL(`${base}/console`);
   await page.locator('.xy-sidebar-nav a[href="/models"]').click();
+  await page.locator('.workspace-resource .models-page').waitFor();
+  assert.equal(await page.locator('.veyra-public-header, .myapis-footer').count(), 0);
+  await visit(page, '/models', 200);
   await signedInHeader(page);
 }
 

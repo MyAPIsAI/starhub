@@ -384,33 +384,31 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
     <WorkspaceLayout
       management
       title={
-        tab === "audit"
-          ? t("adminAudit")
-          : tab === "customers"
-            ? text("账号管理", "Account management", "إدارة الحسابات")
-            : tab === "region"
-              ? text("地区档案", "Region profile", "ملف المنطقة")
-              : tab === "incidents"
-                ? text("事件公告", "Incident notices", "إشعارات الحوادث")
-                : tab === "finance"
-                  ? text(
-                      "账务对账",
-                      "Financial reconciliation",
-                      "المطابقة المالية",
-                    )
-                  : tab === "plugins"
-                    ? text("任务插件", "Task plugins", "إضافات المهام")
-                    : tab === "redemption"
-                      ? text(
-                          "兑换码管理",
-                          "Redemption codes",
-                          "أكواد الاسترداد",
-                        )
-                      : t(
-                          tab === "analytics"
-                            ? "adminAnalytics"
-                            : "adminPortal",
-                        )
+        tab === "analytics"
+          ? text("运营概览", "Operations overview", "نظرة العمليات")
+          : tab === "audit"
+            ? t("adminAudit")
+            : tab === "customers"
+              ? text("账号管理", "Account management", "إدارة الحسابات")
+              : tab === "region"
+                ? text("地区档案", "Region profile", "ملف المنطقة")
+                : tab === "incidents"
+                  ? text("事件公告", "Incident notices", "إشعارات الحوادث")
+                  : tab === "finance"
+                    ? text(
+                        "账务对账",
+                        "Financial reconciliation",
+                        "المطابقة المالية",
+                      )
+                    : tab === "plugins"
+                      ? text("任务插件", "Task plugins", "إضافات المهام")
+                      : tab === "redemption"
+                        ? text(
+                            "兑换码管理",
+                            "Redemption codes",
+                            "أكواد الاسترداد",
+                          )
+                        : t("adminPortal")
       }
       navigation={<ManagementNavigation />}
     >

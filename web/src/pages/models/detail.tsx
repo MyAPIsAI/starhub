@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link, useSearchParams } from "react-router-dom";
+import { useParams, Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,6 +36,7 @@ export default function ModelDetail() {
   const session = useSystemAccess((s) => s.session);
   const tokenQuery = useTokens();
   const [selectedTier, setTier] = useState<string | null>(null);
+  const { state } = useLocation();
   const [params] = useSearchParams();
   const from = params.get("from");
   // Only a relative marketplace path is a supported return destination.
@@ -110,7 +111,7 @@ export default function ModelDetail() {
       <PublicHeader />
       <main className="access-model-detail">
         <Button asChild variant="secondary" size="small">
-          <Link to={returnTo}>
+          <Link state={state} to={returnTo}>
             <ArrowLeft size={14} />
             {text("返回模型目录", "Back to models", "العودة إلى النماذج")}
           </Link>
@@ -158,7 +159,7 @@ export default function ModelDetail() {
               </Button>
             ) : !isLoading ? (
               <Button asChild>
-                <Link to={returnTo}>
+                <Link state={state} to={returnTo}>
                   {text(
                     "查看模型目录",
                     "View model directory",
@@ -599,6 +600,7 @@ export default function ModelDetail() {
                               <tr key={rate.model.id}>
                                 <td>
                                   <Link
+                                    state={state}
                                     to={`/models/${encodeURIComponent(rate.model.id)}?from=${encodeURIComponent(returnTo)}`}
                                   >
                                     {rate.model.name}

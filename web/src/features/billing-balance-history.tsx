@@ -1,3 +1,6 @@
+import { useId, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, Gift } from "lucide-react";
+import { usePreferences } from "../lib/preferences";
 import { useQuery } from "@tanstack/react-query";
 import {
   Area,
@@ -43,6 +46,33 @@ export function useBillingOverview(wallet?: SpendableWallet) {
   });
 }
 
+function balanceTicks(series: BillingOverview["series"]) {
+  // The API validates nonnegative balances. Keep sub-cent values in nano-USD
+  // until the final conversion to chart coordinates.
+  let max = 0n;
+  for (const point of series) {
+    if (point.exact !== null) {
+      const amount = BigInt(point.exact);
+      if (amount > max) max = amount;
+    }
+  }
+  if (!max) max = 1_000_000_000n;
+  const unit = 10n ** BigInt(max.toString().length - 1);
+  const upper = [unit, 2n * unit, 5n * unit, 10n * unit].find((n) => n >= max)!;
+  const step = (upper + 3n) / 4n;
+  return Array.from({ length: 5 }, (_, i) => Number(BigInt(i) * step) / 1e9);
+}
+
+const currencyAxis = (notation: "compact" | "scientific") =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    notation,
+    maximumSignificantDigits: 2,
+  });
+const compactAxis = currencyAxis("compact");
+const smallAxis = currencyAxis("scientific");
+
 export function BillingBalanceHistory({
   query,
   text,
@@ -51,6 +81,16 @@ export function BillingBalanceHistory({
   text: (zh: string, en: string, ar: string) => string;
 }) {
   const data = query.isError ? null : query.data;
+  const rtl = usePreferences((s) => s.language === "ar");
+  const [narrow, setNarrow] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const series = data?.series ?? [];
+  const ticks = balanceTicks(series);
+  const every = Math.ceil(series.length / (narrow ? 4 : 10));
+  const dates = series
+    .filter((_, i) => i % every === 0)
+    .map((point) => point.date);
   const unknown = query.isLoading
     ? text("加载中…", "Loading…", "جارٍ التحميل…")
     : query.isError
@@ -65,10 +105,20 @@ export function BillingBalanceHistory({
   return (
     <div className="bc-history-overview">
       <section className="bc-trend-card">
-        <h2>{text("余额走势", "Balance history", "سجل الرصيد")}</h2>
+        <div className="bc-trend-heading">
+          <h2>{text("余额走势", "Balance history", "سجل الرصيد")}</h2>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {text("查看每日余额", "View daily balances", "عرض الأرصدة اليومية")}
+          </button>
+        </div>
         <p>
           {text(
-            "近 30 天每日日终 API 可用余额 · UTC；今日截至当前",
+            "近 30 天日终余额 · UTC，含今日至今",
             "Daily available API balance over 30 days · UTC; today so far",
             "رصيد الواجهة المتاح يوميًا خلال 30 يومًا · UTC؛ اليوم حتى الآن",
           )}
@@ -78,10 +128,14 @@ export function BillingBalanceHistory({
           role="img"
           aria-label={text("余额走势", "Balance history", "سجل الرصيد")}
         >
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer
+            width="100%"
+            height={224}
+            onResize={(width) => setNarrow(width < 450)}
+          >
             <AreaChart
-              data={data?.series ?? []}
-              margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
+              data={series}
+              margin={{ top: 12, right: 14, bottom: 0, left: 14 }}
             >
               <CartesianGrid
                 vertical={false}
@@ -90,16 +144,22 @@ export function BillingBalanceHistory({
               />
               <XAxis
                 dataKey="date"
-                tickFormatter={(v) => v.slice(5)}
-                minTickGap={40}
+                tickFormatter={(v) => v.slice(5).replace("-", "/")}
+                ticks={dates}
+                reversed={rtl}
+                interval={0}
+                height={28}
                 tick={{ fill: "var(--muted)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                width={60}
+                width={52}
+                orientation={rtl ? "right" : "left"}
+                domain={[0, ticks[4]]}
+                ticks={ticks}
                 tickFormatter={(v) =>
-                  `$${Number(v).toLocaleString(undefined, { notation: "compact" })}`
+                  (v > 0 && v < 0.001 ? smallAxis : compactAxis).format(v)
                 }
                 tick={{ fill: "var(--muted)", fontSize: 11 }}
                 axisLine={false}
@@ -120,7 +180,7 @@ export function BillingBalanceHistory({
                 }
               />
               <Area
-                type="stepAfter"
+                type="linear"
                 dataKey="value"
                 stroke="var(--brand)"
                 fill="var(--brand-soft)"
@@ -132,10 +192,7 @@ export function BillingBalanceHistory({
           </ResponsiveContainer>
           {!data && <div className="bc-chart-empty">{unknown}</div>}
         </div>
-        <details className="bc-chart-data">
-          <summary>
-            {text("查看每日余额", "View daily balances", "عرض الأرصدة اليومية")}
-          </summary>
+        <div id={detailsId} className="bc-chart-data" hidden={!expanded}>
           {data?.series.map((point) => (
             <p key={point.date}>
               {point.date} UTC ·{" "}
@@ -144,7 +201,7 @@ export function BillingBalanceHistory({
                 : formatMoney(point.exact, "detail")}
             </p>
           ))}
-        </details>
+        </div>
       </section>
       <section className="bc-month-funds">
         <h2>{text("本月资金", "Funds this month", "أموال هذا الشهر")}</h2>
@@ -180,8 +237,21 @@ export function BillingBalanceHistory({
                 "باستثناء الحجز والتحرير",
               ),
             ],
-          ].map(([title, amount, note]) => (
+          ].map(([title, amount, note], index) => (
             <div key={title}>
+              <span
+                className="bc-fund-icon"
+                data-tone={index}
+                aria-hidden="true"
+              >
+                {index === 0 ? (
+                  <ArrowDownLeft size={16} />
+                ) : index === 1 ? (
+                  <ArrowUpRight size={16} />
+                ) : (
+                  <Gift size={16} />
+                )}
+              </span>
               <dt>
                 {title}
                 <small>{note}</small>
@@ -192,7 +262,7 @@ export function BillingBalanceHistory({
         </dl>
         <p>
           {text(
-            "仅 API 账本实际资金；模拟充值订单单独展示。",
+            "仅统计 API 账本，模拟充值另列。",
             "Actual API ledger funds only; simulated top-ups are listed separately.",
             "أموال دفتر الواجهة الفعلية فقط؛ تُعرض طلبات الشحن المحاكاة منفصلة.",
           )}

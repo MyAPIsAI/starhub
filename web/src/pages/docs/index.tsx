@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useRef, useState, useMemo, useEffect } from "react";
 import {
   Link,
   Navigate,
@@ -182,6 +182,44 @@ function DocsContent() {
   const [searchParams] = useSearchParams();
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { state, search, hash, key } = useLocation();
+  const article = useRef<HTMLElement>(null);
+  const [headings, setHeadings] = useState<{ id: string; label: string }[]>([]);
+  const [currentHeading, setCurrentHeading] = useState("");
+  useEffect(() => {
+    const elements = Array.from(article.current?.querySelectorAll("h2") ?? []);
+    setHeadings(
+      elements.map((heading, index) => {
+        heading.id = "section-" + (index + 1);
+        const label = heading.cloneNode(true) as HTMLElement;
+        label.querySelector(".docs-step")?.remove();
+        return { id: heading.id, label: label.textContent?.trim() ?? "" };
+      }),
+    );
+    const target = elements.find((heading) => "#" + heading.id === hash);
+    target?.scrollIntoView({ behavior: "instant" });
+    const anchorY = window.scrollY;
+    const update = () => {
+      // Several headings can share the same scroll position on short pages.
+      if (target && Math.abs(window.scrollY - anchorY) < 1) {
+        setCurrentHeading(target.id);
+        return;
+      }
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >=
+          document.documentElement.scrollHeight - 1;
+      const active = atEnd
+        ? elements.at(-1)
+        : elements
+            .filter((heading) => heading.getBoundingClientRect().top <= 121)
+            .at(-1);
+      setCurrentHeading(active?.id ?? elements[0]?.id ?? "");
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [slug, lang, hash, key]);
   const responses = responsesGuide(text);
   const nativeGemini = geminiNativeGuide(text);
   const policy = gatewayPolicyGuide(text);
@@ -268,10 +306,13 @@ function DocsContent() {
       : "quickstart";
   const setActiveTab = (article: ArticleId) => {
     if (article === activeTab) return;
-    navigate({
-      pathname: `/docs/${article === "claudeCode" ? "claude-code" : article}`,
-      search: searchParams.toString(),
-    });
+    navigate(
+      {
+        pathname: `/docs/${article === "claudeCode" ? "claude-code" : article}`,
+        search: searchParams.toString(),
+      },
+      { state },
+    );
   };
   const [searchQuery, setSearchQuery] = useState("");
   // Quickstart examples quote a model from the live public catalog so new
@@ -651,11 +692,11 @@ function DocsContent() {
   );
 
   if (!urlArticle || !validIds.includes(urlArticle as ArticleId))
-    return <Navigate replace to="/docs/quickstart" />;
+    return <Navigate replace state={state} to="/docs/quickstart" />;
   return (
     <div className="brand-home public-refined docs-refined">
       <PublicHeader />
-      <div className="docs-layout">
+      <div className="docs-layout" data-has-outline={headings.length > 0}>
         <aside className="docs-sidebar">
           <div className="docs-sidebar-title">
             <BookOpen size={17} />
@@ -743,7 +784,7 @@ function DocsContent() {
             </Link>
           </div>
         </aside>
-        <main className="docs-article">
+        <main ref={article} className="docs-article">
           <div className="docs-breadcrumb">
             {t("navDocs")}
             <ChevronRight size={13} />
@@ -846,7 +887,7 @@ function DocsContent() {
               </div>
               <p>{cursorTroubleshooting}</p>
               <p>
-                <Link to="/docs?article=chat-completions">
+                <Link state={state} to="/docs?article=chat-completions">
                   {text(
                     "查看 Chat Completions 请求示例",
                     "Read the Chat Completions request example",
@@ -921,7 +962,7 @@ function DocsContent() {
                 <p>{geminiBoundary}</p>
               </div>
               <p>{geminiResponseNote}</p>
-              <Link to="/docs?article=chat-completions">
+              <Link state={state} to="/docs?article=chat-completions">
                 {text(
                   "查看 Chat Completions 格式",
                   "Read the Chat Completions format",
@@ -1189,7 +1230,7 @@ function DocsContent() {
                   </tbody>
                 </table>
               </div>
-              <Link className="docs-next-link" to="/models">
+              <Link className="docs-next-link" state={state} to="/models">
                 {t("navModels")}
                 <ArrowUpRight size={15} />
               </Link>
@@ -1802,6 +1843,25 @@ function DocsContent() {
             )}
           </footer>
         </main>
+        {headings.length > 0 && (
+          <nav className="docs-outline" aria-labelledby="docs-outline-title">
+            <strong id="docs-outline-title">
+              {lang === "ko"
+                ? "이 페이지에서"
+                : text("本页目录", "On this page", "في هذه الصفحة")}
+            </strong>
+            {headings.map(({ id, label }) => (
+              <Link
+                key={id}
+                to={{ search, hash: "#" + id }}
+                state={state}
+                aria-current={currentHeading === id ? "location" : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </div>
     </div>
   );

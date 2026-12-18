@@ -2,14 +2,15 @@ import { create } from "zustand";
 
 function readCollapsed() {
   try {
-    return localStorage.getItem("xy-sidebar-collapsed") === "true";
+    const saved = localStorage.getItem("xy-sidebar-collapsed");
+    return saved === null ? null : saved === "true";
   } catch {
-    return false;
+    return null;
   }
 }
 
 export const useSidebarPreferences = create<{
-  collapsed: boolean;
+  collapsed: boolean | null;
   setCollapsed: (collapsed: boolean) => void;
   workspaceOpen: boolean | null;
   expandedGroups: string[];

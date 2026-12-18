@@ -39,6 +39,12 @@ const models = [
     vendor: "openai",
     vendor_display: "OpenAI",
     description: "Text, code, and long-context tasks",
+    descriptions: {
+      zh: "文本、代码和长上下文任务",
+      en: "Text, code, and long-context tasks",
+      ar: "النصوص والبرمجة والسياقات الطويلة",
+      ko: "텍스트, 코드 및 긴 문맥 작업",
+    },
     tags: ["text", "code", "vision"],
     context_length: 1000000,
     max_output: 4096,
@@ -203,6 +209,9 @@ try {
       }
       const card = page.locator('[data-model-id="gpt-4.1"]');
       await expect(card.locator(".catalog-description")).toBeVisible();
+      await expect(card.locator(".catalog-description")).toHaveText(
+        models[0].descriptions[language],
+      );
       await expect(
         card.locator(".catalog-cache-row [data-price-kind=public]"),
       ).toHaveText("$0");

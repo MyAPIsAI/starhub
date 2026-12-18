@@ -613,17 +613,19 @@ function ConsoleWorkspace() {
     <WorkspaceLayout
       management={location.pathname.startsWith("/console/system/")}
       title={
-        isRechargePage
-          ? c("账户充值", "Add credits", "إضافة رصيد")
-          : section === "settings"
-            ? settingsLabel
-            : section === ""
-              ? c(
-                  "工作台概览",
-                  "Workspace overview",
-                  "نظرة عامة على مساحة العمل",
-                )
-              : systemSection?.label || t(activeSection.key)
+        location.pathname === "/console/system/requests"
+          ? c("请求与尝试", "Requests and attempts", "الطلبات والمحاولات")
+          : isRechargePage
+            ? c("账户充值", "Add credits", "إضافة رصيد")
+            : section === "settings"
+              ? settingsLabel
+              : section === ""
+                ? c(
+                    "工作台概览",
+                    "Workspace overview",
+                    "نظرة عامة على مساحة العمل",
+                  )
+                : systemSection?.label || t(activeSection.key)
       }
       navigation={
         <WorkspaceNavigation keyWarningCount={keysNearQuota.length} />
@@ -644,33 +646,34 @@ function ConsoleWorkspace() {
         </div>
       )}
       <main className="xy-main" data-console-section={section}>
-        {["requests", "exports"].includes(section ?? "") && (
-          <PageTabs
-            label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")}
-            items={[
-              {
-                id: "usage",
-                label: c("用量分析", "Usage analytics", "تحليل الاستخدام"),
-                pathname: "/console/usage",
-              },
-              {
-                id: "requests",
-                label: c("调用明细", "Request logs", "سجلات الطلبات"),
-                pathname: "/console/usage/logs",
-              },
-              {
-                id: "exports",
-                label: c("数据导出", "Exports", "التصدير"),
-                pathname: "/console/usage/exports",
-              },
-            ].map((item) => ({
-              id: item.id,
-              label: item.label,
-              to: { pathname: item.pathname, search: location.search },
-              active: section === item.id,
-            }))}
-          />
-        )}
+        {!location.pathname.startsWith("/console/system/") &&
+          ["requests", "exports"].includes(section ?? "") && (
+            <PageTabs
+              label={c("用量与记录", "Usage and records", "الاستخدام والسجلات")}
+              items={[
+                {
+                  id: "usage",
+                  label: c("用量分析", "Usage analytics", "تحليل الاستخدام"),
+                  pathname: "/console/usage",
+                },
+                {
+                  id: "requests",
+                  label: c("调用明细", "Request logs", "سجلات الطلبات"),
+                  pathname: "/console/usage/logs",
+                },
+                {
+                  id: "exports",
+                  label: c("数据导出", "Exports", "التصدير"),
+                  pathname: "/console/usage/exports",
+                },
+              ].map((item) => ({
+                id: item.id,
+                label: item.label,
+                to: { pathname: item.pathname, search: location.search },
+                active: section === item.id,
+              }))}
+            />
+          )}
         {section === null && (
           <section className="xy-card" style={{ padding: 28 }}>
             <h1>{c("页面不存在", "Page not found", "الصفحة غير موجودة")}</h1>

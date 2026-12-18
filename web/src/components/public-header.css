@@ -14,7 +14,7 @@
 }
 .veyra-public-header-inner {
   width: min(1280px, calc(100% - 64px));
-  min-height: 72px;
+  min-height: 68px;
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -101,7 +101,7 @@
   padding: 0 15px;
   border: 1px solid transparent;
   border-radius: 9px;
-  background: #514fe0;
+  background: #4c54d9;
   color: #fff;
   font-size: 13px;
   font-weight: 550;
@@ -109,7 +109,7 @@
   box-shadow: 0 3px 7px #3264f520;
 }
 .veyra-public-console:hover {
-  background: #403bc4;
+  background: #3f48c4;
 }
 .veyra-public-menu,
 .veyra-public-mobile-actions {
@@ -118,9 +118,9 @@
 [data-theme="dark"] .veyra-public-header {
   --public-header-ink: #e7edf9;
   --public-header-muted: #9ba8bc;
-  --public-header-blue: #a6a3ff;
-  --public-header-surface: #111114;
-  --public-header-line: #332e3f;
+  --public-header-blue: var(--brand);
+  --public-header-surface: var(--surface);
+  --public-header-line: var(--border);
 }
 @media (max-width: 1100px) {
   .veyra-public-header-inner {
@@ -138,9 +138,9 @@
     display: none;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .veyra-public-header-inner {
-    min-height: 74px;
+    min-height: 64px;
     justify-content: space-between;
   }
   .veyra-public-nav {
@@ -188,7 +188,7 @@
 }
 @media (max-width: 520px) {
   .veyra-public-header-inner {
-    width: calc(100% - 36px);
+    width: calc(100% - 32px);
     gap: 10px;
   }
   .veyra-public-header .product-brand {

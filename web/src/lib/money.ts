@@ -33,6 +33,14 @@ export function formatWalletSummary(value: string): string {
   return formatMoney(value);
 }
 
+// Presentation-only summary; exact ledger amounts remain unchanged.
+export function formatConsoleMoney(value: string): string {
+  const amount = BigInt(value);
+  if (amount !== 0n && (amount < 0n ? -amount : amount) < 100000n)
+    return amount < 0n ? "−<$0.0001" : "<$0.0001";
+  return formatMoney(value, "total").replace(/(\.\d{2,}?)0+$/, "$1");
+}
+
 export function sumNano(values: string[]): NanoString {
   return values
     .reduce((sum, value) => sum + BigInt(value), 0n)

@@ -237,6 +237,7 @@ func New() http.Handler {
 
 	mux.Handle("GET /api/metrics", middleware.AdminAuth(http.HandlerFunc(controller.GetMetrics)))
 	mux.Handle("GET /api/business-report", middleware.AdminAuth(http.HandlerFunc(controller.BusinessReport)))
+	mux.Handle("GET /api/business-throughput", middleware.AdminAuth(http.HandlerFunc(controller.BusinessThroughput)))
 	mux.Handle("GET /api/metrics/", middleware.AdminAuth(http.HandlerFunc(controller.GetMetrics)))
 
 	// Model plaza: a read-only browse surface over the channel graph, the
