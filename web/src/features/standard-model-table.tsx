@@ -152,17 +152,16 @@ export function StandardModelTable({
             <tr>
               {[
                 text("模型", "Model", "النموذج"),
-                text("类型", "Type", "النوع"),
-                text("基准价", "Base price", "السعر الأساسي"),
-                text("实例投放汇总", "Deployment summary", "ملخص النشر"),
+                text("厂商", "Vendor", "المزوّد"),
+                text("能力类型", "Capability", "القدرة"),
+                text("标准定价", "Standard pricing", "السعر الأساسي"),
                 text(
-                  "启用渠道 / 映射实例",
-                  "Enabled channels / mapped instances",
-                  "قنوات مفعلة / موارد مرتبطة",
+                  "关联资源实例数",
+                  "Resource instances",
+                  "الموارد المرتبطة",
                 ),
-                text("官方参考", "Official reference", "المرجع الرسمي"),
-                text("可用状态", "Availability", "التوفر"),
-                text("操作", "Action", "الإجراء"),
+                text("状态", "Status", "الحالة"),
+                text("操作", "Actions", "الإجراءات"),
               ].map((label) => (
                 <th scope="col" key={label}>
                   {label}
@@ -178,6 +177,8 @@ export function StandardModelTable({
               const input = pricing && ownPrice(pricing.input, row.model);
               const output = pricing && ownPrice(pricing.completion, row.model);
               const mode = pricing && serverPricingMode(pricing, row.model);
+              const displayMode =
+                pricing?.videoPolicies?.[row.model]?.mode ?? mode;
               const mapped = catalog?.snapshot?.instances.filter(
                 (instance) =>
                   (catalog.placements[instance.id]?.modelId ??
@@ -205,6 +206,8 @@ export function StandardModelTable({
                       </span>
                     </button>
                   </td>
+                  <td>{row.vendor_display || row.vendor || "—"}</td>
+
                   <td>
                     {
                       types.find(
@@ -213,7 +216,27 @@ export function StandardModelTable({
                       )?.[1]
                     }
                   </td>
+
                   <td>
+                    <div className="system-badges">
+                      <span>
+                        {!displayMode
+                          ? text(
+                              "计费方式未确认",
+                              "Pricing mode unconfirmed",
+                              "طريقة التسعير غير مؤكدة",
+                            )
+                          : displayMode === "per_token"
+                            ? text("按词元", "Per token", "لكل رمز")
+                            : displayMode === "per_request"
+                              ? text("按次", "Per request", "لكل طلب")
+                              : text(
+                                  "规格 / 表达式",
+                                  "Specification / expression",
+                                  "مواصفات / تعبير",
+                                )}
+                      </span>
+                    </div>
                     <Link
                       className="sm-base-price"
                       to={`/console/system/pricing?model=${encodeURIComponent(row.model)}`}
@@ -257,7 +280,7 @@ export function StandardModelTable({
                       )}
                     </Link>
                     <small>
-                      {mode === "per_token"
+                      {displayMode === "per_token"
                         ? text(
                             "USD / 百万词元 · 常规基准",
                             "USD / M tokens · base rate",
@@ -271,104 +294,11 @@ export function StandardModelTable({
                     </small>
                   </td>
                   <td>
-                    {model ? (
-                      model.available_groups.length ? (
-                        <div className="sm-deployment-groups">
-                          {model.available_groups.slice(0, 3).map((group) => (
-                            <Link key={group} to="/console/system/channels">
-                              <bdi>{group}</bdi>
-                            </Link>
-                          ))}
-                          {model.available_groups.length > 3 && (
-                            <small>+{model.available_groups.length - 3}</small>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="sm-muted">
-                          {text(
-                            "暂无可用分组",
-                            "No eligible groups",
-                            "لا مجموعات مؤهلة",
-                          )}
-                        </span>
-                      )
-                    ) : (
-                      unknown
-                    )}
-                  </td>
-                  <td>
-                    <Link className="sm-coverage" to="/console/system/channels">
-                      <bdi>
-                        {model?.channel_count ?? "—"} /{" "}
-                        {catalog ? (mapped ?? 0) : "—"}
-                      </bdi>
+                    <Link to="/console/system/channels">
+                      {catalog ? (mapped ?? 0) : "—"}
                     </Link>
                   </td>
-                  <td>
-                    <button
-                      className="sm-reference"
-                      onClick={() => onSelect(row.model)}
-                    >
-                      {date ? (
-                        <>
-                          {row.enrichment?.fetched_at &&
-                          ["complete", "stale"].includes(
-                            row.enrichment.price_status,
-                          )
-                            ? text("同步于", "Synced", "تمت المزامنة")
-                            : text("核验于", "Verified", "تم التحقق")}
-                          <small>
-                            <bdi>{date}</bdi>
-                          </small>
-                        </>
-                      ) : row.official_reference ? (
-                        unknown
-                      ) : (
-                        text("未填写", "Not provided", "غير متوفر")
-                      )}
-                    </button>
-                    {row.enrichment && (
-                      <small className="sm-muted">
-                        {row.enrichment.locked
-                          ? text("人工锁定", "Manually locked", "مقفل يدويًا")
-                          : row.enrichment.price_status === "stale"
-                            ? text(
-                                "资料待更新",
-                                "Source update needed",
-                                "تحتاج البيانات إلى تحديث",
-                              )
-                            : row.enrichment.price_status === "pending"
-                              ? text(
-                                  "正在补全",
-                                  "Enrichment pending",
-                                  "استكمال البيانات قيد الانتظار",
-                                )
-                              : row.enrichment.price_status === "unmatched"
-                                ? text(
-                                    "待匹配来源",
-                                    "Source match needed",
-                                    "يلزم مطابقة المصدر",
-                                  )
-                                : row.enrichment.price_status === "failed"
-                                  ? text(
-                                      "补全失败",
-                                      "Enrichment failed",
-                                      "فشل الاستكمال",
-                                    )
-                                  : row.enrichment.price_status === "manual"
-                                    ? text(
-                                        "保留人工值",
-                                        "Manual values retained",
-                                        "تم الاحتفاظ بالقيم اليدوية",
-                                      )
-                                    : text(
-                                        "自动补全",
-                                        "Auto enriched",
-                                        "استكمال تلقائي",
-                                      )}
-                      </small>
-                    )}
-                  </td>
+
                   <td>
                     <ModelListingControl
                       model={row.model}
@@ -385,6 +315,7 @@ export function StandardModelTable({
                         : unknown}
                     </span>
                   </td>
+
                   <td>
                     <Button
                       size="icon"
@@ -395,13 +326,117 @@ export function StandardModelTable({
                     >
                       <Pencil size={15} />
                     </Button>
+                    <details className="system-row-more">
+                      <summary>{text("更多", "More", "المزيد")}</summary>
+                      <small>
+                        {text(
+                          "启用渠道 / 映射实例",
+                          "Enabled channels / mapped instances",
+                          "قنوات مفعلة / موارد مرتبطة",
+                        )}{" "}
+                        <bdi>
+                          {model?.channel_count ?? "—"} /{" "}
+                          {catalog ? (mapped ?? 0) : "—"}
+                        </bdi>
+                      </small>
+                      {model ? (
+                        model.available_groups.length ? (
+                          <div className="sm-deployment-groups">
+                            {model.available_groups.slice(0, 3).map((group) => (
+                              <Link key={group} to="/console/system/channels">
+                                <bdi>{group}</bdi>
+                              </Link>
+                            ))}
+                            {model.available_groups.length > 3 && (
+                              <small>
+                                +{model.available_groups.length - 3}
+                              </small>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="sm-muted">
+                            {text(
+                              "暂无可用分组",
+                              "No eligible groups",
+                              "لا مجموعات مؤهلة",
+                            )}
+                          </span>
+                        )
+                      ) : (
+                        unknown
+                      )}
+
+                      <button
+                        className="sm-reference"
+                        onClick={() => onSelect(row.model)}
+                      >
+                        {date ? (
+                          <>
+                            {row.enrichment?.fetched_at &&
+                            ["complete", "stale"].includes(
+                              row.enrichment.price_status,
+                            )
+                              ? text("同步于", "Synced", "تمت المزامنة")
+                              : text("核验于", "Verified", "تم التحقق")}
+                            <small>
+                              <bdi>{date}</bdi>
+                            </small>
+                          </>
+                        ) : row.official_reference ? (
+                          unknown
+                        ) : (
+                          text("未填写", "Not provided", "غير متوفر")
+                        )}
+                      </button>
+                      {row.enrichment && (
+                        <small className="sm-muted">
+                          {row.enrichment.locked
+                            ? text("人工锁定", "Manually locked", "مقفل يدويًا")
+                            : row.enrichment.price_status === "stale"
+                              ? text(
+                                  "资料待更新",
+                                  "Source update needed",
+                                  "تحتاج البيانات إلى تحديث",
+                                )
+                              : row.enrichment.price_status === "pending"
+                                ? text(
+                                    "正在补全",
+                                    "Enrichment pending",
+                                    "استكمال البيانات قيد الانتظار",
+                                  )
+                                : row.enrichment.price_status === "unmatched"
+                                  ? text(
+                                      "待匹配来源",
+                                      "Source match needed",
+                                      "يلزم مطابقة المصدر",
+                                    )
+                                  : row.enrichment.price_status === "failed"
+                                    ? text(
+                                        "补全失败",
+                                        "Enrichment failed",
+                                        "فشل الاستكمال",
+                                      )
+                                    : row.enrichment.price_status === "manual"
+                                      ? text(
+                                          "保留人工值",
+                                          "Manual values retained",
+                                          "تم الاحتفاظ بالقيم اليدوية",
+                                        )
+                                      : text(
+                                          "自动补全",
+                                          "Auto enriched",
+                                          "استكمال تلقائي",
+                                        )}
+                        </small>
+                      )}
+                    </details>
                   </td>
                 </tr>
               );
             })}
             {!visible.length && (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   {text(
                     "暂无匹配的模型",
                     "No matching models",
@@ -459,13 +494,22 @@ export function StandardModelTable({
           </Button>
         </div>
       )}
-      <p className="sm-list-note">
-        {text(
-          "投放与资源清单分别统计：渠道数为单个分组的最大启用覆盖数，映射实例为清单配置数。独立上架开关控制新请求准入，可用状态还取决于当前账号分组与渠道；最终计费受分组与时段规则影响。",
-          "Channel coverage is the maximum enabled count within a single group. Mapped instances are counted separately. Independent listing controls new admissions; availability also depends on the account group and channels. Group and time rules affect final charges.",
-          "عدد القنوات هو أكبر تغطية مفعلة ضمن مجموعة واحدة. تُحسب الموارد المرتبطة بشكل منفصل. يتحكم الإدراج المستقل في قبول الطلبات الجديدة، ويعتمد التوفر أيضًا على المجموعة والقنوات. تتأثر الرسوم بالمجموعة والفترة.",
-        )}
-      </p>
+      <details className="system-more sm-list-notes">
+        <summary>
+          {text(
+            "计价与覆盖说明",
+            "Pricing and coverage notes",
+            "ملاحظات الأسعار والتغطية",
+          )}
+        </summary>{" "}
+        <p className="sm-list-note">
+          {text(
+            "投放与资源清单分别统计：渠道数为单个分组的最大启用覆盖数，映射实例为清单配置数。独立上架开关控制新请求准入，可用状态还取决于当前账号分组与渠道；最终计费受分组与时段规则影响。",
+            "Channel coverage is the maximum enabled count within a single group. Mapped instances are counted separately. Independent listing controls new admissions; availability also depends on the account group and channels. Group and time rules affect final charges.",
+            "عدد القنوات هو أكبر تغطية مفعلة ضمن مجموعة واحدة. تُحسب الموارد المرتبطة بشكل منفصل. يتحكم الإدراج المستقل في قبول الطلبات الجديدة، ويعتمد التوفر أيضًا على المجموعة والقنوات. تتأثر الرسوم بالمجموعة والفترة.",
+          )}
+        </p>
+      </details>
     </section>
   );
 }

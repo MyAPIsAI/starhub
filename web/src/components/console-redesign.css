@@ -6,7 +6,11 @@
   color: var(--text);
   background-color: var(--canvas);
   background-image:
-    radial-gradient(1100px 480px at 82% -180px, var(--glow-start), transparent 70%),
+    radial-gradient(
+      1100px 480px at 82% -180px,
+      var(--glow-start),
+      transparent 70%
+    ),
     radial-gradient(700px 400px at 30% -200px, var(--glow-end), transparent 70%);
   background-attachment: fixed;
   background-repeat: no-repeat;
@@ -1158,7 +1162,9 @@
   gap: 18px;
   flex-wrap: wrap;
 }
-.xy-main > div:not(.xy-overview, .extension-page, .bc-page) h1 {
+.xy-main
+  > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+  h1 {
   font-size: 26px !important;
   font-weight: 600 !important;
   letter-spacing: -0.035em;
@@ -1625,7 +1631,9 @@
     flex-direction: column;
     align-items: flex-start !important;
   }
-  .xy-main > div:not(.xy-overview, .extension-page, .bc-page) h1 {
+  .xy-main
+    > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+    h1 {
     font-size: 24px !important;
   }
   .xy-main

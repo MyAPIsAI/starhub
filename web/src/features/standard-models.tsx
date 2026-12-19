@@ -1,3 +1,4 @@
+import "./system-alignment.css";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -356,7 +357,10 @@ export function StandardModels({ role: _role }: { role: number }) {
     </dl>
   );
   return (
-    <div className="catalog-management server-model-metadata">
+    <div
+      className="catalog-management server-model-metadata system-aligned"
+      data-system-page="models"
+    >
       <div className="sm-page-context">
         <span>
           {text(
@@ -404,63 +408,7 @@ export function StandardModels({ role: _role }: { role: number }) {
           </Button>
         </div>
       </header>
-      <details className="sm-management-tools">
-        <summary>
-          {text(
-            "更多模型管理",
-            "More model controls",
-            "المزيد من إدارة النماذج",
-          )}
-        </summary>
-        <div className="cm-actions">
-          <OfficialReferenceImport />
-          <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void Promise.allSettled([
-                query.refetch(),
-                ...["server-pricing", "resource-catalog", "plaza-models"].map(
-                  (key) => client.invalidateQueries({ queryKey: [key] }),
-                ),
-              ]);
-            }}
-          >
-            {text("刷新模型", "Refresh models", "تحديث النماذج")}
-          </Button>
-          <Link to="/admin?tab=pricing">
-            {text(
-              "模型计费定价",
-              "Model billing prices",
-              "أسعار فوترة النماذج",
-            )}
-          </Link>
-          <Link to="/console/channels">
-            {text(
-              "渠道与资源清单",
-              "Channels and resource inventory",
-              "القنوات وقائمة الموارد",
-            )}
-          </Link>
-          <Link to="/console/model-pricing?demo=1">
-            {text(
-              "浏览器演示定价（独立）",
-              "Browser Demo pricing (separate)",
-              "تسعير المتصفح التجريبي (مستقل)",
-            )}
-          </Link>
-        </div>
-        {data && (
-          <small>
-            {text(
-              "模型目录版本",
-              "Model catalog version",
-              "إصدار فهرس النماذج",
-            )}
-            : <bdi>v{data.revision}</bdi>
-          </small>
-        )}
-      </details>
+
       {query.isLoading && (
         <p role="status">
           {text(
@@ -602,6 +550,63 @@ export function StandardModels({ role: _role }: { role: number }) {
         </div>
       )}
 
+      <details className="sm-management-tools">
+        <summary>
+          {text(
+            "更多模型管理",
+            "More model controls",
+            "المزيد من إدارة النماذج",
+          )}
+        </summary>
+        <div className="cm-actions">
+          <OfficialReferenceImport />
+          <Button
+            disabled={query.isFetching}
+            onClick={() => {
+              setNotice("");
+              void Promise.allSettled([
+                query.refetch(),
+                ...["server-pricing", "resource-catalog", "plaza-models"].map(
+                  (key) => client.invalidateQueries({ queryKey: [key] }),
+                ),
+              ]);
+            }}
+          >
+            {text("刷新模型", "Refresh models", "تحديث النماذج")}
+          </Button>
+          <Link to="/admin?tab=pricing">
+            {text(
+              "模型计费定价",
+              "Model billing prices",
+              "أسعار فوترة النماذج",
+            )}
+          </Link>
+          <Link to="/console/channels">
+            {text(
+              "渠道与资源清单",
+              "Channels and resource inventory",
+              "القنوات وقائمة الموارد",
+            )}
+          </Link>
+          <Link to="/console/model-pricing?demo=1">
+            {text(
+              "浏览器演示定价（独立）",
+              "Browser Demo pricing (separate)",
+              "تسعير المتصفح التجريبي (مستقل)",
+            )}
+          </Link>
+        </div>
+        {data && (
+          <small>
+            {text(
+              "模型目录版本",
+              "Model catalog version",
+              "إصدار فهرس النماذج",
+            )}
+            : <bdi>v{data.revision}</bdi>
+          </small>
+        )}
+      </details>
       <Modal
         className={`server-model-dialog ${draft?.remove ? "" : "sm-model-inspector"} ${videoTab && videoAction.expanded ? "sm-model-inspector--expanded" : ""}`}
         open={!!draft}

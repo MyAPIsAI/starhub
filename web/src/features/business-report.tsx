@@ -368,30 +368,32 @@ export function BusinessReport() {
         className="operations-card operations-trend"
         data-empty={Boolean(data && !data.usage.groups.length)}
       >
-        <h2>
-          {text(
-            "消耗趋势",
-            "Consumption trend",
-            "اتجاه الاستهلاك",
-            "사용 추이",
-          )}
-        </h2>
-        <p>
-          {text(
-            "按服务分组堆叠 · USD",
-            "Stacked by service group · USD",
-            "حسب مجموعة الخدمة · USD",
-            "서비스 그룹별 누적 · USD",
-          )}
-        </p>
-        <div className="operations-legend">
-          {timeline?.series.map((row, i) => (
-            <span key={i}>
-              <i style={{ background: colors[i] }} />
-              {row.other ? other(row.other) : name(row.value)}
-            </span>
-          ))}
-        </div>
+        <header className="operations-trend-heading">
+          <h2>
+            {text(
+              "消耗趋势",
+              "Consumption trend",
+              "اتجاه الاستهلاك",
+              "사용 추이",
+            )}
+          </h2>
+          <p className="sr-only">
+            {text(
+              "按服务分组堆叠 · USD",
+              "Stacked by service group · USD",
+              "حسب مجموعة الخدمة · USD",
+              "서비스 그룹별 누적 · USD",
+            )}
+          </p>
+          <div className="operations-legend">
+            {timeline?.series.map((row, i) => (
+              <span key={i}>
+                <i style={{ background: colors[i] }} />
+                {row.other ? other(row.other) : name(row.value)}
+              </span>
+            ))}
+          </div>
+        </header>
         <div className="operations-chart" dir="ltr">
           {timeline && BigInt(data!.collected_nano) > 0n ? (
             <ResponsiveContainer width="100%" height="100%">

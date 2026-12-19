@@ -92,6 +92,14 @@ export function BusinessThroughput({
           <p>
             {text("时段峰值", "Period peak", "ذروة الفترة", "기간 최대")}:{" "}
             {data ? data[`peak_${metric}`].toLocaleString(language) : "—"}{" "}
+            {metric === "rpm"
+              ? text("/ 分钟", "/ min", "/ دقيقة", "/ 분")
+              : text(
+                  "词元 / 分钟",
+                  "tokens / min",
+                  "رمز / دقيقة",
+                  "토큰 / 분",
+                )}{" "}
             {data?.[`peak_${metric}_at`] ? (
               <time
                 dir="ltr"

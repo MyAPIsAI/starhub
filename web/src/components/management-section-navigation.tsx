@@ -117,6 +117,7 @@ export function ManagementSectionNavigation() {
     !isAdmin(role) ||
     !entries ||
     [
+      "/console/system/channels",
       "/console/system/models",
       "/console/system/groups",
       "/console/system/sync",

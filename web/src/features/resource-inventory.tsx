@@ -1,5 +1,7 @@
+import { SystemChannelList } from "./system-channel-list";
+import "./system-alignment.css";
 import { useConsoleTime as useConsoleClock } from "../components/console-time";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Modal, Drawer } from "../components/ui/overlay";
@@ -26,12 +28,16 @@ type Draft = {
   enabled: boolean;
 };
 
-export function ResourceInventory() {
+export function ResourceInventory({
+  compact = false,
+}: { compact?: boolean } = {}) {
   const identity = useSessionQueryIdentity();
-  return <ResourceInventoryView key={JSON.stringify(identity)} />;
+  return (
+    <ResourceInventoryView key={JSON.stringify(identity)} compact={compact} />
+  );
 }
 
-function ResourceInventoryView() {
+function ResourceInventoryView({ compact }: { compact: boolean }) {
   const consoleClock = useConsoleClock();
   const { text } = useSettingsText();
   const [params, setParams] = useSearchParams();
@@ -183,12 +189,15 @@ function ResourceInventoryView() {
     }
   };
   return (
-    <div className="resource-inventory">
+    <div
+      className={`resource-inventory${compact ? " system-aligned system-channel-page" : ""}`}
+      data-system-page={compact ? "channels" : undefined}
+    >
       <header>
         <div>
           <h1>
             {text(
-              "渠道资源与投放",
+              compact ? "渠道资源" : "渠道资源与投放",
               "Channel inventory and placements",
               "مخزون القنوات والنشر",
             )}
@@ -245,190 +254,227 @@ function ResourceInventoryView() {
           </Button>
         </nav>
       </header>
-      <div hidden={view !== "inventory"}>
-        <ResourceEntrySync
-          revision={data?.revision}
-          hasSnapshot={Boolean(snapshot)}
-        />
-        <details>
-          <summary>
-            {text("资源发布影响说明", "Publication impact", "تأثير النشر")}
-          </summary>
-          <aside className="ri-boundary">
-            {data?.affects_gateway_routing
-              ? text(
-                  "此清单已关联托管网关渠道。修改投放，或改变资源身份、能力、上下文及可用状态，将撤销相关渠道的全部托管组合，须重新预览发布。凭证另行管理；区域和延迟仍为来源元数据。",
-                  "This inventory has managed gateway channels. Placement changes or resource identity, capability, context or availability changes revoke all managed pairs on affected channels until reviewed and published again. Credentials are managed separately; regions and latency remain source metadata.",
-                  "يرتبط هذا المخزون بقنوات بوابة مُدارة. تؤدي تغييرات النشر أو هوية المورد أو قدراته أو سياقه أو توفره إلى إلغاء جميع أزواج القنوات المتأثرة حتى مراجعتها ونشرها مجددًا. تُدار بيانات الاعتماد منفصلة؛ المناطق وزمن الاستجابة بيانات مصدر.",
-                )
-              : text(
-                  "此清单暂不改变网关实际路由或调用授权。上游密钥与真实渠道在后台单独管理；区域及延迟来自导入数据，并非实测或服务承诺。",
-                  "This inventory does not yet change gateway routing or API authorization. Manage credentials and live channels separately in Admin. Imported regions and latency are metadata, not measurements or service commitments.",
-                  "لا يغيّر هذا المخزون توجيه البوابة أو صلاحيات الواجهة بعد. تُدار بيانات الاعتماد والقنوات الفعلية في الإدارة. المناطق وزمن الاستجابة بيانات مستوردة وليست قياسات أو ضمانات.",
-                )}{" "}
-            <Link to="/admin?tab=channels">
+      {compact && view === "inventory" && (
+        <>
+          {query.isError && (
+            <p role="alert">
               {text(
-                "打开后台渠道",
-                "Open live channels",
-                "فتح القنوات الفعلية",
-              )}
-            </Link>
-          </aside>
-        </details>
-        {query.isLoading && (
-          <p role="status">
-            {text("正在读取资源…", "Loading inventory…", "جارٍ تحميل المخزون…")}
-          </p>
-        )}
-        {query.error && (
-          <p role="alert">
-            {text(
-              "无法读取服务器资源，刷新后重试。",
-              "Server inventory is unavailable. Refresh to retry.",
-              "مخزون الخادم غير متاح. حدّث لإعادة المحاولة.",
-            )}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="ri-notice">
-            {notice}
-          </p>
-        )}
-        {data && (
-          <>
-            <p className="ri-summary">
-              <strong>v{data.revision}</strong> ·{" "}
-              {snapshot?.id ??
-                text(
-                  "尚未同步资源",
-                  "No resources synchronized",
-                  "لم تتم مزامنة الموارد بعد",
-                )}{" "}
-              · {snapshot?.instances.length ?? 0}{" "}
-              {text("个资源", "resources", "موارد")}
-              {snapshot && (
-                <>
-                  {" · "}
-                  <span className="ri-source">
-                    {text("来源", "Source", "المصدر")}:{" "}
-                    <bdi>{snapshot.source || "—"}</bdi>
-                    {" · "}
-                    {text(
-                      "来源发布时间",
-                      "Source publication",
-                      "نشر المصدر",
-                    )}:{" "}
-                    <time
-                      dateTime={snapshot.publishedAt}
-                      title={snapshot.publishedAt}
-                    >
-                      {publishedAtLabel}
-                    </time>
-                  </span>
-                </>
+                "资源加载失败，请刷新重试",
+                "Resources unavailable. Refresh to retry.",
+                "تعذر تحميل الموارد. حدّث للإعادة.",
               )}
             </p>
-            {!snapshot ? (
-              <p className="ri-empty">
+          )}
+          {query.isPending && (
+            <p role="status">{text("加载中…", "Loading…", "جارٍ التحميل…")}</p>
+          )}
+          <SystemChannelList
+            catalog={data}
+            refreshing={query.isFetching}
+            refresh={() => void query.refetch()}
+            onDetail={setDetailID}
+            onPlacement={(id, mode) => setManager({ id, mode })}
+          />
+        </>
+      )}
+      <InventoryExtras compact={compact}>
+        <div hidden={view !== "inventory"}>
+          <ResourceEntrySync
+            revision={data?.revision}
+            hasSnapshot={Boolean(snapshot)}
+          />
+          <details>
+            <summary>
+              {text("资源发布影响说明", "Publication impact", "تأثير النشر")}
+            </summary>
+            <aside className="ri-boundary">
+              {data?.affects_gateway_routing
+                ? text(
+                    "此清单已关联托管网关渠道。修改投放，或改变资源身份、能力、上下文及可用状态，将撤销相关渠道的全部托管组合，须重新预览发布。凭证另行管理；区域和延迟仍为来源元数据。",
+                    "This inventory has managed gateway channels. Placement changes or resource identity, capability, context or availability changes revoke all managed pairs on affected channels until reviewed and published again. Credentials are managed separately; regions and latency remain source metadata.",
+                    "يرتبط هذا المخزون بقنوات بوابة مُدارة. تؤدي تغييرات النشر أو هوية المورد أو قدراته أو سياقه أو توفره إلى إلغاء جميع أزواج القنوات المتأثرة حتى مراجعتها ونشرها مجددًا. تُدار بيانات الاعتماد منفصلة؛ المناطق وزمن الاستجابة بيانات مصدر.",
+                  )
+                : text(
+                    "此清单暂不改变网关实际路由或调用授权。上游密钥与真实渠道在后台单独管理；区域及延迟来自导入数据，并非实测或服务承诺。",
+                    "This inventory does not yet change gateway routing or API authorization. Manage credentials and live channels separately in Admin. Imported regions and latency are metadata, not measurements or service commitments.",
+                    "لا يغيّر هذا المخزون توجيه البوابة أو صلاحيات الواجهة بعد. تُدار بيانات الاعتماد والقنوات الفعلية في الإدارة. المناطق وزمن الاستجابة بيانات مستوردة وليست قياسات أو ضمانات.",
+                  )}{" "}
+              <Link to="/admin?tab=channels">
                 {text(
-                  "服务器暂无资源快照。同步资源录入后可编辑投放；不会自动发布浏览器内的演示资源。",
-                  "The server has no inventory snapshot. Synchronize resource entries to edit placements. Browser demo resources are never published automatically.",
-                  "لا توجد لقطة مخزون في الخادم. زامن إدخالات الموارد لتحرير النشر؛ لا تُنشر موارد العرض المحلية تلقائيًا.",
+                  "打开后台渠道",
+                  "Open live channels",
+                  "فتح القنوات الفعلية",
+                )}
+              </Link>
+            </aside>
+          </details>
+          {query.isLoading && (
+            <p role="status">
+              {text(
+                "正在读取资源…",
+                "Loading inventory…",
+                "جارٍ تحميل المخزون…",
+              )}
+            </p>
+          )}
+          {query.error && (
+            <p role="alert">
+              {text(
+                "无法读取服务器资源，刷新后重试。",
+                "Server inventory is unavailable. Refresh to retry.",
+                "مخزون الخادم غير متاح. حدّث لإعادة المحاولة.",
+              )}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="ri-notice">
+              {notice}
+            </p>
+          )}
+          {data && (
+            <>
+              <p className="ri-summary">
+                <strong>v{data.revision}</strong> ·{" "}
+                {snapshot?.id ??
+                  text(
+                    "尚未同步资源",
+                    "No resources synchronized",
+                    "لم تتم مزامنة الموارد بعد",
+                  )}{" "}
+                · {snapshot?.instances.length ?? 0}{" "}
+                {text("个资源", "resources", "موارد")}
+                {snapshot && (
+                  <>
+                    {" · "}
+                    <span className="ri-source">
+                      {text("来源", "Source", "المصدر")}:{" "}
+                      <bdi>{snapshot.source || "—"}</bdi>
+                      {" · "}
+                      {text("来源发布时间", "Source publication", "نشر المصدر")}
+                      :{" "}
+                      <time
+                        dateTime={snapshot.publishedAt}
+                        title={snapshot.publishedAt}
+                      >
+                        {publishedAtLabel}
+                      </time>
+                    </span>
+                  </>
                 )}
               </p>
-            ) : (
-              <>
-                <div className="ri-filters">
-                  <label>
-                    {text(
-                      "搜索渠道、模型或资源",
-                      "Search channel, model or resource",
-                      "بحث القناة أو النموذج أو المورد",
-                    )}
-                    <input
-                      value={search}
-                      onChange={(e) => {
-                        setSearch(e.target.value);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    {text("渠道", "Channel", "القناة")}
-                    <select
-                      aria-label={text("渠道", "Channel", "القناة")}
-                      value={channel}
-                      onChange={(e) => {
-                        setChannel(e.target.value);
-                      }}
-                    >
-                      <option value="">
-                        {text("全部渠道", "All channels", "كل القنوات")}
-                      </option>
-                      {snapshot.channels.map((row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
+              {!snapshot ? (
+                <p className="ri-empty">
+                  {text(
+                    "服务器暂无资源快照。同步资源录入后可编辑投放；不会自动发布浏览器内的演示资源。",
+                    "The server has no inventory snapshot. Synchronize resource entries to edit placements. Browser demo resources are never published automatically.",
+                    "لا توجد لقطة مخزون في الخادم. زامن إدخالات الموارد لتحرير النشر؛ لا تُنشر موارد العرض المحلية تلقائيًا.",
+                  )}
+                </p>
+              ) : (
+                <>
+                  <div className="ri-filters">
+                    <label>
+                      {text(
+                        "搜索渠道、模型或资源",
+                        "Search channel, model or resource",
+                        "بحث القناة أو النموذج أو المورد",
+                      )}
+                      <input
+                        value={search}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      {text("渠道", "Channel", "القناة")}
+                      <select
+                        aria-label={text("渠道", "Channel", "القناة")}
+                        value={channel}
+                        onChange={(e) => {
+                          setChannel(e.target.value);
+                        }}
+                      >
+                        <option value="">
+                          {text("全部渠道", "All channels", "كل القنوات")}
                         </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {text("区域", "Region", "المنطقة")}
-                    <select
-                      aria-label={text("区域", "Region", "المنطقة")}
-                      value={region}
-                      onChange={(e) => {
-                        setRegion(e.target.value);
-                      }}
-                    >
-                      <option value="">
-                        {text("全部区域", "All regions", "كل المناطق")}
-                      </option>
-                      {[...new Set(snapshot.instances.map((row) => row.region))]
-                        .sort()
-                        .map((value) => (
-                          <option key={value} value={JSON.stringify(value)}>
-                            {data.regions[value]?.name ?? (value || unknown)}
+                        {snapshot.channels.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
                           </option>
                         ))}
-                    </select>
-                  </label>
-                  <label>
-                    {text("来源状态", "Source state", "حالة المصدر")}
-                    <select
-                      aria-label={text(
-                        "来源状态",
-                        "Source state",
-                        "حالة المصدر",
-                      )}
-                      value={status}
-                      onChange={(e) => {
-                        setStatus(e.target.value);
-                      }}
-                    >
-                      <option value="">
-                        {text("全部状态", "All states", "كل الحالات")}
-                      </option>
-                      {["available", "unavailable", "retired"].map((value) => (
-                        <option key={value} value={value}>
-                          {statusLabel(value)}
+                      </select>
+                    </label>
+                    <label>
+                      {text("区域", "Region", "المنطقة")}
+                      <select
+                        aria-label={text("区域", "Region", "المنطقة")}
+                        value={region}
+                        onChange={(e) => {
+                          setRegion(e.target.value);
+                        }}
+                      >
+                        <option value="">
+                          {text("全部区域", "All regions", "كل المناطق")}
                         </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <ResourceInventoryBrowser
-                  catalog={data}
-                  rows={rows}
-                  filtered={Boolean(search || channel || region || status)}
-                  filterKey={JSON.stringify([search, channel, region, status])}
-                  onDetail={setDetailID}
-                  onPlacement={(id, mode) => setManager({ id, mode })}
-                />
-              </>
-            )}
-          </>
-        )}
-      </div>
+                        {[
+                          ...new Set(
+                            snapshot.instances.map((row) => row.region),
+                          ),
+                        ]
+                          .sort()
+                          .map((value) => (
+                            <option key={value} value={JSON.stringify(value)}>
+                              {data.regions[value]?.name ?? (value || unknown)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label>
+                      {text("来源状态", "Source state", "حالة المصدر")}
+                      <select
+                        aria-label={text(
+                          "来源状态",
+                          "Source state",
+                          "حالة المصدر",
+                        )}
+                        value={status}
+                        onChange={(e) => {
+                          setStatus(e.target.value);
+                        }}
+                      >
+                        <option value="">
+                          {text("全部状态", "All states", "كل الحالات")}
+                        </option>
+                        {["available", "unavailable", "retired"].map(
+                          (value) => (
+                            <option key={value} value={value}>
+                              {statusLabel(value)}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                  </div>
+                  <ResourceInventoryBrowser
+                    catalog={data}
+                    rows={rows}
+                    filtered={Boolean(search || channel || region || status)}
+                    filterKey={JSON.stringify([
+                      search,
+                      channel,
+                      region,
+                      status,
+                    ])}
+                    onDetail={setDetailID}
+                    onPlacement={(id, mode) => setManager({ id, mode })}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </InventoryExtras>
       {view === "health" && <UpstreamHealth />}
       <div hidden={view !== "publication"}>
         <ResourcePublication
@@ -693,5 +739,29 @@ function ResourceInventoryView() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+function InventoryExtras({
+  compact,
+  children,
+}: {
+  compact: boolean;
+  children: ReactNode;
+}) {
+  const { text } = useSettingsText();
+  return compact ? (
+    <details className="system-more">
+      <summary>
+        {text(
+          "同步、发布与资源清单",
+          "Synchronization, publication and inventory",
+          "المزامنة والنشر والمخزون",
+        )}
+      </summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
   );
 }

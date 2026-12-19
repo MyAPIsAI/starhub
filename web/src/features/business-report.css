@@ -512,3 +512,24 @@
     padding: 12px;
   }
 }
+
+.operations-trend-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+}
+.operations-trend-heading h2 {
+  margin: 0;
+}
+.operations-trend-heading .operations-legend {
+  margin: 0;
+}
+.operations-trend .operations-chart-data {
+  position: static;
+  margin-top: 14px;
+}

@@ -241,6 +241,19 @@ export default function ConsoleOverview({
   const value = (known: ReactNode, pending: boolean) =>
     pending ? loading : (known ?? "—");
   const previousWeek = totals ? BigInt(totals.previousWeekNano) : 0n;
+  const miniTrend =
+    usage.data && !usage.isError
+      ? Array.from({ length: 7 }, (_, index) => {
+          const day = new Date((period.today - (6 - index) * 86400) * 1000)
+            .toISOString()
+            .slice(0, 10);
+          const row = usage.data.rows.find((item) => item.value === day);
+          return {
+            cost: row ? Number(BigInt(row.amount_nano)) / 1e9 : 0,
+            requests: row?.requests ?? 0,
+          };
+        })
+      : undefined;
   const runway =
     balanceKnown && previousWeek > 0n
       ? ((BigInt(balance) * 7n) / previousWeek).toString()
@@ -406,6 +419,7 @@ export default function ConsoleOverview({
           </div>
         </section>
         <MetricCard
+          spark={miniTrend?.map((row) => row.cost)}
           name="month"
           icon={<Activity size={17} />}
           label={text(
@@ -426,6 +440,7 @@ export default function ConsoleOverview({
           )}
         />
         <MetricCard
+          spark={miniTrend?.map((row) => row.requests)}
           name="today"
           icon={<Boxes size={17} />}
           label={text("今日调用", "Calls today", "مكالمات اليوم", "오늘 호출")}
@@ -438,6 +453,7 @@ export default function ConsoleOverview({
           }
         />
         <MetricCard
+          progress={week?.rate}
           name="success"
           icon={<Target size={17} />}
           label={text(
@@ -1057,6 +1073,8 @@ function MetricCard({
   value,
   note,
   empty,
+  spark,
+  progress,
 }: {
   name: string;
   icon: ReactNode;
@@ -1064,7 +1082,16 @@ function MetricCard({
   value: ReactNode;
   note: ReactNode;
   empty?: boolean;
+  spark?: number[];
+  progress?: number | null;
 }) {
+  const max = spark ? Math.max(...spark, 0) : 0;
+  const points = spark
+    ?.map(
+      (value, index) =>
+        `${(index * 100) / Math.max(spark.length - 1, 1)},${max > 0 ? 30 - (value / max) * 27 : 30}`,
+    )
+    .join(" ");
   return (
     <section
       className={`overview-metric overview-card is-${name}`}
@@ -1078,7 +1105,41 @@ function MetricCard({
         {value}
       </strong>
       <p>{note}</p>
-      {name !== "success" && <div className="overview-metric-rule" />}
+      {name !== "success" && (
+        <svg
+          className="overview-mini-trend"
+          viewBox="0 0 100 32"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {points && (
+            <>
+              <polygon
+                points={`0,32 ${points} 100,32`}
+                fill="currentColor"
+                opacity=".09"
+              />
+              <polyline
+                points={points}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth=".65"
+              />
+            </>
+          )}
+        </svg>
+      )}
+      {name === "success" && progress !== undefined && progress !== null && (
+        <meter
+          className="overview-success-meter"
+          min={0}
+          max={100}
+          value={progress}
+          aria-label={label}
+        >
+          {progress}%
+        </meter>
+      )}
     </section>
   );
 }

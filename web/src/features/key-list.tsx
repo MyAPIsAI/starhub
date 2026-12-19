@@ -1,3 +1,5 @@
+import { ConfirmDialog } from "../components/ui/overlay";
+import "./system-alignment.css";
 import { useConsoleTime } from "../components/console-time";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -360,6 +362,8 @@ export default function KeyList({
   const text: Text = (zh, en, ar) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const navigate = useNavigate();
+  const [toggleTarget, setToggleTarget] = useState<PreviewKey | null>(null);
+  const clock = useConsoleTime();
   const language = usePreferences((state) => state.language);
   const pricing = useModelPricing((state) => state.config);
   const groupLabel = (id: string) => serviceGroupLabel(id, language, pricing);
@@ -397,7 +401,7 @@ export default function KeyList({
   useEffect(() => setPage(1), [query, group, status, sort]);
   useEffect(() => setPage(currentPage), [currentPage]);
   return (
-    <section className="key-manager">
+    <section className="key-manager system-aligned" data-system-page="keys">
       <header className="key-manager-header">
         <div>
           <h1>{text("访问密钥", "API keys", "مفاتيح الوصول")}</h1>
@@ -547,27 +551,20 @@ export default function KeyList({
             >
               <thead>
                 <tr>
-                  <th scope="col">
-                    {text("密钥名称", "Key name", "اسم المفتاح")}
-                  </th>
-                  <th scope="col">
-                    {text("密钥标识", "Key identifier", "معرّف المفتاح")}
-                  </th>
-                  <th scope="col">
-                    {text("服务分组", "Service group", "مجموعة الخدمة")}
-                  </th>
-                  <th scope="col">{text("状态", "Status", "الحالة")}</th>
-                  <th scope="col">
-                    {text("近7天消费", "7-day spending", "إنفاق 7 أيام")}
-                  </th>
-                  <th scope="col">
-                    {text("额度占用", "Quota usage", "استخدام الحصة")}
-                  </th>
-                  <th scope="col">
-                    <span className="sr-only">
-                      {text("操作", "Actions", "الإجراءات")}
-                    </span>
-                  </th>
+                  {[
+                    text("名称与密钥", "Name and key", "الاسم والمفتاح"),
+                    text("服务分组", "Service group", "مجموعة الخدمة"),
+                    text("近 7 天消费", "7-day spending", "إنفاق 7 أيام"),
+                    text("用量 / 额度", "Usage / limit", "الاستخدام / الحد"),
+                    text("最近使用", "Last used", "آخر استخدام"),
+                    text("有效期", "Expires", "الصلاحية"),
+                    text("状态", "Status", "الحالة"),
+                    text("操作", "Actions", "الإجراءات"),
+                  ].map((label) => (
+                    <th scope="col" key={label}>
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -596,8 +593,7 @@ export default function KeyList({
                         >
                           {item.name}
                         </button>
-                      </td>
-                      <td className="key-list-secret">
+
                         <div className="key-list-credential">
                           <code dir="ltr">
                             {visible ? item.keySecret : item.keyMasked}
@@ -623,6 +619,7 @@ export default function KeyList({
                           </div>
                         </div>
                       </td>
+
                       <td className="key-list-group">
                         <span className="key-cell-label" aria-hidden="true">
                           {text("服务分组", "Service group", "مجموعة الخدمة")}
@@ -631,19 +628,7 @@ export default function KeyList({
                           {groupLabel(item.tier)}
                         </span>
                       </td>
-                      <td className="key-list-state">
-                        <span className="key-cell-label" aria-hidden="true">
-                          {text("状态", "Status", "الحالة")}
-                        </span>
-                        <KeyStatus
-                          item={item}
-                          exhausted={quota.exhausted}
-                          exceeded={quota.exceeded}
-                          nearLimit={quota.nearLimit}
-                          now={now}
-                          text={text}
-                        />
-                      </td>
+
                       <td className="key-list-recent">
                         <span className="key-cell-label" aria-hidden="true">
                           {text("近7天消费", "7-day spending", "إنفاق 7 أيام")}
@@ -655,6 +640,7 @@ export default function KeyList({
                           onDetails={() => onDetails(item)}
                         />
                       </td>
+
                       <td className="key-list-quota" data-key-action="quota">
                         <span className="key-cell-label" aria-hidden="true">
                           {text("额度占用", "Quota usage", "استخدام الحصة")}
@@ -702,6 +688,53 @@ export default function KeyList({
                           {periodName(quota.period, text)}
                         </span>
                       </td>
+                      <td
+                        className="key-list-last"
+                        title={
+                          item.lastUsedAt
+                            ? clock.format(item.lastUsedAt)
+                            : undefined
+                        }
+                      >
+                        {item.lastUsedAt
+                          ? clock.format(item.lastUsedAt, "date")
+                          : "—"}
+                      </td>
+                      <td
+                        className="key-list-expiry"
+                        title={
+                          item.validUntil
+                            ? clock.format(item.validUntil)
+                            : undefined
+                        }
+                      >
+                        {item.validUntil
+                          ? clock.format(item.validUntil, "date")
+                          : text("永久有效", "No expiry", "دون انتهاء")}
+                      </td>
+                      <td className="key-list-state">
+                        <button
+                          type="button"
+                          className="system-switch"
+                          role="switch"
+                          aria-checked={item.active}
+                          aria-label={`${text("启停密钥", "Toggle key", "تفعيل المفتاح")} ${item.name}`}
+                          onClick={() => setToggleTarget(item)}
+                        >
+                          <span />
+                        </button>
+                        {(!usable || quota.exhausted || quota.nearLimit) && (
+                          <KeyStatus
+                            item={item}
+                            exhausted={quota.exhausted}
+                            exceeded={quota.exceeded}
+                            nearLimit={quota.nearLimit}
+                            now={now}
+                            text={text}
+                          />
+                        )}
+                      </td>
+
                       <td className="key-list-menu">
                         <KeyActionsMenu
                           onDebug={() =>
@@ -778,6 +811,32 @@ export default function KeyList({
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={toggleTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setToggleTarget(null);
+        }}
+        title={text(
+          "确认密钥状态变更",
+          "Confirm key status change",
+          "تأكيد تغيير حالة المفتاح",
+        )}
+        description={text(
+          "停用后该密钥将无法发起新调用；已有账单和授权范围保留。",
+          "Disabling prevents new calls; existing charges and model permissions are retained.",
+          "يمنع التعطيل الطلبات الجديدة مع الاحتفاظ بالفواتير وصلاحيات النماذج.",
+        )}
+        confirmLabel={text("确认变更", "Confirm change", "تأكيد التغيير")}
+        onConfirm={() => {
+          const current = keys.find(
+            (key) =>
+              key.id === toggleTarget?.id &&
+              key.managementRevision === toggleTarget?.managementRevision,
+          );
+          if (current) onToggle(current);
+          setToggleTarget(null);
+        }}
+      />
       <p className="key-list-footnote">
         {text(
           "列表仅显示密钥首尾字符。查看或复制完整密钥需验证登录密码；消费金额来自服务端结算。",

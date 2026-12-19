@@ -1,3 +1,4 @@
+import "./system-alignment.css";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -207,7 +208,10 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       : undefined;
   const unknown = text("未配置", "Unconfigured", "غير مهيّأ");
   return (
-    <div className="catalog-management service-group-management">
+    <div
+      className="catalog-management service-group-management system-aligned"
+      data-system-page="groups"
+    >
       <div className="sgm-context">
         <span>
           {text(
@@ -297,13 +301,16 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           </Button>
         </div>
       )}
-      <p className="sgm-footnote">
-        {text(
-          "分组定义倍率大于 0 且不超过 100；已有零倍率选项原样保留。公开指标为运营目标，资源档位/质量独立约束评分路由，不修改客户计费。可用模型数按渠道目录覆盖统计，不保证已满足评分策略。",
-          "Definition multipliers are above 0 and at most 100; existing zero-valued options remain. Published values are operator targets. Resource tier and quality constrain scored routing without changing customer billing. Model counts describe channel coverage, not policy eligibility.",
-          "معامل التعريف أكبر من صفر ولا يتجاوز 100، وتبقى الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية. يقيد مستوى المورد وجودته التوجيه المسجل دون تغيير الفوترة. عدد النماذج يصف تغطية القنوات وليس أهلية السياسة.",
-        )}
-      </p>
+      <details className="system-more">
+        <summary>{text("分组说明", "Group notes", "ملاحظات المجموعة")}</summary>{" "}
+        <p className="sgm-footnote">
+          {text(
+            "分组定义倍率大于 0 且不超过 100；已有零倍率选项原样保留。公开指标为运营目标，资源档位/质量独立约束评分路由，不修改客户计费。可用模型数按渠道目录覆盖统计，不保证已满足评分策略。",
+            "Definition multipliers are above 0 and at most 100; existing zero-valued options remain. Published values are operator targets. Resource tier and quality constrain scored routing without changing customer billing. Model counts describe channel coverage, not policy eligibility.",
+            "معامل التعريف أكبر من صفر ولا يتجاوز 100، وتبقى الخيارات الصفرية الحالية. القيم المنشورة أهداف تشغيلية. يقيد مستوى المورد وجودته التوجيه المسجل دون تغيير الفوترة. عدد النماذج يصف تغطية القنوات وليس أهلية السياسة.",
+          )}
+        </p>
+      </details>
       <Modal
         className="service-group-dialog"
         open={!!draft}

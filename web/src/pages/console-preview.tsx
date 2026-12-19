@@ -1,3 +1,4 @@
+import { SystemOperations } from "../features/system-operations";
 import ConsoleOverview from "../features/console-overview";
 import { prepareRequestReplay } from "../lib/request-replay";
 import { useRegionRuntime } from "../lib/region-runtime";
@@ -8,7 +9,6 @@ import {
   UpstreamHealth,
   UpstreamEvents,
 } from "../features/upstream-protection";
-import { SynchronizationDashboard } from "../features/synchronization-dashboard";
 import { RouteRedirect } from "../components/route-redirect";
 import {
   consoleSection,
@@ -573,8 +573,8 @@ function ConsoleWorkspace() {
     {
       path: "configuration-sync",
       label: c(
-        "同步与路由状态",
-        "Synchronization and routing status",
+        "运维与系统设置",
+        "Operations and settings",
         "حالة المزامنة والتوجيه",
       ),
       Icon: Settings,
@@ -590,7 +590,7 @@ function ConsoleWorkspace() {
     },
     {
       path: "channels",
-      label: c("渠道管理", "Channels", "القنوات"),
+      label: c("渠道资源", "Channel resources", "موارد القنوات"),
       Icon: Network,
     },
     {
@@ -688,7 +688,7 @@ function ConsoleWorkspace() {
           </div>
         )}
         {isSystemAdmin && section === "configuration-sync" && (
-          <SynchronizationDashboard />
+          <SystemOperations />
         )}
         {systemSection && !isSystemAdmin && (
           <section className="xy-card" style={{ padding: 28 }}>

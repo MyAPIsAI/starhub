@@ -389,7 +389,11 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
           : tab === "audit"
             ? t("adminAudit")
             : tab === "customers"
-              ? text("账号管理", "Account management", "إدارة الحسابات")
+              ? text(
+                  "账号管理与对账",
+                  "Accounts and reconciliation",
+                  "الحسابات والمطابقة",
+                )
               : tab === "region"
                 ? text("地区档案", "Region profile", "ملف المنطقة")
                 : tab === "incidents"
@@ -488,6 +492,12 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                 onOpen={openDetailUser}
                 accountId={moneyActor}
                 root={isRoot}
+                onGrant={(user) => {
+                  setTopUpTarget(user);
+                  setTopUpAmount("");
+                  setTopUpReason("");
+                  setTopUpOpen(true);
+                }}
               />
             </div>
             {searchParams.has("user") && (

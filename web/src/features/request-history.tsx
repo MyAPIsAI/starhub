@@ -1,4 +1,5 @@
-import { useSearchParams, Link } from "react-router-dom";
+import "./system-alignment.css";
+import { useLocation, useSearchParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   CalendarDays,
@@ -55,6 +56,7 @@ export default function RequestHistory({
 }) {
   const { t, i18n } = useTranslation();
   const time = useConsoleTime();
+  const management = useLocation().pathname === "/console/system/requests";
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
@@ -170,11 +172,85 @@ export default function RequestHistory({
             "The end date cannot precede the start date.",
             "لا يمكن أن يسبق تاريخ النهاية تاريخ البداية.",
           );
+  const querySummary = (
+    <>
+      <div className="request-history-summary">
+        <span aria-live="polite">
+          {c(`共 ${total} 条调用`, `${total} requests`, `${total} طلبًا`)}
+          {!server && requests.length !== result.rows.length && (
+            <small>
+              {c(
+                ` / 全部 ${requests.length} 条`,
+                ` / ${requests.length} total`,
+                ` / ${requests.length} إجمالًا`,
+              )}
+            </small>
+          )}
+        </span>
+        <span>
+          {c(
+            reportBounds
+              ? `沿用报表的绝对查询区间；时间展示为 ${time.zone}`
+              : `日期筛选和时间展示均为 ${time.zone}`,
+            reportBounds
+              ? `Report interval preserved; timestamps displayed in ${time.zone}`
+              : `Calendar filters and timestamps use ${time.zone}`,
+            reportBounds
+              ? `فترة التقرير محفوظة؛ عرض الوقت حسب ${time.zone}`
+              : `التواريخ والأوقات حسب ${time.zone}`,
+          )}
+        </span>
+      </div>
+      {server?.summary && (
+        <div className="request-history-summary" aria-live="polite">
+          <span>
+            {c(
+              `当前筛选：已完成入口请求 ${server.summary.observed_requests} · 上游发送前拒绝或失败 ${server.summary.rejected_requests} · 上游尝试 ${server.summary.upstream_attempts}`,
+              `Current filter: completed incoming requests ${server.summary.observed_requests} · rejected or failed before upstream ${server.summary.rejected_requests} · upstream attempts ${server.summary.upstream_attempts}`,
+              `التصفية الحالية: الطلبات الواردة المكتملة ${server.summary.observed_requests} · المرفوضة أو الفاشلة قبل الإرسال ${server.summary.rejected_requests} · محاولات المزوّد ${server.summary.upstream_attempts}`,
+            )}
+          </span>
+          <small>
+            {c(
+              `成功 ${server.summary.success_count} · 失败 ${server.summary.failed_count} · 取消 ${server.summary.cancelled_count}。另有 ${server.summary.historical_requests} 条旧记录未采集入口与尝试次数。`,
+              `Succeeded ${server.summary.success_count} · failed ${server.summary.failed_count} · cancelled ${server.summary.cancelled_count}. ${server.summary.historical_requests} older records lack admission and attempt counts.`,
+              `ناجحة ${server.summary.success_count} · فاشلة ${server.summary.failed_count} · ملغاة ${server.summary.cancelled_count}. تفتقر ${server.summary.historical_requests} سجلات قديمة إلى أعداد الدخول والمحاولات.`,
+            )}
+          </small>
+          {server.summary.client_429_count !== undefined && (
+            <small>
+              {c(
+                `客户端 429 ${server.summary.client_429_count} · 账号并发拒绝 ${server.summary.account_concurrency_rejected ?? 0} · 当前副本并发拒绝 ${server.summary.replica_concurrency_rejected ?? 0} · 关联的上游 429 尝试 ${server.summary.upstream_429_attempts ?? 0} · 重试成功请求 ${server.summary.retried_success_requests ?? 0}`,
+                `Client 429 ${server.summary.client_429_count} · account concurrency ${server.summary.account_concurrency_rejected ?? 0} · replica concurrency ${server.summary.replica_concurrency_rejected ?? 0} · linked upstream 429 attempts ${server.summary.upstream_429_attempts ?? 0} · requests recovered by retry ${server.summary.retried_success_requests ?? 0}`,
+                `429 للعميل ${server.summary.client_429_count} · تزامن الحساب ${server.summary.account_concurrency_rejected ?? 0} · تزامن النسخة ${server.summary.replica_concurrency_rejected ?? 0} · محاولات 429 المرتبطة ${server.summary.upstream_429_attempts ?? 0} · طلبات نجحت بالإعادة ${server.summary.retried_success_requests ?? 0}`,
+              )}
+            </small>
+          )}
+          {server.summary.unlogged_requests !== undefined && (
+            <small>
+              {c(
+                `全局审计窗口内缺少最终日志 ${server.summary.unlogged_requests} 条，按请求开始时间统计；不能归属到模型或具体 HTTP 状态。正在处理的近期请求不纳入。`,
+                `Global audit window: ${server.summary.unlogged_requests} missing final logs by request start time. Model and HTTP status are unknown; recent in-flight requests are excluded.`,
+                `نافذة التدقيق العامة: ${server.summary.unlogged_requests} سجلات نهائية مفقودة حسب وقت البدء. النموذج وحالة HTTP غير معروفين؛ تُستبعد الطلبات الجارية الحديثة.`,
+              )}
+            </small>
+          )}
+        </div>
+      )}
+    </>
+  );
   return (
-    <section className="request-history">
+    <section
+      className={`request-history${management ? " system-aligned system-requests" : ""}`}
+      data-system-page={management ? "requests" : undefined}
+    >
       <header className="request-history-header">
         <div>
-          <h1>{t("pUsage")}</h1>
+          <h1>
+            {management
+              ? c("请求与尝试", "Requests and attempts", "الطلبات والمحاولات")
+              : t("pUsage")}
+          </h1>
           <p>{t("requestTableNote")}</p>
           <p>
             <ConsoleTimeZone />
@@ -462,167 +538,266 @@ export default function RequestHistory({
             {errorText}
           </p>
         )}
-        <div className="request-history-summary">
-          <span aria-live="polite">
-            {c(`共 ${total} 条调用`, `${total} requests`, `${total} طلبًا`)}
-            {!server && requests.length !== result.rows.length && (
-              <small>
-                {c(
-                  ` / 全部 ${requests.length} 条`,
-                  ` / ${requests.length} total`,
-                  ` / ${requests.length} إجمالًا`,
-                )}
-              </small>
-            )}
-          </span>
-          <span>
-            {c(
-              reportBounds
-                ? `沿用报表的绝对查询区间；时间展示为 ${time.zone}`
-                : `日期筛选和时间展示均为 ${time.zone}`,
-              reportBounds
-                ? `Report interval preserved; timestamps displayed in ${time.zone}`
-                : `Calendar filters and timestamps use ${time.zone}`,
-              reportBounds
-                ? `فترة التقرير محفوظة؛ عرض الوقت حسب ${time.zone}`
-                : `التواريخ والأوقات حسب ${time.zone}`,
-            )}
-          </span>
-        </div>
-        {server?.summary && (
-          <div className="request-history-summary" aria-live="polite">
-            <span>
-              {c(
-                `当前筛选：已完成入口请求 ${server.summary.observed_requests} · 上游发送前拒绝或失败 ${server.summary.rejected_requests} · 上游尝试 ${server.summary.upstream_attempts}`,
-                `Current filter: completed incoming requests ${server.summary.observed_requests} · rejected or failed before upstream ${server.summary.rejected_requests} · upstream attempts ${server.summary.upstream_attempts}`,
-                `التصفية الحالية: الطلبات الواردة المكتملة ${server.summary.observed_requests} · المرفوضة أو الفاشلة قبل الإرسال ${server.summary.rejected_requests} · محاولات المزوّد ${server.summary.upstream_attempts}`,
-              )}
-            </span>
-            <small>
-              {c(
-                `成功 ${server.summary.success_count} · 失败 ${server.summary.failed_count} · 取消 ${server.summary.cancelled_count}。另有 ${server.summary.historical_requests} 条旧记录未采集入口与尝试次数。`,
-                `Succeeded ${server.summary.success_count} · failed ${server.summary.failed_count} · cancelled ${server.summary.cancelled_count}. ${server.summary.historical_requests} older records lack admission and attempt counts.`,
-                `ناجحة ${server.summary.success_count} · فاشلة ${server.summary.failed_count} · ملغاة ${server.summary.cancelled_count}. تفتقر ${server.summary.historical_requests} سجلات قديمة إلى أعداد الدخول والمحاولات.`,
-              )}
-            </small>
-            {server.summary.client_429_count !== undefined && (
-              <small>
-                {c(
-                  `客户端 429 ${server.summary.client_429_count} · 账号并发拒绝 ${server.summary.account_concurrency_rejected ?? 0} · 当前副本并发拒绝 ${server.summary.replica_concurrency_rejected ?? 0} · 关联的上游 429 尝试 ${server.summary.upstream_429_attempts ?? 0} · 重试成功请求 ${server.summary.retried_success_requests ?? 0}`,
-                  `Client 429 ${server.summary.client_429_count} · account concurrency ${server.summary.account_concurrency_rejected ?? 0} · replica concurrency ${server.summary.replica_concurrency_rejected ?? 0} · linked upstream 429 attempts ${server.summary.upstream_429_attempts ?? 0} · requests recovered by retry ${server.summary.retried_success_requests ?? 0}`,
-                  `429 للعميل ${server.summary.client_429_count} · تزامن الحساب ${server.summary.account_concurrency_rejected ?? 0} · تزامن النسخة ${server.summary.replica_concurrency_rejected ?? 0} · محاولات 429 المرتبطة ${server.summary.upstream_429_attempts ?? 0} · طلبات نجحت بالإعادة ${server.summary.retried_success_requests ?? 0}`,
-                )}
-              </small>
-            )}
-            {server.summary.unlogged_requests !== undefined && (
-              <small>
-                {c(
-                  `全局审计窗口内缺少最终日志 ${server.summary.unlogged_requests} 条，按请求开始时间统计；不能归属到模型或具体 HTTP 状态。正在处理的近期请求不纳入。`,
-                  `Global audit window: ${server.summary.unlogged_requests} missing final logs by request start time. Model and HTTP status are unknown; recent in-flight requests are excluded.`,
-                  `نافذة التدقيق العامة: ${server.summary.unlogged_requests} سجلات نهائية مفقودة حسب وقت البدء. النموذج وحالة HTTP غير معروفين؛ تُستبعد الطلبات الجارية الحديثة.`,
-                )}
-              </small>
-            )}
+        {management && (
+          <div className="system-request-kpis" data-request-kpis>
+            {[
+              [c("请求总数", "Requests", "الطلبات"), total],
+              [
+                c("已完成", "Succeeded", "ناجحة"),
+                server?.summary?.success_count,
+              ],
+              [c("失败", "Failed", "فاشلة"), server?.summary?.failed_count],
+              [
+                c("已取消", "Cancelled", "ملغاة"),
+                server?.summary?.cancelled_count,
+              ],
+              [
+                c("上游尝试", "Upstream attempts", "محاولات المزوّد"),
+                server?.summary?.upstream_attempts,
+              ],
+              [
+                c(
+                  "上游发送前拒绝或失败",
+                  "Rejected before upstream",
+                  "مرفوضة قبل الإرسال",
+                ),
+                server?.summary?.rejected_requests,
+              ],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <strong>
+                  {server?.error ||
+                  server?.loading ||
+                  result.error ||
+                  value === undefined
+                    ? "—"
+                    : typeof value === "number"
+                      ? value.toLocaleString(i18n.language)
+                      : value}
+                </strong>
+              </div>
+            ))}
           </div>
+        )}
+        {management ? (
+          <details className="system-more">
+            <summary>
+              {c(
+                "请求统计与查询口径",
+                "Request statistics and query scope",
+                "إحصاءات الطلبات ونطاق البحث",
+              )}
+            </summary>
+            {querySummary}
+          </details>
+        ) : (
+          querySummary
         )}
         {visibleRows.length > 0 && (
           <div className="request-history-table-wrap">
             <table className="request-history-table">
-              <thead>
-                <tr>
-                  <th>
-                    {c("时间", "Time", "الوقت")} · {time.zone}
-                  </th>
-                  <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
-                  <th>
-                    {c(
-                      "请求模型 → 实际模型",
-                      "Requested → actual model",
-                      "المطلوب → الفعلي",
-                    )}
-                  </th>
-                  <th className="request-channel-id" scope="col">
-                    {c("渠道 ID", "Channel ID", "معرّف القناة")}
-                  </th>
-                  <th>{c("厂商", "Vendor", "المزوّد")}</th>
-                  <th>{c("分组", "Group", "المجموعة")}</th>
-                  <th>{c("状态", "Status", "الحالة")}</th>
-                  <th className="request-number">
-                    {c("耗时", "Duration", "المدة")}
-                  </th>
-                  <th className="request-number">
-                    {c("费用（美元）", "Cost (USD)", "التكلفة (دولار)")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((row) => (
-                  <tr key={row.trace_id} onClick={() => onSelect(row)}>
-                    <td className="mono">
-                      {formatRequestTimestamp(
-                        row.time,
-                        i18n.language,
-                        requestDisplayTimeZone(params, time.zone),
-                      )}
-                    </td>
-                    <td className="mono">
-                      <button
-                        className="request-trace-button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelect(row);
-                        }}
-                      >
-                        {row.trace_id}
-                      </button>
-                    </td>
-                    <td>
-                      <strong>{row.requested_model || row.model || "—"}</strong>
-                      <small>
-                        →{" "}
-                        {row.actual_model ||
-                          (row.status === "success" && row.channel_id
-                            ? row.model
-                            : "—")}
-                      </small>
-                    </td>
-                    <td className="mono request-channel-id">
-                      <bdi>{row.channel_id || "—"}</bdi>
-                    </td>
-                    <td>{row.vendor}</td>
-                    <td>{row.tier ? <TierBadge id={row.tier} /> : "—"}</td>
-                    <td>
-                      <span
-                        className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
-                      >
-                        {row.status === "failed" ? (
-                          <CircleAlert size={13} />
-                        ) : (
-                          <Check size={13} />
-                        )}
-                        {row.outcome === "cancelled"
-                          ? c("已取消", "Cancelled", "ملغى")
-                          : t(
-                              row.status === "failed"
-                                ? "pFailed"
-                                : "pSucceeded",
-                            )}
-                      </span>
-                      {row.http_status && <small>HTTP {row.http_status}</small>}
-                      {row.error_code && (
-                        <small>
-                          <bdi>{row.error_code}</bdi>
-                        </small>
-                      )}
-                    </td>
-                    <td className="mono request-number">
-                      {row.duration_ms} {c("毫秒", "ms", "مللي ثانية")}
-                    </td>
-                    <td className="mono request-number request-cost">
-                      {formatMoney(row.cost_nano, "call")}
-                    </td>
+              {management ? (
+                <thead>
+                  <tr>
+                    {[
+                      c("时间", "Time", "الوقت"),
+                      c("请求编号", "Request ID", "معرف الطلب"),
+                      c("最终渠道", "Final channel", "القناة النهائية"),
+                      c("用户", "User", "المستخدم"),
+                      c("密钥 / 分组", "Key / group", "المفتاح / المجموعة"),
+                      c("模型", "Model", "النموذج"),
+                      c("模式", "Mode", "النمط"),
+                      c(
+                        "词元 · 输入 / 输出",
+                        "Tokens · input / output",
+                        "الرموز · إدخال / إخراج",
+                      ),
+                      c(
+                        "结果 / 尝试",
+                        "Result / attempts",
+                        "النتيجة / المحاولات",
+                      ),
+                      c("首词耗时", "TTFT", "زمن أول رمز"),
+                      c("总耗时", "Duration", "المدة"),
+                      c("费用", "Cost", "التكلفة"),
+                    ].map((label) => (
+                      <th key={label} scope="col">
+                        {label}
+                      </th>
+                    ))}
                   </tr>
-                ))}
+                </thead>
+              ) : (
+                <thead>
+                  <tr>
+                    <th>
+                      {c("时间", "Time", "الوقت")} · {time.zone}
+                    </th>
+                    <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
+                    <th>
+                      {c(
+                        "请求模型 → 实际模型",
+                        "Requested → actual model",
+                        "المطلوب → الفعلي",
+                      )}
+                    </th>
+                    <th className="request-channel-id" scope="col">
+                      {c("渠道 ID", "Channel ID", "معرّف القناة")}
+                    </th>
+                    <th>{c("厂商", "Vendor", "المزوّد")}</th>
+                    <th>{c("分组", "Group", "المجموعة")}</th>
+                    <th>{c("状态", "Status", "الحالة")}</th>
+                    <th className="request-number">
+                      {c("耗时", "Duration", "المدة")}
+                    </th>
+                    <th className="request-number">
+                      {c("费用（美元）", "Cost (USD)", "التكلفة (دولار)")}
+                    </th>
+                  </tr>
+                </thead>
+              )}
+              <tbody>
+                {visibleRows.map((row) =>
+                  management ? (
+                    <tr key={row.trace_id} onClick={() => onSelect(row)}>
+                      <td className="mono">
+                        {time.format(row.time, "minute")}
+                      </td>
+                      <td>
+                        <button
+                          className="request-trace-button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSelect(row);
+                          }}
+                        >
+                          {row.trace_id}
+                        </button>
+                      </td>
+                      <td>{row.channel_id || "—"}</td>
+                      <td>{row.owner_id ? `#${row.owner_id}` : "—"}</td>
+                      <td>
+                        <bdi>{row.key_id ? `#${row.key_id}` : "—"}</bdi>
+                        <small>{row.tier || "—"}</small>
+                      </td>
+                      <td title={row.requested_model || row.model}>
+                        {row.requested_model || row.model || "—"}
+                        <small>{row.actual_model || "—"}</small>
+                      </td>
+                      <td>{row.request_mode || "—"}</td>
+                      <td>
+                        <bdi>
+                          {Number.isFinite(row.input_tokens)
+                            ? row.input_tokens.toLocaleString(i18n.language)
+                            : "—"}{" "}
+                          /{" "}
+                          {Number.isFinite(row.output_tokens)
+                            ? row.output_tokens.toLocaleString(i18n.language)
+                            : "—"}
+                        </bdi>
+                      </td>
+                      <td>
+                        <span
+                          className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
+                        >
+                          {row.outcome === "cancelled"
+                            ? c("已取消", "Cancelled", "ملغاة")
+                            : row.status === "success"
+                              ? t("pSucceeded")
+                              : t("pFailed")}
+                        </span>
+                        <small>
+                          {row.upstream_attempts ?? "—"}{" "}
+                          {c("次尝试", "attempts", "محاولات")}
+                        </small>
+                      </td>
+                      <td>
+                        {Number.isFinite(row.ttft_ms) && row.ttft_ms > 0
+                          ? `${(row.ttft_ms / 1000).toFixed(3)} s`
+                          : "—"}
+                      </td>
+                      <td>
+                        {Number.isFinite(row.duration_ms)
+                          ? `${(row.duration_ms / 1000).toFixed(3)} s`
+                          : "—"}
+                      </td>
+                      <td className="request-cost">
+                        {formatMoney(row.cost_nano, "call")}
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={row.trace_id} onClick={() => onSelect(row)}>
+                      <td className="mono">
+                        {formatRequestTimestamp(
+                          row.time,
+                          i18n.language,
+                          requestDisplayTimeZone(params, time.zone),
+                        )}
+                      </td>
+                      <td className="mono">
+                        <button
+                          className="request-trace-button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelect(row);
+                          }}
+                        >
+                          {row.trace_id}
+                        </button>
+                      </td>
+                      <td>
+                        <strong>
+                          {row.requested_model || row.model || "—"}
+                        </strong>
+                        <small>
+                          →{" "}
+                          {row.actual_model ||
+                            (row.status === "success" && row.channel_id
+                              ? row.model
+                              : "—")}
+                        </small>
+                      </td>
+                      <td className="mono request-channel-id">
+                        <bdi>{row.channel_id || "—"}</bdi>
+                      </td>
+                      <td>{row.vendor}</td>
+                      <td>{row.tier ? <TierBadge id={row.tier} /> : "—"}</td>
+                      <td>
+                        <span
+                          className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
+                        >
+                          {row.status === "failed" ? (
+                            <CircleAlert size={13} />
+                          ) : (
+                            <Check size={13} />
+                          )}
+                          {row.outcome === "cancelled"
+                            ? c("已取消", "Cancelled", "ملغى")
+                            : t(
+                                row.status === "failed"
+                                  ? "pFailed"
+                                  : "pSucceeded",
+                              )}
+                        </span>
+                        {row.http_status && (
+                          <small>HTTP {row.http_status}</small>
+                        )}
+                        {row.error_code && (
+                          <small>
+                            <bdi>{row.error_code}</bdi>
+                          </small>
+                        )}
+                      </td>
+                      <td className="mono request-number">
+                        {row.duration_ms} {c("毫秒", "ms", "مللي ثانية")}
+                      </td>
+                      <td className="mono request-number request-cost">
+                        {formatMoney(row.cost_nano, "call")}
+                      </td>
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
           </div>

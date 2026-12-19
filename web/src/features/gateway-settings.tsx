@@ -17,7 +17,9 @@ import { ChannelTrafficSettings } from "./channel-traffic";
 import { UpstreamProtectionSettings } from "./upstream-protection";
 import "./gateway-settings.css";
 
-export function GatewaySettings() {
+export function GatewaySettings({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const role = useSystemAccess((state) => state.role);
   const identity = useSessionQueryIdentity();
   const { text } = useSettingsText();
@@ -48,12 +50,12 @@ export function GatewaySettings() {
     );
   return (
     <GatewayDraftGuard key={JSON.stringify(identity)}>
-      <GatewayWorkspace />
+      <GatewayWorkspace embedded={embedded} />
     </GatewayDraftGuard>
   );
 }
 
-function GatewayWorkspace() {
+function GatewayWorkspace({ embedded }: { embedded: boolean }) {
   const { text } = useSettingsText();
   const [params] = useSearchParams();
   const selected = params.get("tab") ?? "limits";
@@ -69,29 +71,31 @@ function GatewayWorkspace() {
   const active = tabs.some(([id]) => id === selected) ? selected : "limits";
   return (
     <div className="extension-page gateway-settings gateway-workspace">
-      <ExtensionPageHeader
-        title={text("网关配置", "Gateway settings", "إعدادات البوابة")}
-        description={text(
-          "各类配置独立保存，请分别确认同步状态。",
-          "Save each policy separately and check its synchronization status.",
-          "احفظ كل سياسة بشكل مستقل وتحقق من حالة مزامنتها.",
-        )}
-      >
-        <Button asChild variant="ghost">
-          <Link to="/console/system/upstream">
-            {text("上游运行状态", "Upstream health", "حالة المنبع")}
-          </Link>
-        </Button>
-        <Button asChild>
-          <Link to="/console/system/sync">
-            {text(
-              "配置同步",
-              "Configuration synchronization",
-              "مزامنة الإعدادات",
-            )}
-          </Link>
-        </Button>
-      </ExtensionPageHeader>
+      {!embedded && (
+        <ExtensionPageHeader
+          title={text("网关配置", "Gateway settings", "إعدادات البوابة")}
+          description={text(
+            "各类配置独立保存，请分别确认同步状态。",
+            "Save each policy separately and check its synchronization status.",
+            "احفظ كل سياسة بشكل مستقل وتحقق من حالة مزامنتها.",
+          )}
+        >
+          <Button asChild variant="ghost">
+            <Link to="/console/system/upstream">
+              {text("上游运行状态", "Upstream health", "حالة المنبع")}
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/console/system/sync?ops=sync">
+              {text(
+                "配置同步",
+                "Configuration synchronization",
+                "مزامنة الإعدادات",
+              )}
+            </Link>
+          </Button>
+        </ExtensionPageHeader>
+      )}
       <PageTabs
         label={text("网关配置分类", "Gateway sections", "أقسام البوابة")}
         items={tabs.map(([id, label]) => {

@@ -1115,7 +1115,8 @@
 .admin-content:not([data-extension-page]) > div {
   min-width: 0;
 }
-.admin-content:not([data-extension-page]):not([data-admin-tab="analytics"]) h1 {
+.admin-content:not([data-extension-page]):not([data-admin-tab="analytics"])
+  h1:not(.system-aligned h1) {
   font-size: 26px !important;
   letter-spacing: -0.04em;
 }
@@ -1217,7 +1218,8 @@
     flex-direction: column;
     gap: 17px;
   }
-  .admin-content:not([data-extension-page]):not([data-admin-tab="analytics"]) h1 {
+  .admin-content:not([data-extension-page]):not([data-admin-tab="analytics"])
+    h1 {
     font-size: 24px !important;
   }
   .admin-content:not([data-extension-page]) h2 {

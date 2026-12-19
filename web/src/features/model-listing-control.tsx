@@ -4,7 +4,6 @@ import { apiGet, apiPut } from "../lib/api/http";
 import { assertTokenSession } from "../lib/api/tokens";
 import { isAdmin, useSessionQueryIdentity } from "../lib/system-access";
 import { ConfirmDialog } from "../components/ui/overlay";
-import { Button } from "../components/ui/button";
 import { useSettingsText } from "./settings-text";
 
 interface Listing {
@@ -101,22 +100,27 @@ function ListingControl({
   });
   return (
     <div className="sm-listing-control">
-      <Button
-        size="small"
-        variant="secondary"
+      <button
+        type="button"
+        className="system-switch"
+        role="switch"
+        aria-checked={row?.listed ?? false}
         disabled={!writable || !row || mutation.isPending}
+        title={
+          row
+            ? row.listed
+              ? text("已上架", "Listed", "مدرج")
+              : text("已下架", "Unlisted", "غير مدرج")
+            : text("上架状态未确认", "Listing unconfirmed", "الإدراج غير مؤكد")
+        }
+        aria-label={`${text("调整上架状态", "Change listing", "تغيير الإدراج")} ${model}`}
         onClick={() => {
           mutation.reset();
           setTarget(row!);
         }}
-        aria-label={`${text("调整上架状态", "Change listing", "تغيير الإدراج")} ${model}`}
       >
-        {row
-          ? row.listed
-            ? text("已上架", "Listed", "مدرج")
-            : text("已下架", "Unlisted", "غير مدرج")
-          : text("上架状态未确认", "Listing unconfirmed", "الإدراج غير مؤكد")}
-      </Button>
+        <span />
+      </button>
       {mutation.isError && (
         <small role="alert">
           {text(
