@@ -125,6 +125,7 @@ try {
       await page.locator(".playground-settings-toggle").click();
     await send("First");
     assert.equal(calls[0].messages.length, 1);
+    await page.locator(".verify-advanced > summary").click();
     await page.locator("#verify-include-history").check();
     await send("Second");
     assert.deepEqual(

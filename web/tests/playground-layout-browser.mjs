@@ -1,30 +1,87 @@
 ﻿import assert from "node:assert/strict";
 import net from "node:net";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { createServer } from "vite";
 import { chromium, expect } from "playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-const probe = net.createServer();
-await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
-const port = probe.address().port;
-await new Promise((resolve) => probe.close(resolve));
-const server = await createServer({
-  server: { host: "127.0.0.1", port, strictPort: true },
-  logLevel: "error",
-});
+const fromBuild = process.env.PLAYGROUND_BUILD === "1";
+const output =
+  process.env.PLAYGROUND_OUTPUT ?? "test-results/playground-layout";
+let server;
+let origin = "https://playground.test";
+if (!fromBuild) {
+  const probe = net.createServer();
+  await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const port = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  server = await createServer({
+    server: { host: "127.0.0.1", port, strictPort: true },
+    logLevel: "error",
+  });
+  origin = `http://127.0.0.1:${port}`;
+}
 let browser;
+const report = [];
 try {
-  await server.listen();
+  await server?.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
-  await mkdir("test-results/playground-layout", { recursive: true });
-  for (const language of ["zh", "en", "ar", "ko"])
-    for (const width of [1920, 390]) {
+  await mkdir(output, { recursive: true });
+  for (const language of (
+    process.env.PLAYGROUND_LANGUAGES ?? "zh,en,ar,ko"
+  ).split(","))
+    for (const width of (process.env.PLAYGROUND_WIDTHS ?? "1920,390")
+      .split(",")
+      .map(Number)) {
+      console.log(`CHECK playground ${language} ${width}`);
       const context = await browser.newContext({
         viewport: { width, height: 911 },
         reducedMotion: "reduce",
-        permissions: ["clipboard-read", "clipboard-write"],
+        permissions: fromBuild ? [] : ["clipboard-read", "clipboard-write"],
       });
       const page = await context.newPage();
+      if (fromBuild)
+        await page.addInitScript(() => {
+          let copied = "";
+          Object.defineProperty(navigator, "clipboard", {
+            value: {
+              writeText: async (value) => {
+                copied = value;
+              },
+              readText: async () => copied,
+            },
+          });
+        });
+      if (fromBuild) {
+        const root = resolve("dist");
+        const mime = {
+          ".html": "text/html",
+          ".js": "text/javascript",
+          ".css": "text/css",
+          ".woff2": "font/woff2",
+          ".svg": "image/svg+xml",
+          ".png": "image/png",
+          ".webp": "image/webp",
+        };
+        await page.route("**/*", async (route) => {
+          const request = route.request(),
+            url = new URL(request.url());
+          if (url.origin !== origin || request.method() !== "GET")
+            return route.abort();
+          if (url.pathname.startsWith("/api/")) return route.fallback();
+          const file = resolve(
+            root,
+            url.pathname.startsWith("/assets/")
+              ? url.pathname.slice(1)
+              : "index.html",
+          );
+          assert.ok(file.startsWith(root + sep));
+          return route.fulfill({
+            body: await readFile(file),
+            contentType: mime[extname(file)],
+          });
+        });
+      }
       page.setDefaultTimeout(12000);
       await page.addInitScript(
         ({ language, width }) => {
@@ -57,16 +114,29 @@ try {
             };
           else if (path === "/api/public/region")
             data = {
-              id: "default", revision: 0, default_language: language,
-              supported_languages: ["zh", "en", "ar", "ko"], feature_flags: {},
-              timezone: "UTC", country_code: "", legal_version: "",
-              registration_enabled: true, phone_login_enabled: false,
+              id: "default",
+              revision: 0,
+              default_language: language,
+              supported_languages: ["zh", "en", "ar", "ko"],
+              feature_flags: {},
+              timezone: "UTC",
+              country_code: "",
+              legal_version: "",
+              registration_enabled: true,
+              phone_login_enabled: false,
               runtime_policy: {
-                profile_id: "default", revision: 0, brand_name: "MyAPIs",
-                brand_byline: "", canonical_origin: "", session_ttl_seconds: 604800,
-                cookie_same_site: "lax", cookie_secure_only: false,
-                browser_content_allowed: true, browser_retention_seconds: 86400,
-                responses_storage_allowed: true, async_content_allowed: true,
+                profile_id: "default",
+                revision: 0,
+                brand_name: "MyAPIs",
+                brand_byline: "",
+                canonical_origin: "",
+                session_ttl_seconds: 604800,
+                cookie_same_site: "lax",
+                cookie_secure_only: false,
+                browser_content_allowed: true,
+                browser_retention_seconds: 86400,
+                responses_storage_allowed: true,
+                async_content_allowed: true,
               },
             };
           else if (path === "/api/wallet/v2")
@@ -172,6 +242,11 @@ try {
                 },
               });
             const text = "Fixture reply " + calls.length;
+            if (input.stream)
+              return route.fulfill({
+                contentType: "text/event-stream",
+                body: `data: ${JSON.stringify({ model: "gpt-4.1", choices: [{ index: 0, delta: { content: text } }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 2 } })}\n\ndata: [DONE]\n\n`,
+              });
             if (path.endsWith("/messages"))
               return route.fulfill({
                 json: {
@@ -235,6 +310,13 @@ try {
         )
           await settings.click();
       };
+      const openAdvanced = async () => {
+        await openSettings();
+        if (
+          (await page.locator(".verify-advanced").getAttribute("open")) === null
+        )
+          await page.locator(".verify-advanced > summary").click();
+      };
       const sendButton = page.locator(".verify-send button").first();
       const send = async (text) => {
         const before = calls.length;
@@ -243,21 +325,96 @@ try {
         await expect.poll(() => calls.length).toBe(before + 1);
         await expect(sendButton).toBeEnabled();
       };
-      await page.goto(
-        `http://127.0.0.1:${port}/console/playground`,
-      );
+      await page.goto(`${origin}/console/playground`);
       await page.locator("#verify-prompt").waitFor();
-	  await expect(page.locator(".playground-chat")).toContainText("gpt-4.1");
-	  await expect(page.locator(".playground-chat")).toContainText("$128.40");
-	  assert.equal(await settings.getAttribute("aria-expanded"), "false");
-	  if (process.env.PLAYGROUND_INITIALIZATION_ONLY === "1") {
-	    await page.screenshot({ path: `test-results/playground-layout/initial-${language}-${width}.png`, fullPage: true });
-	    assert.deepEqual(errors, []);
-	    console.log(`PASS collapsed playground initialization ${language} ${width}`);
-	    await context.close();
-	    continue;
-	  }
+      await expect(page.locator(".playground-chat")).toContainText("gpt-4.1");
+      await expect(page.locator(".playground-chat")).toContainText("$128.40");
+      assert.equal(await settings.getAttribute("aria-expanded"), "false");
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        width === 390 ? "dark" : "light",
+      );
+      await expect(page.locator("#verify-password")).toHaveCount(0);
+      await expect(page.locator("#verify-capability")).toBeHidden();
+      await page.waitForFunction(() => document.fonts.status === "loaded");
+      const geometry = await page
+        .locator(".playground-studio")
+        .evaluate((element) => {
+          const rect = (selector) => {
+            const el = element.querySelector(selector),
+              r = el.getBoundingClientRect();
+            return {
+              x: r.x,
+              y: r.y,
+              width: r.width,
+              height: r.height,
+              font: getComputedStyle(el).fontSize,
+            };
+          };
+          return {
+            title: rect("h1"),
+            settings: rect(".playground-settings"),
+            chat: rect(".playground-chat"),
+            inspector: rect(".playground-inspector"),
+            composer: rect(".playground-composer"),
+          };
+        });
+      assert.equal(geometry.title.font, "28px");
+      if (width === 1920) {
+        assert.equal(Math.round(geometry.settings.width), 272);
+        assert.equal(Math.round(geometry.chat.width), 888);
+        assert.equal(Math.round(geometry.inspector.width), 300);
+        assert.equal(Math.round(geometry.settings.y), 64);
+        assert.ok(
+          Math.abs(geometry.composer.y + geometry.composer.height - 911) < 2,
+        );
+      }
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await page.screenshot({
+        path: `${output}/initial-${language}-${width}.png`,
+        fullPage: true,
+      });
+      const initialA11y = await new AxeBuilder({ page })
+        .include(".playground-studio")
+        .analyze();
+      assert.deepEqual(
+        initialA11y.violations
+          .filter((v) => ["serious", "critical"].includes(v.impact))
+          .map((v) => ({
+            id: v.id,
+            nodes: v.nodes.map((n) => ({
+              target: n.target,
+              summary: n.failureSummary,
+            })),
+          })),
+        [],
+      );
+      await page.screenshot({
+        path: `${output}/initial-${language}-${width}.png`,
+        fullPage: true,
+      });
+      report.push({ language, width, geometry, a11y: "passed" });
+      await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2));
+      if (process.env.PLAYGROUND_INITIALIZATION_ONLY === "1") {
+        await page.screenshot({
+          path: `${output}/initial-${language}-${width}.png`,
+          fullPage: true,
+        });
+        assert.deepEqual(errors, []);
+        console.log(
+          `PASS collapsed playground initialization ${language} ${width}`,
+        );
+        await context.close();
+        continue;
+      }
       await openSettings();
+      await page.locator(".playground-key-unlock").click();
+      await expect(page.locator("#verify-password")).toBeFocused();
       await page.locator("#verify-password").fill("wrong-fixture-password");
       await page.locator(".verify-unlock button").click();
       await page.locator("#verify-unlock-error").waitFor();
@@ -266,32 +423,48 @@ try {
       await page.locator(".verify-unlock button").click();
       await page.locator(".verify-unlock").waitFor({ state: "hidden" });
       await expect(page.locator("#verify-model")).toHaveValue("gpt-4.1");
-      await expect(page.locator('#verify-model option[value="doubao-seedance-2.0"]')).toHaveCount(0);
-      await page.locator(".verify-advanced summary").click();
-      await expect(page.locator('#verify-model option[value="doubao-seed-2.0-pro"]')).toHaveCount(0);
+      await expect(
+        page.locator('#verify-model option[value="doubao-seedance-2.0"]'),
+      ).toHaveCount(0);
+      await openAdvanced();
+      await expect(
+        page.locator('#verify-model option[value="doubao-seed-2.0-pro"]'),
+      ).toHaveCount(0);
       await page.locator("#verify-custom-model").fill("doubao-seed-2.0-pro");
       if (width === 390) await settings.click();
       await page.locator("#verify-prompt").fill("Grant test");
       await expect(sendButton).toBeDisabled();
       await page.locator("#verify-prompt").press("Enter");
-      await expect(page.locator(".playground-welcome")).toContainText("doubao-seed-2.0-pro");
-      await expect(page.locator('.playground-welcome a[href="/console/keys"]')).toBeVisible();
+      await expect(page.locator(".playground-welcome")).toContainText(
+        "doubao-seed-2.0-pro",
+      );
+      await expect(
+        page.locator('.playground-welcome a[href="/console/keys"]'),
+      ).toBeVisible();
       await expect(page.locator(".verify-code pre")).toHaveCount(0);
       assert.equal(calls.length, 0);
-      await page.screenshot({ path: `test-results/playground-layout/grants-${language}-${width}.png` });
+      await page.screenshot({
+        path: `${output}/grants-${language}-${width}.png`,
+      });
       await openSettings();
       await page.locator("#verify-custom-model").fill("doubao-seedance-2.0");
       if (width === 390) await settings.click();
       await page.locator("#verify-prompt").fill("Video test");
       await expect(sendButton).toBeDisabled();
       await page.locator("#verify-prompt").press("Enter");
-      await expect(page.locator(".playground-welcome")).toContainText("/v1/video/generations");
+      await expect(page.locator(".playground-welcome")).toContainText(
+        "/v1/video/generations",
+      );
       await expect(page.locator(".verify-code pre")).toHaveCount(0);
       await page.reload();
-      await expect(page.locator(".playground-welcome")).toContainText("/v1/video/generations");
+      await expect(page.locator(".playground-welcome")).toContainText(
+        "/v1/video/generations",
+      );
       await expect(sendButton).toBeDisabled();
       assert.equal(calls.length, 0);
-      await page.screenshot({ path: `test-results/playground-layout/video-${language}-${width}.png` });
+      await page.screenshot({
+        path: `${output}/video-${language}-${width}.png`,
+      });
       await openSettings();
       await page.locator("#verify-model").selectOption("gpt-4.1");
       await expect(sendButton).toBeEnabled();
@@ -307,7 +480,10 @@ try {
           chat = await page.locator(".playground-chat").boundingBox(),
           right = await page.locator(".playground-inspector").boundingBox();
         const topbar = await page.locator(".xy-topbar").boundingBox();
-        assert.equal(Math.round(studio.y), Math.round(topbar.y + topbar.height));
+        assert.equal(
+          Math.round(studio.y),
+          Math.round(topbar.y + topbar.height),
+        );
         assert.equal(Math.round(studio.height), 911 - Math.round(studio.y));
         assert.equal(Math.round(left.width), 272);
         assert.equal(Math.round(right.width), 300);
@@ -332,7 +508,7 @@ try {
         ),
       );
       await page.screenshot({
-        path: `test-results/playground-layout/${language}-${width}.png`,
+        path: `${output}/${language}-${width}.png`,
       });
       const a11y = await new AxeBuilder({ page })
         .include(".playground-studio")
@@ -375,6 +551,7 @@ try {
         "Fixture reply 1",
       );
       await openSettings();
+      await openAdvanced();
       await page.locator("#verify-include-history").check();
       await send("Second turn");
       assert.deepEqual(
@@ -397,9 +574,12 @@ try {
       }
       await page.reload();
       await openSettings();
+      await openAdvanced();
       await expect(page.locator("#verify-include-history")).not.toBeChecked();
       await expect(page.locator("#verify-protocol")).toHaveValue("Gemini");
-      await expect(page.locator(".verify-conversation summary")).toContainText("1");
+      await expect(page.locator(".verify-conversation summary")).toContainText(
+        "1",
+      );
       await page.locator("#verify-protocol").selectOption("OpenAI");
       assert.match(
         await page.locator(".verify-conversation summary").innerText(),
@@ -427,6 +607,14 @@ try {
         await page.locator(".verify-conversation summary").innerText(),
         /0/,
       );
+      await openSettings();
+      await page.locator("#verify-stream").check();
+      failRequest = false;
+      await send("Streaming turn");
+      await expect(page.locator(".verify-output")).toContainText(
+        "Fixture reply 7",
+      );
+      await page.locator(".playground-clear").click();
       failKeys = true;
       await page.reload();
       await openSettings();
@@ -459,7 +647,10 @@ try {
       );
       await context.close();
     }
+} catch (error) {
+  console.error(error);
+  throw error;
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

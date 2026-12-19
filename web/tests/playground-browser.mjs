@@ -214,6 +214,7 @@ try {
   await page.locator("#verify-prompt").fill("Reply with the fixture response.");
   await expect(send()).toBeDisabled();
   assert.equal(upstreamCalls.length, 0);
+  if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
   await page.locator("#verify-password").fill("WrongPassword93");
   await page.locator("#verify-password").press("Enter");
   await expect(page.locator("#verify-unlock-error")).toBeVisible();
@@ -223,6 +224,7 @@ try {
   report.checks.push(
     "persisted masked keys and backend-only models load; locked keys and wrong passwords cannot send or charge",
   );
+  if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
   await page.locator("#verify-password").fill("PlaygroundChanged93");
   await page.locator("#verify-password").press("Enter");
   await expect(send()).toBeEnabled();
@@ -356,7 +358,9 @@ try {
   );
 
   await expect(send()).toBeDisabled();
+  if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
   await expect(page.locator("#verify-password")).toBeVisible();
+  if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
   await page.locator("#verify-password").fill("PlaygroundChanged93");
   await page.locator("#verify-password").press("Enter");
   await expect(send()).toBeEnabled();
@@ -407,6 +411,7 @@ try {
       await expect(settings).toBeVisible();
       if ((await settings.getAttribute("aria-expanded")) !== "true")
         await settings.click();
+      if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
       await expect(page.locator("#verify-password")).toBeVisible();
       await page.evaluate(
         async ({ language, theme }) => {
@@ -468,6 +473,7 @@ try {
     const model = protocol === "Gemini" ? "gemini-2.5-flash" : "glm-5.2";
     await page.goto(base+`/console/playground?key=${streamToken.id}&model=${model}&protocol=${protocol}`);
     if (protocol === "OpenAI") {
+      if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
       await page.locator("#verify-password").fill("PlaygroundChanged93");
       await page.locator("#verify-password").press("Enter");
     }

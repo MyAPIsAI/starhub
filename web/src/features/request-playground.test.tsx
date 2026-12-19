@@ -365,7 +365,8 @@ describe("playground smart entry matching", () => {
   );
   it("requires unlocking a masked key instead of simulating a request", () => {
     const html = render("glm-5.2");
-    expect(html).toContain('id="verify-password"');
+    expect(html).toContain('class="playground-key-unlock"');
+    expect(html).not.toContain('id="verify-password"');
     expect(html).toContain("Unlock the key before sending");
     expect(html).not.toContain("SIMULATION");
     expect(html).not.toContain("will simulate");
