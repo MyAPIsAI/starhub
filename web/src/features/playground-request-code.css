@@ -1,0 +1,102 @@
+.playground-inspector .verify-code:has(.request-code-panel) {
+  padding-block: 0 20px;
+  padding-inline: 16px 0;
+}
+.request-code-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  --request-code-string: #047857;
+  --request-code-keyword: #1d4ed8;
+  --request-code-literal: #7c3aed;
+  --request-code-number: #b45309;
+}
+.request-code-toolbar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.request-code-languages {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.request-code-languages button {
+  flex: none;
+  position: relative;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.request-code-languages button[data-state="active"] {
+  color: var(--text);
+}
+.request-code-languages button[data-state="active"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.request-code-copy {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.playground-inspector .verify-code .request-code-content pre {
+  max-height: 360px;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--subtle);
+  color: var(--text);
+  font: 12px/21px var(--font-mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.request-code-string {
+  color: var(--request-code-string);
+}
+.request-code-keyword {
+  color: var(--request-code-keyword);
+}
+.request-code-literal {
+  color: var(--request-code-literal);
+}
+.request-code-number {
+  color: var(--request-code-number);
+}
+.request-code-comment {
+  color: var(--muted);
+}
+[data-theme="dark"] .request-code-panel {
+  --request-code-string: #6ee7b7;
+  --request-code-keyword: #93c5fd;
+  --request-code-literal: #c4b5fd;
+  --request-code-number: #fdba74;
+}
+@media (max-width: 1023px) {
+  .playground-inspector .verify-code:has(.request-code-panel) {
+    padding-block: 0 16px;
+    padding-inline: 8px;
+  }
+}

@@ -539,7 +539,7 @@ try {
           "FixturePassword",
         ),
       );
-      await page.locator(".verify-code button").click();
+      await page.locator("[data-copy-request]").click();
       assert.match(
         await page.evaluate(() => navigator.clipboard.readText()),
         /MYAPIS_API_KEY/,

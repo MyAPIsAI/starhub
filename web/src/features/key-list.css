@@ -87,16 +87,20 @@
 .key-metric-toggle {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--subtle);
   color: var(--muted);
   font-size: 12px;
 }
+.key-metric-toggle > span {
+  padding-inline: 6px;
+}
 .key-metric-toggle > div {
   display: flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 3px;
-  background: var(--subtle);
+  gap: 2px;
 }
 .key-metric-toggle button {
   border: 0;
@@ -349,6 +353,12 @@
 .key-recent-open:hover bdi {
   color: var(--brand);
 }
+.key-recent-open.is-requests {
+  justify-content: flex-start;
+  min-height: 30px;
+  font-size: 14px;
+  font-weight: 600;
+}
 .key-recent-bars {
   height: 30px;
   width: 63px;
@@ -580,10 +590,9 @@
 }
 @container key-list (570px < width <= 920px) {
   .key-list-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(
-        0,
-        1fr
-      ) minmax(0, 1fr) 32px;
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr)
+      minmax(0, 1fr) 32px;
     grid-template-areas:
       "name name group status menu"
       "credential credential recent quota quota";

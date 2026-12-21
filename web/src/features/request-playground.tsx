@@ -16,7 +16,6 @@ import {
   ArrowRight,
   CheckCircle2,
   CircleAlert,
-  Copy,
   Terminal,
   SlidersHorizontal,
   ArrowUp,
@@ -46,12 +45,8 @@ import {
   sendPlaygroundRequest,
 } from "../lib/api/playground";
 import { readGeminiGatewayResponse } from "../lib/gemini-response";
-import {
-  buildCurlRequest,
-  type DemoRequest,
-  type DemoProtocol,
-} from "../lib/request-contract";
-import { copyText } from "./code-example";
+import { type DemoRequest, type DemoProtocol } from "../lib/request-contract";
+import { PlaygroundRequestCode } from "./playground-request-code";
 import { isVideoModelId } from "./channel-media-models";
 import "../components/request-playground.css";
 import {
@@ -110,7 +105,7 @@ function PlaygroundView({
   onRelayComplete?: () => void;
   balanceNano?: string;
 }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const location = useLocation();
@@ -352,15 +347,6 @@ function PlaygroundView({
     ...(chainId ? { chainId } : {}),
     sessionId,
   };
-  const code = blocked
-    ? ""
-    : buildCurlRequest(
-        request,
-        typeof window !== "undefined"
-          ? `${policy?.canonical_origin || window.location.origin}/v1`
-          : undefined,
-      );
-  const [copied, setCopied] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"result" | "code">("result");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [submittedPrompt, setSubmittedPrompt] = useState("");
@@ -376,9 +362,6 @@ function PlaygroundView({
     if (messages.current && followLatest.current)
       messages.current.scrollTop = messages.current.scrollHeight;
   }, [turns, streamState, last, busy]);
-  useEffect(() => {
-    setCopied(false);
-  }, [code]);
   useEffect(() => {
     if (!draftKey || !isCurrentSession() || !contentAllowed) return;
     try {
@@ -1811,48 +1794,19 @@ function PlaygroundView({
           hidden={detailsTab !== "code"}
           tabIndex={0}
         >
-          <h2>
-            {c("导出当前请求", "Export current request", "تصدير الطلب الحالي")}
-          </h2>
           {blocked ? (
             <p className="verify-hint">
               {restrictedModel ? restrictedHint : videoHint}
             </p>
           ) : (
-            <>
-              <p className="verify-hint">
-                {c(
-                  "使用当前网关地址与环境变量 MYAPIS_API_KEY（平台密钥）；执行会产生实际调用费用。Gemini 使用对应的原生内容生成接口。",
-                  "Uses this gateway and MYAPIS_API_KEY. Running it incurs usage charges. Gemini uses the matching native content-generation endpoint.",
-                  "يستخدم هذه البوابة ومتغير MYAPIS_API_KEY. التنفيذ يُحاسب حسب الاستخدام. يستخدم Gemini واجهة توليد المحتوى الأصلية المناسبة.",
-                )}
-              </p>
-              <Button
-                size="small"
-                onClick={async () => {
-                  if (
-                    await copyText(
-                      code,
-                      c(
-                        "配置已复制，尚未验证接通",
-                        "Configuration copied, connection unverified",
-                        "تم النسخ دون تأكيد الاتصال",
-                      ),
-                      t("copyFailed"),
-                    )
-                  )
-                    setCopied(true);
-                }}
-              >
-                <Copy size={13} />
-                {copied
-                  ? c("已复制配置", "Configuration copied", "تم نسخ الإعداد")
-                  : c("复制命令", "Copy command", "نسخ الأمر")}
-              </Button>
-              <pre dir="ltr" tabIndex={0}>
-                <code>{code}</code>
-              </pre>
-            </>
+            <PlaygroundRequestCode
+              request={request}
+              baseUrl={
+                typeof window !== "undefined"
+                  ? (policy?.canonical_origin || window.location.origin) + "/v1"
+                  : undefined
+              }
+            />
           )}
         </section>
       </aside>

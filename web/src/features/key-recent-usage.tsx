@@ -32,12 +32,9 @@ export default function KeyRecentUsage({
     ? undefined
     : usage.data && keyRecentUsage(usage.data);
   const heights =
-    summary &&
-    recentUsageHeights(
-      summary.days.map((day) =>
-        metric === "spend" ? day.nano : BigInt(day.requests),
-      ),
-    );
+    summary && metric === "spend"
+      ? recentUsageHeights(summary.days.map((day) => day.nano))
+      : undefined;
   const amount = (nano: string) =>
     formatMoney(
       nano,
@@ -54,22 +51,28 @@ export default function KeyRecentUsage({
       {summary ? (
         <button
           type="button"
-          className="key-recent-open"
+          className={`key-recent-open${metric === "requests" ? " is-requests" : ""}`}
           data-key-action="usage"
           onClick={onDetails}
-          aria-label={`${text("近7天消费", "7-day spending", "إنفاق 7 أيام")}: ${amount(summary.totalNano)}. ${text("近7天调用次数", "7-day requests", "طلبات 7 أيام")}: ${summary.totalRequests}. ${text("查看用量", "View usage", "عرض الاستخدام")}`}
+          aria-label={`${metric === "requests" ? `${text("近7天调用次数", "7-day requests", "طلبات 7 أيام")}: ${summary.totalRequests}` : `${text("近7天消费", "7-day spending", "إنفاق 7 أيام")}: ${amount(summary.totalNano)}`}. ${text("查看用量", "View usage", "عرض الاستخدام")}`}
         >
-          <span className="key-recent-bars" dir="ltr" aria-hidden="true">
-            {summary.days.map((day, index) => (
-              <span
-                key={day.date}
-                className={heights![index] === 0 ? "is-empty" : undefined}
-                style={{ height: `${heights![index]}%` }}
-                title={`${day.date}: ${metric === "spend" ? amount(day.nano.toString()) : day.requests}`}
-              />
-            ))}
-          </span>
-          <bdi dir="ltr">{amount(summary.totalNano)}</bdi>
+          {metric === "spend" && (
+            <span className="key-recent-bars" dir="ltr" aria-hidden="true">
+              {summary.days.map((day, index) => (
+                <span
+                  key={day.date}
+                  className={heights![index] === 0 ? "is-empty" : undefined}
+                  style={{ height: `${heights![index]}%` }}
+                  title={`${day.date}: ${amount(day.nano.toString())}`}
+                />
+              ))}
+            </span>
+          )}
+          <bdi dir="ltr">
+            {metric === "requests"
+              ? summary.totalRequests
+              : amount(summary.totalNano)}
+          </bdi>
         </button>
       ) : usage.isError ? (
         <button

@@ -87,15 +87,23 @@
   display: none;
 }
 .system-aligned .key-table-frame {
+  container-name: aligned-key-list;
   overflow: auto;
+  padding: 0;
 }
 .system-aligned .key-list-table {
   display: table;
   min-width: 1020px;
-  table-layout: auto;
+  table-layout: fixed;
 }
 .system-aligned .key-list-table thead {
   display: table-header-group;
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
 }
 .system-aligned .key-list-table tbody {
   display: table-row-group;
@@ -105,13 +113,50 @@
   border: 0;
 }
 .system-aligned .key-list-table th,
-.system-aligned .key-list-table td {
+.system-aligned .key-list-table td,
+.system-aligned .key-list-table .key-list-row td {
   display: table-cell;
   width: auto;
   padding: 15px 16px;
 }
 .system-aligned .key-list-table .key-list-name {
-  min-width: 215px;
+  min-width: 0;
+}
+.system-aligned .key-list-table th {
+  padding-block: 10px;
+  height: 40px;
+  overflow: visible;
+}
+.system-aligned .key-list-table .key-list-menu {
+  position: static;
+}
+.system-aligned .key-list-table th:nth-child(1) {
+  width: 19.5%;
+}
+.system-aligned .key-list-table th:nth-child(2) {
+  width: 12.5%;
+}
+.system-aligned .key-list-table th:nth-child(3) {
+  width: 12.5%;
+}
+.system-aligned .key-list-table th:nth-child(4) {
+  width: 16.5%;
+}
+.system-aligned .key-list-table th:nth-child(5) {
+  width: 12.5%;
+}
+.system-aligned .key-list-table th:nth-child(6) {
+  width: 12.5%;
+}
+.system-aligned .key-list-table th:nth-child(7) {
+  width: 8.5%;
+}
+.system-aligned .key-list-table th:nth-child(8) {
+  width: 5.5%;
+}
+.system-aligned .key-list-table th:last-child,
+.system-aligned .key-list-table td:last-child {
+  padding-inline: 8px;
 }
 .system-aligned .key-list-name .key-list-credential {
   margin-top: 6px;

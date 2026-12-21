@@ -1004,3 +1004,28 @@
 - `npm run build`（含类型检查）、`go build ./...`、`go vet ./...` 及 `go build -tags frontend ./...` 通过。对应日志为 `tmp/playground-image-build-final.log`、`tmp/playground-image-go-build.log`、`tmp/playground-image-go-vet.log`、`tmp/playground-image-go-frontend.log`；仍有既有的大于 500 kB 分包提示。本轮未重跑 Go 全量测试。
 
 本轮最终 `web/dist/index.html` 的 SHA-256 为 `87ABD1041F78836A4C4DAE32D4BD744CD5D192B5AAF5A5E6526AAB6F5654EC73`。本次仅修改本地源码、构建和测试文档，未提交 Git、部署、重启或修改远程数据。
+
+## 第六轮：密钥调用次数与请求代码红框对齐（2026-12-21）
+
+本轮按用户连续提供的两张截图，先调整 `/console/keys` 的“调用次数”，再调整 `/console/playground` 的“请求代码”。密钥原实现只改变迷你图的数据，表头和主数值仍显示消费金额；调试台原实现只有 cURL 及较大的说明和复制按钮，没有代码语言页签。
+
+| 范围 | 本轮实现 |
+|---|---|
+| 密钥调用次数 | 选择“调用次数”后表头改为“近 7 天调用”，每行展示真实七日累计整数，不显示金额和柱图；切回金额恢复原消费显示。顶部收紧为“近 7 天 / 调用次数 / 消费金额”的组合控件 |
+| 表格位置与窄屏 | 移除表格内层额外留白，按八列重新分配列宽，调用列占 12.5%。复核手机截图时发现旧卡片容器规则仍隐藏表头、纵向排列单元格；新表格采用独立容器名并显式恢复表头 / 行 / 单元格及菜单定位，窄屏在卡片内横向滚动 |
+| 统计口径与状态 | 继续读取已有本人密钥用量接口，累计服务端趋势的最后七个日历日，使用 BigInt 汇总。加载中保持未知，失败可重试，不把请求失败显示成 0；数字入口继续可打开原用量详情 |
+| 请求代码 | 增加 cURL / Python / Node.js / JSON（请求体）四个页签、活动下划线、语法着色、右上角复制按钮及卡片内滚动；去掉默认占高的标题和说明，保留可访问性说明 |
+| 参数与凭据 | 四种格式共用实际发送时的 `buildRelayRequest`，跟随模型、协议、系统提示、历史、温度、输出上限、流式和路由元数据。复制当前页签完整内容，凭据统一引用 `MYAPIS_API_KEY` 环境变量，不读取完整密钥；JSON 页签只包含请求体 |
+| 代码与性能 | cURL 进行 shell 引号转义，Python 使用标准库请求，Node.js 使用 fetch；输出文本作为 React 文本节点渲染，不插入 HTML。超过 50000 字符时保留完整正文并退回纯文本，避免高亮产生大量节点 |
+
+参考图中的 199 / 5 / 16 仅用于隔离回归样例，线上始终显示接口实际统计；没有改变余额、计费、授权、统计时区或密钥管理接口。导出的协议正文及请求头沿用当前真实发送逻辑，不为复刻参考代码而额外加入当前发送器未使用的参数。此轮没有自动执行样例或发送真实模型请求。
+
+### 本轮验证与交付记录
+
+- 定向单元测试：7 个文件、69 项通过。包含原模型 / 授权 / 会话用例和新增导出协议校验；静态渲染断言去除代码高亮 span 后继续检查原请求正文，日志为 `tmp/keys-request-code-unit-final.log`。
+- 导出互操作校验：四种协议 × 流式 / 非流式共 8 组。Python AST 与解码后的请求体、cURL shell 引号与请求体、Node.js `.mjs` 语法均通过；日志为 `tmp/keys-request-code-interop.log`。Python 示例使用标准库，Node.js 示例使用 ESM 和内置 fetch；校验没有执行网络请求。
+- 最终浏览器：两页 × 四语 × 1920px 浅色 / 390px 深色共 16 组通过，零写入请求、零页面脚本异常、零严重 / 致命无障碍失败。覆盖次数 / 金额切换、前三周数据不计入七日次数、真实 0、失败与重试、用量详情入口、列宽比例、手机表头和表格单元格布局、四格式内容复制、页签键盘操作、协议切换、HTML 文本安全及 51000 字符正文回退。已查看最终桌面与阿语手机截图。
+- 最终证据位于 `web/test-results/keys-request-code-verified-20261221/report.json` 及同目录图片，运行日志为 `tmp/keys-request-code-browser-verified.log`。使用本地生产资源、隔离 API 和剪贴板夹具；本地首次导航的 12 秒上限曾超时，最终采用 60 秒导航等待并正常退出。该结果不能代替远程部署后的实际复测。
+- 前端生产构建 / 类型检查、`go build ./...`、`go vet ./...`、最终 `go build -tags frontend ./...` 均通过。日志依次为 `tmp/keys-request-code-build-final.log`、`tmp/keys-request-code-go-build.log`、`tmp/keys-request-code-go-vet.log`、`tmp/keys-request-code-go-frontend-verified.log`。仍有既有的大于 500 kB 分包提示；本轮未运行 Go 全量测试。
+
+最终本地 `web/dist/index.html` 的 SHA-256 为 `CA9C026C7B2648EC4CAB102FFFE317AC6B9F8E4A682F16453F00DAC51BEF4305`。本轮未提交 Git、部署、重启或修改远程数据，未执行真实模型调用。

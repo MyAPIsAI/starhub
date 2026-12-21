@@ -106,6 +106,10 @@ function render(model?: string, protocol = "OpenAI", replay?: string) {
         onCreate: () => {},
       }),
     }),
+  ).replace(
+    /(<pre\b[^>]*>)([\s\S]*?)(<\/pre>)/g,
+    (_, open, body, close) =>
+      open + body.replace(/<\/?span\b[^>]*>/g, "") + close,
   );
 }
 function modelOptions(html: string) {

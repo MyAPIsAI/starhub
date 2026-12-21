@@ -372,6 +372,10 @@ export default function KeyList({
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("default");
   const [metric, setMetric] = useState<"requests" | "spend">("spend");
+  const recentLabel =
+    metric === "requests"
+      ? text("近 7 天调用", "7-day requests", "طلبات 7 أيام")
+      : text("近 7 天消费", "7-day spending", "إنفاق 7 أيام");
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const isExpired = (item: PreviewKey) =>
@@ -469,9 +473,9 @@ export default function KeyList({
           <div
             className="key-metric-toggle"
             role="group"
-            aria-label={text("近7天图示", "7-day chart", "رسم 7 أيام")}
+            aria-label={text("近 7 天用量", "7-day usage", "استخدام 7 أيام")}
           >
-            <span>{text("近7天图示", "7-day chart", "رسم 7 أيام")}</span>
+            <span>{text("近 7 天", "Last 7 days", "آخر 7 أيام")}</span>
             <div>
               <button
                 type="button"
@@ -554,7 +558,7 @@ export default function KeyList({
                   {[
                     text("名称与密钥", "Name and key", "الاسم والمفتاح"),
                     text("服务分组", "Service group", "مجموعة الخدمة"),
-                    text("近 7 天消费", "7-day spending", "إنفاق 7 أيام"),
+                    recentLabel,
                     text("用量 / 额度", "Usage / limit", "الاستخدام / الحد"),
                     text("最近使用", "Last used", "آخر استخدام"),
                     text("有效期", "Expires", "الصلاحية"),
@@ -631,7 +635,7 @@ export default function KeyList({
 
                       <td className="key-list-recent">
                         <span className="key-cell-label" aria-hidden="true">
-                          {text("近7天消费", "7-day spending", "إنفاق 7 أيام")}
+                          {recentLabel}
                         </span>
                         <KeyRecentUsage
                           id={item.id}

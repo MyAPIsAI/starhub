@@ -287,15 +287,9 @@ try {
         row(5).locator(".key-status-pill.is-exhausted"),
       ).toBeVisible();
       await page.locator(".key-metric-toggle button").first().click();
-      await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
+      await expect(action(1, "usage").locator("bdi")).toHaveText("19");
       assert.match(await action(1, "usage").getAttribute("aria-label"), /19/);
-      assert.equal(
-        await row(1)
-          .locator(".key-recent-bars > span")
-          .nth(3)
-          .evaluate((node) => node.style.height),
-        "57%",
-      );
+      await expect(row(1).locator(".key-recent-bars")).toHaveCount(0);
       await page.locator(".key-metric-toggle button").last().click();
       await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
       assert.equal(
