@@ -11,6 +11,7 @@ import (
 )
 
 type LogFilters struct {
+	AdminDetails bool
 	HTTPStatus   int
 	FailureStage string
 	Admission    string
@@ -39,6 +40,7 @@ func ListFilteredLogsForExport(ctx context.Context, filters LogFilters) ([]Log, 
 }
 
 type LogPageSummary struct {
+	ChargedNano                string `json:"charged_nano"`
 	Client429Count             int64  `json:"client_429_count"`
 	AccountConcurrencyRejected int64  `json:"account_concurrency_rejected"`
 	ReplicaConcurrencyRejected int64  `json:"replica_concurrency_rejected"`
@@ -82,6 +84,11 @@ func ListFilteredLogs(ctx context.Context, filters LogFilters, page, pageSize in
 			COALESCE(SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END), 0) AS cancelled_count`).Scan(&summary).Error; err != nil {
 			return err
 		}
+		amounts, err := readGroupedLogMoney(query(), "'all'")
+		if err != nil {
+			return err
+		}
+		summary.ChargedNano = usageMoneyAt(amounts, "all").Charged.String()
 		if err := tx.Table("upstream_events").Where("kind = 'attempt' AND sent = TRUE AND status = 429").Where("request_id IN (?)", query().Select("request_id")).Count(&summary.Upstream429Attempts).Error; err != nil {
 			return err
 		}
@@ -260,9 +267,23 @@ func filteredLogQuery(db *gorm.DB, filters LogFilters) *gorm.DB {
 		term := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(filters.Query)) + "%"
 		condition := "(LOWER(model) LIKE ? ESCAPE '!' OR LOWER(requested_model) LIKE ? ESCAPE '!' OR LOWER(request_id) LIKE ? ESCAPE '!' OR LOWER(error_code) LIKE ? ESCAPE '!')"
 		args := []any{term, term, term, term}
+		condition = "(" + condition + " OR LOWER(token_name) LIKE ? ESCAPE '!')"
+		args = append(args, term)
+		if filters.AdminDetails {
+			condition = "(" + condition + " OR user_id IN (SELECT id FROM users WHERE LOWER(username) LIKE ? ESCAPE '!') OR channel_id IN (SELECT id FROM channels WHERE LOWER(name) LIKE ? ESCAPE '!') OR LOWER(routing_evidence) LIKE ? ESCAPE '!')"
+			args = append(args, term, term, term)
+		}
 		if id, err := strconv.ParseInt(strings.TrimPrefix(filters.Query, "log_"), 10, 64); err == nil && id > 0 {
 			condition = "(" + condition + " OR id = ?)"
 			args = append(args, id)
+			if !strings.HasPrefix(filters.Query, "log_") {
+				condition = "(" + condition + " OR token_id = ?)"
+				args = append(args, id)
+				if filters.AdminDetails {
+					condition = "(" + condition + " OR user_id = ? OR channel_id = ?)"
+					args = append(args, id, id)
+				}
+			}
 		}
 		q = q.Where(condition, args...)
 	}

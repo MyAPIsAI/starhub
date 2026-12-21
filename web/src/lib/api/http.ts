@@ -44,6 +44,7 @@ export const onAuthLoss = (
 };
 
 export interface ApiRequestOptions {
+  responseType?: "csv";
   /** Session probes handle anonymous visitors without a global redirect. */
   handleUnauthorizedLocally?: boolean;
 }
@@ -108,7 +109,11 @@ export async function apiRequest<T>(
     );
   }
   const headers = new Headers(init.headers);
-  if (!headers.has("Accept")) headers.set("Accept", "application/json");
+  if (!headers.has("Accept"))
+    headers.set(
+      "Accept",
+      options.responseType === "csv" ? "text/csv" : "application/json",
+    );
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   if (owner != null) headers.set("X-StarHub-Expected-User-ID", String(owner));
@@ -153,6 +158,25 @@ export async function apiRequest<T>(
         "response account differs from the confirmed account",
       );
     }
+  }
+
+  if (options.responseType === "csv") {
+    if (
+      !res.ok ||
+      !res.headers.get("Content-Type")?.toLowerCase().includes("text/csv")
+    )
+      throw new ApiError(res.status, "CSV export unavailable", retryAfter);
+    const blob = await res.blob();
+    if (
+      subscription &&
+      (authLossSubscription !== subscription ||
+        requestIdentity !== subscription.readIdentity?.())
+    )
+      throw new ApiError(
+        409,
+        "export account changed; retry after confirmation",
+      );
+    return blob as T;
   }
 
   let body: unknown;

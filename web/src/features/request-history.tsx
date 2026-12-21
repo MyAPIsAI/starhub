@@ -1,4 +1,5 @@
 import "./system-alignment.css";
+import { SystemRequestHistory } from "./system-request-history";
 import { useLocation, useSearchParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,12 +37,7 @@ const statuses: RequestHistoryStatus[] = [
   "cancelled",
 ];
 const PAGE_SIZE = 20;
-export default function RequestHistory({
-  requests,
-  onSelect,
-  onExport,
-  server,
-}: {
+export interface RequestHistoryProps {
   requests: PreviewRequest[];
   onSelect: (row: PreviewRequest) => void;
   onExport: () => void;
@@ -53,10 +49,22 @@ export default function RequestHistory({
     error: unknown;
     refetch: () => unknown;
   };
-}) {
+}
+export default function RequestHistory(props: RequestHistoryProps) {
+  return useLocation().pathname === "/console/system/requests" ? (
+    <SystemRequestHistory {...props} />
+  ) : (
+    <PersonalRequestHistory {...props} />
+  );
+}
+function PersonalRequestHistory({
+  requests,
+  onSelect,
+  onExport,
+  server,
+}: RequestHistoryProps) {
   const { t, i18n } = useTranslation();
   const time = useConsoleTime();
-  const management = useLocation().pathname === "/console/system/requests";
   const c = (zh: string, en: string, ar: string) =>
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const [params, setParams] = useSearchParams();
@@ -240,17 +248,10 @@ export default function RequestHistory({
     </>
   );
   return (
-    <section
-      className={`request-history${management ? " system-aligned system-requests" : ""}`}
-      data-system-page={management ? "requests" : undefined}
-    >
+    <section className="request-history">
       <header className="request-history-header">
         <div>
-          <h1>
-            {management
-              ? c("请求与尝试", "Requests and attempts", "الطلبات والمحاولات")
-              : t("pUsage")}
-          </h1>
+          <h1>{t("pUsage")}</h1>
           <p>{t("requestTableNote")}</p>
           <p>
             <ConsoleTimeZone />
@@ -538,266 +539,105 @@ export default function RequestHistory({
             {errorText}
           </p>
         )}
-        {management && (
-          <div className="system-request-kpis" data-request-kpis>
-            {[
-              [c("请求总数", "Requests", "الطلبات"), total],
-              [
-                c("已完成", "Succeeded", "ناجحة"),
-                server?.summary?.success_count,
-              ],
-              [c("失败", "Failed", "فاشلة"), server?.summary?.failed_count],
-              [
-                c("已取消", "Cancelled", "ملغاة"),
-                server?.summary?.cancelled_count,
-              ],
-              [
-                c("上游尝试", "Upstream attempts", "محاولات المزوّد"),
-                server?.summary?.upstream_attempts,
-              ],
-              [
-                c(
-                  "上游发送前拒绝或失败",
-                  "Rejected before upstream",
-                  "مرفوضة قبل الإرسال",
-                ),
-                server?.summary?.rejected_requests,
-              ],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <span>{label}</span>
-                <strong>
-                  {server?.error ||
-                  server?.loading ||
-                  result.error ||
-                  value === undefined
-                    ? "—"
-                    : typeof value === "number"
-                      ? value.toLocaleString(i18n.language)
-                      : value}
-                </strong>
-              </div>
-            ))}
-          </div>
-        )}
-        {management ? (
-          <details className="system-more">
-            <summary>
-              {c(
-                "请求统计与查询口径",
-                "Request statistics and query scope",
-                "إحصاءات الطلبات ونطاق البحث",
-              )}
-            </summary>
-            {querySummary}
-          </details>
-        ) : (
-          querySummary
-        )}
+        {querySummary}
         {visibleRows.length > 0 && (
           <div className="request-history-table-wrap">
             <table className="request-history-table">
-              {management ? (
-                <thead>
-                  <tr>
-                    {[
-                      c("时间", "Time", "الوقت"),
-                      c("请求编号", "Request ID", "معرف الطلب"),
-                      c("最终渠道", "Final channel", "القناة النهائية"),
-                      c("用户", "User", "المستخدم"),
-                      c("密钥 / 分组", "Key / group", "المفتاح / المجموعة"),
-                      c("模型", "Model", "النموذج"),
-                      c("模式", "Mode", "النمط"),
-                      c(
-                        "词元 · 输入 / 输出",
-                        "Tokens · input / output",
-                        "الرموز · إدخال / إخراج",
-                      ),
-                      c(
-                        "结果 / 尝试",
-                        "Result / attempts",
-                        "النتيجة / المحاولات",
-                      ),
-                      c("首词耗时", "TTFT", "زمن أول رمز"),
-                      c("总耗时", "Duration", "المدة"),
-                      c("费用", "Cost", "التكلفة"),
-                    ].map((label) => (
-                      <th key={label} scope="col">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-              ) : (
-                <thead>
-                  <tr>
-                    <th>
-                      {c("时间", "Time", "الوقت")} · {time.zone}
-                    </th>
-                    <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
-                    <th>
-                      {c(
-                        "请求模型 → 实际模型",
-                        "Requested → actual model",
-                        "المطلوب → الفعلي",
-                      )}
-                    </th>
-                    <th className="request-channel-id" scope="col">
-                      {c("渠道 ID", "Channel ID", "معرّف القناة")}
-                    </th>
-                    <th>{c("厂商", "Vendor", "المزوّد")}</th>
-                    <th>{c("分组", "Group", "المجموعة")}</th>
-                    <th>{c("状态", "Status", "الحالة")}</th>
-                    <th className="request-number">
-                      {c("耗时", "Duration", "المدة")}
-                    </th>
-                    <th className="request-number">
-                      {c("费用（美元）", "Cost (USD)", "التكلفة (دولار)")}
-                    </th>
-                  </tr>
-                </thead>
-              )}
+              <thead>
+                <tr>
+                  <th>
+                    {c("时间", "Time", "الوقت")} · {time.zone}
+                  </th>
+                  <th>{c("调用编号", "Call ID", "معرّف الطلب")}</th>
+                  <th>
+                    {c(
+                      "请求模型 → 实际模型",
+                      "Requested → actual model",
+                      "المطلوب → الفعلي",
+                    )}
+                  </th>
+                  <th className="request-channel-id" scope="col">
+                    {c("渠道 ID", "Channel ID", "معرّف القناة")}
+                  </th>
+                  <th>{c("厂商", "Vendor", "المزوّد")}</th>
+                  <th>{c("分组", "Group", "المجموعة")}</th>
+                  <th>{c("状态", "Status", "الحالة")}</th>
+                  <th className="request-number">
+                    {c("耗时", "Duration", "المدة")}
+                  </th>
+                  <th className="request-number">
+                    {c("费用（美元）", "Cost (USD)", "التكلفة (دولار)")}
+                  </th>
+                </tr>
+              </thead>
               <tbody>
-                {visibleRows.map((row) =>
-                  management ? (
-                    <tr key={row.trace_id} onClick={() => onSelect(row)}>
-                      <td className="mono">
-                        {time.format(row.time, "minute")}
-                      </td>
-                      <td>
-                        <button
-                          className="request-trace-button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onSelect(row);
-                          }}
-                        >
-                          {row.trace_id}
-                        </button>
-                      </td>
-                      <td>{row.channel_id || "—"}</td>
-                      <td>{row.owner_id ? `#${row.owner_id}` : "—"}</td>
-                      <td>
-                        <bdi>{row.key_id ? `#${row.key_id}` : "—"}</bdi>
-                        <small>{row.tier || "—"}</small>
-                      </td>
-                      <td title={row.requested_model || row.model}>
-                        {row.requested_model || row.model || "—"}
-                        <small>{row.actual_model || "—"}</small>
-                      </td>
-                      <td>{row.request_mode || "—"}</td>
-                      <td>
-                        <bdi>
-                          {Number.isFinite(row.input_tokens)
-                            ? row.input_tokens.toLocaleString(i18n.language)
-                            : "—"}{" "}
-                          /{" "}
-                          {Number.isFinite(row.output_tokens)
-                            ? row.output_tokens.toLocaleString(i18n.language)
-                            : "—"}
-                        </bdi>
-                      </td>
-                      <td>
-                        <span
-                          className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
-                        >
-                          {row.outcome === "cancelled"
-                            ? c("已取消", "Cancelled", "ملغاة")
-                            : row.status === "success"
-                              ? t("pSucceeded")
-                              : t("pFailed")}
-                        </span>
+                {visibleRows.map((row) => (
+                  <tr key={row.trace_id} onClick={() => onSelect(row)}>
+                    <td className="mono">
+                      {formatRequestTimestamp(
+                        row.time,
+                        i18n.language,
+                        requestDisplayTimeZone(params, time.zone),
+                      )}
+                    </td>
+                    <td className="mono">
+                      <button
+                        className="request-trace-button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelect(row);
+                        }}
+                      >
+                        {row.trace_id}
+                      </button>
+                    </td>
+                    <td>
+                      <strong>{row.requested_model || row.model || "—"}</strong>
+                      <small>
+                        →{" "}
+                        {row.actual_model ||
+                          (row.status === "success" && row.channel_id
+                            ? row.model
+                            : "—")}
+                      </small>
+                    </td>
+                    <td className="mono request-channel-id">
+                      <bdi>{row.channel_id || "—"}</bdi>
+                    </td>
+                    <td>{row.vendor}</td>
+                    <td>{row.tier ? <TierBadge id={row.tier} /> : "—"}</td>
+                    <td>
+                      <span
+                        className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
+                      >
+                        {row.status === "failed" ? (
+                          <CircleAlert size={13} />
+                        ) : (
+                          <Check size={13} />
+                        )}
+                        {row.outcome === "cancelled"
+                          ? c("已取消", "Cancelled", "ملغى")
+                          : t(
+                              row.status === "failed"
+                                ? "pFailed"
+                                : "pSucceeded",
+                            )}
+                      </span>
+                      {row.http_status && <small>HTTP {row.http_status}</small>}
+                      {row.error_code && (
                         <small>
-                          {row.upstream_attempts ?? "—"}{" "}
-                          {c("次尝试", "attempts", "محاولات")}
+                          <bdi>{row.error_code}</bdi>
                         </small>
-                      </td>
-                      <td>
-                        {Number.isFinite(row.ttft_ms) && row.ttft_ms > 0
-                          ? `${(row.ttft_ms / 1000).toFixed(3)} s`
-                          : "—"}
-                      </td>
-                      <td>
-                        {Number.isFinite(row.duration_ms)
-                          ? `${(row.duration_ms / 1000).toFixed(3)} s`
-                          : "—"}
-                      </td>
-                      <td className="request-cost">
-                        {formatMoney(row.cost_nano, "call")}
-                      </td>
-                    </tr>
-                  ) : (
-                    <tr key={row.trace_id} onClick={() => onSelect(row)}>
-                      <td className="mono">
-                        {formatRequestTimestamp(
-                          row.time,
-                          i18n.language,
-                          requestDisplayTimeZone(params, time.zone),
-                        )}
-                      </td>
-                      <td className="mono">
-                        <button
-                          className="request-trace-button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelect(row);
-                          }}
-                        >
-                          {row.trace_id}
-                        </button>
-                      </td>
-                      <td>
-                        <strong>
-                          {row.requested_model || row.model || "—"}
-                        </strong>
-                        <small>
-                          →{" "}
-                          {row.actual_model ||
-                            (row.status === "success" && row.channel_id
-                              ? row.model
-                              : "—")}
-                        </small>
-                      </td>
-                      <td className="mono request-channel-id">
-                        <bdi>{row.channel_id || "—"}</bdi>
-                      </td>
-                      <td>{row.vendor}</td>
-                      <td>{row.tier ? <TierBadge id={row.tier} /> : "—"}</td>
-                      <td>
-                        <span
-                          className={`result-pill ${row.status === "failed" ? "is-failed" : ""}`}
-                        >
-                          {row.status === "failed" ? (
-                            <CircleAlert size={13} />
-                          ) : (
-                            <Check size={13} />
-                          )}
-                          {row.outcome === "cancelled"
-                            ? c("已取消", "Cancelled", "ملغى")
-                            : t(
-                                row.status === "failed"
-                                  ? "pFailed"
-                                  : "pSucceeded",
-                              )}
-                        </span>
-                        {row.http_status && (
-                          <small>HTTP {row.http_status}</small>
-                        )}
-                        {row.error_code && (
-                          <small>
-                            <bdi>{row.error_code}</bdi>
-                          </small>
-                        )}
-                      </td>
-                      <td className="mono request-number">
-                        {row.duration_ms} {c("毫秒", "ms", "مللي ثانية")}
-                      </td>
-                      <td className="mono request-number request-cost">
-                        {formatMoney(row.cost_nano, "call")}
-                      </td>
-                    </tr>
-                  ),
-                )}
+                      )}
+                    </td>
+                    <td className="mono request-number">
+                      {row.duration_ms} {c("毫秒", "ms", "مللي ثانية")}
+                    </td>
+                    <td className="mono request-number request-cost">
+                      {formatMoney(row.cost_nano, "call")}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

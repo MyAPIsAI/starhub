@@ -9,17 +9,11 @@ import {
   readAdmissionEvidence,
   type AdmissionEvidence,
 } from "../admission-evidence";
-import { callReference } from "../call-reference";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { usePreferences } from "../preferences";
 import { useSearchParams } from "react-router-dom";
-import {
-  requestTimeBounds,
-  explicitRequestBounds,
-  type RequestTimeRange,
-  type RequestHistoryStatus,
-} from "../request-history";
+import { requestLogQuery } from "../request-log-query";
 import { apiGet } from "./http";
 import { catalogModels } from "../../config/models";
 import { useSessionQueryIdentity } from "../system-access";
@@ -78,6 +72,17 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  log_reference?: string;
+  owner_reference?: string;
+  token_reference?: string;
+  channel_reference?: string;
+  user_name?: string;
+  channel_name?: string;
+  timing_version?: number;
+  first_content_ms?: number | null;
+  response_duration_ms?: number | null;
+  request_mode?: string;
+  call_type?: string;
   admission_evidence?: AdmissionEvidence;
   billing_recovery_status?: "recovered" | "pending" | "unknown";
   billing_recovery_completed_at?: number;
@@ -127,6 +132,7 @@ export interface LogsResponse {
 }
 
 export interface LogPageSummary {
+  charged_nano?: string;
   client_429_count?: number;
   account_concurrency_rejected?: number;
   replica_concurrency_rejected?: number;
@@ -263,11 +269,49 @@ export function resolveVendor(modelId: string): string {
  * model catalog and a prefix table; duration_ms and status come from
  * the backend Log table.
  */
+const canonicalReference = (
+  exact: unknown,
+  legacy: number,
+): string | undefined => {
+  if (
+    typeof exact === "string" &&
+    /^[1-9]\d{0,18}$/.test(exact) &&
+    BigInt(exact) <= 9223372036854775807n
+  )
+    return exact;
+  return Number.isSafeInteger(legacy) && legacy > 0
+    ? String(legacy)
+    : undefined;
+};
 export function adaptLogRow(log: LogRow): PreviewRequestLike {
+  const logID = canonicalReference(
+    log.log_reference?.replace(/^log_/, ""),
+    log.id,
+  );
+  if (!logID) throw Error("Invalid canonical request log reference");
   return {
     admission_evidence: readAdmissionEvidence(log.admission_evidence),
-    trace_id: callReference(log.id),
-    owner_id: log.user_id,
+    trace_id: `log_${logID}`,
+    owner_id: Number.isSafeInteger(log.user_id) ? log.user_id : undefined,
+    owner_reference: canonicalReference(log.owner_reference, log.user_id),
+    owner_name: log.user_name,
+    channel_name: log.channel_name,
+    key_name: log.token_name,
+    request_mode: log.request_mode,
+    call_type: log.call_type,
+    tier: log.request_group || log.billing_details?.group,
+    ttft_ms:
+      typeof log.first_content_ms === "number" &&
+      Number.isSafeInteger(log.first_content_ms) &&
+      log.first_content_ms >= 0
+        ? log.first_content_ms
+        : undefined,
+    duration_measured:
+      log.timing_version && log.timing_version > 0
+        ? typeof log.response_duration_ms === "number" &&
+          Number.isSafeInteger(log.response_duration_ms) &&
+          log.response_duration_ms >= 0
+        : Number.isFinite(log.duration_ms) && log.duration_ms > 0,
     source: "api",
     request_id: log.request_id || undefined,
     http_status: log.http_status || undefined,
@@ -280,10 +324,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     requested_model: log.requested_model || log.model,
     actual_model: log.actual_model ?? (log.channel_id > 0 ? log.model : ""),
     routing_trace: log.routing_trace,
-    channel_id:
-      Number.isSafeInteger(log.channel_id) && log.channel_id > 0
-        ? String(log.channel_id)
-        : undefined,
+    channel_id: canonicalReference(log.channel_reference, log.channel_id),
     usage_source:
       log.usage_source === "upstream" ||
       log.usage_source === "admission_estimate"
@@ -303,7 +344,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
       log.status === 3 ? "cancelled" : log.status === 1 ? "success" : "failed",
     cost_nano: quotaMoneyNano(log.quota_nano, log.quota),
     duration_ms: log.duration_ms,
-    key_id: log.token_id ? String(log.token_id) : "",
+    key_id: canonicalReference(log.token_reference, log.token_id) ?? "",
     token_billing: tokenBillingFacts(log.billing_evidence),
     billing_details: log.billing_details,
     pricing_revision: log.billing_details?.available
@@ -317,6 +358,15 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  owner_reference?: string;
+  owner_name?: string;
+  channel_name?: string;
+  key_name?: string;
+  request_mode?: string;
+  call_type?: string;
+  tier?: string;
+  ttft_ms?: number;
+  duration_measured?: boolean;
   admission_evidence?: AdmissionEvidence;
   billing_recovery_status?: "recovered" | "pending" | "unknown";
   billing_recovery_completed_at?: number;
@@ -359,60 +409,7 @@ export function useBackendRequests(pageSize: number = 20) {
   const timeZoneResolved = usePreferences((state) => state.timeZoneResolved);
   const identity = useSessionQueryIdentity();
   const [params] = useSearchParams();
-  const rawPage = Number(params.get("page"));
-  const page =
-    Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000_000
-      ? rawPage
-      : 1;
-  const rawRange = params.get("range") as RequestTimeRange;
-  const range = (["today", "7d", "30d", "custom", "all"] as string[]).includes(
-    rawRange,
-  )
-    ? rawRange
-    : "7d";
-  const rawStatus = params.get("status") as RequestHistoryStatus;
-  const status = (
-    ["all", "success", "failed", "cancelled"] as string[]
-  ).includes(rawStatus)
-    ? rawStatus
-    : "all";
-  const bounds =
-    explicitRequestBounds(params) ??
-    requestTimeBounds(
-      {
-        range,
-        start: params.get("start") || "",
-        end: params.get("end") || "",
-      },
-      Date.now(),
-      timeZone,
-    );
-  const search = new URLSearchParams({
-    p: String(page),
-    page_size: String(pageSize),
-    status,
-  });
-  for (const key of ["actual_model", "exact_group"])
-    if (params.has(key)) search.set(key, params.get(key)!);
-  for (const key of [
-    "model",
-    "token_id",
-    "group",
-    "vendor",
-    "call_type",
-    "request_mode",
-    "scope",
-    "admission",
-    "http_status",
-    "failure_stage",
-  ])
-    if (params.get(key)) search.set(key, params.get(key)!);
-  if (Number.isFinite(bounds.from))
-    search.set("from", String(Math.floor(bounds.from / 1000)));
-  if (Number.isFinite(bounds.until))
-    search.set("until", String(Math.floor(bounds.until / 1000)));
-  if (params.get("query")?.trim())
-    search.set("query", params.get("query")!.trim());
+  const { page, bounds, search } = requestLogQuery(params, timeZone, pageSize);
   const query = useQuery({
     queryKey: ["logs", "filtered", identity, search.toString()],
     queryFn: async ({ signal }) => {

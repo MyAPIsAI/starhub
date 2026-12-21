@@ -54,7 +54,7 @@ func formatExportCSV(content []byte, language string) ([]byte, error) {
 		return content, nil
 	}
 	for i, title := range rows[0] {
-		textColumn := title == "Model" || title == "Requested Model" || title == "Token Name" || title == "Service Group" || title == "Description" || title == "Reason" || title == "Operation ID" || title == "Reservation ID" || title == "Trace ID" || title == "Request ID" || title == "Order ID"
+		textColumn := title == "Model" || title == "Requested Model" || title == "Token Name" || title == "Service Group" || title == "Description" || title == "Reason" || title == "Operation ID" || title == "Reservation ID" || title == "Trace ID" || title == "Request ID" || title == "Order ID" || title == "Recorded Vendor" || title == "Call Type" || title == "Request Mode"
 		if textColumn {
 			for _, row := range rows[1:] {
 				row[i] = safeExportText(row[i])
