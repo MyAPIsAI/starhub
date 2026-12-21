@@ -26,7 +26,7 @@ try {
   await page.goto(base+'/docs?article=responses&source=legacy#anchor');
   await page.waitForURL(base+'/docs/responses?source=legacy#anchor');
   await page.locator('.docs-article').waitFor();
-  await page.locator('.docs-sidebar nav button').nth(1).click();
+  await page.locator('[data-doc-article="auth"]').click();
   await page.waitForURL(base+'/docs/auth?source=legacy');
   await page.evaluate(()=>history.back());
   await page.waitForURL(base+'/docs/responses?source=legacy#anchor');

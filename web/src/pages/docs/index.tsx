@@ -14,16 +14,23 @@ import {
   Cpu,
   ShieldCheck,
   Coins,
-  Copy,
   Sparkles,
   ArrowUpRight,
   BookOpen,
   ChevronRight,
   Search,
+  ChevronDown,
+  X,
 } from "lucide-react";
 import { PublicHeader } from "../../components/product-shell";
 import { Button } from "../../components/ui/button";
-import { copyText } from "../../features/code-example";
+import { DocsCodeBlock as CodeBlock } from "../../features/docs-code-block";
+import {
+  docsContentText,
+  matchesDocsSearch,
+  quickstartExamples,
+} from "../../lib/docs-content";
+import "./docs-aligned.css";
 import { usePreferences } from "../../lib/preferences";
 import { usePlazaModels } from "../../lib/api/plaza";
 import { placeholders } from "../../config/placeholders";
@@ -33,6 +40,8 @@ import { gatewayPolicyGuide } from "./gateway-policy-guide";
 import { claudeCodeGuide } from "./claude-code-guide";
 
 type ArticleId =
+  | "codex"
+  | "gemini-cli"
   | "quickstart"
   | "auth"
   | "tiers"
@@ -120,38 +129,6 @@ const modelsResponse = JSON.stringify(
   null,
   2,
 );
-// Quickstart examples take the model identifier as a parameter so the page
-// can substitute a model that is actually listed and priced in the current
-// public catalog instead of a fixed placeholder visitors cannot call.
-const quickstartCurl = (
-  model: string,
-) => `curl https://api.myapis.ai/v1/chat/completions \\
-  -H "Authorization: Bearer $MYAPIS_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": ${JSON.stringify(model).replaceAll("'", "'\\''")},
-    "messages": [{"role": "user", "content": "Hello!"}],
-    "stream": true
-  }'`;
-const quickstartPython = (model: string) => `import os
-from openai import OpenAI
-
-client = OpenAI(
-    api_key=os.environ["MYAPIS_API_KEY"],
-    base_url="https://api.myapis.ai/v1"
-)
-
-response = client.chat.completions.create(
-    model=${JSON.stringify(model)},
-    messages=[{"role": "user", "content": "Hello!"}],
-    max_tokens=64,
-    stream=True
-)
-
-for chunk in response:
-    if chunk.choices:
-        print(chunk.choices[0].delta.content or "", end="")`;
-
 export default function DocsPage() {
   const { slug } = useParams();
   const location = useLocation();
@@ -182,7 +159,7 @@ function DocsContent() {
   const [searchParams] = useSearchParams();
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { state, search, hash, key } = useLocation();
+  const { pathname, state, search, hash } = useLocation();
   const article = useRef<HTMLElement>(null);
   const [headings, setHeadings] = useState<{ id: string; label: string }[]>([]);
   const [currentHeading, setCurrentHeading] = useState("");
@@ -212,25 +189,40 @@ function DocsContent() {
       const active = atEnd
         ? elements.at(-1)
         : elements
-            .filter((heading) => heading.getBoundingClientRect().top <= 121)
+            .filter((heading) => heading.getBoundingClientRect().top <= 108)
             .at(-1);
       setCurrentHeading(active?.id ?? elements[0]?.id ?? "");
     };
     update();
     window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, [slug, lang, hash, key]);
+    window.addEventListener("resize", update);
+    const observer = new ResizeObserver(update);
+    if (article.current) observer.observe(article.current);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      observer.disconnect();
+    };
+  }, [slug, lang, hash]);
   const responses = responsesGuide(text);
   const nativeGemini = geminiNativeGuide(text);
   const policy = gatewayPolicyGuide(text);
   const claudeCode = claudeCodeGuide(text);
   const articles: { id: ArticleId; title: string; Icon: typeof Terminal }[] = [
-    { id: "quickstart", title: t("docsQuickstart"), Icon: Terminal },
+    {
+      id: "quickstart",
+      title: text("快速开始", "Quickstart", "البدء السريع"),
+      Icon: Terminal,
+    },
     { id: "auth", title: t("docsAuth"), Icon: KeyRound },
     { id: "tiers", title: t("docsTiers"), Icon: Cpu },
     {
       id: "protocols",
-      title: text("协议", "Protocols", "البروتوكولات"),
+      title: text(
+        "协议与模型",
+        "Protocols and models",
+        "البروتوكولات والنماذج",
+      ),
       Icon: ArrowUpRight,
     },
     {
@@ -245,7 +237,7 @@ function DocsContent() {
     {
       id: "responses",
       title: text(
-        "Responses（响应接口）与 Codex",
+        "Responses（响应）",
         "Responses and Codex",
         "Responses وCodex",
       ),
@@ -253,17 +245,13 @@ function DocsContent() {
     },
     {
       id: "anthropic",
-      title: text(
-        "Anthropic Messages（消息）",
-        "Anthropic Messages",
-        "رسائل Anthropic",
-      ),
+      title: text("Messages（消息）", "Anthropic Messages", "رسائل Anthropic"),
       Icon: Terminal,
     },
     {
       id: "gemini",
       title: text(
-        "Gemini（原生与兼容）",
+        "Gemini（原生接口）",
         "Gemini native and compatible APIs",
         "Gemini الأصلي والمتوافق",
       ),
@@ -274,22 +262,48 @@ function DocsContent() {
       title: text("模型列表", "Model list", "قائمة النماذج"),
       Icon: Cpu,
     },
-    { id: "claudeCode", title: t("docsClaudeCode"), Icon: Sparkles },
+    {
+      id: "claudeCode",
+      title: text("Claude Code（编程工具）", "Claude Code", "Claude Code"),
+      Icon: Sparkles,
+    },
     {
       id: "cursor",
-      title: text("Cursor 接入指南", "Cursor setup", "إعداد Cursor"),
+      title: text("Cursor（代码编辑器）", "Cursor", "Cursor"),
       Icon: Terminal,
     },
-    { id: "errors", title: t("docsErrors"), Icon: ShieldCheck },
-    { id: "billing", title: t("docsBilling"), Icon: Coins },
+    {
+      id: "codex",
+      title: text("Codex（编程工具）", "Codex", "Codex"),
+      Icon: Terminal,
+    },
+    {
+      id: "gemini-cli",
+      title: text("Gemini CLI（命令行工具）", "Gemini CLI", "Gemini CLI"),
+      Icon: Terminal,
+    },
+    {
+      id: "errors",
+      title: text("错误码", "Error codes", "رموز الأخطاء"),
+      Icon: ShieldCheck,
+    },
+    {
+      id: "billing",
+      title: text("计费规则", "Billing rules", "قواعد الفوترة"),
+      Icon: Coins,
+    },
     {
       id: "routing",
-      title: text("路由与权限", "Routing & authz", "التوجيه والصلاحيات"),
+      title: text(
+        "授权与路由",
+        "Authorization and routing",
+        "الصلاحيات والتوجيه",
+      ),
       Icon: ArrowUpRight,
     },
     {
       id: "limits",
-      title: text("配额与限流", "Limits & rate", "الحدود والمعدل"),
+      title: text("额度与限制", "Quotas and limits", "الحصص والحدود"),
       Icon: BookOpen,
     },
     {
@@ -314,7 +328,57 @@ function DocsContent() {
       { state },
     );
   };
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchQuery = searchParams.get("doc_q") ?? "";
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const setSearchQuery = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("doc_q", value.slice(0, 256));
+    else next.delete("doc_q");
+    navigate(
+      { pathname, search: next.toString(), hash },
+      { replace: true, state, preventScrollReset: true, flushSync: true },
+    );
+  };
+  const navigationGroups: {
+    id: string;
+    title: string;
+    articles: ArticleId[];
+  }[] = [
+    {
+      id: "access",
+      title: text("接入", "Get started", "البدء"),
+      articles: ["quickstart", "protocols"],
+    },
+    {
+      id: "api",
+      title: text("接口", "APIs", "الواجهات"),
+      articles: [
+        "chat-completions",
+        "responses",
+        "anthropic",
+        "gemini",
+        "models",
+      ],
+    },
+    {
+      id: "rules",
+      title: text("规则", "Rules", "القواعد"),
+      articles: ["routing", "billing", "errors", "limits"],
+    },
+    {
+      id: "tools",
+      title: text("工具配置", "Tool configuration", "إعداد الأدوات"),
+      articles: ["claudeCode", "codex", "cursor", "gemini-cli"],
+    },
+    {
+      id: "more",
+      title: text("更多说明", "More guides", "أدلة أخرى"),
+      articles: ["auth", "tiers", "faq"],
+    },
+  ];
+  const currentGroup = navigationGroups.find((group) =>
+    group.articles.includes(activeTab),
+  )!;
   // Quickstart examples quote a model from the live public catalog so new
   // visitors can copy them and get a callable identifier. The query only
   // runs while the quickstart article is open.
@@ -458,6 +522,14 @@ function DocsContent() {
 
   // Article search: full-text match against title, keywords, and article body.
   const articleKeywords: Record<ArticleId, string[]> = {
+    codex: ["codex", "config.toml", "model_provider", "编程工具"],
+    "gemini-cli": [
+      "gemini cli",
+      "gemini_api_key",
+      "google_gemini_base_url",
+      "powershell",
+      "命令行工具",
+    ],
     quickstart: [
       "curl",
       "python",
@@ -582,1259 +654,1375 @@ function DocsContent() {
     ],
     faq: ["faq", "question", "answer", "常见问题", "问题", "解答"],
   };
-  // Searchable body text for each article, built from the article content so
-  // the search covers the full text, not just preset keywords.
-  const articleBody: Record<ArticleId, string> = {
-    quickstart:
-      "first request endpoint key curl python streaming demo domain environment variable chat request terminal connect application consistent interface",
-    auth:
-      policy.quota +
-      " keys access boundaries usage quotas store securely project restrict access IP allowlist source control environment variables review request logs",
-    tiers:
-      "service level workload Ultra 1.00 99.5% 800ms Pro 0.80 99.0% 1500ms Standard 0.60 97.5% 3000ms Lite 0.40 price multiplier target latency demo configuration",
-    claudeCode: Object.values(claudeCode).join(" "),
-    cursor: [
-      cursorLead,
-      ...cursorSteps,
-      cursorSettings,
-      cursorBoundary,
-      cursorTroubleshooting,
-    ].join(" "),
-    errors:
-      "401 missing_api_key invalid_api_key token_disabled token_expired 402 insufficient_balance 403 token_quota_exhausted auto_group_empty group_not_available 400 invalid_request_body invalid_json invalid_multipart model_required 429 rate_limit_exceeded 502 upstream_unavailable upstream_credential_rejected upstream_quota_exhausted upstream_model_unavailable upstream_rate_limited upstream_request_rejected upstream_response_incomplete api_error UNAVAILABLE retry_budget_exhausted upstream_result_uncertain 503 no_available_channel 500 pre_consume_failed channel_selection_failed Authorization Bearer JSON multipart SSE",
-    billing:
-      policy.wallet +
-      " balance precision usage totals request logs export details account balance 2 4 6 9 display reconciliation",
-    protocols:
-      "Chat Completions OpenAI Messages Anthropic Embeddings Images generations Audio TTS speech STT transcriptions translations Video submit poll Realtime WebSocket Models list Bearer token base URL path auth",
-    models: [
-      modelsLead,
-      modelsScope,
-      modelsResponseNote,
-      modelsExample,
-      modelsResponse,
-    ].join(" "),
-    "chat-completions": [
-      chatLead,
-      chatResponseNote,
-      chatStreaming,
-      chatExample,
-      chatResponse,
-    ].join(" "),
-    responses: Object.values(responses).join(" "),
-    anthropic: [
-      anthropicLead,
-      anthropicAuth,
-      anthropicResponseNote,
-      anthropicStreaming,
-      anthropicExample,
-      anthropicResponse,
-    ].join(" "),
-    gemini: [
-      geminiLead,
-      geminiBoundary,
-      geminiResponseNote,
-      geminiExample,
-      ...Object.values(nativeGemini),
-    ].join(" "),
-    routing:
-      policy.tokenFields.flat().join(" ") +
-      " routing flow key auth channel selection pre-charge settle refund",
-    limits: [
-      policy.defaults,
-      policy.quota,
-      policy.rateHelp,
-      ...policy.rateRows.flat(),
-    ].join(" "),
-    faq:
-      policy.wallet +
-      " plaintext API key creation regeneration mask sk-**** failed requests charged pre-charged quota refunded switch models model field",
-  };
-  const filteredArticles = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return articles;
-    return articles.filter(({ id, title }) => {
-      const keywords = articleKeywords[id] || [];
-      const body = articleBody[id] || "";
-      return (
-        title.toLowerCase().includes(q) ||
-        body.toLowerCase().includes(q) ||
-        keywords.some(
-          (kw) => kw.toLowerCase().includes(q) || q.includes(kw.toLowerCase()),
-        )
-      );
-    });
-  }, [searchQuery, lang]);
+  const renderArticle = (articleId: ArticleId) => (
+    <>
+      {articleId === "quickstart" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "创建密钥、选择模型、验证调用。从第一次接入开始，让配置与结果都可检查。",
+              "Create a key, choose a model, and verify your first request with inspectable configuration and results.",
+              "أنشئ مفتاحًا واختر نموذجًا وتحقق من طلبك الأول بإعداد ونتائج قابلة للفحص.",
+            )}
+          </p>
+          <h2>
+            {text(
+              "1. 创建接入密钥",
+              "1. Create an API key",
+              "1. إنشاء مفتاح وصول",
+            )}
+          </h2>
+          <p>
+            {text("前往 ", "Open ", "افتح ")}
+            <Link to="/console/keys">
+              {text("API 密钥管理", "API key management", "إدارة مفاتيح API")}
+            </Link>
+            {text(
+              " 选择服务分组和授权模型，按用途设置名称、消费额度、有效期与来源 IP 白名单。创建完成后请立即复制密钥并保存在环境变量中。",
+              " to choose a service group and authorized models. Set a name, budget, expiry, and source IP allowlist. Save the key immediately and load it through an environment variable.",
+              " لاختيار مجموعة الخدمة والنماذج المصرح بها. حدد الاسم والميزانية والصلاحية وعناوين IP المسموحة. احفظ المفتاح فورًا واستخدم متغير بيئة.",
+            )}
+          </p>
+          <Button asChild variant="primary" className="docs-create-key">
+            <Link to="/console/keys?create=1">
+              <KeyRound size={15} aria-hidden="true" />
+              {text("创建密钥", "Create key", "إنشاء مفتاح")}
+            </Link>
+          </Button>
+          <h2>
+            {text(
+              "2. 替换基础地址与密钥",
+              "2. Set the base URL and key",
+              "2. تعيين العنوان والمفتاح",
+            )}
+          </h2>
+          <p>
+            {text(
+              "将 OpenAI 兼容客户端或 SDK 的基础地址指向实际网关（示例 ",
+              "Point your OpenAI-compatible client or SDK at your actual gateway (example: ",
+              "وجّه عميل OpenAI المتوافق أو SDK إلى بوابتك الفعلية (مثال: ",
+            )}
+            <code dir="ltr">{placeholders.apiBase}</code>
+            {text(
+              "），通过环境变量 ",
+              "), and supply the key with ",
+              ") ومرر المفتاح عبر ",
+            )}
+            <code dir="ltr">MYAPIS_API_KEY</code>
+            {text(
+              " 传入密钥。模型字段填写密钥已授权的实际模型标识。",
+              ". Use an actual model ID authorized for the key.",
+              ". استخدم معرّف نموذج فعليًا مصرحًا به للمفتاح.",
+            )}
+          </p>
+          <CodeBlock
+            key={exampleModelId}
+            title={text("调用示例", "Request example", "مثال الطلب")}
+            examples={quickstartExamples(exampleModelId)}
+          />
+          <h2>
+            {text(
+              "3. 准备余额并验证调用",
+              "3. Fund and verify a request",
+              "3. تجهيز الرصيد والتحقق من الطلب",
+            )}
+          </h2>
+          <p>
+            {text(
+              "示例域名须替换为你的实际网关。请核对账号余额、密钥分组与模型授权，再发送一条简短请求；真实调用会产生费用。",
+              "Replace the example domain with your gateway. Check funds, the key group, and model permissions before sending a short request; actual requests incur usage charges.",
+              "استبدل نطاق المثال ببوابتك. تحقق من الرصيد ومجموعة المفتاح وصلاحيات النموذج قبل إرسال طلب قصير؛ الطلبات الفعلية تُحتسب عليها رسوم.",
+            )}
+          </p>
+          <p
+            className="docs-model-note"
+            role={quickstartModels.isError ? "alert" : "status"}
+          >
+            {quickstartModelNote}
+          </p>
+          {quickstartModels.isError && (
+            <Button
+              size="small"
+              disabled={quickstartModels.isFetching}
+              onClick={() => void quickstartModels.refetch()}
+            >
+              {text(
+                "重试加载目录",
+                "Retry loading the catalog",
+                "إعادة تحميل الدليل",
+              )}
+            </Button>
+          )}
+          <p>
+            <Link to="/console/billing">
+              {text("查看余额与充值", "Balance and top-up", "الرصيد والشحن")}
+            </Link>
+            {" · "}
+            <Link
+              to={`/console/playground?${new URLSearchParams(exampleModel ? { model: exampleModelId } : {})}`}
+            >
+              {text("前往调试台", "Open playground", "فتح ساحة التجربة")}
+            </Link>
+          </p>
+          <h2>
+            {text(
+              "4. 查看用量与费用",
+              "4. Check usage and charges",
+              "4. مراجعة الاستخدام والرسوم",
+            )}
+          </h2>
+          <p>
+            {text(
+              "调用后核对返回结果、用量与计费记录。请求失败时，根据错误码检查密钥、授权、余额及模型可用性。",
+              "After a request, inspect its output, usage, and billing record. On failure, use the error code to check the key, permissions, funds, and model availability.",
+              "بعد الطلب راجع النتيجة والاستخدام وسجل الفوترة. عند الفشل استخدم رمز الخطأ لفحص المفتاح والصلاحيات والرصيد وتوفر النموذج.",
+            )}
+          </p>
+          <p>
+            <Link to="/console/usage/logs?scope=mine">
+              {text(
+                "查看我的调用明细",
+                "View my request details",
+                "تفاصيل طلباتي",
+              )}
+            </Link>
+            {" · "}
+            <Link state={state} to="/docs/errors">
+              {text("错误码说明", "Error codes", "رموز الأخطاء")}
+            </Link>
+          </p>
+        </>
+      )}
+      {articleId === "cursor" && (
+        <>
+          <p className="docs-lead">{cursorLead}</p>
+          <ol className="docs-steps">
+            {cursorSteps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <CodeBlock title="Cursor Settings → Models" code={cursorSettings} />
+          <div className="docs-callout">
+            <p>{cursorBoundary}</p>
+          </div>
+          <p>{cursorTroubleshooting}</p>
+          <p>
+            <Link state={state} to="/docs?article=chat-completions">
+              {text(
+                "查看 Chat Completions 请求示例",
+                "Read the Chat Completions request example",
+                "اقرأ مثال طلب Chat Completions",
+              )}
+            </Link>
+          </p>
+          <p>
+            <a
+              href="https://cursor.com/help/models-and-usage/api-keys"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "Cursor 官方密钥说明",
+                "Cursor API key documentation",
+                "وثائق مفاتيح Cursor",
+              )}
+            </a>
+            {" · "}
+            <a
+              href="https://developers.cloudflare.com/ai-gateway/integrations/coding-agents/cursor/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "自定义地址与模式兼容说明",
+                "Custom base URL and mode compatibility",
+                "توافق العنوان المخصص والأوضاع",
+              )}
+            </a>
+          </p>
+        </>
+      )}
+      {articleId === "gemini" && (
+        <>
+          <p className="docs-lead">{nativeGemini.lead}</p>
+          <CodeBlock title="Gemini REST" code={nativeGemini.example} />
+          <p>{nativeGemini.response}</p>
+          <div className="docs-callout">
+            <p>{nativeGemini.streaming}</p>
+          </div>
+          <div className="docs-callout">
+            <p>{nativeGemini.boundary}</p>
+          </div>
+          <p>
+            <a
+              href="https://ai.google.dev/api/generate-content"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "Gemini 官方接口参考",
+                "Official Gemini API reference",
+                "مرجع Gemini الرسمي",
+              )}
+            </a>
+          </p>
+          <h2>
+            {text(
+              "兼容聊天接入",
+              "Compatible chat API",
+              "واجهة المحادثة المتوافقة",
+            )}
+          </h2>
+          <p className="docs-lead">{geminiLead}</p>
+          <CodeBlock title="POST /v1/chat/completions" code={geminiExample} />
+          <div className="docs-callout">
+            <p>{geminiBoundary}</p>
+          </div>
+          <p>{geminiResponseNote}</p>
+          <Link state={state} to="/docs?article=chat-completions">
+            {text(
+              "查看 Chat Completions 格式",
+              "Read the Chat Completions format",
+              "اقرأ صيغة Chat Completions",
+            )}
+          </Link>
+        </>
+      )}
+      {articleId === "responses" && (
+        <>
+          <p className="docs-lead">{responses.lead}</p>
+          <CodeBlock title="POST /v1/responses" code={responses.request} />
+          <p>{responses.response}</p>
+          <div className="docs-callout">
+            <p>{responses.streaming}</p>
+          </div>
+          <p>{responses.retrieval}</p>
+          <CodeBlock title="GET /v1/responses/{id}" code={responses.retrieve} />
+          <p>{responses.indexStatus}</p>
+          <div className="docs-callout">
+            <p>{responses.boundary}</p>
+          </div>
+          <h2>Codex</h2>
+          <p>{responses.codex}</p>
+          <CodeBlock title="config.toml" code={responses.config} />
+          <p>
+            <a
+              href="https://developers.openai.com/api/docs/guides/streaming-responses"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "Responses 官方事件说明",
+                "Official Responses event guide",
+                "دليل أحداث Responses الرسمي",
+              )}
+            </a>
+            {" · "}
+            <a
+              href="https://developers.openai.com/api/docs/guides/conversation-state"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "官方响应存储说明",
+                "Official response storage guide",
+                "دليل تخزين الاستجابات الرسمي",
+              )}
+            </a>
+            {" · "}
+            <a
+              href="https://learn.chatgpt.com/docs/config-file/config-advanced"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "Codex 官方配置说明",
+                "Official Codex configuration",
+                "إعداد Codex الرسمي",
+              )}
+            </a>
+          </p>
+        </>
+      )}
+      {articleId === "anthropic" && (
+        <>
+          <p className="docs-lead">{anthropicLead}</p>
+          <CodeBlock title="POST /v1/messages" code={anthropicExample} />
+          <div className="docs-callout">
+            <p>{anthropicAuth}</p>
+          </div>
+          <p>{anthropicResponseNote}</p>
+          <CodeBlock
+            title={text(
+              "响应格式示例",
+              "Example response",
+              "مثال على الاستجابة",
+            )}
+            code={anthropicResponse}
+          />
+          <div className="docs-callout">
+            <p>{anthropicStreaming}</p>
+          </div>
+        </>
+      )}
+      {articleId === "chat-completions" && (
+        <>
+          <p className="docs-lead">{chatLead}</p>
+          <CodeBlock title="POST /v1/chat/completions" code={chatExample} />
+          <p>{chatResponseNote}</p>
+          <CodeBlock
+            title={text(
+              "响应格式示例",
+              "Example response",
+              "مثال على الاستجابة",
+            )}
+            code={chatResponse}
+          />
+          <div className="docs-callout">
+            <p>{chatStreaming}</p>
+          </div>
+        </>
+      )}
+      {articleId === "models" && (
+        <>
+          <p className="docs-lead">{modelsLead}</p>
+          <CodeBlock title="GET /v1/models" code={modelsExample} />
+          <div className="docs-callout">
+            <p>{modelsScope}</p>
+          </div>
+          <p>{modelsResponseNote}</p>
+          <CodeBlock
+            title={text(
+              "响应格式示例",
+              "Example response",
+              "مثال على الاستجابة",
+            )}
+            code={modelsResponse}
+          />
+        </>
+      )}
+      {articleId === "auth" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "在一个地方管理密钥、访问范围与用量配额。",
+              "Manage keys, access boundaries, and usage quotas in one place.",
+              "أدر المفاتيح وحدود الوصول وحصص الاستخدام في مكان واحد.",
+            )}
+          </p>
+          <div className="docs-info-grid">
+            {[
+              [
+                text(
+                  "妥善保存密钥",
+                  "Store keys securely",
+                  "احفظ المفاتيح بأمان",
+                ),
+                text(
+                  "密钥创建后请及时保存，并通过环境变量加载。不要将密钥提交到代码仓库。",
+                  "Save your key after creation and load it through environment variables. Keep it out of source control.",
+                  "احفظ المفتاح واستخدم متغيرات البيئة. لا تضفه إلى مستودع الشفرة.",
+                ),
+              ],
+              [
+                text(
+                  "按项目设置配额",
+                  "Set project quotas",
+                  "حدد حصص المشاريع",
+                ),
+                policy.quota,
+              ],
+              [
+                text("限制访问来源", "Restrict access", "تقييد الوصول"),
+                text(
+                  "通过来源地址白名单限制密钥的访问范围，并定期检查调用记录。",
+                  "Use an address allowlist to restrict key access and review request logs regularly.",
+                  "استخدم قائمة العناوين المسموح بها وراجع سجلات الطلبات.",
+                ),
+              ],
+            ].map(([title, description]) => (
+              <section key={title}>
+                <ShieldCheck size={20} />
+                <h2>{title}</h2>
+                <p>{description}</p>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+      {articleId === "claudeCode" && (
+        <>
+          <p className="docs-lead">{claudeCode.lead}</p>
+          <div className="docs-callout">
+            <BookOpen size={18} />
+            <span>{claudeCode.endpoint}</span>
+          </div>
+          <h2>{text("环境变量", "Environment variables", "متغيرات البيئة")}</h2>
+          <CodeBlock
+            title={text("终端配置", "Terminal configuration", "إعداد الطرفية")}
+            code={claudeCode.bash}
+          />
+          <CodeBlock title="PowerShell" code={claudeCode.powershell} />
+          <CodeBlock
+            title="POST /v1/messages · cURL"
+            code={claudeCode.request}
+          />
+          <div className="docs-callout">
+            <p>{claudeCode.boundary}</p>
+          </div>
+          <p>
+            <a
+              href="https://code.claude.com/docs/en/llm-gateway-connect"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "Claude Code 官方网关配置",
+                "Official Claude Code gateway setup",
+                "إعداد بوابة Claude Code الرسمي",
+              )}
+            </a>
+            {" · "}
+            <a
+              href="https://code.claude.com/docs/en/llm-gateway-protocol"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "官方协议与能力要求",
+                "Official protocol and capability requirements",
+                "متطلبات البروتوكول والقدرات الرسمية",
+              )}
+            </a>
+          </p>
+          <Link className="docs-next-link" to="/console/keys">
+            {t("createKeyWithModel")}
+            <ArrowUpRight size={15} />
+          </Link>
+        </>
+      )}
+      {articleId === "tiers" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "按场景选择服务等级，平衡价格与服务目标。以下为演示配置，并非实测结果。",
+              "Choose a service level for your workload. The following demo configuration describes targets, not measured results.",
+              "اختر مستوى الخدمة المناسب. القيم التالية أهداف تجريبية وليست نتائج مقاسة.",
+            )}
+          </p>
+          <div className="docs-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("tier")}</th>
+                  <th>{text("价格系数", "Price multiplier", "معامل السعر")}</th>
+                  <th>{t("target")}</th>
+                  <th>{t("latency")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ["Ultra", "1.00×", "99.5%", "800 ms"],
+                  ["Pro", "0.80×", "99.0%", "1500 ms"],
+                  ["Standard", "0.60×", "97.5%", "3000 ms"],
+                  ["Lite", "0.40×", "97.5%", "3000 ms"],
+                ].map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((value, i) => (
+                      <td key={i}>{value}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Link className="docs-next-link" state={state} to="/models">
+            {t("navModels")}
+            <ArrowUpRight size={15} />
+          </Link>
+        </>
+      )}
+      {articleId === "errors" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "根据返回状态定位问题，再选择合适的恢复方式。",
+              "Use the response status to identify issues and choose a recovery path.",
+              "استخدم حالة الاستجابة لتحديد المشكلة وطريقة حلها.",
+            )}
+          </p>
+          <div className="docs-errors">
+            {[
+              [
+                "401",
+                "missing_api_key",
+                text(
+                  "请求未携带 API 密钥。请在 Authorization 请求头中使用 Bearer token，或在 x-api-key 中传入密钥。",
+                  "The request carried no API key. Send it as the Authorization Bearer token or via the x-api-key header.",
+                  "لم يحمل الطلب مفتاح API. أرسله كرمز Bearer في ترويسة Authorization أو عبر ترويسة x-api-key.",
+                ),
+              ],
+              [
+                "401",
+                "invalid_api_key",
+                text(
+                  "API 密钥无效或不存在。检查 Authorization 请求头中的 Bearer token 是否正确。",
+                  "The API key is invalid or not found. Check the Bearer token in the Authorization header.",
+                  "مفتاح API غير صالح أو غير موجود. تحقق من رمز Bearer في ترويسة Authorization.",
+                ),
+              ],
+              [
+                "401",
+                "token_disabled",
+                text(
+                  "API 密钥已被禁用。在控制台的密钥管理中启用该密钥，或创建新密钥。",
+                  "The API key has been disabled. Enable it in key management, or create a new key.",
+                  "تم تعطيل مفتاح API. فعّله في إدارة المفاتيح أو أنشئ مفتاحًا جديدًا.",
+                ),
+              ],
+              [
+                "401",
+                "token_expired",
+                text(
+                  "API 密钥已过期。创建新密钥或延长原密钥的有效期。",
+                  "The API key has expired. Create a new key or extend its validity.",
+                  "انتهت صلاحية مفتاح API. أنشئ مفتاحًا جديدًا أو مدّد صلاحيته.",
+                ),
+              ],
+              [
+                "402",
+                "insufficient_balance",
+                text(
+                  "账户可用余额不足以完成预扣。请核对 API 可用余额与本次预算；发送上游之前被拒绝的请求不产生模型费用。",
+                  "The account's available balance cannot cover the reservation. Check API funds and the request budget. A request rejected before an upstream call incurs no model usage charge.",
+                  "رصيد الحساب المتاح لا يغطي الحجز. تحقق من رصيد API وميزانية الطلب. لا تُحتسب تكلفة نموذج لطلب رُفض قبل إرساله إلى المنبع.",
+                ),
+              ],
+              [
+                "403",
+                "token_quota_exhausted",
+                text(
+                  "密钥额度不足。检查剩余额度、已配置的周期限额及 unlimited_quota；无限额密钥仍受账户余额、授权范围和限流约束。",
+                  "The key quota is insufficient. Check remaining quota, configured period limits and unlimited_quota. Unlimited keys still require account funds, authorization and rate-limit eligibility.",
+                  "حصة المفتاح غير كافية. تحقق من الحصة المتبقية وحدود الفترة المضبوطة وunlimited_quota. تظل المفاتيح غير المحدودة خاضعة لرصيد الحساب والصلاحيات وحدود المعدل.",
+                ),
+              ],
+              [
+                "403",
+                "auto_group_empty",
+                text(
+                  "密钥使用 auto 分组，但 auto_groups 候选列表为空。配置实际可用的候选分组标识。",
+                  "The key uses auto, but auto_groups is empty. Configure candidate group identifiers.",
+                  "يستخدم المفتاح auto لكن قائمة auto_groups فارغة. اضبط معرّفات المجموعات المرشحة.",
+                ),
+              ],
+              [
+                "403",
+                "group_not_available",
+                text(
+                  "当前服务分组没有已配置的计费倍率。请管理员检查分组与倍率配置。",
+                  "The current service group has no configured billing ratio. Ask an administrator to check the group and ratio configuration.",
+                  "لا يوجد مضاعف فوترة مضبوط لمجموعة الخدمة الحالية. اطلب من المسؤول التحقق من إعدادات المجموعة والمضاعف.",
+                ),
+              ],
+              [
+                "400",
+                "invalid_request_body",
+                text(
+                  "请求体格式错误。检查 JSON / multipart 格式是否正确，以及必填字段是否缺失。",
+                  "The request body is invalid. Check the JSON or multipart format and required fields.",
+                  "نص الطلب غير صالح. تحقق من تنسيق JSON أو multipart والحقول المطلوبة.",
+                ),
+              ],
+              [
+                "400",
+                "invalid_json",
+                text(
+                  "JSON 解析失败。确保请求体是有效的 JSON 文本。",
+                  "JSON parsing failed. Ensure the body is valid JSON.",
+                  "فشل تحليل JSON. تأكد من أن النص JSON صالح.",
+                ),
+              ],
+              [
+                "400",
+                "invalid_multipart",
+                text(
+                  "multipart 表单解析失败。检查文件上传的表单格式。",
+                  "Multipart form parsing failed. Check the file upload form format.",
+                  "فشل تحليل نموذج multipart. تحقق من تنسيق نموذج رفع الملفات.",
+                ),
+              ],
+              [
+                "400",
+                "model_required",
+                text(
+                  "缺少 model 字段。在请求中指定要调用的模型标识。",
+                  "The model field is missing. Specify the model to call in the request.",
+                  "حقل model مفقود. حدد النموذج المطلوب في الطلب.",
+                ),
+              ],
+              [
+                "429",
+                "rate_limit_exceeded",
+                text(
+                  "请求频率超出限制。降低并发或等待窗口重置后重试。",
+                  "Rate limit exceeded. Reduce concurrency or wait for the window to reset.",
+                  "تم تجاوز حد المعدل. قلل التزامن أو انتظر إعادة تعيين النافذة.",
+                ),
+              ],
+              [
+                "408 / 502 / 503 / 504",
+                "upstream_unavailable",
+                text(
+                  "上游服务不可用。只有协议允许且结果可安全重试时才尝试其他渠道；已执行的用量可能结算，最终费用请查看调用日志。",
+                  "The upstream is unavailable. Other channels are tried only when the protocol and result permit safe retry. Incurred usage may be billed; check request logs for the final charge.",
+                  "المنبع غير متاح. تُجرب قنوات أخرى فقط عندما يسمح البروتوكول والنتيجة بمحاولة آمنة. قد تُحاسب الاستخدامات المتحققة؛ راجع سجلات الطلبات.",
+                ),
+              ],
+              [
+                "4xx / 502",
+                "upstream_credential_rejected / upstream_quota_exhausted / upstream_model_unavailable / upstream_rate_limited / upstream_request_rejected",
+                text(
+                  "分别表示上游凭据、额度、模型权限、频率或请求被拒绝。上游 401、403 转为 502；其他状态按响应保留。Retry-After 存在时应遵守，勿将供应商额度错误当作网关账户余额不足。",
+                  "The provider rejected credentials, quota, model access, rate, or the request. Provider 401 and 403 become 502; other statuses are retained. Respect Retry-After when present. Provider quota errors do not mean the gateway account balance is insufficient.",
+                  "رفض المزود بيانات الاعتماد أو الحصة أو الوصول للنموذج أو المعدل أو الطلب. تتحول 401 و403 إلى 502 وتبقى الحالات الأخرى. احترم Retry-After عند وجوده؛ حصة المزود ليست رصيد حساب البوابة.",
+                ),
+              ],
+              [
+                "502",
+                "retry_budget_exhausted",
+                text(
+                  "重试预算已耗尽，不再尝试其他渠道。未使用的预扣按结算结果退还，请核对调用日志与 API 配额。",
+                  "The retry budget is exhausted; no further channels are tried. Unused reservations are refunded according to settlement. Check request logs and API quota.",
+                  "استُنفدت ميزانية المحاولة ولن تُجرب قنوات أخرى. يُرد الحجز غير المستخدم وفق التسوية؛ تحقق من سجلات الطلبات وحصة الواجهة.",
+                ),
+              ],
+              [
+                "502",
+                "upstream_result_uncertain",
+                text(
+                  "上游结果不确定（请求可能已执行但结果未知）。为避免重复生成，不自动重试。请检查调用明细确认实际状态。",
+                  "The upstream result is uncertain (the request may have executed but the result is unknown). No auto-retry to avoid duplicate generation. Check the request log for actual status.",
+                  "نتيجة المنبع غير مؤكدة (قد يكون الطلب نُفذ دون معرفة النتيجة). لا إعادة محاولة تلقائية لتفادي التكرار. راجع سجل الطلبات للتأكد.",
+                ),
+              ],
+              [
+                "200 (SSE)",
+                "upstream_response_incomplete / api_error / UNAVAILABLE",
+                text(
+                  "流式响应已开始后中断，HTTP 状态无法改写。OpenAI 返回错误数据帧，Claude 返回 error 事件，Gemini 返回原生错误对象；不补成功结束标记、不自动重放。已发生用量仍按最终账本结算。",
+                  "After a stream starts, interruption cannot change its HTTP status. OpenAI receives an error data frame, Claude an error event, and Gemini a native error object. No successful terminal marker or automatic replay is added. Incurred usage settles through the final ledger.",
+                  "بعد بدء البث لا يمكن تغيير حالة HTTP. يعيد OpenAI إطار خطأ وClaude حدث error وGemini كائن خطأ أصلياً، دون علامة نجاح أو إعادة تشغيل تلقائية. يُسوّى الاستخدام المتحقق في السجل النهائي.",
+                ),
+              ],
+              [
+                "503",
+                "no_available_channel",
+                text(
+                  "当前没有可用渠道为该模型提供服务。可能是渠道被禁用或无匹配分组。请检查渠道和服务分组配置。",
+                  "No available channel serves this model. The channel may be disabled or no group matches. Check channel and service group configuration.",
+                  "لا توجد قناة متاحة لهذا النموذج. قد تكون معطلة أو لا تطابق المجموعة. تحقق من إعدادات القناة والمجموعة.",
+                ),
+              ],
+              [
+                "500",
+                "pre_consume_failed",
+                text(
+                  "预扣额度时发生内部错误。请求未执行，不会产生费用。请稍后重试。",
+                  "An internal error occurred during the quota pre-charge. The request was not executed and no charges apply. Retry later.",
+                  "حدث خطأ داخلي أثناء حجز الحصة. لم يُنفذ الطلب ولا رسوم. أعد المحاولة لاحقًا.",
+                ),
+              ],
+              [
+                "500",
+                "channel_selection_failed",
+                text(
+                  "渠道选择时发生内部错误。请稍后重试或联系管理员。",
+                  "An internal error occurred during channel selection. Retry later or contact the administrator.",
+                  "حدث خطأ داخلي أثناء اختيار القناة. أعد المحاولة لاحقًا أو اتصل بالمسؤول.",
+                ),
+              ],
+            ].map(([status, code, description]) => (
+              <section key={code}>
+                <span>{status}</span>
+                <div>
+                  <code>{code}</code>
+                  <p>{description}</p>
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+      {articleId === "billing" && (
+        <>
+          <div className="docs-callout">
+            <p>{policy.wallet}</p>
+          </div>
+          <p className="docs-lead">
+            {text(
+              "账户余额、报表与调用明细使用不同的显示精度，便于阅读和核对。",
+              "Balances, reports, and request details use different display precision for clarity and reconciliation.",
+              "تستخدم الأرصدة والتقارير وتفاصيل الطلبات درجات مختلفة من الدقة.",
+            )}
+          </p>
+          <div className="docs-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{text("位置", "View", "العرض")}</th>
+                  <th>{text("显示精度", "Precision", "الدقة")}</th>
+                  <th>{text("示例", "Example", "مثال")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  [
+                    text("账户余额", "Account balance", "رصيد الحساب"),
+                    "2",
+                    "$128.40",
+                  ],
+                  [
+                    text("用量报表", "Usage totals", "إجمالي الاستخدام"),
+                    "4",
+                    "$14.2850",
+                  ],
+                  [
+                    text("单次调用", "Request logs", "سجلات الطلبات"),
+                    "6",
+                    "$0.001850",
+                  ],
+                  [
+                    text("导出明细", "Export details", "تفاصيل التصدير"),
+                    "9",
+                    "$0.000000296",
+                  ],
+                ].map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((value, i) => (
+                      <td key={i}>{value}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {articleId === "protocols" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "平台支持多种 API 协议，下方表格列出各协议的端点地址与调用路径。",
+              "The platform supports multiple API protocols. The table below lists each protocol's base URL and endpoint path.",
+              "تدعم المنصة عدة بروتوكولات API. يسرد الجدول أدناه عنوان الأساس ومسار كل بروتوكول.",
+            )}
+          </p>
+          <div className="docs-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{text("协议", "Protocol", "البروتوكول")}</th>
+                  <th>Base URL</th>
+                  <th>{text("路径", "Path", "المسار")}</th>
+                  <th>{text("认证方式", "Auth", "المصادقة")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  [
+                    text(
+                      "Chat Completions（OpenAI 兼容）",
+                      "Chat Completions (OpenAI)",
+                      "Chat Completions (OpenAI)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/chat/completions",
+                    "Bearer token",
+                  ],
+                  [
+                    "Responses",
+                    placeholders.apiBase,
+                    "/responses",
+                    "Bearer token",
+                  ],
+                  [
+                    "Gemini",
+                    placeholders.apiBase.replace(/\/v1\/?$/, ""),
+                    "/v1beta/models/{model}:generateContent",
+                    "x-goog-api-key / Bearer",
+                  ],
+                  [
+                    text(
+                      "Messages（Anthropic 兼容）",
+                      "Messages (Anthropic)",
+                      "Messages (Anthropic)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/messages",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Embeddings（OpenAI 兼容）",
+                      "Embeddings (OpenAI)",
+                      "Embeddings (OpenAI)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/embeddings",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Images（OpenAI 兼容）",
+                      "Images (OpenAI)",
+                      "Images (OpenAI)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/images/generations",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Audio TTS（OpenAI 兼容）",
+                      "Audio TTS (OpenAI)",
+                      "Audio TTS (OpenAI)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/audio/speech",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Audio STT（OpenAI 兼容）",
+                      "Audio STT (OpenAI)",
+                      "Audio STT (OpenAI)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/audio/transcriptions",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Video（任务提交+轮询）",
+                      "Video (submit+poll)",
+                      "Video (submit+poll)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/video/generations",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Realtime（WebSocket）",
+                      "Realtime (WebSocket)",
+                      "Realtime (WebSocket)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/realtime",
+                    "Bearer token",
+                  ],
+                  [
+                    text(
+                      "Models（模型列表）",
+                      "Models (list)",
+                      "Models (list)",
+                    ),
+                    "https://api.myapis.ai/v1",
+                    "/models",
+                    "Bearer token",
+                  ],
+                ].map(([protocol, baseUrl, path, auth], i) => (
+                  <tr key={i}>
+                    <td>{protocol}</td>
+                    <td>
+                      <code className="mono">{baseUrl}</code>
+                    </td>
+                    <td>
+                      <code className="mono">{path}</code>
+                    </td>
+                    <td>{auth}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="docs-callout">
+            <p>
+              {text(
+                "所有协议使用统一的 Bearer token 认证（API 密钥）。密钥在控制台的密钥管理中创建，具有授权模型范围限制。",
+                "All protocols use unified Bearer token authentication (API key). Keys are created in the console's key management with authorized model scope limits.",
+                "تستخدم جميع البروتوكولات مصادقة Bearer token الموحدة (مفتاح API). تُنشأ المفاتيح في إدارة المفاتيح بالوحدة التحكم مع حدود النماذج المصروح بها.",
+              )}
+            </p>
+          </div>
+        </>
+      )}
+      {articleId === "routing" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "模型授权和路由选择在密钥创建时配置。每个密钥绑定服务分组和模型范围。",
+              "Model authorization and routing are configured at key creation. Each key binds to a service group and model scope.",
+              "يتم تكوين تفويض النموذج والتوجيه عند إنشاء المفتاح. يرتبط كل مفتاح بمجموعة خدمة ونطاق نموذج.",
+            )}
+          </p>
+          <div className="docs-callout">
+            <p>
+              {text(
+                "路由流程：密钥认证 → 用户额度检查 → 密钥额度检查 → 渠道选择（按分组+模型匹配）→ 预扣额度 → 上游调用 → 结算或退款。",
+                "Routing flow: key auth → user quota check → key quota check → channel selection (group + model match) → pre-charge → upstream call → settle or refund.",
+                "تدفق التوجيه: مصادقة المفتاح → فحص حصة المستخدم → فحص حصة المفتاح → اختيار القناة (مطابقة المجموعة + النموذج) → الخصم المسبق → استدعاء المنبع → التسوية أو الاسترداد.",
+              )}
+            </p>
+          </div>
+          <h2>
+            {text(
+              "密钥授权范围",
+              "Key authorization scope",
+              "نطاق تفويض المفتاح",
+            )}
+          </h2>
+          <div
+            className="docs-table-wrap"
+            role="region"
+            tabIndex={0}
+            aria-label={text(
+              "密钥授权字段",
+              "Key authorization fields",
+              "حقول تفويض المفتاح",
+            )}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>{text("字段", "Field", "الحقل")}</th>
+                  <th>{text("说明", "Description", "الوصف")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {policy.tokenFields.map(([field, description]) => (
+                  <tr key={field}>
+                    <td>
+                      <code>{field}</code>
+                    </td>
+                    <td>{description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {articleId === "limits" && (
+        <>
+          <div className="docs-callout">
+            <p>{policy.defaults}</p>
+          </div>
+          <p className="docs-lead">
+            {text(
+              "平台对账户和密钥设有配额与速率限制，防止滥用并保障公平使用。",
+              "The platform enforces quota and rate limits on accounts and keys to prevent abuse and ensure fair usage.",
+              "تفرض المنصة حدود الحصة والمعدل على الحسابات والمفاتيح لمنع الإساءة وضمان الاستخدام العادل.",
+            )}
+          </p>
+          <div
+            className="docs-table-wrap"
+            role="region"
+            tabIndex={0}
+            aria-label={text(
+              "限流默认值",
+              "Rate limit defaults",
+              "حدود المعدل الافتراضية",
+            )}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>{text("限制类型", "Limit type", "نوع الحد")}</th>
+                  <th>{text("默认值", "Default", "الافتراضي")}</th>
+                  <th>{text("说明", "Description", "الوصف")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {policy.rateRows.map(([label, value, description]) => (
+                  <tr key={label}>
+                    <td>{label}</td>
+                    <td className="mono">{value}</td>
+                    <td>{description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="docs-callout">
+            <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+              <p>{policy.rateHelp}</p>
+              <p>{policy.quota}</p>
+            </div>
+          </div>
+        </>
+      )}
+      {articleId === "faq" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "关于平台使用的常见问题与解答。",
+              "Frequently asked questions about the platform.",
+              "الأسئلة الشائعة حول استخدام المنصة.",
+            )}
+          </p>
+          {[
+            {
+              q: text(
+                "密钥明文能在哪里看到？",
+                "Where can I see the plaintext API key?",
+                "أين يمكنني رؤية مفتاح API الصريح؟",
+              ),
+              a: text(
+                "仅在创建或重置密钥时一次性显示。之后只显示掩码（sk-****）。请妥善保存。",
+                "Only shown once at creation or regeneration. After that only the mask (sk-****) is displayed. Save it securely.",
+                "يُعرض مرة واحدة فقط عند الإنشاء أو إعادة التعيين. بعد ذلك يُعرض القناع فقط (sk-****). احفظه بأمان.",
+              ),
+            },
+            {
+              q: text(
+                "失败请求会扣费吗？",
+                "Are failed requests charged?",
+                "هل تُحاسب الطلبات الفاشلة؟",
+              ),
+              a: text(
+                "请求在准入前被拒绝不扣费。已开始执行的请求可能按已产生的用量结算，包括 Responses 失败、取消或流中断；未使用的预扣差额会退还。请以调用日志为准。",
+                "Requests rejected before admission are not charged. Requests that started execution may settle incurred usage, including failed, cancelled, or interrupted Responses. Unused reservations are refunded. Check request logs for the final bill.",
+                "لا تُحاسب الطلبات المرفوضة قبل القبول. قد تُحاسب الطلبات التي بدأ تنفيذها حسب الاستخدام، بما فيها Responses الفاشلة أو الملغاة أو المنقطعة. تُسترد الحصة المحجوزة غير المستخدمة. راجع سجلات الطلبات للفاتورة النهائية.",
+              ),
+            },
+            {
+              q: text(
+                "如何切换模型？",
+                "How do I switch models?",
+                "كيف أبدل النماذج؟",
+              ),
+              a: text(
+                "OpenAI/Anthropic 请求修改正文的 model；Gemini 原生请求修改路径中的模型标识。模型须已获密钥授权，并有匹配协议与能力的可用渠道。",
+                "For OpenAI/Anthropic, change the body model field. For native Gemini, change the model ID in the path. The key must authorize it and a channel must support the protocol and capabilities.",
+                "غيّر model في جسم طلبات OpenAI/Anthropic، ومعرّف النموذج في مسار Gemini الأصلي. يجب أن يصرّح المفتاح بالنموذج وأن تتوفر قناة تدعم البروتوكول والقدرات.",
+              ),
+            },
+            {
+              q: text(
+                "充值后多久到账？",
+                "How long does top-up take?",
+                "كم يستغرق الشحن؟",
+              ),
+              a: policy.wallet,
+            },
+          ].map(({ q, a }, i) => (
+            <details key={i} className="docs-callout">
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: "var(--text-sm)",
+                }}
+              >
+                {q}
+              </summary>
+              <p
+                style={{
+                  marginTop: 8,
+                  fontSize: "var(--text-sm)",
+                  color: "var(--secondary)",
+                }}
+              >
+                {a}
+              </p>
+            </details>
+          ))}
+        </>
+      )}
 
-  // When search matches exactly one article, auto-select it.
-  useEffect(() => {
-    if (searchQuery.trim() && filteredArticles.length === 1) {
-      setActiveTab(filteredArticles[0].id);
-    }
-  }, [searchQuery, filteredArticles]);
-
-  const CodeBlock = ({ title, code }: { title: string; code: string }) => (
-    <div className="docs-code">
-      <div>
-        <span>{title}</span>
-        <button
-          className="button button-small button-ghost"
-          onClick={() => copyText(code, t("copied"), t("copyFailed"))}
-        >
-          <Copy size={14} />
-          {t("copy")}
-        </button>
-      </div>
-      <pre dir="ltr" tabIndex={0}>
-        <code>{code}</code>
-      </pre>
-    </div>
+      {articleId === "codex" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "使用已有 Responses 配置指南连接代码客户端。以下配置和兼容边界与 Responses 指南保持一致。",
+              "Connect a coding client using the existing Responses configuration and compatibility boundaries.",
+              "اربط عميل البرمجة باستخدام إعداد Responses وحدود التوافق الحالية.",
+            )}
+          </p>
+          <h2>{text("配置客户端", "Client configuration", "إعداد العميل")}</h2>
+          <p>{responses.codex}</p>
+          <CodeBlock title="config.toml" code={responses.config} />
+          <h2>
+            {text("接口与兼容范围", "API compatibility", "توافق الواجهة")}
+          </h2>
+          <p>{responses.boundary}</p>
+          <p>
+            <Link state={state} to="/docs/responses">
+              {text(
+                "查看 Responses 接口说明",
+                "Read the Responses guide",
+                "دليل Responses",
+              )}
+            </Link>
+          </p>
+        </>
+      )}
+      {articleId === "gemini-cli" && (
+        <>
+          <p className="docs-lead">
+            {text(
+              "通过 Gemini 原生接口配置命令行客户端；先准备已获准使用 Gemini 模型的网关密钥。",
+              "Configure the CLI for the native Gemini API using a gateway key authorized for your model.",
+              "اضبط عميل سطر الأوامر لواجهة Gemini الأصلية بمفتاح بوابة مصرح به لنموذجك.",
+            )}
+          </p>
+          <h2>
+            {text("设置环境变量", "Environment variables", "متغيرات البيئة")}
+          </h2>
+          <CodeBlock
+            title="Gemini CLI"
+            examples={[
+              {
+                id: "bash",
+                label: "Bash",
+                code: `export GEMINI_API_KEY="$MYAPIS_API_KEY"\nexport GOOGLE_GEMINI_BASE_URL="${placeholders.apiBase.replace(/\/v1\/?$/, "")}"\nexport GOOGLE_GENAI_API_VERSION="v1beta"\nexport GEMINI_MODEL="YOUR_AUTHORIZED_GEMINI_MODEL"\ngemini`,
+              },
+              {
+                id: "powershell",
+                label: "PowerShell",
+                code: `$env:GEMINI_API_KEY = $env:MYAPIS_API_KEY\n$env:GOOGLE_GEMINI_BASE_URL = "${placeholders.apiBase.replace(/\/v1\/?$/, "")}"\n$env:GOOGLE_GENAI_API_VERSION = "v1beta"\n$env:GEMINI_MODEL = "YOUR_AUTHORIZED_GEMINI_MODEL"\ngemini`,
+              },
+            ]}
+          />
+          <p>
+            {text(
+              "替换示例域名和模型标识，先在环境中设置自己的 MYAPIS_API_KEY。启动后选择 Use Gemini API key（使用 Gemini API 密钥）。",
+              "Replace the example host/model and set MYAPIS_API_KEY first. Select Use Gemini API key when prompted.",
+              "استبدل المضيف والنموذج واضبط MYAPIS_API_KEY أولًا. اختر Use Gemini API key عند الطلب.",
+            )}
+          </p>
+          <h2>
+            {text("验证兼容范围", "Verify compatibility", "التحقق من التوافق")}
+          </h2>
+          <p>
+            {text(
+              "请先通过 Gemini 原生接口验证同一地址、密钥和模型。配置示例不代表 CLI 的工具、多模态与完整会话已验收。",
+              "Verify the same host, key, and model through the native Gemini API first. Configuration does not certify CLI tools, multimodal features, or complete sessions.",
+              "تحقق من المضيف والمفتاح والنموذج عبر واجهة Gemini الأصلية أولًا. الإعداد لا يثبت اعتماد الأدوات أو الوسائط المتعددة أو الجلسات الكاملة.",
+            )}
+          </p>
+          <p>
+            <Link state={state} to="/docs/gemini">
+              {text(
+                "Gemini 原生接口",
+                "Native Gemini API",
+                "واجهة Gemini الأصلية",
+              )}
+            </Link>
+            {" · "}
+            <a
+              href="https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text("官方配置参考", "Official configuration", "الإعداد الرسمي")}
+            </a>
+            {" · "}
+            <a
+              href="https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/authentication.mdx"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(
+                "官方认证说明",
+                "Official authentication",
+                "المصادقة الرسمية",
+              )}
+            </a>
+          </p>
+        </>
+      )}
+    </>
   );
-
+  const searchableArticles = useMemo(
+    () =>
+      new Map(
+        articles.map((item) => [
+          item.id,
+          docsContentText(renderArticle(item.id)),
+        ]),
+      ),
+    [lang, exampleModelId, quickstartModelNote],
+  );
+  const filteredArticles = articles.filter((item) =>
+    matchesDocsSearch(
+      searchQuery,
+      item.title,
+      searchableArticles.get(item.id) ?? "",
+      articleKeywords[item.id],
+    ),
+  );
   if (!urlArticle || !validIds.includes(urlArticle as ArticleId))
     return <Navigate replace state={state} to="/docs/quickstart" />;
   return (
     <div className="brand-home public-refined docs-refined">
       <PublicHeader />
       <div className="docs-layout" data-has-outline={headings.length > 0}>
-        <aside className="docs-sidebar">
-          <div className="docs-sidebar-title">
-            <BookOpen size={17} />
-            {t("docsStationTitle")}
-          </div>
-          <nav aria-label={t("navDocs")}>
-            <div className="docs-search-box" style={{ marginBottom: 8 }}>
-              <Search
-                size={14}
-                style={{
-                  opacity: 0.5,
-                  position: "absolute",
-                  marginInlineStart: 8,
-                  marginTop: 7,
-                }}
-              />
-              <input
-                type="search"
-                placeholder={text(
-                  "搜索文档…",
-                  "Search docs…",
-                  "ابحث في المستندات…",
-                )}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "6px 10px 6px 28px",
-                  fontSize: "var(--text-xs)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-sm)",
-                  background: "var(--surface)",
-                  color: "var(--text)",
-                  boxSizing: "border-box",
-                }}
-              />
-            </div>
-            {filteredArticles.map(({ id, title, Icon }) => (
+        <button
+          type="button"
+          className="docs-mobile-navigation"
+          aria-expanded={navigationOpen}
+          aria-controls="docs-navigation"
+          onClick={() => setNavigationOpen(!navigationOpen)}
+        >
+          <span>
+            {text("文档导航", "Documentation navigation", "تصفح الوثائق")}
+          </span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <aside
+          className="docs-sidebar"
+          id="docs-navigation"
+          data-open={navigationOpen}
+        >
+          <form
+            role="search"
+            className="docs-search-box"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (searchQuery.trim() && filteredArticles[0]) {
+                setActiveTab(filteredArticles[0].id);
+                setNavigationOpen(false);
+              }
+            }}
+          >
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              maxLength={256}
+              aria-label={text(
+                "搜索文档正文、标题或错误码",
+                "Search documentation text, titles, or error codes",
+                "ابحث في النص والعناوين ورموز الأخطاء",
+              )}
+              placeholder={text(
+                "搜索正文、标题或错误码",
+                "Search text, title or error code",
+                "ابحث في النص أو العنوان أو رمز الخطأ",
+              )}
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setSearchQuery("");
+                } else if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  document
+                    .querySelector<HTMLAnchorElement>("#docs-navigation nav a")
+                    ?.focus();
+                }
+              }}
+            />
+            {searchQuery && (
               <button
-                key={id}
-                className={activeTab === id ? "is-active" : ""}
-                onClick={() => setActiveTab(id)}
-                aria-current={activeTab === id ? "page" : undefined}
-              >
-                <Icon size={17} />
-                <span>{title}</span>
-                {activeTab === id && <ChevronRight size={14} />}
-              </button>
-            ))}
-            {filteredArticles.length === 0 && (
-              <p
-                style={{
-                  padding: "8px 4px",
-                  fontSize: "var(--text-xs)",
-                  color: "var(--muted)",
-                }}
-              >
-                {text(
-                  "未找到匹配的文档",
-                  "No matching docs",
-                  "لا مستندات مطابقة",
+                type="button"
+                aria-label={text(
+                  "清空文档搜索",
+                  "Clear documentation search",
+                  "مسح البحث",
                 )}
-              </p>
+                onClick={() => setSearchQuery("")}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
             )}
-          </nav>
-          <div className="docs-sidebar-note">
-            <Sparkles size={20} />
-            <strong>
-              {text(
-                "准备好开始了吗？",
-                "Ready to build?",
-                "هل أنت مستعد للبناء؟",
-              )}
-            </strong>
-            <p>
-              {text(
-                "在控制台创建密钥，发起你的第一次调用。",
-                "Create a key and make your first request.",
-                "أنشئ مفتاحًا وأرسل طلبك الأول.",
-              )}
+          </form>
+          {searchQuery && (
+            <p className="docs-search-results" role="status">
+              {filteredArticles.length
+                ? text(
+                    `找到 ${filteredArticles.length} 篇文档`,
+                    `${filteredArticles.length} matching articles`,
+                    `${filteredArticles.length} مستندًا مطابقًا`,
+                  )
+                : text(
+                    "未找到匹配的文档",
+                    "No matching docs",
+                    "لا مستندات مطابقة",
+                  )}
             </p>
-            <Link to="/console/keys">
-              {t("pConsole")}
-              <ArrowUpRight size={14} />
-            </Link>
-          </div>
+          )}
+          <nav aria-label={t("navDocs")}>
+            {navigationGroups.map((group) => {
+              const items = group.articles
+                .map((id) =>
+                  filteredArticles.find((article) => article.id === id),
+                )
+                .filter((item) => !!item);
+              return (
+                items.length > 0 && (
+                  <section className="docs-nav-group" key={group.id}>
+                    <h2>{group.title}</h2>
+                    {items.map((item) => (
+                      <Link
+                        key={item.id}
+                        data-doc-article={item.id}
+                        to={{
+                          pathname: `/docs/${item.id === "claudeCode" ? "claude-code" : item.id}`,
+                          search,
+                        }}
+                        state={state}
+                        aria-current={
+                          activeTab === item.id ? "page" : undefined
+                        }
+                        onClick={() => setNavigationOpen(false)}
+                      >
+                        {item.title}
+                      </Link>
+                    ))}
+                  </section>
+                )
+              );
+            })}
+          </nav>
         </aside>
         <main ref={article} className="docs-article">
-          <div className="docs-breadcrumb">
-            {t("navDocs")}
-            <ChevronRight size={13} />
-            <span>{current.title}</span>
-          </div>
+          <div className="docs-breadcrumb">{currentGroup.title}</div>
           <h1>{current.title}</h1>
-          {activeTab === "quickstart" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "从一个请求开始。配置接口地址与密钥，即可使用统一的调用方式连接模型。",
-                  "Start with a single request. Configure your endpoint and key to connect models through a consistent interface.",
-                  "ابدأ بطلب واحد. اضبط عنوان الواجهة ومفتاحك للاتصال بالنماذج.",
-                )}
-              </p>
-              <div className="docs-callout">
-                <BookOpen size={18} />
-                <span>
-                  {text(
-                    "本文使用演示域名。实际接入时，请替换为正式接口地址和你自己的密钥。",
-                    "Examples use a demo domain. Replace it with the production endpoint and your own key.",
-                    "تستخدم الأمثلة نطاقًا تجريبيًا. استبدله بعنوان الخدمة ومفتاحك.",
-                  )}
-                </span>
-              </div>
-              <h2>
-                <span className="docs-step">1</span>
-                {text(
-                  "发送第一个请求",
-                  "Send your first request",
-                  "أرسل طلبك الأول",
-                )}
-              </h2>
-              <p>
-                {text(
-                  "在终端中设置密钥环境变量，然后发送一个对话请求。",
-                  "Set your key as an environment variable, then send a chat request from your terminal.",
-                  "اضبط مفتاحك كمتغير بيئة ثم أرسل طلب محادثة.",
-                )}
-              </p>
-              <p
-                className="docs-lead"
-                role={quickstartModels.isError ? "alert" : "status"}
+          {headings.length > 0 && (
+            <details className="docs-mobile-outline">
+              <summary>
+                {text("本页内容", "On this page", "في هذه الصفحة")}
+              </summary>
+              <nav
+                aria-label={text("本页内容", "On this page", "في هذه الصفحة")}
               >
-                {quickstartModelNote}
-              </p>
-              {quickstartModels.isError && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={quickstartModels.isFetching}
-                  onClick={() => void quickstartModels.refetch()}
-                >
-                  {text(
-                    "重试加载目录",
-                    "Retry loading the catalog",
-                    "إعادة تحميل الدليل",
-                  )}
-                </Button>
-              )}
-              <CodeBlock
-                title={text("cURL（命令行请求）", "cURL", "cURL")}
-                code={quickstartCurl(exampleModelId)}
-              />
-              <h2>
-                <span className="docs-step">2</span>
-                {text(
-                  "接入你的应用",
-                  "Connect your application",
-                  "اربط تطبيقك",
-                )}
-              </h2>
-              <p>
-                {text(
-                  "下方示例展示了流式响应的基本用法。",
-                  "The example below shows a basic streaming response.",
-                  "يوضح المثال التالي استجابة متدفقة أساسية.",
-                )}
-              </p>
-              <CodeBlock
-                title={text("Python（编程语言）", "Python", "Python")}
-                code={quickstartPython(exampleModelId)}
-              />
-            </>
-          )}
-          {activeTab === "cursor" && (
-            <>
-              <p className="docs-lead">{cursorLead}</p>
-              <ol className="docs-steps">
-                {cursorSteps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <CodeBlock
-                title="Cursor Settings → Models"
-                code={cursorSettings}
-              />
-              <div className="docs-callout">
-                <p>{cursorBoundary}</p>
-              </div>
-              <p>{cursorTroubleshooting}</p>
-              <p>
-                <Link state={state} to="/docs?article=chat-completions">
-                  {text(
-                    "查看 Chat Completions 请求示例",
-                    "Read the Chat Completions request example",
-                    "اقرأ مثال طلب Chat Completions",
-                  )}
-                </Link>
-              </p>
-              <p>
-                <a
-                  href="https://cursor.com/help/models-and-usage/api-keys"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "Cursor 官方密钥说明",
-                    "Cursor API key documentation",
-                    "وثائق مفاتيح Cursor",
-                  )}
-                </a>
-                {" · "}
-                <a
-                  href="https://developers.cloudflare.com/ai-gateway/integrations/coding-agents/cursor/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "自定义地址与模式兼容说明",
-                    "Custom base URL and mode compatibility",
-                    "توافق العنوان المخصص والأوضاع",
-                  )}
-                </a>
-              </p>
-            </>
-          )}
-          {activeTab === "gemini" && (
-            <>
-              <p className="docs-lead">{nativeGemini.lead}</p>
-              <CodeBlock title="Gemini REST" code={nativeGemini.example} />
-              <p>{nativeGemini.response}</p>
-              <div className="docs-callout">
-                <p>{nativeGemini.streaming}</p>
-              </div>
-              <div className="docs-callout">
-                <p>{nativeGemini.boundary}</p>
-              </div>
-              <p>
-                <a
-                  href="https://ai.google.dev/api/generate-content"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "Gemini 官方接口参考",
-                    "Official Gemini API reference",
-                    "مرجع Gemini الرسمي",
-                  )}
-                </a>
-              </p>
-              <h2>
-                {text(
-                  "兼容聊天接入",
-                  "Compatible chat API",
-                  "واجهة المحادثة المتوافقة",
-                )}
-              </h2>
-              <p className="docs-lead">{geminiLead}</p>
-              <CodeBlock
-                title="POST /v1/chat/completions"
-                code={geminiExample}
-              />
-              <div className="docs-callout">
-                <p>{geminiBoundary}</p>
-              </div>
-              <p>{geminiResponseNote}</p>
-              <Link state={state} to="/docs?article=chat-completions">
-                {text(
-                  "查看 Chat Completions 格式",
-                  "Read the Chat Completions format",
-                  "اقرأ صيغة Chat Completions",
-                )}
-              </Link>
-            </>
-          )}
-          {activeTab === "responses" && (
-            <>
-              <p className="docs-lead">{responses.lead}</p>
-              <CodeBlock title="POST /v1/responses" code={responses.request} />
-              <p>{responses.response}</p>
-              <div className="docs-callout">
-                <p>{responses.streaming}</p>
-              </div>
-              <p>{responses.retrieval}</p>
-              <CodeBlock
-                title="GET /v1/responses/{id}"
-                code={responses.retrieve}
-              />
-              <p>{responses.indexStatus}</p>
-              <div className="docs-callout">
-                <p>{responses.boundary}</p>
-              </div>
-              <h2>Codex</h2>
-              <p>{responses.codex}</p>
-              <CodeBlock title="config.toml" code={responses.config} />
-              <p>
-                <a
-                  href="https://developers.openai.com/api/docs/guides/streaming-responses"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "Responses 官方事件说明",
-                    "Official Responses event guide",
-                    "دليل أحداث Responses الرسمي",
-                  )}
-                </a>
-                {" · "}
-                <a
-                  href="https://developers.openai.com/api/docs/guides/conversation-state"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "官方响应存储说明",
-                    "Official response storage guide",
-                    "دليل تخزين الاستجابات الرسمي",
-                  )}
-                </a>
-                {" · "}
-                <a
-                  href="https://learn.chatgpt.com/docs/config-file/config-advanced"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "Codex 官方配置说明",
-                    "Official Codex configuration",
-                    "إعداد Codex الرسمي",
-                  )}
-                </a>
-              </p>
-            </>
-          )}
-          {activeTab === "anthropic" && (
-            <>
-              <p className="docs-lead">{anthropicLead}</p>
-              <CodeBlock title="POST /v1/messages" code={anthropicExample} />
-              <div className="docs-callout">
-                <p>{anthropicAuth}</p>
-              </div>
-              <p>{anthropicResponseNote}</p>
-              <CodeBlock
-                title={text(
-                  "响应格式示例",
-                  "Example response",
-                  "مثال على الاستجابة",
-                )}
-                code={anthropicResponse}
-              />
-              <div className="docs-callout">
-                <p>{anthropicStreaming}</p>
-              </div>
-            </>
-          )}
-          {activeTab === "chat-completions" && (
-            <>
-              <p className="docs-lead">{chatLead}</p>
-              <CodeBlock title="POST /v1/chat/completions" code={chatExample} />
-              <p>{chatResponseNote}</p>
-              <CodeBlock
-                title={text(
-                  "响应格式示例",
-                  "Example response",
-                  "مثال على الاستجابة",
-                )}
-                code={chatResponse}
-              />
-              <div className="docs-callout">
-                <p>{chatStreaming}</p>
-              </div>
-            </>
-          )}
-          {activeTab === "models" && (
-            <>
-              <p className="docs-lead">{modelsLead}</p>
-              <CodeBlock title="GET /v1/models" code={modelsExample} />
-              <div className="docs-callout">
-                <p>{modelsScope}</p>
-              </div>
-              <p>{modelsResponseNote}</p>
-              <CodeBlock
-                title={text(
-                  "响应格式示例",
-                  "Example response",
-                  "مثال على الاستجابة",
-                )}
-                code={modelsResponse}
-              />
-            </>
-          )}
-          {activeTab === "auth" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "在一个地方管理密钥、访问范围与用量配额。",
-                  "Manage keys, access boundaries, and usage quotas in one place.",
-                  "أدر المفاتيح وحدود الوصول وحصص الاستخدام في مكان واحد.",
-                )}
-              </p>
-              <div className="docs-info-grid">
-                {[
-                  [
-                    text(
-                      "妥善保存密钥",
-                      "Store keys securely",
-                      "احفظ المفاتيح بأمان",
-                    ),
-                    text(
-                      "密钥创建后请及时保存，并通过环境变量加载。不要将密钥提交到代码仓库。",
-                      "Save your key after creation and load it through environment variables. Keep it out of source control.",
-                      "احفظ المفتاح واستخدم متغيرات البيئة. لا تضفه إلى مستودع الشفرة.",
-                    ),
-                  ],
-                  [
-                    text(
-                      "按项目设置配额",
-                      "Set project quotas",
-                      "حدد حصص المشاريع",
-                    ),
-                    policy.quota,
-                  ],
-                  [
-                    text("限制访问来源", "Restrict access", "تقييد الوصول"),
-                    text(
-                      "通过来源地址白名单限制密钥的访问范围，并定期检查调用记录。",
-                      "Use an address allowlist to restrict key access and review request logs regularly.",
-                      "استخدم قائمة العناوين المسموح بها وراجع سجلات الطلبات.",
-                    ),
-                  ],
-                ].map(([title, description]) => (
-                  <section key={title}>
-                    <ShieldCheck size={20} />
-                    <h2>{title}</h2>
-                    <p>{description}</p>
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
-          {activeTab === "claudeCode" && (
-            <>
-              <p className="docs-lead">{claudeCode.lead}</p>
-              <div className="docs-callout">
-                <BookOpen size={18} />
-                <span>{claudeCode.endpoint}</span>
-              </div>
-              <h2>
-                {text("环境变量", "Environment variables", "متغيرات البيئة")}
-              </h2>
-              <CodeBlock
-                title={text(
-                  "终端配置",
-                  "Terminal configuration",
-                  "إعداد الطرفية",
-                )}
-                code={claudeCode.bash}
-              />
-              <CodeBlock title="PowerShell" code={claudeCode.powershell} />
-              <CodeBlock
-                title="POST /v1/messages · cURL"
-                code={claudeCode.request}
-              />
-              <div className="docs-callout">
-                <p>{claudeCode.boundary}</p>
-              </div>
-              <p>
-                <a
-                  href="https://code.claude.com/docs/en/llm-gateway-connect"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "Claude Code 官方网关配置",
-                    "Official Claude Code gateway setup",
-                    "إعداد بوابة Claude Code الرسمي",
-                  )}
-                </a>
-                {" · "}
-                <a
-                  href="https://code.claude.com/docs/en/llm-gateway-protocol"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {text(
-                    "官方协议与能力要求",
-                    "Official protocol and capability requirements",
-                    "متطلبات البروتوكول والقدرات الرسمية",
-                  )}
-                </a>
-              </p>
-              <Link className="docs-next-link" to="/console/keys">
-                {t("createKeyWithModel")}
-                <ArrowUpRight size={15} />
-              </Link>
-            </>
-          )}
-          {activeTab === "tiers" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "按场景选择服务等级，平衡价格与服务目标。以下为演示配置，并非实测结果。",
-                  "Choose a service level for your workload. The following demo configuration describes targets, not measured results.",
-                  "اختر مستوى الخدمة المناسب. القيم التالية أهداف تجريبية وليست نتائج مقاسة.",
-                )}
-              </p>
-              <div className="docs-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("tier")}</th>
-                      <th>
-                        {text("价格系数", "Price multiplier", "معامل السعر")}
-                      </th>
-                      <th>{t("target")}</th>
-                      <th>{t("latency")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      ["Ultra", "1.00×", "99.5%", "800 ms"],
-                      ["Pro", "0.80×", "99.0%", "1500 ms"],
-                      ["Standard", "0.60×", "97.5%", "3000 ms"],
-                      ["Lite", "0.40×", "97.5%", "3000 ms"],
-                    ].map((row) => (
-                      <tr key={row[0]}>
-                        {row.map((value, i) => (
-                          <td key={i}>{value}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Link className="docs-next-link" state={state} to="/models">
-                {t("navModels")}
-                <ArrowUpRight size={15} />
-              </Link>
-            </>
-          )}
-          {activeTab === "errors" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "根据返回状态定位问题，再选择合适的恢复方式。",
-                  "Use the response status to identify issues and choose a recovery path.",
-                  "استخدم حالة الاستجابة لتحديد المشكلة وطريقة حلها.",
-                )}
-              </p>
-              <div className="docs-errors">
-                {[
-                  [
-                    "401",
-                    "missing_api_key",
-                    text(
-                      "请求未携带 API 密钥。请在 Authorization 请求头中使用 Bearer token，或在 x-api-key 中传入密钥。",
-                      "The request carried no API key. Send it as the Authorization Bearer token or via the x-api-key header.",
-                      "لم يحمل الطلب مفتاح API. أرسله كرمز Bearer في ترويسة Authorization أو عبر ترويسة x-api-key.",
-                    ),
-                  ],
-                  [
-                    "401",
-                    "invalid_api_key",
-                    text(
-                      "API 密钥无效或不存在。检查 Authorization 请求头中的 Bearer token 是否正确。",
-                      "The API key is invalid or not found. Check the Bearer token in the Authorization header.",
-                      "مفتاح API غير صالح أو غير موجود. تحقق من رمز Bearer في ترويسة Authorization.",
-                    ),
-                  ],
-                  [
-                    "401",
-                    "token_disabled",
-                    text(
-                      "API 密钥已被禁用。在控制台的密钥管理中启用该密钥，或创建新密钥。",
-                      "The API key has been disabled. Enable it in key management, or create a new key.",
-                      "تم تعطيل مفتاح API. فعّله في إدارة المفاتيح أو أنشئ مفتاحًا جديدًا.",
-                    ),
-                  ],
-                  [
-                    "401",
-                    "token_expired",
-                    text(
-                      "API 密钥已过期。创建新密钥或延长原密钥的有效期。",
-                      "The API key has expired. Create a new key or extend its validity.",
-                      "انتهت صلاحية مفتاح API. أنشئ مفتاحًا جديدًا أو مدّد صلاحيته.",
-                    ),
-                  ],
-                  [
-                    "402",
-                    "insufficient_balance",
-                    text(
-                      "账户可用余额不足以完成预扣。请核对 API 可用余额与本次预算；发送上游之前被拒绝的请求不产生模型费用。",
-                      "The account's available balance cannot cover the reservation. Check API funds and the request budget. A request rejected before an upstream call incurs no model usage charge.",
-                      "رصيد الحساب المتاح لا يغطي الحجز. تحقق من رصيد API وميزانية الطلب. لا تُحتسب تكلفة نموذج لطلب رُفض قبل إرساله إلى المنبع.",
-                    ),
-                  ],
-                  [
-                    "403",
-                    "token_quota_exhausted",
-                    text(
-                      "密钥额度不足。检查剩余额度、已配置的周期限额及 unlimited_quota；无限额密钥仍受账户余额、授权范围和限流约束。",
-                      "The key quota is insufficient. Check remaining quota, configured period limits and unlimited_quota. Unlimited keys still require account funds, authorization and rate-limit eligibility.",
-                      "حصة المفتاح غير كافية. تحقق من الحصة المتبقية وحدود الفترة المضبوطة وunlimited_quota. تظل المفاتيح غير المحدودة خاضعة لرصيد الحساب والصلاحيات وحدود المعدل.",
-                    ),
-                  ],
-                  [
-                    "403",
-                    "auto_group_empty",
-                    text(
-                      "密钥使用 auto 分组，但 auto_groups 候选列表为空。配置实际可用的候选分组标识。",
-                      "The key uses auto, but auto_groups is empty. Configure candidate group identifiers.",
-                      "يستخدم المفتاح auto لكن قائمة auto_groups فارغة. اضبط معرّفات المجموعات المرشحة.",
-                    ),
-                  ],
-                  [
-                    "403",
-                    "group_not_available",
-                    text(
-                      "当前服务分组没有已配置的计费倍率。请管理员检查分组与倍率配置。",
-                      "The current service group has no configured billing ratio. Ask an administrator to check the group and ratio configuration.",
-                      "لا يوجد مضاعف فوترة مضبوط لمجموعة الخدمة الحالية. اطلب من المسؤول التحقق من إعدادات المجموعة والمضاعف.",
-                    ),
-                  ],
-                  [
-                    "400",
-                    "invalid_request_body",
-                    text(
-                      "请求体格式错误。检查 JSON / multipart 格式是否正确，以及必填字段是否缺失。",
-                      "The request body is invalid. Check the JSON or multipart format and required fields.",
-                      "نص الطلب غير صالح. تحقق من تنسيق JSON أو multipart والحقول المطلوبة.",
-                    ),
-                  ],
-                  [
-                    "400",
-                    "invalid_json",
-                    text(
-                      "JSON 解析失败。确保请求体是有效的 JSON 文本。",
-                      "JSON parsing failed. Ensure the body is valid JSON.",
-                      "فشل تحليل JSON. تأكد من أن النص JSON صالح.",
-                    ),
-                  ],
-                  [
-                    "400",
-                    "invalid_multipart",
-                    text(
-                      "multipart 表单解析失败。检查文件上传的表单格式。",
-                      "Multipart form parsing failed. Check the file upload form format.",
-                      "فشل تحليل نموذج multipart. تحقق من تنسيق نموذج رفع الملفات.",
-                    ),
-                  ],
-                  [
-                    "400",
-                    "model_required",
-                    text(
-                      "缺少 model 字段。在请求中指定要调用的模型标识。",
-                      "The model field is missing. Specify the model to call in the request.",
-                      "حقل model مفقود. حدد النموذج المطلوب في الطلب.",
-                    ),
-                  ],
-                  [
-                    "429",
-                    "rate_limit_exceeded",
-                    text(
-                      "请求频率超出限制。降低并发或等待窗口重置后重试。",
-                      "Rate limit exceeded. Reduce concurrency or wait for the window to reset.",
-                      "تم تجاوز حد المعدل. قلل التزامن أو انتظر إعادة تعيين النافذة.",
-                    ),
-                  ],
-                  [
-                    "408 / 502 / 503 / 504",
-                    "upstream_unavailable",
-                    text(
-                      "上游服务不可用。只有协议允许且结果可安全重试时才尝试其他渠道；已执行的用量可能结算，最终费用请查看调用日志。",
-                      "The upstream is unavailable. Other channels are tried only when the protocol and result permit safe retry. Incurred usage may be billed; check request logs for the final charge.",
-                      "المنبع غير متاح. تُجرب قنوات أخرى فقط عندما يسمح البروتوكول والنتيجة بمحاولة آمنة. قد تُحاسب الاستخدامات المتحققة؛ راجع سجلات الطلبات.",
-                    ),
-                  ],
-                  [
-                    "4xx / 502",
-                    "upstream_credential_rejected / upstream_quota_exhausted / upstream_model_unavailable / upstream_rate_limited / upstream_request_rejected",
-                    text(
-                      "分别表示上游凭据、额度、模型权限、频率或请求被拒绝。上游 401、403 转为 502；其他状态按响应保留。Retry-After 存在时应遵守，勿将供应商额度错误当作网关账户余额不足。",
-                      "The provider rejected credentials, quota, model access, rate, or the request. Provider 401 and 403 become 502; other statuses are retained. Respect Retry-After when present. Provider quota errors do not mean the gateway account balance is insufficient.",
-                      "رفض المزود بيانات الاعتماد أو الحصة أو الوصول للنموذج أو المعدل أو الطلب. تتحول 401 و403 إلى 502 وتبقى الحالات الأخرى. احترم Retry-After عند وجوده؛ حصة المزود ليست رصيد حساب البوابة.",
-                    ),
-                  ],
-                  [
-                    "502",
-                    "retry_budget_exhausted",
-                    text(
-                      "重试预算已耗尽，不再尝试其他渠道。未使用的预扣按结算结果退还，请核对调用日志与 API 配额。",
-                      "The retry budget is exhausted; no further channels are tried. Unused reservations are refunded according to settlement. Check request logs and API quota.",
-                      "استُنفدت ميزانية المحاولة ولن تُجرب قنوات أخرى. يُرد الحجز غير المستخدم وفق التسوية؛ تحقق من سجلات الطلبات وحصة الواجهة.",
-                    ),
-                  ],
-                  [
-                    "502",
-                    "upstream_result_uncertain",
-                    text(
-                      "上游结果不确定（请求可能已执行但结果未知）。为避免重复生成，不自动重试。请检查调用明细确认实际状态。",
-                      "The upstream result is uncertain (the request may have executed but the result is unknown). No auto-retry to avoid duplicate generation. Check the request log for actual status.",
-                      "نتيجة المنبع غير مؤكدة (قد يكون الطلب نُفذ دون معرفة النتيجة). لا إعادة محاولة تلقائية لتفادي التكرار. راجع سجل الطلبات للتأكد.",
-                    ),
-                  ],
-                  [
-                    "200 (SSE)",
-                    "upstream_response_incomplete / api_error / UNAVAILABLE",
-                    text(
-                      "流式响应已开始后中断，HTTP 状态无法改写。OpenAI 返回错误数据帧，Claude 返回 error 事件，Gemini 返回原生错误对象；不补成功结束标记、不自动重放。已发生用量仍按最终账本结算。",
-                      "After a stream starts, interruption cannot change its HTTP status. OpenAI receives an error data frame, Claude an error event, and Gemini a native error object. No successful terminal marker or automatic replay is added. Incurred usage settles through the final ledger.",
-                      "بعد بدء البث لا يمكن تغيير حالة HTTP. يعيد OpenAI إطار خطأ وClaude حدث error وGemini كائن خطأ أصلياً، دون علامة نجاح أو إعادة تشغيل تلقائية. يُسوّى الاستخدام المتحقق في السجل النهائي.",
-                    ),
-                  ],
-                  [
-                    "503",
-                    "no_available_channel",
-                    text(
-                      "当前没有可用渠道为该模型提供服务。可能是渠道被禁用或无匹配分组。请检查渠道和服务分组配置。",
-                      "No available channel serves this model. The channel may be disabled or no group matches. Check channel and service group configuration.",
-                      "لا توجد قناة متاحة لهذا النموذج. قد تكون معطلة أو لا تطابق المجموعة. تحقق من إعدادات القناة والمجموعة.",
-                    ),
-                  ],
-                  [
-                    "500",
-                    "pre_consume_failed",
-                    text(
-                      "预扣额度时发生内部错误。请求未执行，不会产生费用。请稍后重试。",
-                      "An internal error occurred during the quota pre-charge. The request was not executed and no charges apply. Retry later.",
-                      "حدث خطأ داخلي أثناء حجز الحصة. لم يُنفذ الطلب ولا رسوم. أعد المحاولة لاحقًا.",
-                    ),
-                  ],
-                  [
-                    "500",
-                    "channel_selection_failed",
-                    text(
-                      "渠道选择时发生内部错误。请稍后重试或联系管理员。",
-                      "An internal error occurred during channel selection. Retry later or contact the administrator.",
-                      "حدث خطأ داخلي أثناء اختيار القناة. أعد المحاولة لاحقًا أو اتصل بالمسؤول.",
-                    ),
-                  ],
-                ].map(([status, code, description]) => (
-                  <section key={code}>
-                    <span>{status}</span>
-                    <div>
-                      <code>{code}</code>
-                      <p>{description}</p>
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </>
-          )}
-          {activeTab === "billing" && (
-            <>
-              <div className="docs-callout">
-                <p>{policy.wallet}</p>
-              </div>
-              <p className="docs-lead">
-                {text(
-                  "账户余额、报表与调用明细使用不同的显示精度，便于阅读和核对。",
-                  "Balances, reports, and request details use different display precision for clarity and reconciliation.",
-                  "تستخدم الأرصدة والتقارير وتفاصيل الطلبات درجات مختلفة من الدقة.",
-                )}
-              </p>
-              <div className="docs-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{text("位置", "View", "العرض")}</th>
-                      <th>{text("显示精度", "Precision", "الدقة")}</th>
-                      <th>{text("示例", "Example", "مثال")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      [
-                        text("账户余额", "Account balance", "رصيد الحساب"),
-                        "2",
-                        "$128.40",
-                      ],
-                      [
-                        text("用量报表", "Usage totals", "إجمالي الاستخدام"),
-                        "4",
-                        "$14.2850",
-                      ],
-                      [
-                        text("单次调用", "Request logs", "سجلات الطلبات"),
-                        "6",
-                        "$0.001850",
-                      ],
-                      [
-                        text("导出明细", "Export details", "تفاصيل التصدير"),
-                        "9",
-                        "$0.000000296",
-                      ],
-                    ].map((row) => (
-                      <tr key={row[0]}>
-                        {row.map((value, i) => (
-                          <td key={i}>{value}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-          {activeTab === "protocols" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "平台支持多种 API 协议，下方表格列出各协议的端点地址与调用路径。",
-                  "The platform supports multiple API protocols. The table below lists each protocol's base URL and endpoint path.",
-                  "تدعم المنصة عدة بروتوكولات API. يسرد الجدول أدناه عنوان الأساس ومسار كل بروتوكول.",
-                )}
-              </p>
-              <div className="docs-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{text("协议", "Protocol", "البروتوكول")}</th>
-                      <th>Base URL</th>
-                      <th>{text("路径", "Path", "المسار")}</th>
-                      <th>{text("认证方式", "Auth", "المصادقة")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      [
-                        text(
-                          "Chat Completions（OpenAI 兼容）",
-                          "Chat Completions (OpenAI)",
-                          "Chat Completions (OpenAI)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/chat/completions",
-                        "Bearer token",
-                      ],
-                      [
-                        "Responses",
-                        placeholders.apiBase,
-                        "/responses",
-                        "Bearer token",
-                      ],
-                      [
-                        "Gemini",
-                        placeholders.apiBase.replace(/\/v1\/?$/, ""),
-                        "/v1beta/models/{model}:generateContent",
-                        "x-goog-api-key / Bearer",
-                      ],
-                      [
-                        text(
-                          "Messages（Anthropic 兼容）",
-                          "Messages (Anthropic)",
-                          "Messages (Anthropic)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/messages",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Embeddings（OpenAI 兼容）",
-                          "Embeddings (OpenAI)",
-                          "Embeddings (OpenAI)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/embeddings",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Images（OpenAI 兼容）",
-                          "Images (OpenAI)",
-                          "Images (OpenAI)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/images/generations",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Audio TTS（OpenAI 兼容）",
-                          "Audio TTS (OpenAI)",
-                          "Audio TTS (OpenAI)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/audio/speech",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Audio STT（OpenAI 兼容）",
-                          "Audio STT (OpenAI)",
-                          "Audio STT (OpenAI)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/audio/transcriptions",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Video（任务提交+轮询）",
-                          "Video (submit+poll)",
-                          "Video (submit+poll)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/video/generations",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Realtime（WebSocket）",
-                          "Realtime (WebSocket)",
-                          "Realtime (WebSocket)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/realtime",
-                        "Bearer token",
-                      ],
-                      [
-                        text(
-                          "Models（模型列表）",
-                          "Models (list)",
-                          "Models (list)",
-                        ),
-                        "https://api.myapis.ai/v1",
-                        "/models",
-                        "Bearer token",
-                      ],
-                    ].map(([protocol, baseUrl, path, auth], i) => (
-                      <tr key={i}>
-                        <td>{protocol}</td>
-                        <td>
-                          <code className="mono">{baseUrl}</code>
-                        </td>
-                        <td>
-                          <code className="mono">{path}</code>
-                        </td>
-                        <td>{auth}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="docs-callout">
-                <p>
-                  {text(
-                    "所有协议使用统一的 Bearer token 认证（API 密钥）。密钥在控制台的密钥管理中创建，具有授权模型范围限制。",
-                    "All protocols use unified Bearer token authentication (API key). Keys are created in the console's key management with authorized model scope limits.",
-                    "تستخدم جميع البروتوكولات مصادقة Bearer token الموحدة (مفتاح API). تُنشأ المفاتيح في إدارة المفاتيح بالوحدة التحكم مع حدود النماذج المصروح بها.",
-                  )}
-                </p>
-              </div>
-            </>
-          )}
-          {activeTab === "routing" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "模型授权和路由选择在密钥创建时配置。每个密钥绑定服务分组和模型范围。",
-                  "Model authorization and routing are configured at key creation. Each key binds to a service group and model scope.",
-                  "يتم تكوين تفويض النموذج والتوجيه عند إنشاء المفتاح. يرتبط كل مفتاح بمجموعة خدمة ونطاق نموذج.",
-                )}
-              </p>
-              <div className="docs-callout">
-                <p>
-                  {text(
-                    "路由流程：密钥认证 → 用户额度检查 → 密钥额度检查 → 渠道选择（按分组+模型匹配）→ 预扣额度 → 上游调用 → 结算或退款。",
-                    "Routing flow: key auth → user quota check → key quota check → channel selection (group + model match) → pre-charge → upstream call → settle or refund.",
-                    "تدفق التوجيه: مصادقة المفتاح → فحص حصة المستخدم → فحص حصة المفتاح → اختيار القناة (مطابقة المجموعة + النموذج) → الخصم المسبق → استدعاء المنبع → التسوية أو الاسترداد.",
-                  )}
-                </p>
-              </div>
-              <h2>
-                {text(
-                  "密钥授权范围",
-                  "Key authorization scope",
-                  "نطاق تفويض المفتاح",
-                )}
-              </h2>
-              <div
-                className="docs-table-wrap"
-                role="region"
-                tabIndex={0}
-                aria-label={text(
-                  "密钥授权字段",
-                  "Key authorization fields",
-                  "حقول تفويض المفتاح",
-                )}
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{text("字段", "Field", "الحقل")}</th>
-                      <th>{text("说明", "Description", "الوصف")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {policy.tokenFields.map(([field, description]) => (
-                      <tr key={field}>
-                        <td>
-                          <code>{field}</code>
-                        </td>
-                        <td>{description}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-          {activeTab === "limits" && (
-            <>
-              <div className="docs-callout">
-                <p>{policy.defaults}</p>
-              </div>
-              <p className="docs-lead">
-                {text(
-                  "平台对账户和密钥设有配额与速率限制，防止滥用并保障公平使用。",
-                  "The platform enforces quota and rate limits on accounts and keys to prevent abuse and ensure fair usage.",
-                  "تفرض المنصة حدود الحصة والمعدل على الحسابات والمفاتيح لمنع الإساءة وضمان الاستخدام العادل.",
-                )}
-              </p>
-              <div
-                className="docs-table-wrap"
-                role="region"
-                tabIndex={0}
-                aria-label={text(
-                  "限流默认值",
-                  "Rate limit defaults",
-                  "حدود المعدل الافتراضية",
-                )}
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{text("限制类型", "Limit type", "نوع الحد")}</th>
-                      <th>{text("默认值", "Default", "الافتراضي")}</th>
-                      <th>{text("说明", "Description", "الوصف")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {policy.rateRows.map(([label, value, description]) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td className="mono">{value}</td>
-                        <td>{description}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="docs-callout">
-                <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
-                  <p>{policy.rateHelp}</p>
-                  <p>{policy.quota}</p>
-                </div>
-              </div>
-            </>
-          )}
-          {activeTab === "faq" && (
-            <>
-              <p className="docs-lead">
-                {text(
-                  "关于平台使用的常见问题与解答。",
-                  "Frequently asked questions about the platform.",
-                  "الأسئلة الشائعة حول استخدام المنصة.",
-                )}
-              </p>
-              {[
-                {
-                  q: text(
-                    "密钥明文能在哪里看到？",
-                    "Where can I see the plaintext API key?",
-                    "أين يمكنني رؤية مفتاح API الصريح؟",
-                  ),
-                  a: text(
-                    "仅在创建或重置密钥时一次性显示。之后只显示掩码（sk-****）。请妥善保存。",
-                    "Only shown once at creation or regeneration. After that only the mask (sk-****) is displayed. Save it securely.",
-                    "يُعرض مرة واحدة فقط عند الإنشاء أو إعادة التعيين. بعد ذلك يُعرض القناع فقط (sk-****). احفظه بأمان.",
-                  ),
-                },
-                {
-                  q: text(
-                    "失败请求会扣费吗？",
-                    "Are failed requests charged?",
-                    "هل تُحاسب الطلبات الفاشلة؟",
-                  ),
-                  a: text(
-                    "请求在准入前被拒绝不扣费。已开始执行的请求可能按已产生的用量结算，包括 Responses 失败、取消或流中断；未使用的预扣差额会退还。请以调用日志为准。",
-                    "Requests rejected before admission are not charged. Requests that started execution may settle incurred usage, including failed, cancelled, or interrupted Responses. Unused reservations are refunded. Check request logs for the final bill.",
-                    "لا تُحاسب الطلبات المرفوضة قبل القبول. قد تُحاسب الطلبات التي بدأ تنفيذها حسب الاستخدام، بما فيها Responses الفاشلة أو الملغاة أو المنقطعة. تُسترد الحصة المحجوزة غير المستخدمة. راجع سجلات الطلبات للفاتورة النهائية.",
-                  ),
-                },
-                {
-                  q: text(
-                    "如何切换模型？",
-                    "How do I switch models?",
-                    "كيف أبدل النماذج؟",
-                  ),
-                  a: text(
-                    "OpenAI/Anthropic 请求修改正文的 model；Gemini 原生请求修改路径中的模型标识。模型须已获密钥授权，并有匹配协议与能力的可用渠道。",
-                    "For OpenAI/Anthropic, change the body model field. For native Gemini, change the model ID in the path. The key must authorize it and a channel must support the protocol and capabilities.",
-                    "غيّر model في جسم طلبات OpenAI/Anthropic، ومعرّف النموذج في مسار Gemini الأصلي. يجب أن يصرّح المفتاح بالنموذج وأن تتوفر قناة تدعم البروتوكول والقدرات.",
-                  ),
-                },
-                {
-                  q: text(
-                    "充值后多久到账？",
-                    "How long does top-up take?",
-                    "كم يستغرق الشحن؟",
-                  ),
-                  a: policy.wallet,
-                },
-              ].map(({ q, a }, i) => (
-                <details key={i} className="docs-callout">
-                  <summary
-                    style={{
-                      cursor: "pointer",
-                      fontWeight: 600,
-                      fontSize: "var(--text-sm)",
-                    }}
+                {headings.map((heading) => (
+                  <Link
+                    key={heading.id}
+                    to={{ search, hash: "#" + heading.id }}
+                    state={state}
+                    aria-current={
+                      currentHeading === heading.id ? "location" : undefined
+                    }
+                    onClick={(event) =>
+                      event.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open")
+                    }
                   >
-                    {q}
-                  </summary>
-                  <p
-                    style={{
-                      marginTop: 8,
-                      fontSize: "var(--text-sm)",
-                      color: "var(--secondary)",
-                    }}
-                  >
-                    {a}
-                  </p>
-                </details>
-              ))}
-            </>
+                    {heading.label}
+                  </Link>
+                ))}
+              </nav>
+            </details>
           )}
+          <div className="docs-body" key={activeTab}>
+            {renderArticle(activeTab)}
+          </div>
           <footer className="docs-article-footer">
             {text(
               "MyAPIs开发者文档 · 产品演示",
@@ -1848,7 +2036,7 @@ function DocsContent() {
             <strong id="docs-outline-title">
               {lang === "ko"
                 ? "이 페이지에서"
-                : text("本页目录", "On this page", "في هذه الصفحة")}
+                : text("本页内容", "On this page", "في هذه الصفحة")}
             </strong>
             {headings.map(({ id, label }) => (
               <Link

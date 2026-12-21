@@ -666,7 +666,7 @@ if (process.env.ALIGNMENT_HELPER_ONLY !== "1") {
       "location",
     );
     await page.screenshot({ path: output + "/docs-console.png" });
-    await page.locator(".docs-sidebar nav button").nth(1).click();
+    await page.locator('[data-doc-article="auth"]').click();
     await expect(page).toHaveURL(/docs\/auth$/);
     const outline = page.locator(".docs-outline a");
     for (const index of [0, 1, 2]) {
