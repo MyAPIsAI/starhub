@@ -1,13 +1,11 @@
 import { useResourceCatalog } from "../lib/api/resource";
-import { Pencil } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { ServiceGroupRoutingControl } from "./service-group-routing-control";
 import {
   configuredGroupRatio,
   validGroupDefinitionID,
+  validGroupMultiplier,
   type ServiceGroupCatalog,
 } from "../lib/service-group-config";
-import { readServiceLevel, successPercent } from "../lib/service-level";
 import { useSettingsText } from "./settings-text";
 
 export function ServiceGroupTable({
@@ -16,17 +14,40 @@ export function ServiceGroupTable({
   writable,
   onEdit,
   onToggle,
+  loading,
 }: {
-  data: ServiceGroupCatalog;
+  data?: ServiceGroupCatalog;
   ids: string[];
   writable: boolean;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
+  loading?: boolean;
 }) {
   const { text } = useSettingsText();
   const resourceQuery = useResourceCatalog();
   const resources = resourceQuery.isError ? undefined : resourceQuery.data;
-  const groups = new Map(data.groups.map((group) => [group.group_id, group]));
+  const groups = new Map(data?.groups.map((group) => [group.group_id, group]));
+  const counts = new Map<string, { enabled: number; total: number }>();
+  const channels = new Map(
+    resources?.snapshot?.channels.map((channel) => [
+      channel.id,
+      channel.enabled,
+    ]),
+  );
+  for (const row of resources?.snapshot?.instances ?? []) {
+    const placement = resources?.placements[row.id];
+    for (const id of placement?.groupIds ?? []) {
+      const count = counts.get(id) ?? { enabled: 0, total: 0 };
+      count.total++;
+      if (
+        placement?.enabled &&
+        channels.get(row.channelId) &&
+        row.status === "available"
+      )
+        count.enabled++;
+      counts.set(id, count);
+    }
+  }
   return (
     <div
       className="cm-table sgm-table"
@@ -39,6 +60,11 @@ export function ServiceGroupTable({
       )}
     >
       <table>
+        <colgroup>
+          {[22, 13, 22.7, 28.3, 7.5, 6.5].map((width, index) => (
+            <col key={index} style={{ width: `${width}%` }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
             {[
@@ -58,17 +84,14 @@ export function ServiceGroupTable({
         <tbody>
           {ids.map((id) => {
             const group = groups.get(id);
-            const ratio = configuredGroupRatio(data, id);
-            const stats =
-              data.overview &&
-              Object.prototype.hasOwnProperty.call(data.overview, id)
-                ? data.overview[id]
-                : undefined;
-            const sla = readServiceLevel(group?.sla);
+            const ratio = data && configuredGroupRatio(data, id);
             const editable =
               writable &&
               validGroupDefinitionID(id) &&
               (!group || group.revision < Number.MAX_SAFE_INTEGER);
+            const count = resources?.snapshot
+              ? (counts.get(id) ?? { enabled: 0, total: 0 })
+              : undefined;
             return (
               <tr
                 key={id}
@@ -77,24 +100,16 @@ export function ServiceGroupTable({
               >
                 <td>
                   <button
+                    type="button"
                     className="sgm-group-name"
                     disabled={!editable}
                     onClick={() => onEdit(id)}
                     title={`${id} · ${group ? `v${group.revision}` : text("未登记定义", "No definition", "دون تعريف")}`}
                   >
-                    <span
-                      className={`sgm-group-badge ${group?.visibility === "custom" ? "is-custom" : ""}`}
-                    >
-                      <bdi>{group?.name || id}</bdi>
-                    </span>
-                    {group?.description && (
-                      <span className="sgm-description">
-                        {group.description}
-                      </span>
-                    )}
+                    <bdi>{group?.name || id}</bdi>
                   </button>
                   {!group && (
-                    <small>
+                    <small className="sgm-muted">
                       {text(
                         "仅有倍率，未登记定义",
                         "Ratio only; no definition",
@@ -102,62 +117,12 @@ export function ServiceGroupTable({
                       )}
                     </small>
                   )}
-                  <details className="system-row-more">
-                    <summary>
-                      {text("更多配置", "More settings", "إعدادات أخرى")}
-                    </summary>
-                    <ServiceGroupRoutingControl
-                      group={id}
-                      id={group?.id ?? 0}
-                      writable={writable}
-                      policy={stats?.routing_policy}
-                    />
-
-                    <span className="sgm-targets">
-                      {sla?.targets ? (
-                        <bdi>
-                          {sla.targets.success_rate_ppm !== null && (
-                            <>
-                              ≥{successPercent(sla.targets.success_rate_ppm)}%
-                            </>
-                          )}
-                          {sla.targets.success_rate_ppm !== null &&
-                            sla.targets.p95_latency_ms !== null &&
-                            " · "}
-                          {sla.targets.p95_latency_ms !== null && (
-                            <>≤{sla.targets.p95_latency_ms} ms</>
-                          )}
-                        </bdi>
-                      ) : (
-                        "—"
-                      )}
-                    </span>
-
-                    <bdi>{stats?.available_models ?? "—"}</bdi>
-
-                    <bdi>{stats?.bound_keys ?? "—"}</bdi>
-
-                    {stats ? (
-                      <span
-                        className={
-                          stats.status_included
-                            ? "sgm-status-included"
-                            : "sgm-muted"
-                        }
-                      >
-                        {stats.status_included
-                          ? text("计入", "Included", "مدرجة")
-                          : text("不计入", "Excluded", "غير مدرجة")}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </details>
                 </td>
-
                 <td>
                   <bdi className="sgm-ratio">
-                    {ratio === undefined ? "—" : `${ratio}×`}
+                    {ratio === undefined
+                      ? "—"
+                      : `${Number.isInteger(ratio) ? ratio.toFixed(1) : ratio}×`}
                   </bdi>
                   {group &&
                     (ratio === undefined ||
@@ -168,56 +133,52 @@ export function ServiceGroupTable({
                       </small>
                     )}
                 </td>
-
                 <td>
                   {group ? (
-                    <span
-                      className={`sgm-scope ${group.visibility === "custom" ? "is-custom" : ""}`}
-                    >
-                      {group.visibility === "common" ? (
-                        text("通用", "Common", "عام")
-                      ) : (
-                        <>
-                          {text("定制", "Custom", "مخصص")} ·{" "}
-                          {group.account_ids.length}
-                        </>
-                      )}
-                    </span>
+                    group.visibility === "common" ? (
+                      text("通用", "Common", "عام")
+                    ) : (
+                      <span>
+                        {text("指定账号", "Selected accounts", "حسابات محددة")}{" "}
+                        · <bdi>{group.account_ids.length}</bdi>
+                      </span>
+                    )
                   ) : (
                     "—"
                   )}
                 </td>
                 <td>
-                  {resources?.snapshot
-                    ? (() => {
-                        const linked = resources.snapshot.instances.filter(
-                          (row) =>
-                            resources.placements[row.id]?.groupIds.includes(id),
-                        );
-                        const channels = new Map(
-                          resources.snapshot.channels.map((channel) => [
-                            channel.id,
-                            channel.enabled,
-                          ]),
-                        );
-                        const enabled = linked.filter(
-                          (row) =>
-                            resources.placements[row.id]?.enabled &&
-                            channels.get(row.channelId) &&
-                            row.status === "available",
-                        ).length;
-                        return (
-                          <span>
-                            {text("启用实例", "Enabled", "مفعلة")}{" "}
-                            <bdi>
-                              {enabled} / {linked.length}
-                            </bdi>
-                          </span>
-                        );
-                      })()
-                    : "—"}
+                  {count ? (
+                    <>
+                      <span>
+                        {text("启用实例", "Enabled", "مفعلة")}{" "}
+                        <bdi>
+                          {count.enabled} / {count.total}
+                        </bdi>
+                      </span>
+                      {count.enabled === 0 && (
+                        <small className="sgm-resource-hint">
+                          {text(
+                            "请检查实例的分组、标准模型映射和启用状态。",
+                            "Check instance groups, standard-model mapping and enabled state.",
+                            "تحقق من مجموعات الموارد وربط النماذج القياسية وحالة التفعيل.",
+                          )}
+                        </small>
+                      )}
+                    </>
+                  ) : (
+                    <span
+                      className="sgm-muted"
+                      title={text(
+                        "资源目录未确认或尚未导入",
+                        "Resource directory unconfirmed or not imported",
+                        "دليل الموارد غير مؤكد أو لم يُستورد",
+                      )}
+                    >
+                      —
+                    </span>
+                  )}
                 </td>
-
                 <td>
                   {group ? (
                     <button
@@ -227,10 +188,7 @@ export function ServiceGroupTable({
                       aria-checked={group.enabled}
                       aria-label={`${text("启用服务分组", "Enable service group", "تفعيل مجموعة الخدمة")} ${group.name}`}
                       disabled={
-                        !editable ||
-                        !Number.isFinite(Number(group.multiplier)) ||
-                        Number(group.multiplier) <= 0 ||
-                        Number(group.multiplier) > 100
+                        !editable || !validGroupMultiplier(group.multiplier)
                       }
                       onClick={() => onToggle(id)}
                     >
@@ -240,16 +198,16 @@ export function ServiceGroupTable({
                     <span className="sgm-muted">—</span>
                   )}
                 </td>
-
                 <td>
                   <Button
-                    size="icon"
-                    variant="ghost"
+                    size="small"
+                    variant="secondary"
+                    className="sgm-row-edit"
                     aria-label={`${text("编辑分组", "Edit group", "تحرير المجموعة")} ${id}`}
                     disabled={!editable}
                     onClick={() => onEdit(id)}
                   >
-                    <Pencil size={15} />
+                    {text("编辑", "Edit", "تحرير")}
                   </Button>
                 </td>
               </tr>
@@ -258,11 +216,23 @@ export function ServiceGroupTable({
           {!ids.length && (
             <tr>
               <td colSpan={6}>
-                {text(
-                  "暂无匹配分组",
-                  "No matching groups",
-                  "لا مجموعات مطابقة",
-                )}
+                {loading
+                  ? text(
+                      "正在读取分组配置…",
+                      "Loading group configuration…",
+                      "جارٍ تحميل إعدادات المجموعات…",
+                    )
+                  : !data
+                    ? text(
+                        "分组配置未确认",
+                        "Group configuration unconfirmed",
+                        "إعداد المجموعة غير مؤكد",
+                      )
+                    : text(
+                        "暂无服务分组",
+                        "No service groups",
+                        "لا توجد مجموعات خدمة",
+                      )}
               </td>
             </tr>
           )}

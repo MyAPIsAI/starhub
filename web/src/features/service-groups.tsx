@@ -1,8 +1,8 @@
 import "./system-alignment.css";
-import { useState } from "react";
-import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/button";
-import { Modal } from "../components/ui/overlay";
+import { ConfirmDialog, Modal } from "../components/ui/overlay";
 import { ApiError } from "../lib/api/http";
 import {
   useServiceGroupCatalog,
@@ -19,6 +19,8 @@ import {
 import { isAdmin, useSystemAccess } from "../lib/system-access";
 import { useSettingsText } from "./settings-text";
 import { ServiceGroupTable } from "./service-group-table";
+import { ServiceGroupRoutingControl } from "./service-group-routing-control";
+import { readServiceLevel, successPercent } from "../lib/service-level";
 import "../components/catalog-management.css";
 import "./service-groups.css";
 
@@ -38,6 +40,18 @@ type Draft = {
   remove: boolean;
 };
 
+const draftSignature = (draft: Draft) =>
+  JSON.stringify({
+    id: draft.id,
+    name: draft.name,
+    description: draft.description,
+    multiplier: draft.multiplier,
+    enabled: draft.enabled,
+    visibility: draft.visibility,
+    accountText: draft.accountText,
+    replaceAccounts: draft.replaceAccounts,
+  });
+
 export function ServiceGroups({ role: _role }: { role: number }) {
   const { text } = useSettingsText();
   const role = useSystemAccess((s) => s.role);
@@ -51,6 +65,11 @@ export function ServiceGroups({ role: _role }: { role: number }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [page, setPage] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const initialDraft = useRef("");
+  const opener = useRef<HTMLElement | null>(null);
+  const client = useQueryClient();
   if (!allowed)
     return (
       <p role="alert">
@@ -97,6 +116,10 @@ export function ServiceGroups({ role: _role }: { role: number }) {
         draftAccounts !== null));
   const begin = (id = "", deleting = false, toggling = false) => {
     if (!data) return;
+    opener.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const original = groups.get(id) ?? null;
     const ratio = configuredGroupRatio(data, id);
     upsert.reset();
@@ -104,7 +127,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
     setError("");
     setNotice("");
     setReview(deleting || toggling);
-    setDraft({
+    const next: Draft = {
       original,
       id,
       locked: !!id,
@@ -125,16 +148,55 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       optionVersion: data.option_version,
       ratios: data.group_ratios,
       remove: deleting,
-    });
+    };
+    initialDraft.current = draftSignature(next);
+    setDiscard(false);
+    setDraft(next);
+  };
+  const finishClose = () => {
+    setDraft(null);
+    setDiscard(false);
+    setError("");
+  };
+  const restoreOpener = () => {
+    if (opener.current?.isConnected)
+      opener.current.focus({ preventScroll: true });
   };
   const close = () => {
-    if (!pending) {
-      setDraft(null);
-      setError("");
+    if (pending) return;
+    if (draft && initialDraft.current !== draftSignature(draft))
+      setDiscard(true);
+    else finishClose();
+  };
+  const refresh = async () => {
+    setRefreshing(true);
+    setNotice("");
+    try {
+      await Promise.allSettled([
+        query.refetch(),
+        client.invalidateQueries({
+          queryKey: ["resource-catalog"],
+          refetchType: "active",
+        }),
+        client.invalidateQueries({
+          queryKey: ["group-routing-policy"],
+          refetchType: "active",
+        }),
+      ]);
+    } finally {
+      setRefreshing(false);
     }
   };
   const save = async () => {
-    if (!draft || !data || !review || !valid || conflict || !versionWritable)
+    if (
+      !draft ||
+      !data ||
+      !review ||
+      !valid ||
+      conflict ||
+      !versionWritable ||
+      pending
+    )
       return;
     const identity = {
       expected_group_id: draft.original?.id ?? 0,
@@ -212,41 +274,17 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       className="catalog-management service-group-management system-aligned"
       data-system-page="groups"
     >
-      <div className="sgm-context">
-        <span>
-          {text(
-            "模型与资源 · 服务器配置",
-            "Models and resources · Server configuration",
-            "النماذج والموارد · إعداد الخادم",
-          )}
-        </span>
-        <span>
-          {text(
-            "管理员会话 · 真实配置",
-            "Administrator session · Live configuration",
-            "جلسة مسؤول · إعداد فعلي",
-          )}
-        </span>
-      </div>
       <header className="cm-heading">
         <div>
           <h1>{text("服务分组", "Service groups", "مجموعات الخدمة")}</h1>
-          <p>
-            {text(
-              "售价以平台基准价及分组倍率为基础。公开目标、可用模型与密钥绑定分别展示。",
-              "Prices start from platform base rates and group multipliers. Published targets, model availability and key bindings are shown separately.",
-              "تستند الأسعار إلى السعر الأساسي ومعامل المجموعة. تُعرض الأهداف والتوفر وروابط المفاتيح منفصلة.",
-            )}
-          </p>
         </div>
         <div className="cm-actions">
           <Button
             variant="primary"
-            disabled={!versionWritable}
+            disabled={!versionWritable || pending}
             onClick={() => begin()}
           >
-            <Plus size={16} />
-            {text("新增分组", "Add group", "إضافة مجموعة")}
+            {text("新增服务分组", "Add service group", "إضافة مجموعة خدمة")}
           </Button>
         </div>
       </header>
@@ -273,34 +311,65 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           {notice}
         </p>
       )}
-      {data && (
+      <section className="sgm-list-card">
+        <div className="sgm-list-toolbar">
+          <strong>
+            {data
+              ? text(
+                  `共 ${ids.length} 个服务分组`,
+                  `${ids.length} service groups`,
+                  `${ids.length} مجموعات خدمة`,
+                )
+              : text(
+                  "分组数据未确认",
+                  "Group data unconfirmed",
+                  "بيانات المجموعة غير مؤكدة",
+                )}
+          </strong>
+          <Button
+            size="small"
+            variant="secondary"
+            className="sgm-refresh"
+            disabled={refreshing || query.isFetching}
+            onClick={() => void refresh()}
+          >
+            {refreshing
+              ? text("刷新中…", "Refreshing…", "جارٍ التحديث…")
+              : text("刷新", "Refresh", "تحديث")}
+          </Button>
+        </div>
         <ServiceGroupTable
           data={data}
           ids={ids.slice(currentPage * 20, (currentPage + 1) * 20)}
-          writable={versionWritable}
+          writable={versionWritable && !pending}
+          loading={query.isLoading}
           onEdit={(id) => begin(id)}
           onToggle={(id) => begin(id, false, true)}
         />
-      )}
-      {data && pages > 1 && (
-        <div className="cm-actions sgm-pagination">
-          <Button
-            disabled={currentPage === 0}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            {text("上一页", "Previous", "السابق")}
-          </Button>
-          <span>
-            {currentPage + 1} / {pages}
-          </span>
-          <Button
-            disabled={currentPage >= pages - 1}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            {text("下一页", "Next", "التالي")}
-          </Button>
-        </div>
-      )}
+        {data && pages > 1 && (
+          <div className="cm-actions sgm-pagination">
+            <span>
+              {text(
+                `第 ${currentPage * 20 + 1}–${Math.min((currentPage + 1) * 20, ids.length)} 条，共 ${ids.length} 条`,
+                `${currentPage * 20 + 1}–${Math.min((currentPage + 1) * 20, ids.length)} of ${ids.length}`,
+                `${currentPage * 20 + 1}–${Math.min((currentPage + 1) * 20, ids.length)} من ${ids.length}`,
+              )}
+            </span>
+            <Button
+              disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              {text("上一页", "Previous", "السابق")}
+            </Button>
+            <Button
+              disabled={currentPage >= pages - 1}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              {text("下一页", "Next", "التالي")}
+            </Button>
+          </div>
+        )}
+      </section>
       <details className="system-more">
         <summary>{text("分组说明", "Group notes", "ملاحظات المجموعة")}</summary>{" "}
         <p className="sgm-footnote">
@@ -312,8 +381,10 @@ export function ServiceGroups({ role: _role }: { role: number }) {
         </p>
       </details>
       <Modal
-        className="service-group-dialog"
+        className={`service-group-dialog ${review ? "is-review" : ""}`}
+        preventOutsideClose
         open={!!draft}
+        onAfterClose={restoreOpener}
         onOpenChange={(open) => !open && close()}
         title={
           draft?.remove
@@ -322,34 +393,24 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                 "Delete group definition",
                 "حذف تعريف المجموعة",
               )
-            : text(
-                "编辑分组定义",
-                "Edit group definition",
-                "تحرير تعريف المجموعة",
-              )
+            : draft?.original || draft?.locked
+              ? text(
+                  "编辑服务分组",
+                  "Edit service group",
+                  "تحرير مجموعة الخدمة",
+                )
+              : text("新增服务分组", "Add service group", "إضافة مجموعة خدمة")
         }
         description={text(
-          "保存需要匹配分组身份、元数据版本和配置版本。取消会放弃当前草稿。",
-          "Saving requires matching group identity, metadata revision and configuration version. Cancel discards this draft.",
-          "يتطلب الحفظ تطابق هوية المجموعة وإصدار البيانات والإعدادات. يُلغي الإغلاق المسودة الحالية.",
+          "设置服务分组的计费倍率、可见性和启用状态。",
+          "Set the service group's billing multiplier, visibility and enabled state.",
+          "اضبط معامل فوترة مجموعة الخدمة ونطاقها وحالة تفعيلها.",
         )}
         footer={
           <>
             <Button disabled={pending} onClick={close}>
               {text("取消", "Cancel", "إلغاء")}
             </Button>
-            {draft?.original && !review && (
-              <Button
-                variant="danger"
-                disabled={pending || conflict || !versionWritable}
-                onClick={() => {
-                  setDraft({ ...draft, remove: true });
-                  setReview(true);
-                }}
-              >
-                {text("删除定义", "Delete definition", "حذف التعريف")}
-              </Button>
-            )}
             {review ? (
               <Button
                 variant="primary"
@@ -368,11 +429,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                 disabled={!valid || conflict || !versionWritable}
                 onClick={() => setReview(true)}
               >
-                {text(
-                  "预览分组变更",
-                  "Review group changes",
-                  "مراجعة تغييرات المجموعة",
-                )}
+                {text("保存", "Save", "حفظ")}
               </Button>
             )}
           </>
@@ -380,13 +437,6 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       >
         {draft && (
           <>
-            <p>
-              <bdi>{draft.id || "—"}</bdi> ·{" "}
-              {text("元数据", "Metadata", "البيانات")}: v
-              {draft.original?.revision ?? 0} ·{" "}
-              {text("配置", "Configuration", "الإعدادات")}: v
-              {draft.optionVersion}
-            </p>
             {review ? (
               <div className="sgm-review">
                 <h3>
@@ -454,39 +504,41 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                     </p>
                   </div>
                 )}
-                {!draft.remove && (
+                {
                   <Button
                     disabled={pending}
                     onClick={() => {
                       setReview(false);
+                      setDraft({ ...draft, remove: false });
                       setError("");
                     }}
                   >
                     {text("返回编辑", "Back to edit", "العودة للتحرير")}
                   </Button>
-                )}
+                }
               </div>
             ) : (
               <div className="sgm-fields">
-                {draft.visibility !== "custom" && (
-                  <p className="cm-wide">
-                    {text(
-                      "公共范围向所有账号开放，仍需通过密钥、模型、渠道及额度检查。可改为自定义范围并填写真实服务器用户 ID。",
-                      "Common scope is open to all accounts, subject to key, model, channel and quota checks. Choose custom scope to specify server user IDs.",
-                      "النطاق العام متاح لكل الحسابات مع فحوص المفتاح والنموذج والقناة والحصة. اختر نطاقًا مخصصًا لتحديد معرّفات مستخدمي الخادم.",
-                    )}
-                  </p>
+                {!draft.locked && (
+                  <label className="cm-wide">
+                    {text("分组标识", "Group identifier", "معرّف المجموعة")}
+                    <input
+                      dir="ltr"
+                      maxLength={64}
+                      value={draft.id}
+                      onChange={(e) =>
+                        setDraft({ ...draft, id: e.target.value })
+                      }
+                    />
+                    <small>
+                      {text(
+                        "使用 2–64 位小写字母、数字、连字符或下划线，创建后不可修改。",
+                        "Use 2–64 lowercase letters, digits, hyphens or underscores. It cannot change after creation.",
+                        "استخدم 2–64 حرفًا صغيرًا أو رقمًا أو شرطة. لا يمكن تغييره بعد الإنشاء.",
+                      )}
+                    </small>
+                  </label>
                 )}
-                <label>
-                  {text("分组标识", "Group identifier", "معرّف المجموعة")}
-                  <input
-                    dir="ltr"
-                    readOnly={draft.locked}
-                    maxLength={64}
-                    value={draft.id}
-                    onChange={(e) => setDraft({ ...draft, id: e.target.value })}
-                  />
-                </label>
                 <label>
                   {text("分组名称", "Group name", "اسم المجموعة")}
                   <input
@@ -498,7 +550,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                   />
                 </label>
                 <label>
-                  {text("分组倍率", "Group ratio", "معامل المجموعة")}
+                  {text("倍率", "Multiplier", "المعامل")}
                   <input
                     dir="ltr"
                     inputMode="decimal"
@@ -522,38 +574,9 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                     )}
                   </small>
                 </label>
-                <label className="cm-check">
-                  <input
-                    type="checkbox"
-                    checked={draft.enabled}
-                    onChange={(e) =>
-                      setDraft({ ...draft, enabled: e.target.checked })
-                    }
-                  />
-                  {text(
-                    "启用分组倍率",
-                    "Enable group ratio",
-                    "تفعيل معامل المجموعة",
-                  )}
-                </label>
-                <label className="cm-wide">
-                  {text("分组说明", "Group description", "وصف المجموعة")}
-                  <textarea
-                    maxLength={512}
-                    value={draft.description}
-                    onChange={(e) =>
-                      setDraft({ ...draft, description: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="cm-wide">
-                  {text("账号范围", "Account scope", "نطاق الحسابات")}
+                <label>
+                  {text("分组类型", "Group type", "نوع المجموعة")}
                   <select
-                    aria-label={text(
-                      "账号范围",
-                      "Account scope",
-                      "نطاق الحسابات",
-                    )}
                     value={draft.visibility}
                     onChange={(e) =>
                       setDraft({
@@ -563,17 +586,13 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                     }
                   >
                     <option value="common">
-                      {text(
-                        "公共：所有账号",
-                        "Common: all accounts",
-                        "عام: كل الحسابات",
-                      )}
+                      {text("通用", "Common", "عام")}
                     </option>
                     <option value="custom">
                       {text(
-                        "自定义：指定服务器用户 ID",
-                        "Custom: specified server user IDs",
-                        "مخصص: معرّفات مستخدمي خادم محددة",
+                        "指定账号（自定义）",
+                        "Selected accounts (custom)",
+                        "حسابات محددة (مخصص)",
                       )}
                     </option>
                   </select>
@@ -671,6 +690,145 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                       </small>
                     </div>
                   )}
+
+                <label className="cm-wide">
+                  {text("描述", "Description", "الوصف")}
+                  <textarea
+                    maxLength={512}
+                    value={draft.description}
+                    onChange={(e) =>
+                      setDraft({ ...draft, description: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="cm-wide cm-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.enabled}
+                    onChange={(e) =>
+                      setDraft({ ...draft, enabled: e.target.checked })
+                    }
+                  />
+                  {text("启用", "Enabled", "مفعلة")}
+                </label>
+                <div className="cm-wide sgm-editor-tools">
+                  {draft.original && (
+                    <div className="sgm-editor-delete">
+                      <Button
+                        variant="ghost"
+                        size="small"
+                        disabled={pending || conflict || !versionWritable}
+                        onClick={() => {
+                          setDraft({ ...draft, remove: true });
+                          setReview(true);
+                        }}
+                      >
+                        {text("删除", "Delete", "حذف")}
+                      </Button>
+                    </div>
+                  )}
+                  <details className="sgm-editor-metadata">
+                    <summary>
+                      {text("更多设置", "More settings", "إعدادات أخرى")}
+                    </summary>
+                    <p>
+                      <bdi>{draft.id || "—"}</bdi> ·{" "}
+                      {text("元数据", "Metadata", "البيانات")}: v
+                      {draft.original?.revision ?? 0} ·{" "}
+                      {text("配置", "Configuration", "الإعدادات")}: v
+                      {draft.optionVersion}
+                    </p>
+                    <p>
+                      {text(
+                        "通用面向所有账号；指定账号范围仍需通过密钥、模型、渠道和额度检查。",
+                        "Common scope covers all accounts; selected accounts still require key, model, channel and quota checks.",
+                        "يشمل النطاق العام كل الحسابات؛ وتظل الحسابات المحددة خاضعة لفحوص المفتاح والنموذج والقناة والحصة.",
+                      )}
+                    </p>
+                    {draft.original && (
+                      <>
+                        <ServiceGroupRoutingControl
+                          group={draft.id}
+                          id={draft.original.id}
+                          writable={versionWritable && !conflict && !pending}
+                          policy={data?.overview?.[draft.id]?.routing_policy}
+                        />
+                        <dl className="sgm-editor-facts">
+                          <div>
+                            <dt>
+                              {text(
+                                "可用模型",
+                                "Available models",
+                                "النماذج المتاحة",
+                              )}
+                            </dt>
+                            <dd>
+                              {data?.overview?.[draft.id]?.available_models ??
+                                "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>
+                              {text(
+                                "绑定密钥",
+                                "Bound keys",
+                                "المفاتيح المرتبطة",
+                              )}
+                            </dt>
+                            <dd>
+                              {data?.overview?.[draft.id]?.bound_keys ?? "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>
+                              {text(
+                                "计入服务状态",
+                                "Included in service status",
+                                "ضمن حالة الخدمة",
+                              )}
+                            </dt>
+                            <dd>
+                              {data?.overview?.[draft.id]
+                                ? data.overview[draft.id].status_included
+                                  ? text("计入", "Included", "مدرجة")
+                                  : text("不计入", "Excluded", "غير مدرجة")
+                                : "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>
+                              {text(
+                                "公开目标",
+                                "Published targets",
+                                "الأهداف المنشورة",
+                              )}
+                            </dt>
+                            <dd>
+                              {(() => {
+                                const targets = readServiceLevel(
+                                  draft.original.sla,
+                                )?.targets;
+                                return targets ? (
+                                  <bdi>
+                                    {targets.success_rate_ppm !== null
+                                      ? `≥${successPercent(targets.success_rate_ppm)}%`
+                                      : "—"}{" "}
+                                    ·{" "}
+                                    {targets.p95_latency_ms !== null
+                                      ? `≤${targets.p95_latency_ms} ms`
+                                      : "—"}
+                                  </bdi>
+                                ) : (
+                                  "—"
+                                );
+                              })()}
+                            </dd>
+                          </div>
+                        </dl>
+                      </>
+                    )}
+                  </details>
+                </div>
               </div>
             )}
             {conflict && (
@@ -686,6 +844,26 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           </>
         )}
       </Modal>
+      <ConfirmDialog
+        open={discard}
+        onOpenChange={setDiscard}
+        onConfirm={finishClose}
+        onAfterClose={() => {
+          if (!draft) restoreOpener();
+        }}
+        title={text(
+          "放弃未保存的分组修改？",
+          "Discard unsaved group changes?",
+          "تجاهل تغييرات المجموعة غير المحفوظة؟",
+        )}
+        description={text(
+          "当前草稿尚未保存，关闭后将丢失本次修改。",
+          "This draft is not saved. Closing discards these changes.",
+          "لم تُحفظ المسودة. يؤدي الإغلاق إلى فقد التغييرات.",
+        )}
+        confirmLabel={text("放弃修改", "Discard changes", "تجاهل التغييرات")}
+        cancelLabel={text("继续编辑", "Keep editing", "متابعة التحرير")}
+      />
     </div>
   );
 }
