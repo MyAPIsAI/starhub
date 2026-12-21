@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func TestAdminDirectoryProjection(t *testing.T) {
 		for _, row := range users {
 			if row.ID == user.ID {
 				found = true
-				if row.Directory.MaskedPhone != "+86****5678" || row.Directory.KeyCount != 2 || row.Directory.MonthSpendNano != "0" || row.Directory.LastCallAt != 0 || row.Directory.MonthUntil <= row.Directory.MonthFrom {
+				if row.Directory.MaskedPhone != "+86****5678" || row.Directory.KeyCount != 2 || row.Directory.EnabledKeyCount != 1 || row.Directory.RequestCount != "0" || row.Directory.TotalTokens != "0" || row.Directory.MonthSpendNano != "0" || row.Directory.LastCallAt != 0 || row.Directory.MonthUntil <= row.Directory.MonthFrom {
 					t.Fatalf("invalid directory facts: %+v", row)
 				}
 			} else if row.Directory.MonthSpendNano != "0" {
@@ -111,6 +112,57 @@ func TestAdminDirectoryProjection(t *testing.T) {
 	rr := call(ListUsers, testRequest{target: "/api/user", role: common.RoleAdmin})
 	if strings.Contains(rr.Body.String(), `"directory"`) {
 		t.Fatal("legacy projection unexpectedly changed")
+	}
+}
+
+func TestAdminDirectoryRetainedUsageAndEnabledKeys(t *testing.T) {
+	newTestDB(t)
+	owner := newUser(t, "directory-usage-owner", common.RoleUser, 0)
+	other := newUser(t, "directory-usage-other", common.RoleUser, 0)
+	empty := newUser(t, "directory-usage-empty", common.RoleUser, 0)
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Unix()
+	if err := model.DB.Create(&[]model.Log{
+		{UserID: owner.ID, CreatedAt: from - 1, Status: 1, PromptTokens: math.MaxInt64, CompletionTokens: math.MaxInt64, Quota: 99},
+		{UserID: owner.ID, CreatedAt: now.Unix(), Status: 2, PromptTokens: 1, CompletionTokens: 2, QuotaRemainderNano: 7},
+		{UserID: other.ID, CreatedAt: now.Unix(), PromptTokens: 33},
+		{UserID: 0, CreatedAt: now.Unix(), PromptTokens: 777},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Create(&[]model.Token{
+		{UserID: owner.ID, Key: "directory-enabled", KeyHash: "directory-enabled", Status: 1},
+		{UserID: owner.ID, Key: "directory-expired-enabled", KeyHash: "directory-expired-enabled", Status: 1, ExpiredTime: 1},
+		{UserID: owner.ID, Key: "directory-disabled", KeyHash: "directory-disabled", Status: 2},
+		{UserID: other.ID, Key: "directory-other", KeyHash: "directory-other", Status: 1},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	facts, err := model.ReadAdminDirectoryFacts(t.Context(), now, owner.ID, empty.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := facts[owner.ID]
+	if got.RequestCount != "2" || got.TotalTokens != "18446744073709551617" || got.KeyCount != 3 || got.EnabledKeyCount != 2 || got.LastCallAt != now.Unix() || got.MonthSpendNano != "7" {
+		t.Fatalf("incorrect scoped usage: %+v", got)
+	}
+	zero := facts[empty.ID]
+	if zero.RequestCount != "0" || zero.TotalTokens != "0" || zero.EnabledKeyCount != 0 || zero.KeyCount != 0 || zero.MonthSpendNano != "0" {
+		t.Fatalf("empty owner did not retain known zero: %+v", zero)
+	}
+	if len(facts) != 2 {
+		t.Fatalf("cross-owner or unowned usage leaked: %+v", facts)
+	}
+	rr := call(ListUsers, testRequest{target: fmt.Sprintf("/api/user?directory=1&page=1&user_id=%d", owner.ID), role: common.RoleAdmin})
+	expectStatus(t, rr, 200)
+	var page struct {
+		Items []struct {
+			Directory model.AdminDirectoryFact `json:"directory"`
+		} `json:"items"`
+	}
+	decodeData(t, rr, &page)
+	if len(page.Items) != 1 || page.Items[0].Directory.RequestCount != "2" || page.Items[0].Directory.TotalTokens != "18446744073709551617" || page.Items[0].Directory.EnabledKeyCount != 2 {
+		t.Fatalf("directory wire projection lost counters: %+v", page)
 	}
 }
 

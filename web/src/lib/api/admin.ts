@@ -31,6 +31,9 @@ export interface AdminUser {
     masked_phone: string;
     month_spend_nano: string;
     key_count: number;
+    enabled_key_count?: number;
+    request_count?: string;
+    total_tokens?: string;
     last_call_at: number;
     month_from: number;
     month_until: number;

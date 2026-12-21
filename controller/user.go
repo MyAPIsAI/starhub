@@ -385,7 +385,7 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 		if directory {
 			fact, ok := facts[users[i].ID]
 			if !ok {
-				fact = model.AdminDirectoryFact{MonthSpendNano: "0", MonthFrom: time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Unix(), MonthUntil: now.Unix() + 1}
+				fact = model.AdminDirectoryFact{MonthSpendNano: "0", RequestCount: "0", TotalTokens: "0", MonthFrom: time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Unix(), MonthUntil: now.Unix() + 1}
 			}
 			item["directory"] = fact
 		}

@@ -226,3 +226,231 @@
     flex-wrap: wrap;
   }
 }
+
+.myapis-workspace main.admin-content[data-admin-tab="customers"] {
+  max-width: var(--workspace-width);
+  padding: 28px var(--workspace-gutter) 80px !important;
+}
+.account-directory.system-aligned .system-page-heading {
+  align-items: flex-end;
+  margin-block-end: 24px;
+}
+.account-directory .accounts-title .accounts-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--brand);
+}
+.accounts-eyebrow i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5466ed, #c255bd, #e2b3cd);
+}
+.account-directory .accounts-title h1 {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+}
+.accounts-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-directory .system-segments {
+  padding: 2px;
+  gap: 0;
+  border-radius: 9px;
+}
+.account-directory .system-segments button {
+  line-height: 18px;
+  padding: 5px 11px;
+}
+.account-directory .accounts-heading-actions > .button {
+  height: 32px;
+  font-size: 12px;
+  padding: 6px 12px;
+}
+.account-directory .accounts-filters {
+  gap: 12px;
+  padding: 14px 16px;
+}
+.account-directory .accounts-search {
+  width: 300px;
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.account-directory .accounts-search input {
+  height: 34px;
+  font-size: 12px;
+}
+.accounts-filter-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+.accounts-filter-actions label {
+  min-width: 128px;
+}
+.account-directory .accounts-filter-actions select {
+  width: 100%;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.account-directory .accounts-filter-actions .button {
+  height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.account-directory.system-aligned .accounts-table-scroll table {
+  min-width: 1280px;
+  table-layout: fixed;
+}
+.admin-content .account-directory .accounts-table-scroll th {
+  height: 40px;
+  padding: 10px 16px !important;
+  font-size: 12px;
+  line-height: 18px;
+}
+.admin-content .account-directory .accounts-table-scroll td {
+  padding: 12px 16px !important;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+  text-align: start;
+}
+.account-directory .accounts-table-scroll td small {
+  line-height: 20px;
+  font-size: 13px;
+  margin-block-start: 6px;
+}
+.account-directory .accounts-username {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brand);
+  line-height: 20px;
+}
+.account-directory .accounts-level-badge {
+  display: inline-block;
+  min-width: 48px;
+  text-align: center;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent);
+  border-radius: 5px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  line-height: 18px;
+}
+.account-directory td.accounts-level small {
+  font-size: 12px;
+  margin-block-start: 4px;
+}
+.account-directory .accounts-table-scroll td > bdi,
+.account-directory .accounts-table-scroll td small > bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-directory .accounts-table-scroll td > span[dir="ltr"],
+.account-directory .accounts-table-scroll td small[dir="ltr"] {
+  display: block;
+  unicode-bidi: isolate;
+}
+.account-directory .accounts-status {
+  padding: 2px 7px;
+  line-height: 16px;
+}
+.account-directory .accounts-status[data-status="1"] {
+  color: var(--text);
+}
+.account-directory .accounts-status[data-status="1"] i {
+  background: var(--success);
+}
+.admin-content .account-directory .accounts-table-scroll .accounts-negative {
+  color: var(--danger);
+}
+.admin-content
+  .account-directory
+  .accounts-table-scroll
+  :is(.accounts-actions-heading, .system-row-actions) {
+  text-align: end;
+}
+.account-directory .system-row-actions .button {
+  height: 32px;
+  min-height: 32px;
+  font-size: 12px;
+  padding: 6px 12px;
+  vertical-align: middle;
+}
+.account-directory .system-row-actions .button:not(.accounts-more) {
+  display: inline-block;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-directory .system-row-actions .accounts-more {
+  width: 24px;
+  padding: 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.account-directory .accounts-pagination {
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 58px;
+  padding: 12px 16px;
+  color: var(--text);
+}
+.account-directory .accounts-pagination .button {
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.account-directory > .system-more {
+  margin-block-start: 12px;
+  text-align: end;
+}
+.account-directory > .system-more[open] {
+  text-align: start;
+}
+.admin-content .account-directory .accounts-table-scroll td.accounts-empty {
+  padding: 40px 16px !important;
+  text-align: center;
+  white-space: normal;
+}
+@media (max-width: 639px) {
+  .myapis-workspace main.admin-content[data-admin-tab="customers"] {
+    padding: 24px 16px 48px !important;
+  }
+  .account-directory .accounts-title h1 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .account-directory .accounts-search {
+    width: 100%;
+    max-width: none;
+  }
+  .accounts-filter-actions {
+    width: 100%;
+  }
+  .accounts-filter-actions label {
+    min-width: 88px;
+    flex: 1;
+  }
+}

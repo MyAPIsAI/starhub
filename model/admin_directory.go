@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"math/big"
 	"starhub/common"
 	"strconv"
 	"strings"
@@ -11,12 +12,15 @@ import (
 )
 
 type AdminDirectoryFact struct {
-	MaskedPhone    string `json:"masked_phone"`
-	MonthSpendNano string `json:"month_spend_nano"`
-	KeyCount       int64  `json:"key_count"`
-	LastCallAt     int64  `json:"last_call_at"`
-	MonthFrom      int64  `json:"month_from"`
-	MonthUntil     int64  `json:"month_until"`
+	MaskedPhone     string `json:"masked_phone"`
+	MonthSpendNano  string `json:"month_spend_nano"`
+	KeyCount        int64  `json:"key_count"`
+	EnabledKeyCount int64  `json:"enabled_key_count"`
+	RequestCount    string `json:"request_count"`
+	TotalTokens     string `json:"total_tokens"`
+	LastCallAt      int64  `json:"last_call_at"`
+	MonthFrom       int64  `json:"month_from"`
+	MonthUntil      int64  `json:"month_until"`
 }
 
 // Read directory facts in batches; never return phone identities or token secrets.
@@ -29,7 +33,12 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time, owners ...int64
 		if fact, ok := facts[id]; ok {
 			return fact
 		}
-		return AdminDirectoryFact{MonthSpendNano: "0", MonthFrom: from, MonthUntil: until}
+		return AdminDirectoryFact{MonthSpendNano: "0", RequestCount: "0", TotalTokens: "0", MonthFrom: from, MonthUntil: until}
+	}
+	for _, owner := range owners {
+		if owner > 0 {
+			facts[owner] = get(owner)
+		}
 	}
 	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		scope := func(query *gorm.DB) *gorm.DB {
@@ -50,46 +59,55 @@ func ReadAdminDirectoryFacts(ctx context.Context, now time.Time, owners ...int64
 			}
 			facts[phone.UserID] = fact
 		}
-		var keys []struct{ UserID, Count int64 }
-		if err := scope(tx.Model(&Token{})).Select("user_id, COUNT(*) AS count").Group("user_id").Scan(&keys).Error; err != nil {
+		var keys []struct{ UserID, Count, Enabled int64 }
+		if err := scope(tx.Model(&Token{})).Select("user_id, COUNT(*) AS count, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS enabled").Group("user_id").Scan(&keys).Error; err != nil {
 			return err
 		}
 		for _, row := range keys {
 			fact := get(row.UserID)
 			fact.KeyCount = row.Count
+			fact.EnabledKeyCount = row.Enabled
 			facts[row.UserID] = fact
 		}
-		var calls []struct{ UserID, LastCallAt int64 }
-		if err := scope(tx.Model(&Log{})).Where("user_id > 0").Select("user_id, MAX(created_at) AS last_call_at").Group("user_id").Scan(&calls).Error; err != nil {
-			return err
-		}
-		for _, row := range calls {
-			fact := get(row.UserID)
-			fact.LastCallAt = row.LastCallAt
-			facts[row.UserID] = fact
-		}
-		rows, err := scope(tx.Model(&Log{})).Where("user_id > 0 AND created_at >= ? AND created_at < ?", from, until).Select("user_id, quota, quota_remainder_nano").Rows()
+		rows, err := scope(tx.Model(&Log{})).Where("user_id > 0").Select("user_id, created_at, prompt_tokens, completion_tokens, quota, quota_remainder_nano").Rows()
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		totals := map[int64]*usageMoney{}
+		type directoryUsage struct {
+			requests, tokens, monthSpend big.Int
+			lastCall                     int64
+		}
+		totals := map[int64]*directoryUsage{}
+		one := big.NewInt(1)
 		for rows.Next() {
 			var entry Log
 			if err := tx.ScanRows(rows, &entry); err != nil {
 				return err
 			}
 			if totals[entry.UserID] == nil {
-				totals[entry.UserID] = &usageMoney{}
+				totals[entry.UserID] = &directoryUsage{}
 			}
-			totals[entry.UserID].Charged.Add(&totals[entry.UserID].Charged, common.QuotaMoney(entry.Quota, entry.QuotaRemainderNano))
+			total := totals[entry.UserID]
+			total.requests.Add(&total.requests, one)
+			total.tokens.Add(&total.tokens, big.NewInt(entry.PromptTokens))
+			total.tokens.Add(&total.tokens, big.NewInt(entry.CompletionTokens))
+			if entry.CreatedAt > total.lastCall {
+				total.lastCall = entry.CreatedAt
+			}
+			if entry.CreatedAt >= from && entry.CreatedAt < until {
+				total.monthSpend.Add(&total.monthSpend, common.QuotaMoney(entry.Quota, entry.QuotaRemainderNano))
+			}
 		}
 		if err := rows.Err(); err != nil {
 			return err
 		}
 		for id, total := range totals {
 			fact := get(id)
-			fact.MonthSpendNano = total.Charged.String()
+			fact.MonthSpendNano = total.monthSpend.String()
+			fact.RequestCount = total.requests.String()
+			fact.TotalTokens = total.tokens.String()
+			fact.LastCallAt = total.lastCall
 			facts[id] = fact
 		}
 		return nil
