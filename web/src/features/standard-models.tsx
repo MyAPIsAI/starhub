@@ -199,6 +199,21 @@ export function StandardModels({ role: _role }: { role: number }) {
       revision: data.revision,
     });
   };
+  const refreshModels = async () => {
+    setNotice("");
+    await Promise.allSettled([
+      query.refetch(),
+      ...[
+        "server-pricing",
+        "resource-catalog",
+        "plaza-models",
+        "model-listings",
+        "time-token-pricing",
+      ].map((key) =>
+        client.invalidateQueries({ queryKey: [key], refetchType: "active" }),
+      ),
+    ]);
+  };
   const patch = (value: Partial<ModelMeta>) =>
     setDraft((previous) =>
       previous ? { ...previous, row: { ...previous.row, ...value } } : previous,
@@ -400,11 +415,7 @@ export function StandardModels({ role: _role }: { role: number }) {
             disabled={!writable}
             onClick={() => begin()}
           >
-            {text(
-              "+ 新增标准模型",
-              "+ Add standard model",
-              "+ إضافة نموذج قياسي",
-            )}
+            {text("新增模型", "New model", "نموذج جديد")}
           </Button>
         </div>
       </header>
@@ -539,16 +550,21 @@ export function StandardModels({ role: _role }: { role: number }) {
           )}
         </section>
       )}
-      {readable && (
-        <div hidden={!!selected}>
-          <StandardModelTable
-            rows={rows}
-            writable={writable}
-            onSelect={selectModel}
-            onEdit={(row) => begin(row)}
-          />
-        </div>
-      )}
+      <div hidden={!!selected}>
+        <StandardModelTable
+          rows={rows}
+          writable={writable}
+          onSelect={selectModel}
+          onEdit={(row, tab = "basic") => {
+            begin(row);
+            setEditorTab(tab);
+          }}
+          onDelete={(row) => begin(row, true)}
+          onRefresh={refreshModels}
+          catalogLoading={query.isLoading}
+          catalogError={query.isError}
+        />
+      </div>
 
       <details className="sm-management-tools">
         <summary>
@@ -562,15 +578,7 @@ export function StandardModels({ role: _role }: { role: number }) {
           <OfficialReferenceImport />
           <Button
             disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void Promise.allSettled([
-                query.refetch(),
-                ...["server-pricing", "resource-catalog", "plaza-models"].map(
-                  (key) => client.invalidateQueries({ queryKey: [key] }),
-                ),
-              ]);
-            }}
+            onClick={() => void refreshModels()}
           >
             {text("刷新模型", "Refresh models", "تحديث النماذج")}
           </Button>

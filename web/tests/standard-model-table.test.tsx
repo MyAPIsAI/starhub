@@ -133,8 +133,11 @@ describe("standard model table projections", () => {
       );
       expect(html).not.toContain("9876");
       expect(html.includes("$0")).toBe(!failed);
-      expect(html.includes("fixture-group")).toBe(!failed);
-      expect(html.includes("3 / 1")).toBe(!failed);
+      expect(html).toContain("sm-row-more-trigger");
+      expect(html.includes('href="/console/system/channels">1</a>')).toBe(
+        !failed,
+      );
+      if (failed) expect(html).not.toContain("fixture-group");
       expect(html.includes('role="alert"')).toBe(failed);
       client.clear();
     },

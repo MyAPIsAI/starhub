@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
 import { useServerPricing } from "../lib/api/pricing-options";
-import { ownPrice, serverPricingMode } from "../lib/server-pricing";
+import {
+  ownPrice,
+  serverPricingMode,
+  serverOutputUnitPrice,
+} from "../lib/server-pricing";
 import { useSettingsText } from "./settings-text";
 import { useServerTokenTimePricing } from "../lib/api/time-token-pricing";
 import {
@@ -22,6 +26,7 @@ export function ModelPriceSummary({
   const data = query.isError ? undefined : query.data;
   const input = data && ownPrice(data.input, model);
   const completion = data && ownPrice(data.completion, model);
+  const output = serverOutputUnitPrice(input, completion);
   const mode = data && serverPricingMode(data, model);
   const video = data?.videoPolicies?.[model];
   if (video)
@@ -101,11 +106,7 @@ export function ModelPriceSummary({
                     "الإخراج دولار/مليون رمز",
                   )}
                 </dt>
-                <dd>
-                  {input === undefined || completion === undefined
-                    ? "—"
-                    : `$${Number((input * completion).toPrecision(12))}`}
-                </dd>
+                <dd>{output === undefined ? "—" : `$${output}`}</dd>
               </div>
             </>
           )}
