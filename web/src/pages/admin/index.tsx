@@ -425,10 +425,9 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
         data-audit-log={routeTab === "audit" || undefined}
         style={{
           maxWidth:
-            channelWorkspace || extensionWorkspace
+            channelWorkspace || extensionWorkspace || tab === "analytics"
               ? undefined
-              : tab === "analytics" ||
-                  tab === "customers" ||
+              : tab === "customers" ||
                   routeTab === "incidents" ||
                   routeTab === "region" ||
                   routeTab === "audit"

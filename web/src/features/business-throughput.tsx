@@ -85,13 +85,34 @@ export function BusinessThroughput({
                 ? data[`realtime_${metric}`].toLocaleString(language)
                 : unknown}
             </strong>{" "}
-            {metric === "rpm"
-              ? text("/ 分钟", "/ min", "/ دقيقة", "/ 분")
-              : text("词元 / 分钟", "tokens / min", "رمز / دقيقة", "토큰 / 분")}
+            <span>
+              {metric === "rpm"
+                ? text("/ 分钟", "/ min", "/ دقيقة", "/ 분")
+                : text(
+                    "词元 / 分钟",
+                    "tokens / min",
+                    "رمز / دقيقة",
+                    "토큰 / 분",
+                  )}
+            </span>
           </p>
           <p>
             {text("时段峰值", "Period peak", "ذروة الفترة", "기간 최대")}:{" "}
-            {data ? data[`peak_${metric}`].toLocaleString(language) : "—"}{" "}
+            <bdi
+              dir="ltr"
+              title={
+                data
+                  ? data[`peak_${metric}`].toLocaleString(language)
+                  : undefined
+              }
+            >
+              {data
+                ? new Intl.NumberFormat(language, {
+                    notation: "compact",
+                    maximumFractionDigits: 1,
+                  }).format(data[`peak_${metric}`])
+                : "—"}
+            </bdi>{" "}
             {metric === "rpm"
               ? text("/ 分钟", "/ min", "/ دقيقة", "/ 분")
               : text(

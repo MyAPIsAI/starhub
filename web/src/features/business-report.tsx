@@ -1,3 +1,5 @@
+import { VendorMark } from "../components/vendor-mark";
+import { resolveVendor } from "../lib/api/usage";
 import { BusinessThroughput } from "./business-throughput";
 import { systemItems, navigationText } from "../lib/workspace-navigation";
 import { useState } from "react";
@@ -30,8 +32,8 @@ import "./business-report.css";
 
 const colors = [
   "#5149e8",
-  "#ef6c35",
   "#17aa7f",
+  "#ef6c35",
   "#e9a000",
   "#4686d9",
   "#718096",
@@ -78,6 +80,45 @@ export function BusinessReport() {
   });
   const data = query.isError || !valid ? undefined : query.data;
   const timeline = data ? businessTimeline(data) : null;
+  const reportedDays = new Set(data?.usage.trend.map((row) => row.day));
+  const chartPoints = timeline?.points.filter((point) =>
+    reportedDays.has(point.day),
+  );
+  const groupColors = new Map<string | undefined, string>();
+  const usedColors = new Set<string>();
+  const colorKey = (row: { value: string; other?: number }) =>
+    row.other ? undefined : row.value;
+  for (const row of timeline?.series ?? []) {
+    const color =
+      !row.other && row.value === "max"
+        ? colors[1]
+        : !row.other &&
+            ["default", "standard", "pro", "标准分组"].includes(row.value)
+          ? colors[0]
+          : undefined;
+    if (color && !usedColors.has(color)) {
+      groupColors.set(colorKey(row), color);
+      usedColors.add(color);
+    }
+  }
+  for (const row of [...(timeline?.series ?? [])].sort((a, b) =>
+    a.value.localeCompare(b.value),
+  )) {
+    if (!groupColors.has(colorKey(row))) {
+      const color =
+        colors.find((candidate) => !usedColors.has(candidate)) ?? colors[0];
+      groupColors.set(colorKey(row), color);
+      usedColors.add(color);
+    }
+  }
+  const chartSeries =
+    timeline?.series
+      .map((row, index) => ({
+        ...row,
+        index,
+        color: groupColors.get(colorKey(row)) ?? colors[0],
+      }))
+      .sort((a, b) => colors.indexOf(a.color) - colors.indexOf(b.color)) ?? [];
   const pending = query.isPending && valid;
   const unavailable = pending
     ? text("加载中…", "Loading…", "جارٍ التحميل…", "불러오는 중…")
@@ -93,7 +134,7 @@ export function BusinessReport() {
     const labels: Record<string, string> =
       dimension === "call_types"
         ? {
-            chat: text("文本对话", "Chat", "محادثة", "텍스트 대화"),
+            chat: text("对话", "Chat", "محادثة", "텍스트 대화"),
             embedding: text("向量", "Embedding", "تضمين", "임베딩"),
             image: text("图片", "Image", "صورة", "이미지"),
             audio: text("音频", "Audio", "صوت", "오디오"),
@@ -117,41 +158,57 @@ export function BusinessReport() {
     title: string,
   ) => {
     const rows = businessBreakdown(data?.usage[key] ?? []);
-    const max = rows.reduce(
-      (v, r) => (BigInt(r.amount_nano) > v ? BigInt(r.amount_nano) : v),
-      0n,
-    );
     return (
       <article
         className="operations-card operations-breakdown"
         data-breakdown={key}
       >
-        <h2>{title}</h2>
+        <header className="operations-card-heading">
+          <h2>{title}</h2>
+          {key === "groups" && (
+            <Link to="/console/system/groups">
+              {text(
+                "管理分组",
+                "Manage groups",
+                "إدارة المجموعات",
+                "그룹 관리",
+              )}
+            </Link>
+          )}
+        </header>
         {rows.length ? (
           <ul>
             {rows.map((row, index) => (
               <li key={index}>
-                <div>
+                <div className="operations-breakdown-line">
                   <span dir="auto">
                     {row.other ? other(row.other) : name(row.value, key)}
                   </span>
-                  <strong
-                    dir="ltr"
-                    title={formatMoney(row.amount_nano, "detail")}
-                  >
-                    {money(row.amount_nano)}
-                  </strong>
-                  <small dir="ltr">
-                    {businessShare(
-                      row.amount_nano,
-                      data!.collected_nano,
-                    ).toFixed(1)}
-                    %
-                  </small>
+                  <div className="operations-amount">
+                    <strong
+                      dir="ltr"
+                      title={formatMoney(row.amount_nano, "detail")}
+                    >
+                      {money(row.amount_nano)}
+                    </strong>
+                    <small dir="ltr">
+                      {businessShare(
+                        row.amount_nano,
+                        data!.collected_nano,
+                      ).toFixed(1)}
+                      %
+                    </small>
+                  </div>
                 </div>
                 <span className="operations-bar" aria-hidden="true">
                   <i
-                    style={{ width: `${businessShare(row.amount_nano, max)}%` }}
+                    style={{
+                      width: `${businessShare(row.amount_nano, data!.collected_nano)}%`,
+                      background:
+                        key === "groups"
+                          ? groupColors.get(colorKey(row))
+                          : colors[index % colors.length],
+                    }}
                   />
                 </span>
               </li>
@@ -164,30 +221,72 @@ export function BusinessReport() {
     );
   };
   const ranking = (title: string, rows: BusinessAmount[], accounts = false) => (
-    <article className="operations-card operations-ranking">
-      <h2>{title}</h2>
-      <p>
-        {accounts
-          ? text("前 20", "Top 20", "أفضل 20", "상위 20개")
-          : text("前 10", "Top 10", "أفضل 10", "상위 10개")}
-      </p>
+    <article
+      className="operations-card operations-ranking"
+      data-ranking={accounts ? "accounts" : "models"}
+    >
+      <header className="operations-card-heading">
+        <h2>
+          {title}
+          {text(
+            accounts ? "（前 20）" : "（前 10）",
+            accounts ? " (top 20)" : " (top 10)",
+            accounts ? " (أفضل 20)" : " (أفضل 10)",
+            accounts ? " (상위 20)" : " (상위 10)",
+          )}
+        </h2>
+      </header>
       {rows.length ? (
         <ol>
-          {rows.map((row, i) => (
-            <li key={row.value}>
-              <span>{i + 1}</span>
-              {accounts ? (
-                <Link to={`/console/system/accounts?user=${row.value}`}>
-                  {name(data!.rankings[i].username)} (#{row.value})
-                </Link>
-              ) : (
-                <span dir="auto">{name(row.value)}</span>
-              )}
-              <strong dir="ltr" title={formatMoney(row.amount_nano, "detail")}>
-                {money(row.amount_nano)}
-              </strong>
-            </li>
-          ))}
+          {rows.map((row, i) => {
+            const account = accounts
+              ? data?.rankings.find(
+                  (item) => String(item.user_id) === row.value,
+                )
+              : undefined;
+            const share = businessShare(row.amount_nano, data!.collected_nano);
+            return (
+              <li key={row.value}>
+                <span className="operations-rank-number">{i + 1}</span>
+                <div className="operations-rank-body">
+                  <div className="operations-rank-line">
+                    <div className="operations-rank-identity">
+                      {accounts ? (
+                        <div className="operations-account-label">
+                          <Link
+                            to={`/console/system/accounts?user=${row.value}`}
+                            dir="auto"
+                          >
+                            {name(account?.username ?? "")}
+                          </Link>
+                          <small dir="ltr" title={row.value}>
+                            #{row.value}
+                          </small>
+                        </div>
+                      ) : (
+                        <>
+                          <VendorMark vendor={resolveVendor(row.value)} />
+                          <span dir="auto">{name(row.value)}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="operations-amount">
+                      <strong
+                        dir="ltr"
+                        title={formatMoney(row.amount_nano, "detail")}
+                      >
+                        {money(row.amount_nano)}
+                      </strong>
+                      <small dir="ltr">{share.toFixed(1)}%</small>
+                    </div>
+                  </div>
+                  <span className="operations-bar" aria-hidden="true">
+                    <i style={{ width: share + "%" }} />
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ol>
       ) : (
         <p className="operations-empty">{empty}</p>
@@ -264,13 +363,20 @@ export function BusinessReport() {
     },
     {
       key: "paying",
-      label: text("充值账号", "Top-up accounts", "حسابات الشحن", "충전 계정"),
-      value: number(data?.recharging_accounts),
+      label: text(
+        "付费账号",
+        "Paying accounts",
+        "الحسابات الدافعة",
+        "결제 계정",
+      ),
+      value: data?.verified_payments_available
+        ? number(data.verified_paying_accounts ?? undefined)
+        : unavailable,
       note: text(
-        "所选周期内通过兑换码或管理员加款实际入账的去重账号数。",
-        "Distinct accounts with posted redemption or administrator credits in the selected window.",
-        "عدد الحسابات الفريدة ذات أرصدة الاسترداد أو إضافات المسؤول المقيدة خلال الفترة المحددة.",
-        "선택한 기간에 코드 교환 또는 관리자 충전으로 입금된 중복 제외 계정 수입니다.",
+        "仅统计已核实的真实支付账号；未接入或不可用时显示未知。",
+        "Verified real-payment accounts only; unavailable data remains unknown.",
+        "الحسابات ذات المدفوعات الحقيقية المؤكدة فقط؛ تظل البيانات غير المتاحة مجهولة.",
+        "검증된 실제 결제 계정만 집계하며 사용할 수 없는 데이터는 알 수 없음으로 표시합니다.",
       ),
     },
   ];
@@ -288,20 +394,6 @@ export function BusinessReport() {
           </h1>
         </div>
         <div className="operations-tools">
-          <Button
-            variant="ghost"
-            size="small"
-            disabled={!valid || query.isFetching}
-            onClick={() => void query.refetch()}
-            aria-label={text(
-              "刷新经营统计",
-              "Refresh analytics",
-              "تحديث الإحصاءات",
-              "운영 통계 새로고침",
-            )}
-          >
-            <span>{text("刷新", "Refresh", "تحديث", "새로고침")}</span>
-          </Button>
           <div
             className="operations-period"
             role="group"
@@ -322,11 +414,25 @@ export function BusinessReport() {
                 }}
               >
                 {days === 1
-                  ? text("今天", "Today", "اليوم", "오늘")
+                  ? text("今日", "Today", "اليوم", "오늘")
                   : `${days}D`}
               </button>
             ))}
           </div>
+          <Button
+            variant="ghost"
+            size="small"
+            disabled={!valid || query.isFetching}
+            onClick={() => void query.refetch()}
+            aria-label={text(
+              "刷新经营统计",
+              "Refresh analytics",
+              "تحديث الإحصاءات",
+              "운영 통계 새로고침",
+            )}
+          >
+            <span>{text("刷新", "Refresh", "تحديث", "새로고침")}</span>
+          </Button>
         </div>
       </header>
       <BusinessThroughput from={start} until={end} />
@@ -386,9 +492,9 @@ export function BusinessReport() {
             )}
           </p>
           <div className="operations-legend">
-            {timeline?.series.map((row, i) => (
+            {chartSeries.map((row, i) => (
               <span key={i}>
-                <i style={{ background: colors[i] }} />
+                <i style={{ background: row.color }} />
                 {row.other ? other(row.other) : name(row.value)}
               </span>
             ))}
@@ -398,7 +504,7 @@ export function BusinessReport() {
           {timeline && BigInt(data!.collected_nano) > 0n ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={timeline.points}
+                data={chartPoints}
                 margin={{ top: 10, right: 8, left: 6, bottom: 0 }}
               >
                 <CartesianGrid
@@ -408,14 +514,14 @@ export function BusinessReport() {
                 />
                 <XAxis
                   dataKey="day"
-                  tickFormatter={(v) => v.slice(5).replace("-", "/")}
+                  tickFormatter={(v) => v.slice(5)}
                   tickLine={false}
                   axisLine={{ stroke: "var(--border)" }}
                   tick={{ fill: "var(--muted)", fontSize: 11 }}
                   minTickGap={20}
                 />
                 <YAxis
-                  width={70}
+                  width={52}
                   tickLine={false}
                   axisLine={false}
                   tick={{ fill: "var(--muted)", fontSize: 11 }}
@@ -424,7 +530,7 @@ export function BusinessReport() {
                       style: "currency",
                       currency: "USD",
                       notation: "compact",
-                      maximumFractionDigits: 2,
+                      maximumSignificantDigits: 2,
                     }).format(v)
                   }
                 />
@@ -433,12 +539,12 @@ export function BusinessReport() {
                     active && payload?.length ? (
                       <div className="operations-tooltip">
                         <strong>{label} UTC</strong>
-                        {timeline.series.map((s, i) => (
+                        {chartSeries.map((s, i) => (
                           <p key={i}>
                             {s.other ? other(s.other) : name(s.value)}:{" "}
                             <b>
                               {formatMoney(
-                                payload[0].payload.exact[i],
+                                payload[0].payload.exact[s.index],
                                 "detail",
                               )}
                             </b>
@@ -448,12 +554,13 @@ export function BusinessReport() {
                     ) : null
                   }
                 />
-                {timeline.series.map((_, i) => (
+                {chartSeries.map((series) => (
                   <Bar
-                    key={i}
-                    dataKey={`series${i}`}
+                    key={series.index}
+                    dataKey={`series${series.index}`}
                     stackId="charges"
-                    fill={colors[i]}
+                    fill={series.color}
+                    radius={[2, 2, 0, 0]}
                     maxBarSize={36}
                     isAnimationActive={false}
                   />
@@ -468,12 +575,37 @@ export function BusinessReport() {
           <details className="operations-chart-data">
             <summary>
               {text(
-                "查看图表精确数据",
-                "View exact chart data",
-                "عرض بيانات الرسم الدقيقة",
-                "정확한 차트 데이터 보기",
+                "统计口径与精确数据",
+                "Scope and exact data",
+                "النطاق والبيانات الدقيقة",
+                "통계 기준 및 정확한 데이터",
               )}
             </summary>
+            <div className="operations-report-notes">
+              <p>
+                {text(
+                  "统计日期按 UTC；图表仅展示接口有记录的日期，完整日历数据见下表。金额保留原始精度。",
+                  "Reporting dates use UTC. The chart shows recorded dates; the complete calendar is below. Amounts retain their original precision.",
+                  "تواريخ التقرير بتوقيت UTC. يعرض الرسم التواريخ المسجلة والجدول التقويم الكامل مع الدقة الأصلية للمبالغ.",
+                  "통계 날짜는 UTC이며 차트는 기록된 날짜를, 표는 전체 일정을 표시합니다. 금액의 원래 정밀도를 유지합니다.",
+                )}
+              </p>
+              <p>
+                {text(
+                  "充值账号",
+                  "Top-up accounts",
+                  "حسابات الشحن",
+                  "충전 계정",
+                )}
+                : {number(data?.recharging_accounts)} ·{" "}
+                {text(
+                  "按兑换码和管理员加款实际入账去重，不含模拟支付；与已核实付费账号分开统计。",
+                  "Distinct posted redemption and administrator credits, excluding simulated payments; separate from verified paying accounts.",
+                  "حسابات أرصدة الاسترداد وإضافات المسؤول المقيدة دون الدفع التجريبي؛ منفصلة عن الدفعات المؤكدة.",
+                  "코드 교환 및 관리자 실제 충전 계정 수이며 모의 결제와 검증된 결제 계정 집계를 구분합니다.",
+                )}
+              </p>
+            </div>
             <div
               className="operations-data-scroll"
               tabIndex={0}
@@ -489,7 +621,7 @@ export function BusinessReport() {
                 <thead>
                   <tr>
                     <th>UTC</th>
-                    {timeline.series.map((s, i) => (
+                    {chartSeries.map((s, i) => (
                       <th key={i}>
                         {s.other ? other(s.other) : name(s.value)}
                       </th>
@@ -500,8 +632,10 @@ export function BusinessReport() {
                   {timeline.points.map((p) => (
                     <tr key={p.day}>
                       <th>{p.day}</th>
-                      {p.exact.map((v, i) => (
-                        <td key={i}>{formatMoney(v, "detail")}</td>
+                      {chartSeries.map((series) => (
+                        <td key={series.index}>
+                          {formatMoney(p.exact[series.index], "detail")}
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -538,10 +672,13 @@ export function BusinessReport() {
             "ترتيب الاستهلاك · الحسابات",
             "사용 순위 · 계정",
           ),
-          data?.rankings.map((r) => ({
-            value: String(r.user_id),
-            amount_nano: r.amount_nano,
-          })) ?? [],
+          businessBreakdown(
+            data?.rankings.map((r) => ({
+              value: String(r.user_id),
+              amount_nano: r.amount_nano,
+            })) ?? [],
+            20,
+          ).filter((row) => !row.other),
           true,
         )}
         {ranking(
@@ -551,9 +688,11 @@ export function BusinessReport() {
             "ترتيب الاستهلاك · النماذج",
             "사용 순위 · 모델",
           ),
-          data?.usage.models
-            .filter((row) => BigInt(row.amount_nano) > 0n)
-            .slice(0, 10) ?? [],
+          businessBreakdown(
+            data?.usage.models.filter((row) => BigInt(row.amount_nano) > 0n) ??
+              [],
+            10,
+          ).filter((row) => !row.other),
         )}
       </div>
       <nav
@@ -565,8 +704,8 @@ export function BusinessReport() {
           "관리 바로가기",
         )}
       >
-        {systemItems
-          .filter((item) => !["analytics", "sync"].includes(item.id))
+        {["requests", "channels", "models", "groups", "accounts"]
+          .flatMap((id) => systemItems.filter((item) => item.id === id))
           .map((item) => (
             <Link key={item.id} to={item.to}>
               {navigationText(
