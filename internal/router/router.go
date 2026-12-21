@@ -252,6 +252,7 @@ func New() http.Handler {
 	mux.HandleFunc("GET /api/plaza/models", controller.PlazaListModels)
 	mux.HandleFunc("GET /api/plaza/models/{id...}", controller.PlazaGetModel)
 	mux.HandleFunc("GET /api/plaza/filters", controller.PlazaFilters)
+	mux.HandleFunc("GET /api/plaza/quality", controller.PlazaQuality)
 	mux.HandleFunc("GET /api/plaza/rank", controller.PlazaRank)
 
 	// Metadata administration. Operators fill the catalog in; the plaza

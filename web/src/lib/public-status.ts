@@ -51,7 +51,7 @@ export function validatePublicStatusObservations(view: PublicStatusOverview) {
 }
 
 export function publicStatusPeriodRate(
-  days: readonly PublicStatusMetric[],
+  days: readonly Pick<PublicStatusMetric, "total_requests" | "success_count">[],
 ): number | null {
   let total = 0n;
   let successes = 0n;

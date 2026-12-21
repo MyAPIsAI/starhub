@@ -551,6 +551,20 @@
   margin-inline-start: auto;
   color: var(--muted);
   font-size: 10px;
+  font-family: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 36px;
+}
+.mwp-quality:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.mwp-quality:disabled {
+  cursor: default;
 }
 .mwp-quality > span:first-child {
   display: flex;
@@ -572,6 +586,15 @@
   height: 8px;
   background: var(--border);
   border-radius: 1px;
+}
+.mwp-quality-bars i[data-band="good"] {
+  background: #13a27b;
+}
+.mwp-quality-bars i[data-band="fair"] {
+  background: #e8b52b;
+}
+.mwp-quality-bars i[data-band="poor"] {
+  background: #d64050;
 }
 .mwp-empty {
   border: 1px solid var(--border);

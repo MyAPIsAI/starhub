@@ -22,6 +22,9 @@ import {
   workspaceQuote,
 } from "../lib/workspace-models";
 import { plazaUnavailableCopy } from "../lib/plaza-pricing";
+import { useModelQuality } from "../lib/api/model-quality";
+import { qualityBand, qualityHour, qualityRate } from "../lib/model-quality";
+import { publicStatusPeriodRate } from "../lib/public-status";
 
 export function WorkspaceVendorMark({
   vendor,
@@ -188,6 +191,9 @@ export function WorkspaceModelCard({
   compared,
   onFavorite,
   onCompare,
+  group,
+  qualityHours,
+  onQuality,
 }: {
   row: PlazaRow;
   lang: Language;
@@ -197,10 +203,30 @@ export function WorkspaceModelCard({
   compared: boolean;
   onFavorite: () => void;
   onCompare: () => void;
+  group: string;
+  qualityHours: number[];
+  onQuality: (at: number) => void;
 }) {
   const text = plazaText(lang),
     detailEvents = useCatalogDetailTarget();
   const unavailable = plazaUnavailableCopy(row.unavailable_reason, lang);
+  const firstDate = new Date(qualityHours[0] * 1000).toISOString().slice(0, 10),
+    lastDate = new Date(qualityHours.at(-1)! * 1000).toISOString().slice(0, 10);
+  // Observe fetched dialog data without issuing per-card background requests.
+  const firstQuality = useModelQuality(row.id, group, firstDate, false),
+    lastQuality = useModelQuality(row.id, group, lastDate, false);
+  const quality = qualityHours.map((at) =>
+    [firstQuality, lastQuality]
+      .flatMap((q) => (q.isError ? [] : (q.data?.hours ?? [])))
+      .find((h) => h.from === at),
+  );
+  const known = quality.filter((h) => h !== undefined);
+  const qualityLabel =
+    known.length === 12 && known.some((h) => h.total_requests > 0)
+      ? qualityRate(publicStatusPeriodRate(known))
+      : known.some((h) => h.total_requests > 0)
+        ? text("部分数据", "Partial data", "بيانات جزئية")
+        : text("暂无数据", "No data", "لا بيانات");
   return (
     <article className="mwp-card" data-model-id={row.id} {...detailEvents}>
       <header className="mwp-card-heading">
@@ -311,26 +337,49 @@ export function WorkspaceModelCard({
           )}
           {text("对比", "Compare", "مقارنة")}
         </button>
-        <Link
+        <button
+          type="button"
           className="mwp-quality"
-          to={detailURL + "#quality"}
-          state={state}
-          title={text(
-            "未提供当前分组的公开 12 小时分段质量数据；查看详情中的已有质量统计。",
-            "No public 12-hour quality series is provided for this group; see the available detail metrics.",
-            "لا تتوفر سلسلة جودة عامة لآخر 12 ساعة لهذه المجموعة؛ راجع مقاييس التفاصيل.",
+          disabled={!group}
+          aria-haspopup="dialog"
+          aria-label={text(
+            `查看 ${row.id} 小时服务状态`,
+            `View hourly service status for ${row.id}`,
+            `عرض حالة الخدمة بالساعة للنموذج ${row.id}`,
           )}
+          title={text(
+            "点击方块查看所选分组的小时统计；灰色表示尚无已读取的有效数据。",
+            "Select a bar for this group's hourly statistics. Gray means no confirmed data has been read.",
+            "اختر عمودًا لإحصاءات المجموعة بالساعة. الرمادي يعني عدم قراءة بيانات مؤكدة.",
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            const cell =
+              event.target instanceof Element
+                ? event.target.closest<HTMLElement>("[data-quality-at]")
+                : null;
+            onQuality(
+              cell ? Number(cell.dataset.qualityAt) : qualityHours.at(-1)!,
+            );
+          }}
         >
           <span>
             <bdi>{text("12 小时", "12 hours", "12 ساعة")}</bdi>
-            <span>{text("暂无数据", "No data", "لا بيانات")}</span>
+            <span>{qualityLabel}</span>
           </span>
           <span className="mwp-quality-bars" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, index) => (
-              <i key={index} />
+            {qualityHours.map((at, index) => (
+              <i
+                key={at}
+                data-quality-at={at}
+                data-band={
+                  quality[index] ? qualityBand(quality[index]) : "unknown"
+                }
+                title={`${new Date(at * 1000).toISOString().slice(0, 10)} ${qualityHour(at)} UTC · ${qualityRate(quality[index]?.success_rate)}`}
+              />
             ))}
           </span>
-        </Link>
+        </button>
       </footer>
     </article>
   );

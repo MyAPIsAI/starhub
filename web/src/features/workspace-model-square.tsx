@@ -36,6 +36,11 @@ import {
   WorkspaceVendorMark,
 } from "./workspace-model-card";
 import { WorkspaceModelComparison } from "./workspace-model-comparison";
+import {
+  ModelQualityDialog,
+  type ModelQualityTarget,
+} from "./model-quality-dialog";
+import { recentQualityHours } from "../lib/model-quality";
 import "./workspace-model-square.css";
 
 export function WorkspaceModelSquare() {
@@ -62,6 +67,15 @@ export function WorkspaceModelSquare() {
     [favoriteManager, setFavoriteManager] = useState(false),
     [selected, setSelected] = useState<string[]>([]),
     [comparisonOpen, setComparisonOpen] = useState(false);
+  const [quality, setQuality] = useState<ModelQualityTarget | null>(null);
+  const [qualityHours, setQualityHours] = useState(() => recentQualityHours());
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setQualityHours(recentQualityHours()),
+      60000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const listener = (event: StorageEvent) => {
       if (event.key === storageKey || event.key === null)
@@ -667,6 +681,11 @@ export function WorkspaceModelSquare() {
               compared={selected.includes(row.id)}
               onFavorite={() => toggleFavorite(row.id)}
               onCompare={() => toggleCompare(row.id)}
+              group={quoteGroup}
+              qualityHours={qualityHours}
+              onQuality={(at) =>
+                setQuality({ model: row.id, group: quoteGroup, at })
+              }
             />
           ))}
         </div>
@@ -761,6 +780,13 @@ export function WorkspaceModelSquare() {
           onRemove={(id) =>
             setSelected(selected.filter((value) => value !== id))
           }
+        />
+      )}
+      {quality && quality.group === quoteGroup && (
+        <ModelQualityDialog
+          target={quality}
+          lang={language}
+          onClose={() => setQuality(null)}
         />
       )}
       <Modal
