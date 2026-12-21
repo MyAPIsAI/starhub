@@ -65,19 +65,26 @@ func plazaGroupSLA(r *http.Request, group string, userID int64) (*model.ServiceG
 //	sort            recommended | discount_desc | price_asc | context_desc | newest | name_asc
 //	page, page_size pagination, page_size capped server-side
 func PlazaListModels(w http.ResponseWriter, r *http.Request) {
-	group, userID := plazaSession(r)
+	group, userGroup, userID, ok := plazaBrowseScope(w, r)
+	if !ok {
+		return
+	}
+	f := parsePlazaFilters(r)
+	if f.err != nil {
+		common.ApiError(w, 400, f.err.Error())
+		return
+	}
 	groupSLA, err := plazaGroupSLA(r, group, userID)
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, "service-level targets are unavailable")
 		return
 	}
-	rows, err := buildPlazaRows(r.Context(), group, group, userID)
+	rows, err := buildPlazaRows(r.Context(), group, userGroup, userID)
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, "failed to build model catalog: "+err.Error())
 		return
 	}
 
-	f := parsePlazaFilters(r)
 	filtered := make([]plazaRow, 0, len(rows))
 	hasAvailable := false
 	for i := range rows {
@@ -91,9 +98,9 @@ func PlazaListModels(w http.ResponseWriter, r *http.Request) {
 
 	page, pageSize := parsePagination(r)
 	total := len(filtered)
-	start := (page - 1) * pageSize
-	if start > total {
-		start = total
+	start := total
+	if page-1 <= total/pageSize {
+		start = (page - 1) * pageSize
 	}
 	end := start + pageSize
 	if end > total {
@@ -101,6 +108,7 @@ func PlazaListModels(w http.ResponseWriter, r *http.Request) {
 	}
 
 	common.ApiSuccess(w, map[string]any{
+		"browse_controls_v1":   true,
 		"has_available_models": hasAvailable,
 		"total":                total,
 		"page":                 page,
@@ -123,8 +131,11 @@ func PlazaGetModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	group, userID := plazaSession(r)
-	rows, err := buildPlazaRows(r.Context(), group, group, userID)
+	group, userGroup, userID, ok := plazaBrowseScope(w, r)
+	if !ok {
+		return
+	}
+	rows, err := buildPlazaRows(r.Context(), group, userGroup, userID)
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, "failed to build model catalog: "+err.Error())
 		return
@@ -204,8 +215,11 @@ func PlazaGetModel(w http.ResponseWriter, r *http.Request) {
 // correct, and the catalog is small enough that returning global counts and
 // letting the client render them is both simpler and never wrong.
 func PlazaFilters(w http.ResponseWriter, r *http.Request) {
-	group, userID := plazaSession(r)
-	rows, err := buildPlazaRows(r.Context(), group, group, userID)
+	group, userGroup, userID, ok := plazaBrowseScope(w, r)
+	if !ok {
+		return
+	}
+	rows, err := buildPlazaRows(r.Context(), group, userGroup, userID)
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -279,12 +293,49 @@ func PlazaFilters(w http.ResponseWriter, r *http.Request) {
 		hist = append(hist, map[string]any{"bucket": b.Label, "from": b.From, "to": b.To, "count": count})
 	}
 
+	groups, err := plazaBrowseGroups(r.Context(), userID)
+	if err != nil {
+		common.ApiError(w, 500, "browsing groups unavailable")
+		return
+	}
+	facet := func(axis func(plazaRow) []string) []option {
+		counts := map[string]int{}
+		for _, row := range rows {
+			values := axis(row)
+			if len(values) == 0 {
+				values = []string{"unknown"}
+			}
+			seen := map[string]bool{}
+			for _, value := range values {
+				if !seen[value] {
+					counts[value]++
+					seen[value] = true
+				}
+			}
+		}
+		result := make([]option, 0, len(counts))
+		for value, count := range counts {
+			result = append(result, option{Value: value, Label: value, Count: count})
+		}
+		sort.Slice(result, func(i, j int) bool { return result[i].Value < result[j].Value })
+		return result
+	}
 	common.ApiSuccess(w, map[string]any{
-		"vendors":         vendors,
-		"tags":            tags,
-		"price_histogram": hist,
-		"total":           len(rows),
-		"group":           group,
+		"groups":             groups,
+		"browse_controls_v1": true,
+		"call_types": facet(func(row plazaRow) []string {
+			if row.ModelType == "" {
+				return nil
+			}
+			return []string{row.ModelType}
+		}),
+		"input_modalities":  facet(func(row plazaRow) []string { return row.InputModalities }),
+		"output_modalities": facet(func(row plazaRow) []string { return row.OutputModalities }),
+		"vendors":           vendors,
+		"tags":              tags,
+		"price_histogram":   hist,
+		"total":             len(rows),
+		"group":             group,
 	})
 }
 
@@ -293,8 +344,11 @@ func PlazaFilters(w http.ResponseWriter, r *http.Request) {
 // Every ranking is data-driven. A model without the required data is omitted;
 // nothing is given a placeholder score to make a list look full.
 func PlazaRank(w http.ResponseWriter, r *http.Request) {
-	group, userID := plazaSession(r)
-	rows, err := buildPlazaRows(r.Context(), group, group, userID)
+	group, userGroup, userID, ok := plazaBrowseScope(w, r)
+	if !ok {
+		return
+	}
+	rows, err := buildPlazaRows(r.Context(), group, userGroup, userID)
 	if err != nil {
 		common.ApiError(w, http.StatusInternalServerError, err.Error())
 		return

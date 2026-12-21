@@ -369,6 +369,7 @@ describe("backend-only plaza catalog", () => {
       expect(html).toContain("$3");
       expect(html).toContain("$12");
       expect(html).toContain("接入此模型");
+      expect(html).toContain('href="/console/keys?create=1"');
       expect(html).not.toContain("模型不存在");
     },
   );

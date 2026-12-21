@@ -122,7 +122,18 @@ export default function ConsolePreview() {
   const identity = useSessionQueryIdentity();
   const entry = useLocation();
   if (entry.pathname.replace(/\/$/, "") === "/console/models")
-    return <RouteRedirect to="/models" />;
+    return (
+      <Navigate
+        replace
+        to={{ pathname: "/models", search: entry.search, hash: entry.hash }}
+        state={{
+          ...(entry.state && typeof entry.state === "object"
+            ? entry.state
+            : {}),
+          inConsole: true,
+        }}
+      />
+    );
   const managementSection = entry.pathname.replace(/^\/console\//, "");
   const managementTarget = Object.hasOwn(
     workspaceManagementPaths,

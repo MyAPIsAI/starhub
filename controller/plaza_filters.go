@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
@@ -11,36 +13,81 @@ import (
 // Parsing is split out from the handler so the matching rules are testable
 // without an HTTP round trip.
 type plazaFilters struct {
-	query          string
-	vendors        map[string]bool
-	tags           []string
-	contextMin     int64
-	priceMax       float64
-	modes          map[string]bool
-	availableOnly  bool
-	chatOnly       bool
-	discountedOnly bool
+	ids              map[string]bool
+	callTypes        map[string]bool
+	inputModalities  []string
+	outputModalities []string
+	err              error
+	query            string
+	vendors          map[string]bool
+	tags             []string
+	contextMin       int64
+	priceMax         float64
+	modes            map[string]bool
+	availableOnly    bool
+	chatOnly         bool
+	discountedOnly   bool
 }
 
 func parsePlazaFilters(r *http.Request) plazaFilters {
 	q := r.URL.Query()
 	f := plazaFilters{
-		query:          strings.ToLower(strings.TrimSpace(q.Get("q"))),
-		vendors:        splitSet(q.Get("vendors")),
-		tags:           splitCSV(q.Get("tags")),
-		contextMin:     atoi64(q.Get("context_min")),
-		priceMax:       atof(q.Get("price_max")),
-		modes:          splitSet(q.Get("modes")),
-		availableOnly:  q.Get("available_only") == "1",
-		chatOnly:       q.Get("chat_completions_only") == "1",
-		discountedOnly: q.Get("discounted_only") == "1",
+		callTypes:        splitSet(q.Get("call_types")),
+		inputModalities:  splitCSV(q.Get("input_modalities")),
+		outputModalities: splitCSV(q.Get("output_modalities")),
+		query:            strings.ToLower(strings.TrimSpace(q.Get("q"))),
+		vendors:          splitSet(q.Get("vendors")),
+		tags:             splitCSV(q.Get("tags")),
+		contextMin:       atoi64(q.Get("context_min")),
+		priceMax:         atof(q.Get("price_max")),
+		modes:            splitSet(q.Get("modes")),
+		availableOnly:    q.Get("available_only") == "1",
+		chatOnly:         q.Get("chat_completions_only") == "1",
+		discountedOnly:   q.Get("discounted_only") == "1",
+	}
+	if q.Has("ids") {
+		var ids []string
+		raw := q.Get("ids")
+		if len(raw) > 16384 || json.Unmarshal([]byte(raw), &ids) != nil || ids == nil || len(ids) > 50 {
+			f.err = fmt.Errorf("ids must be an array of at most 50 model identifiers")
+			return f
+		}
+		f.ids = map[string]bool{}
+		for _, id := range ids {
+			if id == "" || len(id) > 128 {
+				f.err = fmt.Errorf("invalid model identifier")
+				return f
+			}
+			f.ids[id] = true
+		}
 	}
 	return f
 }
 
 func (f *plazaFilters) matches(row *plazaRow) bool {
+	if f.err != nil || f.ids != nil && !f.ids[row.ID] {
+		return false
+	}
+	modelType := row.ModelType
+	if modelType == "" {
+		modelType = "unknown"
+	}
+	if len(f.callTypes) > 0 && !f.callTypes[modelType] {
+		return false
+	}
+	for _, axis := range []struct{ wanted, actual []string }{{f.inputModalities, row.InputModalities}, {f.outputModalities, row.OutputModalities}} {
+		for _, want := range axis.wanted {
+			if want == "unknown" {
+				if len(axis.actual) != 0 {
+					return false
+				}
+			} else if !containsString(axis.actual, want) {
+				return false
+			}
+		}
+	}
 	if f.query != "" {
-		hay := strings.ToLower(row.Name + " " + row.ID + " " + row.Vendor + " " + row.VendorDisplay + " " + row.Description)
+		hay := strings.ToLower(row.Name + " " + row.ID + " " + row.Vendor + " " + row.VendorDisplay + " " + row.Description + " " + strings.Join(row.Tags, " ") + " " + row.ModelType + " " + plazaCapabilitySearchText(row))
 		matches := strings.Contains(hay, f.query)
 		for _, description := range row.Descriptions {
 			matches = matches || strings.Contains(strings.ToLower(description), f.query)
@@ -82,6 +129,32 @@ func (f *plazaFilters) matches(row *plazaRow) bool {
 		}
 	}
 	return true
+}
+
+func plazaCapabilitySearchText(row *plazaRow) string {
+	labels := map[string]string{
+		"text":          "文本 对话 chat نص محادثة 텍스트 대화",
+		"image":         "图片 图像 صورة 이미지",
+		"video":         "视频 فيديو 비디오",
+		"audio":         "音频 صوت 오디오",
+		"embedding":     "向量 嵌入 تضمين 임베딩",
+		"rerank":        "重排 إعادة الترتيب 재순위",
+		"code":          "编程 代码 برمجة 코드",
+		"reasoning":     "推理 استدلال 추론",
+		"vision":        "视觉 رؤية 비전",
+		"function_call": "工具调用 tool calls استدعاء الأدوات 도구",
+	}
+	values := []string{row.ModelType}
+	values = append(values, row.Tags...)
+	values = append(values, row.InputModalities...)
+	values = append(values, row.OutputModalities...)
+	var result []string
+	for _, value := range values {
+		if label := labels[value]; label != "" {
+			result = append(result, label)
+		}
+	}
+	return strings.Join(result, " ")
 }
 
 // parsePagination clamps both ends. A caller asking for a million rows gets a

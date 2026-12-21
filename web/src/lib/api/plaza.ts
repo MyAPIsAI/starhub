@@ -43,6 +43,9 @@ export interface PlazaPricing {
 }
 
 export interface PlazaRow {
+  model_type?: string;
+  input_modalities?: string[];
+  output_modalities?: string[];
   id: string;
   name: string;
   vendor: string;
@@ -66,6 +69,7 @@ export interface PlazaRow {
 }
 
 export interface PlazaListResponse {
+  browse_controls_v1?: boolean;
   total: number;
   has_available_models?: boolean;
   page: number;
@@ -89,6 +93,11 @@ export interface PlazaPriceBucket {
 }
 
 export interface PlazaFiltersResponse {
+  browse_controls_v1?: boolean;
+  groups?: { id: string; name: string }[];
+  call_types?: PlazaVendorFacet[];
+  input_modalities?: PlazaVendorFacet[];
+  output_modalities?: PlazaVendorFacet[];
   vendors: PlazaVendorFacet[];
   tags: PlazaVendorFacet[];
   price_histogram: PlazaPriceBucket[];
@@ -117,6 +126,11 @@ export interface PlazaDetailResponse {
 // --- Query params ---
 
 export interface PlazaQuery {
+  group?: string;
+  ids?: string;
+  call_types?: string;
+  input_modalities?: string;
+  output_modalities?: string;
   q?: string;
   vendors?: string;
   tags?: string;
@@ -144,45 +158,73 @@ function buildQueryString(query: PlazaQuery): string {
 
 // --- Hooks ---
 
-export function usePlazaModels(query: PlazaQuery = {}, enabled = true) {
+export function usePlazaModels(
+  query: PlazaQuery = {},
+  enabled = true,
+  fresh = false,
+) {
   const identity = usePlazaIdentity();
   return useQuery<PlazaListResponse>({
     queryKey: ["plaza-models", identity, query],
     enabled,
+    ...(fresh ? { staleTime: 0, refetchOnMount: "always" as const } : {}),
     refetchInterval: (state) =>
       timeQuoteRefreshDelay(
         state.state.data?.items.map((row) => row.pricing.time_pricing) ?? [],
       ),
-    queryFn: ({ signal }) =>
-      apiGet<PlazaListResponse>(
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<PlazaListResponse>(
         `/api/plaza/models${buildQueryString(query)}`,
         signal,
-      ),
+      );
+      if (query.group && data.group !== query.group)
+        throw Error("Browsing group was not confirmed");
+      if (
+        (query.ids !== undefined ||
+          query.call_types ||
+          query.input_modalities ||
+          query.output_modalities) &&
+        data.browse_controls_v1 !== true
+      )
+        throw Error("Catalog browse filters unsupported");
+      return data;
+    },
   });
 }
 
-export function usePlazaModel(id: string | undefined) {
+export function usePlazaModel(id: string | undefined, group?: string) {
   const identity = usePlazaIdentity();
   return useQuery<PlazaDetailResponse>({
-    queryKey: ["plaza-model", identity, id],
+    queryKey: ["plaza-model", identity, id, ...(group ? [{ group }] : [])],
     enabled: Boolean(id),
     refetchInterval: (state) =>
       timeQuoteRefreshDelay([state.state.data?.model.pricing.time_pricing]),
-    queryFn: ({ signal }) =>
-      apiGet<PlazaDetailResponse>(
-        `/api/plaza/models/${encodeURIComponent(id!)}`,
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<PlazaDetailResponse>(
+        `/api/plaza/models/${encodeURIComponent(id!)}${group ? `?group=${encodeURIComponent(group)}` : ""}`,
         signal,
-      ),
+      );
+      if (group && data.group !== group)
+        throw Error("Browsing group was not confirmed");
+      return data;
+    },
   });
 }
 
-export function usePlazaFilters() {
+export function usePlazaFilters(group?: string) {
   const identity = usePlazaIdentity();
   return useQuery({
-    queryKey: ["plaza-filters", identity],
+    queryKey: ["plaza-filters", identity, ...(group ? [group] : [])],
     refetchInterval: 60_000,
-    queryFn: ({ signal }) =>
-      apiGet<PlazaFiltersResponse>("/api/plaza/filters", signal),
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<PlazaFiltersResponse>(
+        `/api/plaza/filters${group ? `?group=${encodeURIComponent(group)}` : ""}`,
+        signal,
+      );
+      if (group && data.group !== group)
+        throw Error("Browsing group was not confirmed");
+      return data;
+    },
   });
 }
 

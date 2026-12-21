@@ -205,6 +205,9 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 // plazaRow is one model as the plaza API presents it. Prices are always USD;
 // currency conversion is a presentation concern and belongs to the client.
 type plazaRow struct {
+	ModelType               string              `json:"model_type"`
+	InputModalities         []string            `json:"input_modalities"`
+	OutputModalities        []string            `json:"output_modalities"`
 	ID                      string              `json:"id"`
 	Name                    string              `json:"name"`
 	Vendor                  string              `json:"vendor"`
@@ -291,6 +294,10 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	if err != nil {
 		return nil, err
 	}
+	modalities, err := plazaPublishedModalities(ctx)
+	if err != nil {
+		return nil, err
+	}
 	names, err := model.AllPlazaModels()
 	if err != nil {
 		return nil, err
@@ -329,6 +336,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		row := plazaRow{
+			InputModalities: []string{}, OutputModalities: []string{},
 			ID:              name,
 			Name:            name,
 			Vendor:          "unknown",
@@ -340,6 +348,10 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		}
 
 		if m != nil {
+			row.ModelType = m.ModelType
+			if observed, ok := modalities[name]; ok && m.ModelType != "" && observed.ModelType == m.ModelType {
+				row.InputModalities, row.OutputModalities = observed.Input, observed.Output
+			}
 			row.Name = firstNonEmpty(m.DisplayName, name)
 			row.Vendor = firstNonEmpty(m.Vendor, inferVendorSlug(name))
 			row.VendorDisplay = firstNonEmpty(m.VendorDisplay, inferVendorDisplay(name))

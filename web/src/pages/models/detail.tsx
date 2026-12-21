@@ -1,5 +1,10 @@
-import { useState } from "react";
-import { useParams, Link, useLocation, useSearchParams } from "react-router-dom";
+import { useState, useEffect } from "react";
+import {
+  useParams,
+  Link,
+  useLocation,
+  useSearchParams,
+} from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,7 +41,7 @@ export default function ModelDetail() {
   const session = useSystemAccess((s) => s.session);
   const tokenQuery = useTokens();
   const [selectedTier, setTier] = useState<string | null>(null);
-  const { state } = useLocation();
+  const { state, hash } = useLocation();
   const [params] = useSearchParams();
   const from = params.get("from");
   // Only a relative marketplace path is a supported return destination.
@@ -44,13 +49,20 @@ export default function ModelDetail() {
     from && (from === "/models" || from.startsWith("/models?"))
       ? from
       : "/models";
-  const plazaDetail = usePlazaModel(id);
+  const plazaDetail = usePlazaModel(id, params.get("group") || undefined);
   const model =
     !plazaDetail.isError && plazaDetail.data?.model
       ? plazaToDirectoryModel(plazaDetail.data.model)
       : undefined;
   const quoteGroup = plazaDetail.data?.group ?? "";
-  // Only the current backend group has a quote; never copy it to other groups.
+  useEffect(() => {
+    if (hash !== "#quality" || !model) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById("quality")?.scrollIntoView({ block: "center" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [hash, model?.id]);
+  // Only the confirmed browse group has a quote; never copy it to other groups.
   const groups = model && quoteGroup ? [{ id: quoteGroup }] : [];
   const tier = groups.some((group) => group.id === selectedTier)
     ? selectedTier
@@ -305,7 +317,7 @@ export default function ModelDetail() {
                       )}
                 </strong>
               </div>
-              <div>
+              <div id="quality" style={{ scrollMarginTop: 100 }}>
                 <small>
                   {text("服务质量", "Service quality", "جودة الخدمة")}
                 </small>
