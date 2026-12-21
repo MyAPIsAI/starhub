@@ -20,7 +20,13 @@ import {
 import "./channel-probe-controls.css";
 import { Modal } from "../components/ui/overlay";
 
-export function ChannelProbeControls({ channel }: { channel: AdminChannel }) {
+export function ChannelProbeControls({
+  channel,
+  compact = false,
+}: {
+  channel: AdminChannel;
+  compact?: boolean;
+}) {
   const identity = useSessionQueryIdentity();
   // Keep temporary images scoped to the tested connection and signed-in session.
   const signature = JSON.stringify([
@@ -32,10 +38,16 @@ export function ChannelProbeControls({ channel }: { channel: AdminChannel }) {
     channel.model_capabilities,
     channel.task_plugin_id,
   ]);
-  return <ProbeControls key={signature} channel={channel} />;
+  return <ProbeControls key={signature} channel={channel} compact={compact} />;
 }
 
-function ProbeControls({ channel }: { channel: AdminChannel }) {
+function ProbeControls({
+  channel,
+  compact,
+}: {
+  channel: AdminChannel;
+  compact: boolean;
+}) {
   const { text } = useSettingsText();
   const test = useTestChannel();
   const [result, setResult] = useState<ChannelTestResult>();
@@ -94,41 +106,52 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
       },
     );
   };
+  const mediaActions = (
+    <>
+      <ArkImageProbe
+        channel={channel}
+        disabled={test.isPending}
+        pending={imagePending}
+        result={image}
+        onRelease={() => {
+          setImage((previous) =>
+            previous?.image_data
+              ? {
+                  ...previous,
+                  image_data: undefined,
+                  preview_status: "not_saved",
+                }
+              : previous,
+          );
+          if (!test.isPending) test.reset();
+        }}
+        onProbe={(model) => run(model, "image")}
+      />
+      <ArkVideoProbe channel={channel} disabled={test.isPending} />
+    </>
+  );
   return (
     <div
-      className={`channel-probe-controls${hasVideo ? " channel-probe-controls--video" : ""}`}
+      className={`channel-probe-controls${hasVideo ? " channel-probe-controls--video" : ""}${compact ? " channel-probe-controls--compact" : ""}`}
     >
       <div className="channel-probe-actions">
         <Button
-          size="small"
+          size={compact ? "icon" : "small"}
+          aria-label={
+            compact
+              ? `${text("测试渠道连接", "Test channel connection", "اختبار اتصال القناة")} ${channel.name}`
+              : undefined
+          }
           disabled={test.isPending}
           onClick={() => setProbeOpen(true)}
         >
           <Activity size={14} aria-hidden="true" />
-          {test.isPending && !imagePending
-            ? text("测试中…", "Testing…", "اختبار…")
-            : text("测试连通", "Test", "اختبار")}
+          {!compact &&
+            (test.isPending && !imagePending
+              ? text("测试中…", "Testing…", "اختبار…")
+              : text("测试连通", "Test", "اختبار"))}
         </Button>
-        <ArkImageProbe
-          channel={channel}
-          disabled={test.isPending}
-          pending={imagePending}
-          result={image}
-          onRelease={() => {
-            setImage((previous) =>
-              previous?.image_data
-                ? {
-                    ...previous,
-                    image_data: undefined,
-                    preview_status: "not_saved",
-                  }
-                : previous,
-            );
-            if (!test.isPending) test.reset();
-          }}
-          onProbe={(model) => run(model, "image")}
-        />
-        <ArkVideoProbe channel={channel} disabled={test.isPending} />
+        {!compact && mediaActions}
       </div>
       <Modal
         open={probeOpen}
@@ -246,6 +269,7 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
             </select>
           </label>
         </div>
+        {compact && <div className="channel-probe-actions">{mediaActions}</div>}
         {result && (
           <>
             <p>
@@ -290,21 +314,21 @@ function ProbeControls({ channel }: { channel: AdminChannel }) {
           </details>
         )}
       </Modal>
-      {result?.protocol && (
+      {!compact && result?.protocol && (
         <small>
           <bdi>
             {result.model} · {result.protocol}
           </bdi>
         </small>
       )}
-      {result && (
+      {!compact && result && (
         <ChannelProbeResult
           result={result}
           compact
           hasPreviousResult={hasPreviousResult}
         />
       )}
-      {hasVideo && (
+      {!compact && hasVideo && (
         <details className="channel-probe-video">
           <summary>
             {text("视频接入", "Video integration", "ربط الفيديو")}

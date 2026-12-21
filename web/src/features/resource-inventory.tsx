@@ -1,3 +1,4 @@
+import { SystemChannelDirectory } from "./system-channel-directory";
 import { SystemChannelList } from "./system-channel-list";
 import "./system-alignment.css";
 import { useConsoleTime as useConsoleClock } from "../components/console-time";
@@ -188,6 +189,47 @@ function ResourceInventoryView({ compact }: { compact: boolean }) {
       );
     }
   };
+  const workspaceNavigation = (
+    <nav
+      className="ri-actions ri-workspace-actions"
+      aria-label={text("资源工作区", "Resource workspace", "مساحة الموارد")}
+    >
+      {(
+        [
+          ["inventory", text("资源清单", "Inventory", "المخزون")],
+          [
+            "health",
+            text("故障与恢复", "Failures and recovery", "الأعطال والاستعادة"),
+          ],
+        ] as const
+      ).map(([id, label]) => (
+        <Button
+          key={id}
+          variant={view === id ? "primary" : "secondary"}
+          aria-pressed={view === id}
+          onClick={() => chooseView(id)}
+        >
+          {label}
+        </Button>
+      ))}
+      <Button
+        variant={view === "publication" ? "primary" : "secondary"}
+        aria-pressed={view === "publication"}
+        onClick={() => chooseView("publication")}
+      >
+        {text(
+          "网关发布预览",
+          "Gateway publication preview",
+          "معاينة نشر البوابة",
+        )}
+      </Button>
+      <Button asChild>
+        <Link to="/admin?tab=configuration#regions">
+          {text("区域目录", "Region directory", "دليل المناطق")}
+        </Link>
+      </Button>
+    </nav>
+  );
   return (
     <div
       className={`resource-inventory${compact ? " system-aligned system-channel-page" : ""}`}
@@ -198,8 +240,10 @@ function ResourceInventoryView({ compact }: { compact: boolean }) {
           <h1>
             {text(
               compact ? "渠道资源" : "渠道资源与投放",
-              "Channel inventory and placements",
-              "مخزون القنوات والنشر",
+              compact
+                ? "Channel resources"
+                : "Channel inventory and placements",
+              compact ? "موارد القنوات" : "مخزون القنوات والنشر",
             )}
           </h1>
           <p>
@@ -210,75 +254,41 @@ function ResourceInventoryView({ compact }: { compact: boolean }) {
             )}
           </p>
         </div>
-        <nav
-          className="ri-actions ri-workspace-actions"
-          aria-label={text("资源工作区", "Resource workspace", "مساحة الموارد")}
-        >
-          {(
-            [
-              ["inventory", text("资源清单", "Inventory", "المخزون")],
-              [
-                "health",
-                text(
-                  "故障与恢复",
-                  "Failures and recovery",
-                  "الأعطال والاستعادة",
-                ),
-              ],
-            ] as const
-          ).map(([id, label]) => (
-            <Button
-              key={id}
-              variant={view === id ? "primary" : "secondary"}
-              aria-pressed={view === id}
-              onClick={() => chooseView(id)}
-            >
-              {label}
-            </Button>
-          ))}
-          <Button
-            variant={view === "publication" ? "primary" : "secondary"}
-            aria-pressed={view === "publication"}
-            onClick={() => chooseView("publication")}
-          >
-            {text(
-              "网关发布预览",
-              "Gateway publication preview",
-              "معاينة نشر البوابة",
-            )}
-          </Button>
-          <Button asChild>
-            <Link to="/admin?tab=configuration#regions">
-              {text("区域目录", "Region directory", "دليل المناطق")}
-            </Link>
-          </Button>
-        </nav>
+        {!compact && workspaceNavigation}
       </header>
       {compact && view === "inventory" && (
-        <>
-          {query.isError && (
-            <p role="alert">
-              {text(
-                "资源加载失败，请刷新重试",
-                "Resources unavailable. Refresh to retry.",
-                "تعذر تحميل الموارد. حدّث للإعادة.",
-              )}
-            </p>
-          )}
-          {query.isPending && (
-            <p role="status">{text("加载中…", "Loading…", "جارٍ التحميل…")}</p>
-          )}
-          <SystemChannelList
-            catalog={data}
-            refreshing={query.isFetching}
-            refresh={() => void query.refetch()}
-            onDetail={setDetailID}
-            onPlacement={(id, mode) => setManager({ id, mode })}
-          />
-        </>
+        <SystemChannelDirectory refreshResources={() => query.refetch()} />
       )}
-      <InventoryExtras compact={compact}>
+      <InventoryExtras compact={compact} active={view !== "inventory"}>
+        {compact && workspaceNavigation}
         <div hidden={view !== "inventory"}>
+          {compact && (
+            <details className="ri-imported-channel-list">
+              <summary>
+                {text(
+                  "导入资源按渠道查看",
+                  "Imported resources by channel",
+                  "الموارد المستوردة حسب القناة",
+                )}
+              </summary>
+              {query.isError && (
+                <p role="alert">
+                  {text(
+                    "导入资源未确认，请刷新。",
+                    "Imported resources unconfirmed; refresh.",
+                    "الموارد المستوردة غير مؤكدة؛ حدّث.",
+                  )}
+                </p>
+              )}
+              <SystemChannelList
+                catalog={data}
+                refreshing={query.isFetching}
+                refresh={() => void query.refetch()}
+                onDetail={setDetailID}
+                onPlacement={(id, mode) => setManager({ id, mode })}
+              />
+            </details>
+          )}
           <ResourceEntrySync
             revision={data?.revision}
             hasSnapshot={Boolean(snapshot)}
@@ -745,13 +755,15 @@ function ResourceInventoryView({ compact }: { compact: boolean }) {
 function InventoryExtras({
   compact,
   children,
+  active = false,
 }: {
+  active?: boolean;
   compact: boolean;
   children: ReactNode;
 }) {
   const { text } = useSettingsText();
   return compact ? (
-    <details className="system-more">
+    <details className="system-more" open={active}>
       <summary>
         {text(
           "同步、发布与资源清单",

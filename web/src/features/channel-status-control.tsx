@@ -10,7 +10,13 @@ import {
 import { channelResourceStatus } from "../lib/channel-status";
 import { useSettingsText } from "./settings-text";
 
-export function ChannelStatusControl({ channel }: { channel: AdminChannel }) {
+export function ChannelStatusControl({
+  channel,
+  compact = false,
+}: {
+  channel: AdminChannel;
+  compact?: boolean;
+}) {
   const { text } = useSettingsText();
   const mutation = useSetChannelStatus();
   const resourceMutation = useSetChannelResourceStatus();
@@ -20,9 +26,9 @@ export function ChannelStatusControl({ channel }: { channel: AdminChannel }) {
   const resources = channel.resource_state;
   if (!status || !resources)
     return (
-      <span role="alert">
+      <span role="alert" className={compact ? "scd-unknown-status" : undefined}>
         {text(
-          "资源状态待确认，请刷新。",
+          compact ? "—" : "资源状态待确认，请刷新。",
           "Resource state unavailable. Please refresh.",
           "حالة الموارد غير متاحة. يرجى التحديث.",
         )}
@@ -51,15 +57,20 @@ export function ChannelStatusControl({ channel }: { channel: AdminChannel }) {
   return (
     <div>
       <Button
-        size="small"
+        size={compact ? "icon" : "small"}
+        className={compact ? "scd-resource-switch" : undefined}
         variant="ghost"
         data-channel-status={status}
-        style={{
-          background: `var(--${color}-soft)`,
-          color: "var(--text)",
-          borderColor: `var(--${color})`,
-          fontWeight: 600,
-        }}
+        style={
+          compact
+            ? undefined
+            : {
+                background: `var(--${color}-soft)`,
+                color: "var(--text)",
+                borderColor: `var(--${color})`,
+                fontWeight: 600,
+              }
+        }
         aria-label={action}
         title={action}
         aria-haspopup="dialog"
@@ -67,8 +78,14 @@ export function ChannelStatusControl({ channel }: { channel: AdminChannel }) {
         disabled={pending}
         onClick={() => setOpen(true)}
       >
-        {summary}
-        <ChevronDown size={12} aria-hidden="true" />
+        {compact ? (
+          <span aria-hidden="true" />
+        ) : (
+          <>
+            {summary}
+            <ChevronDown size={12} aria-hidden="true" />
+          </>
+        )}
       </Button>
       <Modal
         open={open}

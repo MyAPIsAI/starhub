@@ -45,6 +45,7 @@ import {
   userIsActive,
   quotaToUsd,
   type AdminUser,
+  type AdminChannel,
 } from "../../lib/api/admin";
 import {
   useCreateChannel,
@@ -79,6 +80,23 @@ const newChannelForm = (type = 1): ChannelInput => ({
   status: 1,
   priority: 0,
   weight: 1,
+});
+
+const channelDraft = (ch: AdminChannel): ChannelInput => ({
+  name: ch.name,
+  key: "",
+  models: ch.models,
+  model_capabilities: ch.model_capabilities ?? {},
+  model_observations: ch.model_observations ?? {},
+  group: ch.group || "default",
+  base_url: ch.base_url,
+  api_version: ch.type === 3 ? ch.api_version : undefined,
+  key_mode: ch.key_mode,
+  type: ch.type,
+  task_plugin_id: ch.task_plugin_id ?? 0,
+  status: ch.status,
+  priority: ch.priority,
+  weight: ch.weight,
 });
 
 export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
@@ -137,23 +155,68 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const [channelModalOpen, setChannelModalOpen] = useState(false);
   const [pluginBusy, setPluginBusy] = useState(false);
   const [editingChannel, setEditingChannel] = useState<number | null>(null);
+  const [channelActionError, setChannelActionError] = useState("");
   const [channelForm, setChannelForm] = useState<ChannelInput>(newChannelForm);
   useEffect(() => {
     if (
       tab !== "channels" ||
-      searchParams.get("create_channel") !== "ark" ||
+      !["ark", "new"].includes(searchParams.get("create_channel") ?? "") ||
       !isAdmin(authRole)
     )
       return;
     setEditingChannel(null);
     returnToChannels.current = true;
-    setChannelForm(newChannelForm(32));
+    setChannelActionError("");
+    setChannelForm(
+      newChannelForm(searchParams.get("create_channel") === "ark" ? 32 : 1),
+    );
     setChannelModalOpen(true);
     // Consume the action so canceling or refreshing does not reopen the modal.
     const next = new URLSearchParams(searchParams);
     next.delete("create_channel");
     navigate({ search: `?${next}`, hash }, { replace: true });
   }, [tab, searchParams, navigate, hash, authRole]);
+  useEffect(() => {
+    const id = searchParams.get("edit_channel");
+    if (
+      tab !== "channels" ||
+      !id ||
+      !isAdmin(authRole) ||
+      channelsQuery.isLoading
+    )
+      return;
+    const channel =
+      !channelsQuery.isError &&
+      channelsQuery.data?.find(
+        (row) => Number.isSafeInteger(row.id) && String(row.id) === id,
+      );
+    if (channel) {
+      setEditingChannel(channel.id);
+      setChannelForm(channelDraft(channel));
+      setChannelActionError("");
+      setChannelModalOpen(true);
+      returnToChannels.current = true;
+    } else
+      setChannelActionError(
+        text(
+          "无法确认所选渠道，请刷新渠道列表后重试。",
+          "The selected channel is unconfirmed. Refresh the channel list and retry.",
+          "القناة المحددة غير مؤكدة. حدّث قائمة القنوات وأعد المحاولة.",
+        ),
+      );
+    const next = new URLSearchParams(searchParams);
+    next.delete("edit_channel");
+    navigate({ search: `?${next}`, hash }, { replace: true });
+  }, [
+    tab,
+    searchParams,
+    navigate,
+    hash,
+    authRole,
+    channelsQuery.data,
+    channelsQuery.isLoading,
+    channelsQuery.isError,
+  ]);
   useEffect(() => {
     if (tab !== "channels" || hash !== "#channels" || channelModalOpen) return;
     const frame = requestAnimationFrame(() => {
@@ -590,6 +653,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               </div>
             </div>
 
+            {channelActionError && <p role="alert">{channelActionError}</p>}
             {/* Channel list from backend */}
             <section
               id="channels"
@@ -776,25 +840,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                               variant="secondary"
                               onClick={() => {
                                 setEditingChannel(ch.id);
-                                setChannelForm({
-                                  name: ch.name,
-                                  key: "",
-                                  models: ch.models,
-                                  model_capabilities:
-                                    ch.model_capabilities ?? {},
-                                  model_observations:
-                                    ch.model_observations ?? {},
-                                  group: ch.group || "default",
-                                  base_url: ch.base_url,
-                                  api_version:
-                                    ch.type === 3 ? ch.api_version : undefined,
-                                  key_mode: ch.key_mode,
-                                  type: ch.type,
-                                  task_plugin_id: ch.task_plugin_id ?? 0,
-                                  status: ch.status,
-                                  priority: ch.priority,
-                                  weight: ch.weight,
-                                });
+                                setChannelForm(channelDraft(ch));
                                 setChannelModalOpen(true);
                               }}
                             >

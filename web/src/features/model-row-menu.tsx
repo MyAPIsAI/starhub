@@ -1,3 +1,4 @@
+import "./row-action-menu.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
@@ -7,6 +8,7 @@ export function ModelRowMenu({
   model,
   actions,
   children,
+  triggerLabel,
 }: {
   model: string;
   actions: {
@@ -16,6 +18,7 @@ export function ModelRowMenu({
     danger?: boolean;
   }[];
   children?: ReactNode;
+  triggerLabel?: string;
 }) {
   const { text } = useSettingsText();
   const id = useId();
@@ -82,7 +85,10 @@ export function ModelRowMenu({
         id={`${id}-trigger`}
         type="button"
         className="sm-row-more-trigger"
-        aria-label={`${text("更多模型操作", "More model actions", "المزيد من إجراءات النموذج")} ${model}`}
+        aria-label={
+          triggerLabel ??
+          `${text("更多模型操作", "More model actions", "المزيد من إجراءات النموذج")} ${model}`
+        }
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

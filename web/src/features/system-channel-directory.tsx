@@ -1,0 +1,549 @@
+import { toast } from "sonner";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronRight, PanelRightOpen, Search } from "lucide-react";
+import { Button } from "../components/ui/button";
+import { ConfirmDialog } from "../components/ui/overlay";
+import { useAdminChannels } from "../lib/api/admin";
+import { useDeleteChannel } from "../lib/api/channel";
+import { useServiceGroupCatalog } from "../lib/api/service-group";
+import { useRoutingSyncStatus } from "../lib/api/routing-sync";
+import {
+  browseSystemChannels,
+  channelGroups,
+  type DirectoryRow,
+} from "../lib/system-channel-directory";
+import { channelTypeOption } from "../lib/channel-types";
+import { ChannelProbeControls } from "./channel-probe-controls";
+import { ChannelStatusControl } from "./channel-status-control";
+import { ModelRowMenu } from "./model-row-menu";
+import { useSettingsText } from "./settings-text";
+import "./system-channel-directory.css";
+
+export function SystemChannelDirectory({
+  refreshResources,
+}: {
+  refreshResources: () => Promise<unknown>;
+}) {
+  const { text } = useSettingsText();
+  const query = useAdminChannels(),
+    groupQuery = useServiceGroupCatalog(true),
+    routingQuery = useRoutingSyncStatus();
+  const [view, setView] = useState<"channel" | "model">("channel"),
+    [search, setSearch] = useState(""),
+    [group, setGroup] = useState(""),
+    [status, setStatus] = useState(""),
+    [page, setPage] = useState(0),
+    [refreshing, setRefreshing] = useState(false);
+  const [notice, setNotice] = useState("");
+  const notify = (message: string, failed = false) => {
+    setNotice(message);
+    if (failed) toast.error(message, { position: "top-center" });
+    else toast.success(message, { position: "top-center" });
+  };
+  const channels = query.isError ? undefined : query.data;
+  const routing = routingQuery.isError ? undefined : routingQuery.data;
+  const names = new Map(
+    groupQuery.isError
+      ? []
+      : groupQuery.data?.groups.map((g) => [g.group_id, g.name]),
+  );
+  const groupIDs = [
+    ...new Set([
+      ...(channels ?? []).flatMap(channelGroups),
+      ...(group ? [group] : []),
+    ]),
+  ].sort();
+  const rows = browseSystemChannels(
+    channels ?? [],
+    view,
+    search,
+    group,
+    status,
+  );
+  const pages = Math.max(1, Math.ceil(rows.length / 20)),
+    currentPage = Math.min(page, pages - 1);
+  const refresh = async () => {
+    setRefreshing(true);
+    setNotice("");
+    try {
+      await Promise.allSettled([
+        query.refetch(),
+        groupQuery.refetch(),
+        routingQuery.refetch(),
+        refreshResources(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  const filter = (action: () => void) => {
+    action();
+    setPage(0);
+  };
+  const unknown = text("未确认", "Unconfirmed", "غير مؤكد");
+  return (
+    <div className="system-channel-directory" data-channel-directory>
+      <div className="scd-source-strip">
+        <span>
+          {text("资源目录", "Resource directory", "دليل الموارد")}{" "}
+          <strong>
+            {text("本地网关", "Local gateway", "البوابة المحلية")}
+          </strong>
+        </span>
+        <span>
+          {text("路由快照来源", "Routing snapshot", "لقطة التوجيه")}{" "}
+          <strong>
+            {!routing
+              ? unknown
+              : routing.loaded_snapshot
+                ? text("服务端快照", "Server snapshot", "لقطة الخادم")
+                : text(
+                    "未加载快照",
+                    "No loaded snapshot",
+                    "لا توجد لقطة محملة",
+                  )}
+          </strong>
+        </span>
+        <span>
+          {text("当前路由", "Routing state", "حالة التوجيه")}{" "}
+          <strong>
+            {!routing
+              ? unknown
+              : routing.synchronization.serving_process.stale
+                ? text(
+                    "快照待同步",
+                    "Snapshot awaiting sync",
+                    "اللقطة تنتظر المزامنة",
+                  )
+                : text("服务端规则", "Server rules", "قواعد الخادم")}
+          </strong>
+        </span>
+      </div>
+      <section className="scd-card">
+        <div className="scd-toolbar">
+          <div
+            className="system-segments scd-segments"
+            role="group"
+            aria-label={text("渠道浏览方式", "Channel view", "عرض القنوات")}
+          >
+            {(["channel", "model"] as const).map((mode) => (
+              <button
+                type="button"
+                key={mode}
+                aria-pressed={view === mode}
+                onClick={() => filter(() => setView(mode))}
+              >
+                {mode === "channel"
+                  ? text("按渠道查看", "By channel", "حسب القناة")
+                  : text("按模型查看", "By model", "حسب النموذج")}
+              </button>
+            ))}
+          </div>
+          <label className="scd-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              aria-label={text(
+                "搜索渠道、模型或资源编号",
+                "Search channels, models or resource IDs",
+                "ابحث عن القنوات أو النماذج أو معرفات الموارد",
+              )}
+              placeholder={text(
+                "搜索渠道、模型或资源编号",
+                "Search channels, models or resource IDs",
+                "ابحث عن القنوات أو النماذج أو معرفات الموارد",
+              )}
+              value={search}
+              onChange={(e) => filter(() => setSearch(e.target.value))}
+            />
+          </label>
+          <select
+            aria-label={text("服务分组", "Service group", "مجموعة الخدمة")}
+            value={group}
+            onChange={(e) => filter(() => setGroup(e.target.value))}
+          >
+            <option value="">
+              {text("全部服务分组", "All groups", "كل المجموعات")}
+            </option>
+            {groupIDs.map((id) => (
+              <option key={id} value={id}>
+                {names.get(id) || id}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={text("渠道状态", "Channel status", "حالة القناة")}
+            value={status}
+            onChange={(e) => filter(() => setStatus(e.target.value))}
+          >
+            {[
+              ["", text("全部状态", "All statuses", "كل الحالات")],
+              ["enabled", text("全部启用", "Enabled", "مفعلة")],
+              ["partial", text("部分启用", "Partial", "جزئية")],
+              ["closed", text("关闭", "Closed", "متوقفة")],
+              ["unknown", unknown],
+            ].map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <div className="scd-toolbar-actions">
+            <Button
+              size="small"
+              disabled={refreshing || query.isFetching}
+              onClick={() => void refresh()}
+            >
+              {text("刷新", "Refresh", "تحديث")}
+            </Button>
+            <Button size="small" variant="primary" asChild>
+              <Link to="/admin?tab=channels&create_channel=new">
+                {text("新增渠道", "New channel", "قناة جديدة")}
+              </Link>
+            </Button>
+          </div>
+        </div>
+        {notice && (
+          <p className="scd-notice sr-only" role="status">
+            {notice}
+          </p>
+        )}
+        {query.isError && (
+          <p className="scd-notice" role="alert">
+            {text(
+              "渠道读取失败，旧数据已隐藏，请刷新重试。",
+              "Channels could not be read. Cached data is hidden; refresh to retry.",
+              "تعذرت قراءة القنوات. أُخفيت البيانات السابقة؛ حدّث للمحاولة.",
+            )}
+          </p>
+        )}
+        {rows.slice(currentPage * 20, (currentPage + 1) * 20).map((row) => (
+          <ChannelDirectoryRow
+            key={row.key}
+            row={row}
+            groupNames={names}
+            onNotice={notify}
+          />
+        ))}
+        {!rows.length && (
+          <p className="scd-empty" role="status">
+            {query.isPending
+              ? text(
+                  "正在读取渠道…",
+                  "Loading channels…",
+                  "جارٍ تحميل القنوات…",
+                )
+              : channels
+                ? text(
+                    "没有匹配的渠道资源",
+                    "No matching channel resources",
+                    "لا توجد موارد قنوات مطابقة",
+                  )
+                : unknown}
+          </p>
+        )}
+        {pages > 1 && (
+          <div className="system-list-pagination">
+            <span>
+              {currentPage + 1} / {pages}
+            </span>
+            <Button
+              size="small"
+              disabled={!currentPage}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              {text("上一页", "Previous", "السابق")}
+            </Button>
+            <Button
+              size="small"
+              disabled={currentPage >= pages - 1}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              {text("下一页", "Next", "التالي")}
+            </Button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+function ChannelDirectoryRow({
+  row,
+  groupNames,
+  onNotice,
+}: {
+  row: DirectoryRow;
+  groupNames: Map<string, string>;
+  onNotice: (message: string, failed?: boolean) => void;
+}) {
+  const { text } = useSettingsText(),
+    navigate = useNavigate();
+  const [open, setOpen] = useState(false),
+    [page, setPage] = useState(0),
+    [deleting, setDeleting] = useState(false),
+    [error, setError] = useState("");
+  const deletion = useDeleteChannel();
+  const channel = row.channel,
+    type = channel && channelTypeOption(channel.type);
+  const pages = Math.max(1, Math.ceil(row.resources.length / 20)),
+    currentPage = Math.min(page, pages - 1);
+  const edit = (id: number) =>
+    navigate(`/admin?tab=channels&edit_channel=${id}`);
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      onNotice(
+        text("已复制到剪贴板", "Copied to clipboard", "نُسخ إلى الحافظة"),
+      );
+    } catch {
+      onNotice(
+        text(
+          "复制失败，请重试或手动复制。",
+          "Copy failed. Retry or copy manually.",
+          "فشل النسخ. أعد المحاولة أو انسخ يدويًا.",
+        ),
+        true,
+      );
+    }
+  };
+  return (
+    <section
+      className="scd-row"
+      data-gateway-channel={channel?.id}
+      data-directory-row={row.key}
+    >
+      <div className="scd-channel-grid">
+        <button
+          type="button"
+          className="scd-channel-name"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          aria-label={`${text("展开资源", "Expand resources", "عرض الموارد")} ${row.name}`}
+        >
+          <ChevronRight size={14} aria-hidden="true" />
+          <span>
+            <strong>
+              <bdi>{row.name}</bdi>
+            </strong>
+            <small>
+              {channel ? (
+                <>
+                  <bdi>#{channel.id}</bdi> ·{" "}
+                  {text("沿用渠道协议", "Channel protocol", "بروتوكول القناة")}
+                </>
+              ) : (
+                text(
+                  "标准模型 · 跨渠道资源",
+                  "Standard model · channel resources",
+                  "نموذج قياسي · موارد القنوات",
+                )
+              )}
+            </small>
+          </span>
+        </button>
+        <span className="scd-type">
+          {type
+            ? text(...type.label)
+            : channel
+              ? `Type ${channel.type}`
+              : text("标准模型", "Standard model", "نموذج قياسي")}
+        </span>
+        <span className="system-badges scd-groups">
+          {row.groups.map((id) => (
+            <span key={id} title={id}>
+              <bdi>{groupNames.get(id) || id}</bdi>
+            </span>
+          ))}
+        </span>
+        <span className="scd-count">
+          {text("启用实例", "Enabled instances", "موارد مفعلة")}{" "}
+          <bdi>
+            {row.summary
+              ? `${row.summary.enabled} / ${row.summary.total}`
+              : "—"}
+          </bdi>
+        </span>
+        <div className="scd-row-actions">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={`${text("查看资源", "View resources", "عرض الموارد")} ${row.name}`}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <PanelRightOpen size={15} aria-hidden="true" />
+          </Button>
+          {channel && (
+            <>
+              <ChannelProbeControls channel={channel} compact />
+              {row.status === "unknown" ? (
+                <span
+                  className="scd-unknown-status"
+                  title={text(
+                    "资源状态未确认，请刷新",
+                    "Resource status unconfirmed; refresh",
+                    "حالة الموارد غير مؤكدة؛ حدّث",
+                  )}
+                >
+                  —
+                </span>
+              ) : (
+                <ChannelStatusControl channel={channel} compact />
+              )}
+              <ModelRowMenu
+                model={row.name}
+                triggerLabel={`${text("更多渠道操作", "More channel actions", "المزيد من إجراءات القناة")} ${row.name}`}
+                actions={[
+                  {
+                    label: text("编辑渠道", "Edit channel", "تحرير القناة"),
+                    run: () => edit(channel.id),
+                  },
+                  {
+                    label: text(
+                      "复制渠道编号",
+                      "Copy channel ID",
+                      "نسخ معرف القناة",
+                    ),
+                    run: () => void copy(String(channel.id)),
+                  },
+                  {
+                    label: text(
+                      "复制上游地址",
+                      "Copy upstream URL",
+                      "نسخ عنوان المزود",
+                    ),
+                    run: () => void copy(channel.base_url),
+                    disabled: !channel.base_url,
+                  },
+                  {
+                    label: text("删除渠道", "Delete channel", "حذف القناة"),
+                    run: () => {
+                      deletion.reset();
+                      setError("");
+                      setDeleting(true);
+                    },
+                    danger: true,
+                  },
+                ]}
+              >
+                <small>
+                  {text(
+                    "优先级 / 权重",
+                    "Priority / weight",
+                    "الأولوية / الوزن",
+                  )}
+                  :{" "}
+                  <bdi>
+                    {channel.priority} / {channel.weight}
+                  </bdi>
+                </small>
+              </ModelRowMenu>
+            </>
+          )}
+        </div>
+      </div>
+      {open && (
+        <div className="scd-resources">
+          {row.resources
+            .slice(currentPage * 20, (currentPage + 1) * 20)
+            .map((resource) => (
+              <div
+                className="scd-resource"
+                key={`${resource.channel.id}:${resource.model}`}
+                data-native-resource={resource.model}
+              >
+                <div>
+                  <strong>
+                    <bdi>
+                      {channel ? resource.model : resource.channel.name}
+                    </bdi>
+                  </strong>
+                  <small>
+                    <bdi>
+                      #{resource.channel.id} · {resource.model}
+                    </bdi>
+                  </small>
+                </div>
+                <span>
+                  {resource.enabled === undefined
+                    ? text(
+                        "状态未确认",
+                        "Status unconfirmed",
+                        "الحالة غير مؤكدة",
+                      )
+                    : resource.enabled
+                      ? text("启用", "Enabled", "مفعلة")
+                      : text("关闭", "Closed", "متوقفة")}
+                </span>
+                <Button size="small" onClick={() => edit(resource.channel.id)}>
+                  {text("编辑渠道", "Edit channel", "تحرير القناة")}
+                </Button>
+              </div>
+            ))}
+          {!row.resources.length && (
+            <p>
+              {text(
+                "此渠道尚无模型资源。",
+                "This channel has no model resources.",
+                "لا توجد موارد نماذج لهذه القناة.",
+              )}
+            </p>
+          )}
+          {pages > 1 && (
+            <div className="system-list-pagination">
+              <span>
+                {currentPage + 1} / {pages}
+              </span>
+              <Button
+                size="small"
+                disabled={!currentPage}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                {text("上一页", "Previous", "السابق")}
+              </Button>
+              <Button
+                size="small"
+                disabled={currentPage >= pages - 1}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                {text("下一页", "Next", "التالي")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="scd-notice">
+          {error}
+        </p>
+      )}
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={(next) => {
+          if (!deletion.isPending) setDeleting(next);
+        }}
+        title={text("删除渠道？", "Delete channel?", "حذف القناة؟")}
+        description={text(
+          `确认删除 ${row.name}（#${channel?.id}）？这会移除网关渠道及其服务能力。`,
+          `Delete ${row.name} (#${channel?.id})? This removes the gateway channel and its serving capability.`,
+          `حذف ${row.name} (#${channel?.id})؟ سيؤدي هذا إلى إزالة قناة البوابة وإمكانية الخدمة.`,
+        )}
+        onConfirm={() => {
+          if (!channel || deletion.isPending) return;
+          deletion.mutate(channel.id, {
+            onSuccess: () =>
+              onNotice(text("渠道已删除", "Channel deleted", "حُذفت القناة")),
+            onError: () =>
+              setError(
+                text(
+                  "删除结果未确认，请刷新核对后重试。",
+                  "Deletion is unconfirmed. Refresh to verify before retrying.",
+                  "الحذف غير مؤكد. حدّث للتحقق قبل المحاولة.",
+                ),
+              ),
+          });
+        }}
+      />
+    </section>
+  );
+}
