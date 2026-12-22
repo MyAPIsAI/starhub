@@ -13,13 +13,12 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
-  Terminal,
+  SquareTerminal,
   Ticket,
   UserRound,
   Users,
   Wallet,
   Megaphone,
-  Layers3,
   type LucideIcon,
 } from "lucide-react";
 import { isAdmin, ROLE_ROOT, type SystemRole } from "./system-access";
@@ -71,7 +70,7 @@ export const workspaceItems: NavigationItem[] = [
     id: "playground",
     to: "/console/playground",
     label: ["调试台", "Playground", "ساحة التجربة", "플레이그라운드"],
-    icon: Terminal,
+    icon: SquareTerminal,
   },
   {
     id: "usage",
@@ -186,7 +185,7 @@ export const managementGroups: NavigationGroup[] = [
         to: "/console/system/groups",
         related: ["/console/system/admin-groups"],
         label: ["服务分组", "Service groups", "مجموعات الخدمة", "서비스 그룹"],
-        icon: Layers3,
+        icon: ShieldCheck,
       },
       {
         id: "channels",
@@ -317,10 +316,12 @@ export function visibleManagementGroups(role: SystemRole): NavigationGroup[] {
 export const systemItems: NavigationItem[] = [
   {
     ...managementGroups[0].items[0],
+    icon: LayoutDashboard,
     label: ["运营概览", "Operations overview", "نظرة العمليات", "운영 개요"],
   },
   {
     ...managementGroups[0].items[1],
+    icon: UserRound,
     label: [
       "账号管理与对账",
       "Accounts and reconciliation",
@@ -329,9 +330,10 @@ export const systemItems: NavigationItem[] = [
     ],
   },
   managementGroups[1].items[0],
-  managementGroups[1].items[1],
+  { ...managementGroups[1].items[1], icon: ShieldCheck },
   {
     ...managementGroups[1].items[2],
+    icon: SquareTerminal,
     label: ["渠道资源", "Channel resources", "موارد القنوات", "채널 리소스"],
   },
   {

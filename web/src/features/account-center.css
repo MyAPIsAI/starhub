@@ -16,10 +16,11 @@
   gap: 20px;
 }
 .ac-heading h1 {
-  font-size: 26px;
+  font-size: 30px;
+  line-height: 36px;
   letter-spacing: -0.025em;
   margin: 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 .ac-heading p,
 .ac-section-heading p {
@@ -513,7 +514,8 @@
     gap: 12px;
   }
   .ac-heading h1 {
-    font-size: 22px;
+    font-size: 24px;
+    line-height: 32px;
   }
   .ac-heading p {
     font-size: 13px;
@@ -644,7 +646,13 @@
   margin-top: -40px;
   border: 4px solid var(--surface);
   border-radius: 20px;
-  background: linear-gradient(135deg, var(--brand), #353091);
+  background: linear-gradient(
+    115deg,
+    #20c9ed,
+    #8759f4 48%,
+    #f16ba6 75%,
+    #f9a94b
+  );
   color: white;
   box-shadow: 0 4px 10px #0002;
   font-size: 26px;

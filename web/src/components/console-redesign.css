@@ -1162,11 +1162,12 @@
   gap: 18px;
   flex-wrap: wrap;
 }
-.xy-main
-  > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+:where(
+    .xy-main > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+  )
   h1 {
-  font-size: 26px !important;
-  font-weight: 600 !important;
+  font-size: 26px;
+  font-weight: 600;
   letter-spacing: -0.035em;
 }
 .xy-main > div:not(.xy-overview):not(.extension-page) h1 + p {
@@ -1631,10 +1632,12 @@
     flex-direction: column;
     align-items: flex-start !important;
   }
-  .xy-main
-    > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+  :where(
+      .xy-main
+        > div:not(.xy-overview, .extension-page, .bc-page, .system-aligned)
+    )
     h1 {
-    font-size: 24px !important;
+    font-size: 24px;
   }
   .xy-main
     > div:not(.xy-overview):not(.extension-page)

@@ -173,13 +173,6 @@ function QualityReportView() {
       <header className="qr-heading">
         <div>
           <h1>{text("服务质量", "Service quality", "جودة الخدمة")}</h1>
-          <p>
-            {text(
-              "当前账号在各服务分组与实际模型上的表现，对照当前已发布目标。",
-              "Your account’s performance by service group and actual model, compared with current published targets.",
-              "أداء حسابك حسب مجموعة الخدمة والنموذج الفعلي مقارنة بالأهداف المنشورة الحالية.",
-            )}
-          </p>
         </div>
         <div className="qr-actions">
           <div
@@ -241,11 +234,6 @@ function QualityReportView() {
           </Button>
         </div>
       </header>
-      <p className="qr-window" dir="ltr">
-        {valid
-          ? `${date(from)} — ${date(until)} · UTC · ${text("结束不含", "End exclusive", "النهاية غير مشمولة")}`
-          : "—"}
-      </p>
       {period === "custom" && (
         <div className="qr-dates">
           <label>
@@ -388,12 +376,10 @@ function QualityReportView() {
       <div className="qr-unit-heading">
         <div>
           <h2>{text("统计单元", "Statistical units", "وحدات الإحصاء")}</h2>
-          <p>
-            {text(
-              "服务分组 × 实际模型 · UTC 完成时间",
-              "Service group × actual model · UTC completion time",
-              "مجموعة الخدمة × النموذج الفعلي · وقت الاكتمال UTC",
-            )}
+          <p className="qr-window" dir="ltr">
+            {valid
+              ? `${date(from)} — ${date(until)} · UTC · ${text("结束不含", "End exclusive", "النهاية غير مشمولة")}`
+              : "—"}
           </p>
         </div>
         <div className="qr-filters">
@@ -576,6 +562,11 @@ function QualityReportView() {
         )}
       </div>
       <p className="qr-footnote">
+        {text(
+          "服务分组 × 实际模型 · UTC 完成时间。",
+          "Service group × actual model · UTC completion time. ",
+          "مجموعة الخدمة × النموذج الفعلي · وقت الاكتمال UTC. ",
+        )}
         {text(
           "仅当前账号；首词按真实输入分桶，未知输入单列。判定采用当前发布目标，至少 20 个有效样本；没有已发布的首词目标。",
           "Current account only. First content uses observed input buckets, with unknown input separate. Comparisons use current published targets and at least 20 valid samples; no first-content target is published.",

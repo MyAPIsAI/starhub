@@ -1117,7 +1117,9 @@
 }
 .admin-content:not([data-extension-page]):not([data-admin-tab="analytics"])
   h1:not(.system-aligned h1) {
-  font-size: 26px !important;
+  font-size: 30px !important;
+  font-weight: 600;
+  line-height: 36px;
   letter-spacing: -0.04em;
 }
 .admin-content:not([data-extension-page]) h1 + p {
@@ -1324,5 +1326,13 @@
   }
   .docs-outline a:is(:hover, [aria-current]) {
     color: var(--brand);
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-content:not([data-extension-page]):not([data-admin-tab="analytics"])
+    h1:not(.system-aligned h1) {
+    font-size: 24px !important;
+    line-height: 32px;
   }
 }

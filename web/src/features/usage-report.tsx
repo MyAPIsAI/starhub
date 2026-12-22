@@ -4,8 +4,8 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Download, SlidersHorizontal } from "lucide-react";
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -323,13 +323,6 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
       <header className="usage-heading">
         <div>
           <h1>{text("用量", "Usage", "الاستخدام")}</h1>
-          <p>
-            {text(
-              "查看密钥、模型和分组的消耗。统计时区 UTC；仅当前账号的真实调用记录。",
-              "Explore usage by key, model and group. UTC; real requests for the current account only.",
-              "استخدام المفاتيح والنماذج والمجموعات. بتوقيت UTC؛ طلبات الحساب الحالي الفعلية فقط.",
-            )}
-          </p>
         </div>
         <div className="usage-report-actions">
           <Button
@@ -413,9 +406,9 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
           text("全部模型", "All models", "كل النماذج"),
         )}
         {filterSelect(
-          "vendor",
-          "vendor",
-          text("全部厂商", "All vendors", "كل المزوّدين"),
+          "group",
+          "group",
+          text("全部分组", "All groups", "كل المجموعات"),
         )}
         {filterSelect(
           "call_type",
@@ -434,11 +427,6 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
             "passthrough",
           ],
         )}
-        {filterSelect(
-          "group",
-          "group",
-          text("全部分组", "All groups", "كل المجموعات"),
-        )}
         {usageFilterKeys.some((key) => params.has(key)) && (
           <Button size="small" variant="ghost" onClick={reset}>
             {text("清除筛选", "Clear filters", "مسح المرشحات")}
@@ -451,6 +439,11 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
             <ChevronDown size={12} />
           </summary>
           <div>
+            {filterSelect(
+              "vendor",
+              "vendor",
+              text("全部厂商", "All vendors", "كل المزوّدين"),
+            )}
             {filterSelect(
               "request_mode",
               "request_mode",
@@ -732,7 +725,7 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
           aria-label={`${metricLabel(unit)} · ${valid ? `${date(from)} – ${date(until - 1)} UTC` : "—"}`}
         >
           <ResponsiveContainer width="100%" height={260}>
-            <AreaChart
+            <BarChart
               data={chartData}
               margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
             >
@@ -776,15 +769,14 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
                   ) : null
                 }
               />
-              <Area
-                type="monotone"
+              <Bar
                 dataKey="value"
-                stroke="var(--brand)"
-                fill="var(--brand-soft)"
-                strokeWidth={2}
+                fill="var(--brand)"
+                maxBarSize={36}
+                radius={[3, 3, 0, 0]}
                 isAnimationActive={false}
               />
-            </AreaChart>
+            </BarChart>
           </ResponsiveContainer>
           {!available(gran)?.rows.length && (
             <div className="usage-chart-empty">
@@ -989,6 +981,13 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
       </section>
       {valid && (
         <footer className="usage-footnotes">
+          <p>
+            {text(
+              "查看密钥、模型和分组的消耗。统计时区 UTC；仅当前账号的真实调用记录。",
+              "Explore usage by key, model and group. UTC; real requests for the current account only.",
+              "استخدام المفاتيح والنماذج والمجموعات. بتوقيت UTC؛ طلبات الحساب الحالي الفعلية فقط.",
+            )}
+          </p>
           <p className="usage-exact-window">
             UTC · {new Date(from * 1000).toISOString()} →{" "}
             {new Date(until * 1000).toISOString()} (

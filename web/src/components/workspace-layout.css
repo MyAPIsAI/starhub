@@ -240,6 +240,7 @@
   z-index: 20;
   height: 64px;
   min-height: 64px;
+  gap: 12px;
   padding-inline: 24px;
   background: color-mix(in srgb, var(--canvas) 80%, transparent);
   backdrop-filter: blur(16px);
@@ -515,6 +516,7 @@
     [data-console-section=""],
     [data-console-section="billing"],
     [data-console-section="usage"],
+    [data-console-section="service-quality"],
     [data-console-section="settings"],
     [data-console-section="keys"]
   ) {

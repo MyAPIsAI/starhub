@@ -24,9 +24,9 @@
   border-radius: 50%;
 }
 .overview-heading h1 {
-  font-size: 28px;
-  font-weight: 650;
-  line-height: 32px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 36px;
   overflow-wrap: anywhere;
   letter-spacing: -0.025em;
 }

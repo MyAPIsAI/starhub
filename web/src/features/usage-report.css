@@ -106,9 +106,9 @@
 }
 .usage-dashboard .usage-heading h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 650;
-  line-height: 32px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 36px;
 }
 .usage-heading p {
   color: var(--muted);
@@ -244,8 +244,8 @@
 .usage-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 1px 3px #00000004;
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
   min-width: 0;
 }
 .usage-dashboard .usage-report-summary {
@@ -269,8 +269,8 @@
 }
 .usage-report-summary strong {
   display: block;
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 28px;
+  line-height: 36px;
   font-weight: 600;
   margin-top: 8px;
   font-variant-numeric: tabular-nums;
@@ -489,6 +489,10 @@
   }
 }
 @media (max-width: 640px) {
+  .usage-dashboard .usage-heading h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
   .usage-dashboard .usage-heading {
     align-items: flex-start;
     flex-wrap: wrap;
