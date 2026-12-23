@@ -83,11 +83,18 @@ export default function StatusPage() {
       "Resources currently unavailable",
       "الموارد غير متاحة حاليًا",
     ),
-    unknown: text(
-      "暂无近期请求数据",
-      "No recent request data",
-      "لا توجد بيانات طلبات حديثة",
-    ),
+    unknown:
+      counts.operational > 0
+        ? text(
+            "已观测请求正常，部分模型暂无近期样本",
+            "Observed requests successful; some models lack recent samples",
+            "الطلبات المرصودة ناجحة؛ بعض النماذج بلا عينات حديثة",
+          )
+        : text(
+            "暂无近期请求数据",
+            "No recent request data",
+            "لا توجد بيانات طلبات حديثة",
+          ),
   };
   const groups = new Map<string, PublicStatusModel[]>();
   for (const model of matchingModels) {

@@ -76,7 +76,7 @@ func TestAdvancedPublicationKeepsAliasPolicyAndRejectsConflictingTargets(t *test
 	if candidate, err := GetSatisfiedChannel("default", name); err != nil || candidate.ID != ch.ID {
 		t.Fatalf("advanced SQL eligibility: %+v %v", candidate, err)
 	}
-	// A new inventory identity revokes the old grant before a fresh publication.
+	// An unpublished conflicting mapping blocks review without replacing the old grant.
 	catalog, _ = ReadResourceCatalog(ctx)
 	snapshot.Sequence++
 	duplicate := snapshot.Instances[0]
@@ -97,8 +97,8 @@ func TestAdvancedPublicationKeepsAliasPolicyAndRejectsConflictingTargets(t *test
 	if err := UpdateChannelStatus(ch.ID, 1); err != nil {
 		t.Fatal(err)
 	}
-	if policy, managed, _ := ReadResourceGatewayPolicy(ctx, ch.ID, "default", name); !managed || policy != nil {
-		t.Fatal("ordinary enable revived revoked policy")
+	if policy, managed, _ := ReadResourceGatewayPolicy(ctx, ch.ID, "default", name); !managed || policy == nil || policy.UpstreamModel() != "provider-alpha" {
+		t.Fatal("unpublished conflicting mapping changed the existing policy")
 	}
 }
 

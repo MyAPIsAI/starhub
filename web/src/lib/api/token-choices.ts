@@ -1,5 +1,6 @@
 ﻿import { useQuery } from "@tanstack/react-query";
 import { apiGet, ApiError } from "./http";
+import type { PreviewKey } from "../product-preview";
 import {
   sessionQueryIdentity,
   useSessionQueryIdentity,
@@ -18,6 +19,10 @@ export interface TokenChoices {
     responses_status?: "unverified" | "unsupported";
   }[];
   groups?: { group: string; ratio: number; state: string }[];
+}
+
+export function keyChoiceGroups(key: Pick<PreviewKey, "tier" | "autoGroups">) {
+  return key.tier === "auto" ? (key.autoGroups ?? []) : [key.tier];
 }
 export function readTokenChoices(value: unknown, owner: number): TokenChoices {
   const v = value as TokenChoices | null;

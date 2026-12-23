@@ -104,7 +104,12 @@ func TestResourceDirectoryIdentityChangeRevokesPublishedRoutes(t *testing.T) {
 	if _, _, err := ApplyResourceDirectory(context.Background(), directoryPush(next), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	assertGatewayPairs(t, ch.ID, false)
+	if _, err := GetSatisfiedChannelPreferred("default", "alpha", nil, ch.ID); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("changed resource remained eligible: %v", err)
+	}
+	if _, err := GetSatisfiedChannelPreferred("vip", "beta", nil, ch.ID); err != nil {
+		t.Fatalf("unrelated resource was revoked: %v", err)
+	}
 	after, _ := ReadResourceCatalog(context.Background())
 	if after.Placements[next.Instances[0].ID].Enabled {
 		t.Fatal("changed resource retained authorization")

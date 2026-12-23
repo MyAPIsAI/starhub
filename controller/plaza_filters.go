@@ -61,7 +61,23 @@ func parsePlazaFilters(r *http.Request) plazaFilters {
 			f.ids[id] = true
 		}
 	}
+	for vendor := range f.vendors {
+		canonical := plazaVendorID(vendor)
+		if canonical != vendor {
+			delete(f.vendors, vendor)
+			f.vendors[canonical] = true
+		}
+	}
 	return f
+}
+
+func plazaVendorID(vendor string) string {
+	switch strings.ToLower(strings.TrimSpace(vendor)) {
+	case "bytedance", "byte dance", "字节跳动", "豆包", "doubao":
+		return "bytedance"
+	default:
+		return vendor
+	}
 }
 
 func (f *plazaFilters) matches(row *plazaRow) bool {
@@ -88,6 +104,9 @@ func (f *plazaFilters) matches(row *plazaRow) bool {
 	}
 	if f.query != "" {
 		hay := strings.ToLower(row.Name + " " + row.ID + " " + row.Vendor + " " + row.VendorDisplay + " " + row.Description + " " + strings.Join(row.Tags, " ") + " " + row.ModelType + " " + plazaCapabilitySearchText(row))
+		if row.Vendor == "bytedance" {
+			hay += " doubao 豆包 byte dance"
+		}
 		matches := strings.Contains(hay, f.query)
 		for _, description := range row.Descriptions {
 			matches = matches || strings.Contains(strings.ToLower(description), f.query)

@@ -18,6 +18,7 @@ import type { Token } from "./tokens";
 import { useTokens } from "./tokens";
 import type { PreviewKey } from "../product-preview";
 import type { TierId } from "../../config/placeholders";
+import { useSystemAccess } from "../system-access";
 
 // --- Unit constants ---
 
@@ -99,6 +100,7 @@ export function joinList(arr: string[]): string {
 export function tokenToPreviewKey(
   token: Token,
   plaintextKey?: string,
+  accountGroup?: string | null,
 ): PreviewKey {
   const allowedModels = splitList(token.model_limits);
   const used = quotaMoneyNano(token.used_quota_nano, token.used_quota);
@@ -125,7 +127,10 @@ export function tokenToPreviewKey(
     // Backend doesn't track a single default model; left blank so
     // key-model-policy falls back to the group's model list.
     model: "",
-    tier: groupToTier(token.group),
+    tier: groupToTier(token.group || accountGroup || "default"),
+    ...(token.group === "auto"
+      ? { autoGroups: splitList(token.auto_groups) }
+      : {}),
     active:
       token.status === STATUS_ENABLED &&
       (token.expired_time <= 0 || token.expired_time * 1000 > Date.now()),
@@ -191,14 +196,16 @@ export function useBackendKeys(plaintextKeys: Record<string, string> = {}): {
   keys: PreviewKey[];
   loading: boolean;
   error: Error | null;
+  refetch: ReturnType<typeof useTokens>["refetch"];
 } {
-  const { data: cached, isLoading, error } = useTokens();
+  const { data: cached, isLoading, error, refetch } = useTokens();
+  const accountGroup = useSystemAccess((state) => state.session?.group);
   const data = error ? undefined : cached;
   const keys = useMemo(() => {
     if (!data) return [];
     return data.map((token) =>
-      tokenToPreviewKey(token, plaintextKeys[String(token.id)]),
+      tokenToPreviewKey(token, plaintextKeys[String(token.id)], accountGroup),
     );
-  }, [data, plaintextKeys]);
-  return { keys, loading: isLoading, error };
+  }, [data, plaintextKeys, accountGroup]);
+  return { keys, loading: isLoading, error, refetch };
 }

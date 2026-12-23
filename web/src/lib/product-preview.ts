@@ -103,6 +103,7 @@ export interface PreviewKey {
   name: string;
   model: string;
   tier: TierId;
+  autoGroups?: string[];
   active: boolean;
   quota?: number; // Legacy persisted hint; displays derive quota from exact period amounts.
   keyMasked: string;

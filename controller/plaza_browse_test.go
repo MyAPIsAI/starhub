@@ -189,3 +189,36 @@ func TestPlazaBrowseFiltersUsePublishedModalitiesBeforePagination(t *testing.T) 
 		t.Fatal("conflicting official snapshot overrode published type")
 	}
 }
+
+func TestPlazaVendorAliasesShareFacetAndFilter(t *testing.T) {
+	newTestDB(t)
+	for _, meta := range []model.ModelMeta{{Model: "seedance-video", Vendor: "bytedance"}, {Model: "doubao-text", Vendor: "豆包"}, {Model: "other-model", Vendor: "custom"}} {
+		if err := model.UpsertModelMeta(&meta); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := httptest.NewRecorder()
+	PlazaFilters(w, httptest.NewRequest("GET", "/api/plaza/filters", nil))
+	var facets struct {
+		Vendors []struct {
+			Value string
+			Count int
+		}
+	}
+	decodeData(t, w, &facets)
+	if len(facets.Vendors) != 2 || facets.Vendors[0].Value != "bytedance" || facets.Vendors[0].Count != 2 {
+		t.Fatalf("unexpected vendor facets: %+v", facets.Vendors)
+	}
+	for _, vendor := range []string{"bytedance", "豆包", "字节跳动"} {
+		w = httptest.NewRecorder()
+		PlazaListModels(w, httptest.NewRequest("GET", "/api/plaza/models?vendors="+url.QueryEscape(vendor), nil))
+		var page struct {
+			Total int
+			Items []plazaRow
+		}
+		decodeData(t, w, &page)
+		if page.Total != 2 || len(page.Items) != 2 || page.Items[0].Vendor != "bytedance" || page.Items[1].Vendor != "bytedance" {
+			t.Fatalf("vendor %q: %+v", vendor, page)
+		}
+	}
+}

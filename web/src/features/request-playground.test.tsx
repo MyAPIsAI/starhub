@@ -37,7 +37,8 @@ const fixture = vi.hoisted(() => ({
   allowedModels: undefined as string[] | undefined,
   choicesError: false,
 }));
-vi.mock("../lib/api/token-choices", () => ({
+vi.mock("../lib/api/token-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/api/token-choices")>()),
   useTokenChoices: () => ({
     data: {
       choices: [

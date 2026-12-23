@@ -17,11 +17,11 @@ const docs: Record<
 > = {
   privacy: {
     title: ["隐私政策", "Privacy Policy", "سياسة الخصوصية"],
-    updated: "2026-10-23",
+    updated: "2026-12-23",
   },
   terms: {
     title: ["服务条款", "Terms of Service", "شروط الخدمة"],
-    updated: "2026-10-23",
+    updated: "2026-12-23",
   },
 };
 
@@ -149,9 +149,9 @@ export default function LegalPage() {
                   <h2>{t("概述", "Overview", "نظرة عامة")}</h2>
                   <p>
                     {t(
-                      "本页面为产品演示的隐私政策模板，不构成真实法律承诺。实际部署时请替换为经法律审核的正式文本。",
-                      "This page is a template for the product demo and does not constitute a real legal commitment. Replace with legally reviewed content before production deployment.",
-                      "هذه الصفحة نموذج للعرض التوضيحي ولا تشكل التزامًا قانونيًا حقيقيًا. استبدلها بنص مراجَع قانونيًا قبل النشر الفعلي.",
+                      "当前地区尚未发布正式隐私政策。以下说明介绍平台的数据处理功能，正式政策以运营方发布版本为准。",
+                      "A formal privacy policy has not been published for this region. The following describes the platform’s data processing features. The operator’s published policy governs.",
+                      "لم تُنشر سياسة خصوصية رسمية لهذه المنطقة بعد. يوضح النص التالي وظائف معالجة البيانات؛ وتُعتمد السياسة التي ينشرها المشغل.",
                     )}
                   </p>
                   <h2>
@@ -171,9 +171,9 @@ export default function LegalPage() {
                     </li>
                     <li>
                       {t(
-                        "API 密钥（仅存储哈希值）",
-                        "API keys (only hashes are stored)",
-                        "مفاتيح API (تُخزن التجزئة فقط)",
+                        "API 密钥（加密存储，并使用哈希进行验证）",
+                        "API keys (stored encrypted, with hashes for verification)",
+                        "مفاتيح API (تُخزن مشفرة مع استخدام التجزئة للتحقق)",
                       )}
                     </li>
                     <li>
@@ -187,9 +187,9 @@ export default function LegalPage() {
                   <h2>{t("数据存储", "Data storage", "تخزين البيانات")}</h2>
                   <p>
                     {t(
-                      "所有数据存储在本地 SQLite 数据库中。本演示不将数据传输给任何第三方。",
-                      "All data is stored in a local SQLite database. This demo does not transmit data to any third party.",
-                      "تُخزن جميع البيانات في قاعدة بيانات SQLite المحلية. لا يرسل هذا العرض البيانات إلى أي طرف ثالث.",
+                      "为完成模型服务，请求内容会按所选调用路径发送至上游模型服务商。平台按当前部署的数据处理及保留策略处理账户信息和调用记录。",
+                      "To provide model services, request content is sent to upstream providers according to the selected route. Account information and request records are handled under the deployment's data processing and retention policies.",
+                      "لتقديم خدمات النماذج، يُرسل محتوى الطلب إلى مزودي النماذج وفق مسار الاستدعاء المحدد. تُعالج معلومات الحساب وسجلات الطلبات وفق سياسات معالجة البيانات والاحتفاظ بها في النشر الحالي.",
                     )}
                   </p>
                   <h2>{t("联系方式", "Contact", "التواصل")}</h2>
@@ -206,25 +206,25 @@ export default function LegalPage() {
                   <h2>{t("概述", "Overview", "نظرة عامة")}</h2>
                   <p>
                     {t(
-                      "本页面为产品演示的服务条款模板，不构成真实法律承诺。实际部署时请替换为经法律审核的正式文本。",
-                      "This page is a template for the product demo and does not constitute a real legal commitment. Replace with legally reviewed content before production deployment.",
-                      "هذه الصفحة نموذج للعرض التوضيحي ولا تشكل التزامًا قانونيًا حقيقيًا. استبدلها بنص مراجَع قانونيًا قبل النشر الفعلي.",
+                      "当前地区尚未发布正式服务条款。以下说明介绍平台服务及计费行为，正式条款以运营方发布版本为准。",
+                      "Formal terms of service have not been published for this region. The following describes service and billing behavior. The operator’s published terms govern.",
+                      "لم تُنشر شروط خدمة رسمية لهذه المنطقة بعد. يوضح النص التالي طريقة عمل الخدمة والفوترة؛ وتُعتمد الشروط التي ينشرها المشغل.",
                     )}
                   </p>
                   <h2>{t("服务范围", "Scope of service", "نطاق الخدمة")}</h2>
                   <p>
                     {t(
-                      "本平台提供多模型 API 网关服务，将多个上游模型渠道聚合为统一接口。演示环境中的调用为模拟，不产生真实费用。",
-                      "This platform provides a multi-model API gateway service that aggregates upstream model channels into a unified interface. Requests in the demo environment are simulated and do not incur real charges.",
-                      "توفر هذه المنصة خدمة بوابة API متعددة النماذج تجمع قنوات النماذج في واجهة موحدة. الطلبات في بيئة العرض محاكاة ولا تنتج رسومًا حقيقية.",
+                      "本平台提供多模型 API 网关服务，将多个上游模型渠道聚合为统一接口。API 和调试台会实际转发请求，并可能产生费用。",
+                      "This platform provides a multi-model API gateway that aggregates upstream model channels into a unified interface. API and playground requests are forwarded to upstream services and may incur charges.",
+                      "توفر المنصة بوابة API متعددة النماذج تجمع قنوات النماذج في واجهة موحدة. تُرسل طلبات API ومنصة الاختبار فعليًا إلى الخدمات الخارجية وقد تنتج رسومًا.",
                     )}
                   </p>
                   <h2>{t("计费", "Billing", "الفوترة")}</h2>
                   <p>
                     {t(
-                      "平台按实际 Token 用量或计量单位计费。失败请求不扣费。充值金额在充值成功后即时到账。",
-                      "The platform bills by actual token usage or metered units. Failed requests are not charged. Top-up amounts are credited immediately upon successful payment.",
-                      "تحاسب المنصة على استخدام الرموز الفعلي أو الوحدات المقاسة. الطلبات الفاشلة مجانية. تُضاف مبالغ الشحن فور نجاح الدفع.",
+                      "平台按实际 Token 用量或计量单位计费。已执行的失败或中断请求可能产生费用，未使用的预扣额度在结算时释放。充值到账以服务端确认的支付及入账记录为准。",
+                      "The platform bills by actual token usage or metered units. Failed or interrupted requests that have started execution may incur charges; unused reservations are released at settlement. Top-up credit depends on server-confirmed payment and accounting records.",
+                      "تحاسب المنصة حسب الاستخدام الفعلي أو الوحدات المقاسة. قد تُفرض رسوم على الطلبات الفاشلة أو المنقطعة بعد بدء التنفيذ، وتُحرر الحجوزات غير المستخدمة عند التسوية. يعتمد رصيد الشحن على تأكيد الدفع وسجلات المحاسبة في الخادم.",
                     )}
                   </p>
                   <h2>
@@ -232,9 +232,9 @@ export default function LegalPage() {
                   </h2>
                   <p>
                     {t(
-                      "演示环境不提供任何 SLA 承诺或赔付。生产环境的责任条款以正式合同为准。",
-                      "The demo environment provides no SLA commitment or compensation. Production liability terms are governed by the formal contract.",
-                      "لا توفر بيئة العرض أي التزام SLA أو تعويضًا. تحكم شروط المسؤولية للإنتاج بالعقد الرسمي.",
+                      "服务等级、赔付及责任条款以运营方发布的正式条款或合同为准。",
+                      "Service levels, compensation and liability are governed by the operator’s published terms or contract.",
+                      "تخضع مستويات الخدمة والتعويض والمسؤولية للشروط أو العقد الرسمي الذي ينشره المشغل.",
                     )}
                   </p>
                 </>
@@ -254,9 +254,9 @@ export default function LegalPage() {
               >
                 <FileText size={13} />
                 {t(
-                  "演示文档 · 不构成法律承诺",
-                  "Demo document · not a legal commitment",
-                  "مستند تجريبي · ليس التزامًا قانونيًا",
+                  "内置服务说明 · 正式版本待发布",
+                  "Built-in service information · Awaiting formal publication",
+                  "معلومات الخدمة المضمنة · في انتظار النشر الرسمي",
                 )}
               </footer>
             </>

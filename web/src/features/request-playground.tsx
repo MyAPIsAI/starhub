@@ -29,14 +29,15 @@ import { formatMoney } from "../lib/money";
 import { keyQuotaSummary } from "../lib/key-quota-summary";
 import type { PreviewRequest } from "../lib/product-preview";
 import { useBackendKeys } from "../lib/api/key-adapter";
-import { useTokenChoices } from "../lib/api/token-choices";
+import { keyChoiceGroups, useTokenChoices } from "../lib/api/token-choices";
 import { useSpendableWallet } from "../lib/api/money-wallet";
 import {
   sessionQueryIdentity,
   useSessionQueryIdentity,
   useSystemAccess,
 } from "../lib/system-access";
-import { resolveVendor } from "../lib/api/usage";
+import { resolveVendor, type LogsResponse } from "../lib/api/usage";
+import { apiGet } from "../lib/api/http";
 import { findClientModel } from "../lib/client-config";
 import { readResponsesGatewayResponse } from "../lib/responses-response";
 import {
@@ -126,17 +127,23 @@ function PlaygroundView({
   const [draft] = useState(() =>
     contentAllowed ? readDraft(draftKey, retention) : {},
   );
-  const { keys, loading: keysLoading, error: keysError } = useBackendKeys();
+  const {
+    keys,
+    loading: keysLoading,
+    error: keysError,
+    refetch: refreshKeys,
+  } = useBackendKeys();
   const choicesQuery = useTokenChoices();
   const walletQuery = useSpendableWallet();
   const availableBalance =
     balanceNano ??
     (walletQuery.isError ? undefined : walletQuery.data?.balance_nano);
+  const homeEntry = params.get("entry") === "home";
   const [keyId, setKeyId] = useState(
-    initialKey || params.get("key") || draft.keyId || "",
+    initialKey || params.get("key") || (homeEntry ? "" : draft.keyId) || "",
   );
   const [model, setModel] = useState(
-    initialModel || params.get("model") || draft.model || "",
+    initialModel || params.get("model") || (homeEntry ? "" : draft.model) || "",
   );
   const [protocol, setProtocol] = useState<DemoProtocol>(
     (initialProtocol ||
@@ -234,6 +241,9 @@ function PlaygroundView({
   const [streamState, setStreamState] = useState<StreamSnapshot | null>(null);
   useEffect(() => setStreamState(null), [conversationKey]);
   const [busy, setBusy] = useState(false);
+  const [settlement, setSettlement] = useState<
+    "checking" | "unconfirmed" | null
+  >(null);
   const [password, setPassword] = useState("");
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
@@ -245,7 +255,22 @@ function PlaygroundView({
   const controller = useRef<AbortController>();
   const currentKey =
     keys.find((k) => k.id === keyId) ??
-    (!keyId ? (keys.find((key) => key.active) ?? keys[0]) : undefined);
+    (!keyId
+      ? (keys.find(
+          (key) =>
+            key.active &&
+            choicesQuery.data?.choices.some(
+              (choice) =>
+                keyChoiceGroups(key).includes(choice.group) &&
+                choice.protocols.includes(protocol) &&
+                !(choice.video_task ?? isVideoModelId(choice.model)) &&
+                (key.modelAccess === "all" ||
+                  key.allowedModels?.includes(choice.model)),
+            ),
+        ) ??
+        keys.find((key) => key.active) ??
+        keys[0])
+      : undefined);
   const options: { id: string; name: string; kind: "specified" | "smart" }[] =
     [];
   let videoSelected = isVideoModelId(model);
@@ -254,7 +279,7 @@ function PlaygroundView({
   let restrictedModel = false;
   if (currentKey && !choicesQuery.isError) {
     for (const choice of choicesQuery.data?.choices ?? []) {
-      if (choice.group !== currentKey.tier) continue;
+      if (!keyChoiceGroups(currentKey).includes(choice.group)) continue;
       const video = choice.video_task ?? isVideoModelId(choice.model);
       if (choice.model === model) videoSelected = video;
       if (
@@ -320,9 +345,10 @@ function PlaygroundView({
   const isCurrentSession = () =>
     scope === JSON.stringify(sessionQueryIdentity(useSystemAccess.getState()));
   useEffect(() => {
-    if (!keyId && currentKey) setKeyId(currentKey.id);
+    if (!keyId && currentKey && !choicesQuery.isPending)
+      setKeyId(currentKey.id);
     if (!model && options.length) setModel(options[0].id);
-  }, [keyId, model, currentKey, options]);
+  }, [keyId, model, currentKey, options, choicesQuery.isPending]);
   useEffect(() => {
     operation.current++;
     setPassword("");
@@ -484,7 +510,7 @@ function PlaygroundView({
       blocked ||
       !currentKey?.active ||
       !prompt.trim() ||
-      !model ||
+      !selectedModel ||
       !unlocked ||
       pending.current ||
       !isCurrentSession()
@@ -492,6 +518,7 @@ function PlaygroundView({
       return;
     pending.current = true;
     setBusy(true);
+    setSettlement(null);
     setRelayResult(null);
     setStreamState(null);
     let partial: StreamSnapshot | null = null;
@@ -501,7 +528,8 @@ function PlaygroundView({
     const credential = currentKey.id;
     const attempt = ++operation.current;
     const started = performance.now();
-    const trace = `relay_${Date.now()}`;
+    let trace = "";
+    let actualModel: string | undefined;
     controller.current = new AbortController();
     const active = () => attempt === operation.current && isCurrentSession();
     try {
@@ -511,6 +539,11 @@ function PlaygroundView({
         identity,
         controller.current.signal,
       );
+      trace =
+        res.headers.get("X-Request-Id") ??
+        res.headers.get("X-StarHub-Request-Id") ??
+        "";
+      actualModel = res.headers.get("X-Actual-Model") ?? undefined;
       if (res.ok && snapshot.stream) {
         const streamed = await readGatewayStream(
           res,
@@ -535,7 +568,9 @@ function PlaygroundView({
           time: new Date().toISOString(),
           model: snapshot.model,
           requested_model: snapshot.model,
-          actual_model: streamed.actualModel,
+          actual_model: actualModel,
+          upstream_model: streamed.actualModel,
+          request_id: trace || undefined,
           protocol: snapshot.protocol,
           vendor: resolveVendor(snapshot.model),
           status: streamed.complete ? "success" : "failed",
@@ -572,6 +607,8 @@ function PlaygroundView({
         setRelayResult({
           source: "api",
           trace_id: trace,
+          request_id: trace || undefined,
+          actual_model: actualModel,
           time: new Date().toISOString(),
           model: snapshot.model,
           vendor: resolveVendor(snapshot.model),
@@ -654,9 +691,9 @@ function PlaygroundView({
           responses?.errorMessage ||
           (gemini?.errorCode ? `Gemini: ${gemini.errorCode}` : ""),
         requested_model: snapshot.model,
-        actual_model: gemini
-          ? gemini.actualModel
-          : (data?.model ?? snapshot.model),
+        actual_model: actualModel,
+        upstream_model: gemini ? gemini.actualModel : data?.model,
+        request_id: trace || undefined,
         protocol: snapshot.protocol,
         response_text: content,
       } as PreviewRequest);
@@ -679,7 +716,9 @@ function PlaygroundView({
         input_tokens: 0,
         output_tokens: 0,
         response_text: lastPartial?.content,
-        actual_model: lastPartial?.actualModel,
+        actual_model: actualModel,
+        upstream_model: lastPartial?.actualModel,
+        request_id: trace || undefined,
         error_code: stopped ? "user_cancelled" : "network_error",
         error_message: stopped
           ? c(
@@ -694,12 +733,67 @@ function PlaygroundView({
             ),
       } as PreviewRequest);
     } finally {
-      pending.current = false;
       if (active()) {
-        setBusy(false);
+        setSettlement("checking");
         void grant.refetch();
-        onRelayComplete?.();
+        let confirmed = false;
+        try {
+          // A response can finish before the server commits settlement and its log.
+          for (const delay of [0, 250, 500, 1000, 2000]) {
+            if (delay)
+              await new Promise((resolve) => setTimeout(resolve, delay));
+            if (!active()) break;
+            if (trace) {
+              const search = new URLSearchParams({
+                scope: "mine",
+                query: trace,
+                token_id: credential,
+              });
+              const logs = await apiGet<LogsResponse>(
+                `/api/log?${search}`,
+                AbortSignal.timeout(3000),
+                { handleUnauthorizedLocally: true },
+              ).catch(() => undefined);
+              if (!active()) break;
+              const record = logs?.items?.find(
+                (row) =>
+                  row.request_id === trace &&
+                  String(row.token_id) === credential &&
+                  row.user_id === owner,
+              );
+              if (record?.actual_model) {
+                setRelayResult((current) =>
+                  current?.request_id === trace
+                    ? { ...current, actual_model: record.actual_model }
+                    : current,
+                );
+              }
+              confirmed = Boolean(
+                record &&
+                (record.billing_recovery_status === "recovered" ||
+                  (!record.billing_recovery_status &&
+                    record.error_code !== "settlement_failed")),
+              );
+            }
+            const [keysResult, walletResult] = await Promise.all([
+              refreshKeys(),
+              walletQuery.refetch(),
+            ]);
+            if (confirmed && !keysResult.isError && !walletResult.isError)
+              break;
+            confirmed = false;
+          }
+        } catch {
+          confirmed = false;
+        } finally {
+          if (active()) {
+            setSettlement(confirmed ? null : "unconfirmed");
+            setBusy(false);
+            onRelayComplete?.();
+          }
+        }
       }
+      pending.current = false;
     }
   };
   const error = last?.status === "failed";
@@ -1542,7 +1636,7 @@ function PlaygroundView({
                   blocked ||
                   !currentKey?.active ||
                   !prompt.trim() ||
-                  !model ||
+                  !selectedModel ||
                   !unlocked
                 }
                 onClick={send}
@@ -1701,6 +1795,16 @@ function PlaygroundView({
                 <div>
                   <dt>
                     {c(
+                      "响应模型版本",
+                      "Response model version",
+                      "إصدار نموذج الاستجابة",
+                    )}
+                  </dt>
+                  <dd>{last.upstream_model || "—"}</dd>
+                </div>
+                <div>
+                  <dt>
+                    {c(
                       "输入 / 输出词元",
                       "Input / output tokens",
                       "رموز الإدخال / الإخراج",
@@ -1765,8 +1869,31 @@ function PlaygroundView({
                   </>
                 )}
               </div>
+              {settlement && (
+                <p role="status">
+                  {settlement === "checking"
+                    ? c(
+                        "正在确认结算并刷新额度…",
+                        "Confirming settlement and refreshing quota…",
+                        "جارٍ تأكيد التسوية وتحديث الحصة…",
+                      )
+                    : c(
+                        "结算或额度刷新尚未确认，请查看调用明细及密钥额度。",
+                        "Settlement or quota refresh is unconfirmed. Check request logs and key quota.",
+                        "لم يتم تأكيد التسوية أو تحديث الحصة. راجع سجلات الطلبات وحصة المفتاح.",
+                      )}
+                </p>
+              )}
               <small className="verify-trace" dir="ltr">
-                {last.trace_id}
+                {last.request_id ? (
+                  <Link
+                    to={`/console/usage/logs?scope=mine&query=${encodeURIComponent(last.request_id)}`}
+                  >
+                    {last.request_id}
+                  </Link>
+                ) : (
+                  "—"
+                )}
               </small>
             </>
           ) : (

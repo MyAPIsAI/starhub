@@ -21,8 +21,8 @@ func TestPlazaProtocols(t *testing.T) {
 		tags  []string
 		want  []string
 	}{
-		{"chat conversion", []int{channel.ChannelTypeGemini}, []string{"text"}, []string{"OpenAI", "Anthropic"}},
-		{"vision chat", []int{channel.ChannelTypeClaude}, []string{"text", "vision"}, []string{"OpenAI", "Anthropic"}},
+		{"chat conversion", []int{channel.ChannelTypeGemini}, []string{"text"}, []string{"OpenAI", "Anthropic", "Gemini"}},
+		{"vision chat", []int{channel.ChannelTypeClaude}, []string{"text", "vision"}, []string{"OpenAI", "Anthropic", "Gemini"}},
 		{"image generation", []int{channel.ChannelTypeOpenAI}, []string{"image"}, []string{"OpenAI"}},
 		{"embeddings", []int{channel.ChannelTypeOpenAI}, []string{"embedding"}, []string{"OpenAI"}},
 		{"audio", []int{channel.ChannelTypeOpenAI}, []string{"audio"}, []string{"OpenAI"}},
@@ -32,10 +32,13 @@ func TestPlazaProtocols(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := plazaProtocols(test.types, test.tags, false); !reflect.DeepEqual(got, test.want) {
+			if got := plazaProtocols("fixture", test.types, test.tags, false); !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("protocols = %v, want %v", got, test.want)
 			}
 		})
+	}
+	if got := plazaProtocols("vendor/model", []int{channel.ChannelTypeOpenAI}, []string{"text"}, false); slices.Contains(got, "Gemini") {
+		t.Fatalf("invalid Gemini model path offered: %v", got)
 	}
 }
 
@@ -201,7 +204,7 @@ func TestPlazaProtocolsFollowGroupAndChannelStatus(t *testing.T) {
 		return out
 	}
 	rows := rowsFor("default")
-	if got := rows["gpt-4o"]; got.ChannelCount != 2 || !reflect.DeepEqual(got.Protocols, []string{"OpenAI", "Anthropic", "Responses"}) {
+	if got := rows["gpt-4o"]; got.ChannelCount != 2 || !reflect.DeepEqual(got.Protocols, []string{"OpenAI", "Anthropic", "Responses", "Gemini"}) {
 		t.Fatalf("mixed chat channel coverage = %#v", got)
 	}
 	if got := rows["scoped-image"].Protocols; len(got) != 0 {

@@ -3,9 +3,9 @@ type Text = (zh: string, en: string, ar: string) => string;
 export function gatewayPolicyGuide(text: Text) {
   return {
     quota: text(
-      "账户 API 配额与密钥剩余额度分别校验；当前额度不会按日/月自动重置。只有 unlimited_quota=true 才跳过密钥额度检查，账户 API 配额仍须足够。",
-      "Account API quota and remaining key quota are checked separately. Quotas do not reset daily or monthly. Only unlimited_quota=true skips the key quota check; account API quota is still required.",
-      "تُفحص حصة الحساب وحصة المفتاح المتبقية بشكل منفصل ولا تتجدد يوميًا أو شهريًا. يتجاوز unlimited_quota=true فحص حصة المفتاح فقط؛ وتبقى حصة الحساب مطلوبة.",
+      "账户 API 配额与密钥剩余额度分别校验。密钥可设置累计（never）、每日（daily）或每月（monthly）额度；周期边界按所选额度地区的时区计算。unlimited_quota=true 跳过密钥额度检查，账户 API 配额仍须足够。",
+      "Account API quota and remaining key quota are checked separately. Keys support lifetime (never), daily, or monthly quotas, with period boundaries in the configured quota region's timezone. unlimited_quota=true skips the key quota check; account API quota is still required.",
+      "تُفحص حصة الحساب وحصة المفتاح بشكل منفصل. تدعم المفاتيح الحصة التراكمية (never) واليومية (daily) والشهرية (monthly) حسب المنطقة الزمنية لمنطقة الحصة. يتجاوز unlimited_quota=true فحص حصة المفتاح فقط؛ وتبقى حصة الحساب مطلوبة.",
     ),
     wallet: text(
       "支付钱包与 API 配额分别记账。当前充值流程使用模拟支付，真实支付网关及可信回调尚未接入；模拟到账不会增加 API 配额。打开收银台或返回页面也不代表支付成功。",
@@ -69,6 +69,30 @@ export function gatewayPolicyGuide(text: Text) {
           "true 跳过密钥剩余额度检查，不跳过账户 API 配额、权限或限流。",
           "True skips the key quota check, not account API quota, authorization or rate limits.",
           "تتجاوز true فحص حصة المفتاح فقط ولا تتجاوز حصة الحساب أو الصلاحيات أو حدود المعدل.",
+        ),
+      ],
+      [
+        "quota_period",
+        text(
+          "额度周期，never 为累计，daily 为每日，monthly 为每月。",
+          "Quota period: never for lifetime, daily or monthly.",
+          "فترة الحصة: never للتراكم، أو daily يوميًا، أو monthly شهريًا.",
+        ),
+      ],
+      [
+        "period_quota_limit",
+        text(
+          "每日或每月的额度上限，使用 API 配额单位。",
+          "Daily or monthly limit in API quota units.",
+          "الحد اليومي أو الشهري بوحدات حصة API.",
+        ),
+      ],
+      [
+        "quota_region",
+        text(
+          "额度地区标识，决定周期边界所用时区。",
+          "Quota region identifier defining the period boundary timezone.",
+          "معرّف منطقة الحصة الذي يحدد المنطقة الزمنية لحدود الفترة.",
         ),
       ],
     ],

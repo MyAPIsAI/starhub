@@ -441,9 +441,9 @@ export default function ModelDetail() {
                 </p>
                 <p>
                   {text(
-                    "这是一种调用策略，不是额外服务分组。只按实际模型计费一次，不另收路由费用。文本、编程、视觉与推理能力按候选过滤；本演示仅模拟文本输入。",
-                    "This is a routing strategy, not another service group. Charge once at the actual model rate, with no routing surcharge. Candidates are filtered for text, code, vision, and reasoning; this demo simulates text input only.",
-                    "هذه استراتيجية توجيه وليست مجموعة خدمة إضافية. تحسب التكلفة مرة واحدة بسعر النموذج الفعلي بلا رسم توجيه. العرض يحاكي إدخال النص فقط.",
+                    "智能路由属于调用策略。按实际模型计费一次，候选按文本、编程、视觉与推理等请求能力过滤；页面示例使用估算用量，实际请求按真实用量结算。",
+                    "Smart routing is a request strategy. Charge once at the actual model rate. Candidates are filtered for capabilities such as text, code, vision and reasoning; page examples use estimated usage, while actual requests settle incurred usage.",
+                    "التوجيه الذكي استراتيجية للطلبات. تُحسب التكلفة مرة واحدة بسعر النموذج الفعلي. تُرشّح النماذج حسب القدرات المطلوبة؛ تستخدم أمثلة الصفحة استخدامًا تقديريًا وتُسوّى الطلبات الفعلية وفق الاستخدام المتحقق.",
                   )}
                 </p>
               </section>
@@ -1059,9 +1059,9 @@ export default function ModelDetail() {
                 </h2>
                 <p>
                   {text(
-                    "接入中心会根据目标工具生成正确的协议、地址和模型默认值。复制配置后，可发起模拟请求验证，再到调用明细查看实际模型与费用。",
-                    "The connection center generates protocol, endpoint, and model defaults for your target tool. Validate with a simulated request and inspect the actual model and charge in request details.",
-                    "ينشئ مركز الاتصال البروتوكول والعنوان والنموذج لأداتك. تحقق بطلب تجريبي ثم راجع النموذج الفعلي والتكلفة.",
+                    "接入中心会根据目标工具生成正确的协议、地址和模型默认值。复制配置后，可发起真实请求验证（可能产生费用），再到调用明细查看实际模型与费用。",
+                    "The connection center generates protocol, endpoint, and model defaults for your target tool. Validate with a real request (usage charges may apply) and inspect the actual model and charge in request details.",
+                    "ينشئ مركز الاتصال البروتوكول والعنوان والنموذج لأداتك. تحقق بطلب فعلي قد تترتب عليه رسوم ثم راجع النموذج الفعلي والتكلفة.",
                   )}
                 </p>
                 <Button asChild variant="primary" disabled={!canConnect}>

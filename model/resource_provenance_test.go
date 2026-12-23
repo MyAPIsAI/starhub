@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -60,10 +61,22 @@ func TestPublicationPreservesAllMergedSourcesAndFrozenSnapshot(t *testing.T) {
 	}
 	snapshot.Sequence++
 	snapshot.ID = "later-snapshot"
-	if _, err := SaveResourceSnapshot(ctx, catalog.Revision+1, snapshot); err != nil {
+	catalog, err = SaveResourceSnapshot(ctx, catalog.Revision+1, snapshot)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if origin.Sources[0].SnapshotID != "inventory-provenance" {
 		t.Fatal("new snapshot rewrote an admitted origin")
+	}
+	placement := catalog.Placements[extra.ID]
+	placement.Enabled = false
+	if _, err := SaveResourcePlacement(ctx, catalog.Revision, extra.ID, placement); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GetSatisfiedChannel("default", "alpha"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("merged route with revoked dependency remained eligible: %v", err)
+	}
+	if _, err := GetSatisfiedChannel("vip", "beta"); err != nil {
+		t.Fatalf("unrelated route lost eligibility: %v", err)
 	}
 }

@@ -537,9 +537,9 @@ export function ResourcePlacementManager({
             </div>
             <p className="ri-placement-help">
               {text(
-                "新增投放核对来源范围、映射、渠道和分组状态；路由档位、质量及计价仍由网关发布和运行时规则再次核验。保存不会自动发布。",
-                "New placements check source scope, mapping, channel and group status. Gateway publication and runtime rules also verify routing tiers, quality and pricing. Saving does not publish automatically.",
-                "يتحقق النشر الجديد من نطاق المصدر والربط وحالة القناة والمجموعة. يتحقق نشر البوابة وقواعد التشغيل أيضًا من الفئة والجودة والتسعير. الحفظ لا ينشر تلقائيًا.",
+                "保存会立即撤销失去有效映射或分组授权的已发布路线。来源证明缺失时，可能撤销该来源的全部路线。新增路线需通过网关发布审核。",
+                "Saving immediately withdraws published routes that lose valid mapping or group access. A source with missing provenance may have all its routes withdrawn. New routes require publication review.",
+                "يؤدي الحفظ فورًا إلى سحب المسارات المنشورة التي تفقد الربط أو صلاحية المجموعة. قد تُسحب جميع مسارات المصدر إذا غابت بيانات المنشأ. تتطلب المسارات الجديدة مراجعة النشر.",
               )}
             </p>
             <p className="ri-placement-draft">

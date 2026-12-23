@@ -287,6 +287,13 @@ export function resolvePlazaVendor(
   value: string,
   vendors: readonly PlazaVendorFacet[],
 ): string {
+  if (
+    ["bytedance", "byte dance", "字节跳动", "豆包", "doubao"].includes(
+      value.trim().toLowerCase(),
+    ) &&
+    vendors.some((vendor) => vendor.value === "bytedance")
+  )
+    return "bytedance";
   return (
     vendors.find((vendor) => vendor.value === value)?.value ??
     vendors.find((vendor) => vendor.label === value)?.value ??

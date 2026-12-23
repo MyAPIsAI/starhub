@@ -64,17 +64,23 @@ func TestPlazaTargetsFollowSessionGroupAndNeverChangeBilling(t *testing.T) {
 		}
 		return body.Data
 	}
-	for _, path := range []string{"/api/plaza/models?group=vip", "/api/plaza/models/gpt-4o?group=vip"} {
+	for _, path := range []string{"/api/plaza/models", "/api/plaza/models/gpt-4o"} {
 		reply := read(path, "")
 		if reply.Group != "default" || reply.SLA == nil || reply.SLA.Targets == nil || *reply.SLA.Targets.SuccessRatePPM != 995000 || *reply.SLA.Targets.P95LatencyMS != 800 {
-			t.Fatalf("anonymous query overrode session group: %+v", reply)
+			t.Fatalf("anonymous default target mismatch: %+v", reply)
 		}
 	}
-	for _, path := range []string{"/api/plaza/models?group=default", "/api/plaza/models/gpt-4o?group=default"} {
+	for _, path := range []string{"/api/plaza/models", "/api/plaza/models/gpt-4o"} {
 		reply := read(path, session)
 		if reply.Group != "vip" || reply.SLA == nil || reply.SLA.Targets == nil || *reply.SLA.Targets.SuccessRatePPM != 0 || *reply.SLA.Targets.P95LatencyMS != 1200 {
 			t.Fatalf("session target was lost or replaced: %+v", reply)
 		}
+	}
+	if reply := read("/api/plaza/models/gpt-4o?group=vip", ""); reply.Group != "vip" || reply.SLA == nil || reply.SLA.Targets == nil || *reply.SLA.Targets.P95LatencyMS != 1200 {
+		t.Fatalf("explicit public group target mismatch: %+v", reply)
+	}
+	if reply := read("/api/plaza/models/gpt-4o?group=default", session); reply.Group != "default" || reply.SLA == nil || reply.SLA.Targets == nil || *reply.SLA.Targets.P95LatencyMS != 800 {
+		t.Fatalf("explicit permitted group target mismatch: %+v", reply)
 	}
 	if _, err := model.UpdateServiceGroupSLA(context.Background(), "vip", groups["vip"].ID, 1, nil); err != nil {
 		t.Fatal(err)

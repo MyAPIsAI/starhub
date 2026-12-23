@@ -387,6 +387,8 @@ try {
       await close();
       await action(1, "usage").click();
       await page.locator("[data-key-detail]").waitFor();
+      await expect(page.locator('[data-key-detail="1"] [data-model-availability="available"]')).toHaveCount(1);
+      await expect(page.locator('[data-key-detail="1"] [data-model-availability="unavailable"]')).toHaveCount(0);
       await close();
       for (const name of ["delete", "regenerate"]) {
         await choose(1, name);

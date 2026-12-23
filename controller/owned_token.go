@@ -62,7 +62,7 @@ func GetOwnedTokenChoices(w http.ResponseWriter, r *http.Request) {
 			key := responsesRouteKey{choice.Model, choice.Group}
 			responses := responsesRoutes[key]
 			choice.VideoTask = new(videoRoutes.isVideo(key, metadata[choice.Model]))
-			choice.Protocols = plazaProtocols(item.ChannelTypes[choice.Group], tags, len(responses.channels) > 0)
+			choice.Protocols = plazaProtocols(choice.Model, item.ChannelTypes[choice.Group], tags, len(responses.channels) > 0)
 			choice.ResponsesStatus = responses.status()
 		}
 	}

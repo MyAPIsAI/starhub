@@ -27,7 +27,7 @@ func TestPublicCatalogDoesNotAdvertiseAGroupDisabledByManagement(t *testing.T) {
 	}
 	setEnabled(false)
 	for _, session := range []string{"", env.session} {
-		response := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?group=vip", session, nil)
+		response := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o", session, nil)
 		var detail struct {
 			Data struct {
 				Group string `json:"group"`
@@ -44,6 +44,13 @@ func TestPublicCatalogDoesNotAdvertiseAGroupDisabledByManagement(t *testing.T) {
 		}
 		if response.Status != 200 || detail.Data.Group != "default" || detail.Data.Model.Available || detail.Data.Model.Reason != "group_not_configured" || len(detail.Data.Model.Protocols) != 0 || !reflect.DeepEqual(detail.Data.Model.Groups, []string{"vip"}) {
 			t.Fatalf("disabled group advertised: %d %s", response.Status, response.Body)
+		}
+		if denied := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?group=default", session, nil); denied.Status != 403 {
+			t.Fatalf("explicit disabled group was accessible: %d %s", denied.Status, denied.Body)
+		}
+		response = doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?group=vip", session, nil)
+		if err := json.Unmarshal([]byte(response.Body), &detail); err != nil || response.Status != 200 || detail.Data.Group != "vip" || !detail.Data.Model.Available || len(detail.Data.Model.Protocols) == 0 {
+			t.Fatalf("permitted explicit browsing group unavailable: %d %s %v", response.Status, response.Body, err)
 		}
 		response = doRequest(env.base, "GET", "/api/plaza/models?available_only=1", session, nil)
 		var list struct {

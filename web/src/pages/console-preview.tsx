@@ -1,4 +1,5 @@
 import { SystemOperations } from "../features/system-operations";
+import { ConsoleTime } from "../components/console-time";
 import ConsoleOverview from "../features/console-overview";
 import { prepareRequestReplay } from "../lib/request-replay";
 import { useRegionRuntime } from "../lib/region-runtime";
@@ -871,7 +872,6 @@ function ConsoleWorkspace() {
             balanceNano={balanceKnown ? balance : undefined}
             onRelayComplete={() => {
               void refreshRequests();
-              void walletQuery.refetch();
             }}
             key={location.key}
             initialModel={initialCreateModel}
@@ -963,11 +963,14 @@ function ConsoleWorkspace() {
             </div>
 
             <div
+              role="region"
+              aria-label={t("exportsTitle")}
+              tabIndex={0}
               style={{
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
                 borderRadius: "var(--radius-lg)",
-                overflow: "hidden",
+                overflowX: "auto",
               }}
             >
               <table
@@ -985,22 +988,22 @@ function ConsoleWorkspace() {
                     }}
                   >
                     <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      Export ID
+                      {t("exportId")}
                     </th>
                     <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      Type
+                      {t("exportType")}
                     </th>
                     <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      Date Range
+                      {t("dateRange")}
                     </th>
                     <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      Created
+                      {t("exportCreated")}
                     </th>
                     <th style={{ padding: "10px 14px", textAlign: "start" }}>
-                      Status
+                      {t("status")}
                     </th>
                     <th style={{ padding: "10px 14px", textAlign: "end" }}>
-                      Download
+                      {t("downloadCsv")}
                     </th>
                   </tr>
                 </thead>
@@ -1020,7 +1023,14 @@ function ConsoleWorkspace() {
                           textTransform: "capitalize",
                         }}
                       >
-                        {exp.type}
+                        {t(
+                          {
+                            requests: "requests",
+                            ledger: "ledgerCsv",
+                            usage: "usageCsv",
+                            money_ledger: "exportMoneyLedger",
+                          }[exp.type] ?? exp.type,
+                        )}
                       </td>
                       <td
                         className="mono"
@@ -1029,7 +1039,7 @@ function ConsoleWorkspace() {
                           color: "var(--muted)",
                         }}
                       >
-                        {exp.range_days}d
+                        {t("exportRangeDays", { count: exp.range_days })}
                         {exp.schema_version === 2 && exp.from && exp.until && (
                           <small
                             style={{
@@ -1045,26 +1055,40 @@ function ConsoleWorkspace() {
                         )}
                       </td>
                       <td className="mono" style={{ padding: "12px 14px" }}>
-                        {new Date(exp.created_at * 1000).toLocaleDateString()}
+                        <ConsoleTime
+                          seconds={exp.created_at}
+                          precision="minute"
+                        />
                       </td>
                       <td style={{ padding: "12px 14px" }}>
                         <span
                           style={{
                             padding: "2px 8px",
                             borderRadius: 4,
-                            background: "var(--success-soft)",
-                            color: "var(--success)",
+                            background:
+                              exp.status === "completed"
+                                ? "var(--success-soft)"
+                                : "var(--subtle)",
+                            color:
+                              exp.status === "completed"
+                                ? "var(--success)"
+                                : "var(--muted)",
                             fontWeight: 600,
                             fontSize: 13,
                           }}
                         >
-                          {exp.status.toUpperCase()}
+                          {exp.status === "completed"
+                            ? t("exportCompleted")
+                            : exp.status === "processing"
+                              ? t("exportProcessing")
+                              : exp.status}
                         </span>
                       </td>
                       <td style={{ padding: "12px 14px", textAlign: "end" }}>
                         <Button
                           size="small"
                           variant="secondary"
+                          disabled={exp.status !== "completed"}
                           onClick={() => downloadExportFile(exp)}
                         >
                           <Download size={13} style={{ marginInlineEnd: 4 }} />

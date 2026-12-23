@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -22,7 +23,7 @@ const maxResourceRevision int64 = 1<<53 - 1
 
 // ResourceCatalogRecord stores imported inventory, separate from gateway credentials.
 // Inventory never grants API access automatically. Changes to published resources
-// revoke their managed channel until an explicit publication is reviewed again.
+// revoke affected grants until an explicit publication is reviewed again.
 type ResourceCatalogRecord struct {
 	ID          int    `gorm:"primaryKey"`
 	Revision    int64  `gorm:"not null;default:0"`
@@ -256,7 +257,7 @@ func storeResourceSnapshot(tx *gorm.DB, previous *ResourceCatalog, snapshot Reso
 	if previous.Snapshot != nil && snapshot.Sequence <= previous.Snapshot.Sequence {
 		return ErrResourceConflict
 	}
-	if err := invalidateResourceGatewaySources(tx, invalidatedResourceGatewaySources(previous.Snapshot, snapshot)); err != nil {
+	if err := invalidateResourceGatewayInventory(tx, previous, snapshot); err != nil {
 		return err
 	}
 	old := map[string]ResourceInstance{}
@@ -343,7 +344,9 @@ func SaveResourcePlacement(ctx context.Context, expected int64, id string, place
 		prior := catalog.Placements[id]
 		sameModel := (prior.ModelID == nil && placement.ModelID == nil) || (prior.ModelID != nil && placement.ModelID != nil && *prior.ModelID == *placement.ModelID)
 		if prior.Enabled != placement.Enabled || !sameModel || !sameResourceSet(prior.GroupIDs, placement.GroupIDs) {
-			if err := invalidateResourceGatewaySources(tx, map[string]bool{resource.ChannelID: true}); err != nil {
+			if err := invalidateResourceGatewayRoutes(tx, map[string]bool{resource.ChannelID: false}, inventoryResourcePlacements(catalog), func(route ResourceGatewayRoute, sourceID string) bool {
+				return sourceID == id && (!placement.Enabled || placement.ModelID == nil || *placement.ModelID != route.Model || !slices.Contains(placement.GroupIDs, route.Group))
+			}); err != nil {
 				return err
 			}
 		}

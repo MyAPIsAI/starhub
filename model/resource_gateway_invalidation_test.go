@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -148,6 +149,149 @@ func TestResourceGatewayPlacementChangesRevokeAndProtectUnrelatedChannels(t *tes
 				t.Fatalf("unrelated source was revoked: %+v %v", got, err)
 			}
 		})
+	}
+}
+
+func TestResourceGatewayProvenanceLimitsInventoryAndPlacementRevocation(t *testing.T) {
+	for _, change := range []string{"disabled-edit", "add-group", "remove-group", "disable", "inventory", "source", "merged", "corrupt"} {
+		t.Run(change, func(t *testing.T) {
+			ctx := context.Background()
+			ch, catalog := resourceGatewayInventoryFixture(t)
+			for modelName, resourceID := range map[string]string{"alpha": "resource-1", "beta": "resource-2"} {
+				sources := []ResourcePublicationSource{{Kind: "inventory", ResourceID: resourceID, SourceChannelID: "supplier", SnapshotID: catalog.Snapshot.ID, Sequence: "1"}}
+				if change == "merged" && modelName == "beta" {
+					sources = append(sources, ResourcePublicationSource{Kind: "inventory", ResourceID: "resource-1", SourceChannelID: "supplier", SnapshotID: catalog.Snapshot.ID, Sequence: "1"})
+				}
+				raw, _ := json.Marshal(sources)
+				if change == "corrupt" && modelName == "beta" {
+					raw = []byte("invalid")
+				}
+				if err := DB.Model(&ResourceGatewayRoute{}).Where("channel_id = ? AND model = ?", ch.ID, modelName).Update("sources", string(raw)).Error; err != nil {
+					t.Fatal(err)
+				}
+			}
+			if change == "disabled-edit" {
+				snapshot := *catalog.Snapshot
+				snapshot.Sequence++
+				newResource := snapshot.Instances[0]
+				newResource.ID = "unpublished"
+				snapshot.Instances = append(snapshot.Instances, newResource)
+				var err error
+				catalog, err = SaveResourceSnapshot(ctx, catalog.Revision, snapshot)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := channelRevision(t)
+			placement := catalog.Placements["resource-1"]
+			var err error
+			switch change {
+			case "disabled-edit":
+				name := "new-alias"
+				_, err = SaveResourcePlacement(ctx, catalog.Revision, "unpublished", ResourcePlacement{ModelID: &name, GroupIDs: []string{"default"}})
+			case "add-group":
+				placement.GroupIDs = []string{"default", "vip"}
+				_, err = SaveResourcePlacement(ctx, catalog.Revision, "resource-1", placement)
+			case "remove-group":
+				placement.GroupIDs = []string{"vip"}
+				_, err = SaveResourcePlacement(ctx, catalog.Revision, "resource-1", placement)
+			case "inventory", "source":
+				snapshot := *catalog.Snapshot
+				snapshot.Sequence++
+				if change == "inventory" {
+					snapshot.Instances[0].Status = "retired"
+				} else {
+					snapshot.Channels[0].Enabled = false
+				}
+				_, err = SaveResourceSnapshot(ctx, catalog.Revision, snapshot)
+			default:
+				placement.Enabled = false
+				_, err = SaveResourcePlacement(ctx, catalog.Revision, "resource-1", placement)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			keepAlpha := change == "disabled-edit" || change == "add-group"
+			keepBeta := change != "source" && change != "merged" && change != "corrupt"
+			for _, pair := range []struct {
+				group, name string
+				keep        bool
+			}{{"default", "alpha", keepAlpha}, {"vip", "beta", keepBeta}} {
+				_, err := GetSatisfiedChannelPreferred(pair.group, pair.name, nil, ch.ID)
+				if pair.keep && err != nil || !pair.keep && !errors.Is(err, ErrNoChannel) {
+					t.Fatalf("%s eligibility=%v, want %v", pair.name, err, pair.keep)
+				}
+			}
+			want := before
+			if !keepAlpha || !keepBeta {
+				want++
+			}
+			if channelRevision(t) != want {
+				t.Fatal("unexpected channel revision")
+			}
+		})
+	}
+}
+
+func TestResourceGatewayPublishesNewAliasWithoutInterruptingExistingRoutes(t *testing.T) {
+	ch, _, bindings := publicationFixture(t)
+	ctx := context.Background()
+	publishReviewedFixture(t, bindings)
+	catalog, err := ReadResourceCatalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := *catalog.Snapshot
+	snapshot.Sequence++
+	extra := snapshot.Instances[0]
+	extra.ID, extra.CanonicalModel, extra.UpstreamModel = "new-resource", "gamma", "gamma"
+	snapshot.Instances = append(snapshot.Instances, extra)
+	catalog, err = SaveResourceSnapshot(ctx, catalog.Revision, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := channelRevision(t)
+	alias := "gamma-public"
+	placement := ResourcePlacement{ModelID: &alias, GroupIDs: []string{"default"}}
+	catalog, err = SaveResourcePlacement(ctx, catalog.Revision, extra.ID, placement)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertGatewayPairs(t, ch.ID, true)
+	placement.Enabled = true
+	catalog, err = SaveResourcePlacement(ctx, catalog.Revision, extra.ID, placement)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertGatewayPairs(t, ch.ID, true)
+	if channelRevision(t) != before {
+		t.Fatal("unpublished alias revoked existing grants")
+	}
+	if _, err := GetSatisfiedChannel("default", alias); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("alias became eligible without publication: %v", err)
+	}
+	plan, _ := publishReviewedFixture(t, bindings)
+	if len(plan.ProposedRoutes) != 3 || len(plan.ExistingPairs) != 2 {
+		t.Fatalf("unexpected alias plan: %+v", plan)
+	}
+	for _, pair := range []struct{ group, name string }{{"default", "alpha"}, {"vip", "beta"}, {"default", alias}} {
+		if _, err := GetSatisfiedChannelPreferred(pair.group, pair.name, nil, ch.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan = publicationPlan(t, bindings)
+	for _, pair := range plan.ExistingPairs {
+		if pair.Change != "retained" {
+			t.Fatalf("stable policy misclassified: %+v", pair)
+		}
+	}
+	if err := RebuildAbilities(ch); err != nil {
+		t.Fatal(err)
+	}
+	for _, pair := range []struct{ group, name string }{{"default", "alpha"}, {"vip", "beta"}, {"default", alias}} {
+		if _, err := GetSatisfiedChannelPreferred(pair.group, pair.name, nil, ch.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

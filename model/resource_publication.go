@@ -69,7 +69,8 @@ type ResourcePublicationIssue struct {
 
 type ResourcePublicationExistingPair struct {
 	ResourcePublicationPair
-	Enabled bool `json:"enabled"`
+	Enabled bool   `json:"enabled"`
+	Change  string `json:"change,omitempty"`
 }
 
 type ResourcePublicationRoute struct {
@@ -454,6 +455,7 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 				route.UpstreamModel = ""
 				route.Protocols = nil
 			}
+			routes[pair] = route
 			if len(route.Capabilities) == 0 {
 				continue
 			}
@@ -491,8 +493,28 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 		if len(abilities) > maxResourcePublicationPairs {
 			return fmt.Errorf("%w: publication preview exceeds 10000 pairs", ErrInvalidResource)
 		}
+		var published []ResourceGatewayRoute
+		if err := tx.Where("channel_id IN ?", ids).Limit(maxResourcePublicationPairs + 1).Find(&published).Error; err != nil {
+			return err
+		}
+		if len(published) > maxResourcePublicationPairs {
+			return fmt.Errorf("%w: publication preview exceeds 10000 pairs", ErrInvalidResource)
+		}
+		publishedByPair := map[ResourcePublicationPair]ResourceGatewayRoute{}
+		for _, route := range published {
+			pair := ResourcePublicationPair{GatewayChannelID: strconv.FormatInt(route.ChannelID, 10), Model: route.Model, Group: route.Group}
+			publishedByPair[pair] = route
+		}
 		for _, ability := range abilities {
-			result.ExistingPairs = append(result.ExistingPairs, ResourcePublicationExistingPair{ResourcePublicationPair: ResourcePublicationPair{GatewayChannelID: strconv.FormatInt(ability.ChannelID, 10), Model: ability.Model, Group: ability.Group}, Enabled: ability.Enabled})
+			pair := ResourcePublicationPair{GatewayChannelID: strconv.FormatInt(ability.ChannelID, 10), Model: ability.Model, Group: ability.Group}
+			change := "removed"
+			if next, exists := routes[pair]; exists && len(next.Capabilities) > 0 {
+				change = "updated"
+				if prior, exists := publishedByPair[pair]; exists && samePublishedResourcePolicy(prior, next) {
+					change = "retained"
+				}
+			}
+			result.ExistingPairs = append(result.ExistingPairs, ResourcePublicationExistingPair{ResourcePublicationPair: pair, Enabled: ability.Enabled, Change: change})
 		}
 		sortPublicationPairs(result.ProposedPairs)
 		sort.Slice(result.ProposedRoutes, func(i, j int) bool {

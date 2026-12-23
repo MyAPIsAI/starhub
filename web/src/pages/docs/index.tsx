@@ -1680,9 +1680,9 @@ function DocsContent() {
                 "أين يمكنني رؤية مفتاح API الصريح؟",
               ),
               a: text(
-                "仅在创建或重置密钥时一次性显示。之后只显示掩码（sk-****）。请妥善保存。",
-                "Only shown once at creation or regeneration. After that only the mask (sk-****) is displayed. Save it securely.",
-                "يُعرض مرة واحدة فقط عند الإنشاء أو إعادة التعيين. بعد ذلك يُعرض القناع فقط (sk-****). احفظه بأمان.",
+                "默认显示掩码（sk-****）。创建或重置后可查看明文，也可在密钥管理中验证当前账户密码后再次查看。请妥善保存。",
+                "Keys are masked by default (sk-****). View the plaintext after creation or regeneration, or verify your current account password in key management to view it again. Store it securely.",
+                "تظهر المفاتيح مقنّعة افتراضيًا (sk-****). يمكنك رؤية المفتاح الصريح بعد الإنشاء أو إعادة التعيين، أو التحقق من كلمة مرور الحساب الحالية في إدارة المفاتيح لعرضه مجددًا. احفظه بأمان.",
               ),
             },
             {

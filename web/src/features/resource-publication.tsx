@@ -257,6 +257,14 @@ function PublicationPanel({
       }
     }
   };
+  const pairKey = (pair: {
+    gateway_channel_id: string;
+    model: string;
+    group: string;
+  }) => JSON.stringify([pair.gateway_channel_id, pair.model, pair.group]);
+  const reviewedPairs = new Map(
+    preview?.existing_pairs.map((pair) => [pairKey(pair), pair]),
+  );
   return (
     <section
       id="gateway-publication"
@@ -524,7 +532,18 @@ function PublicationPanel({
           <PairTable
             key={`proposed-${preview.review_digest}`}
             title={text("拟发布组合", "Proposed pairs", "الأزواج المقترحة")}
-            rows={preview.proposed_routes}
+            rows={preview.proposed_routes.map((route) => {
+              const existing = reviewedPairs.get(pairKey(route));
+              return {
+                ...route,
+                change: existing
+                  ? existing.change === "updated" ||
+                    existing.change === "retained"
+                    ? existing.change
+                    : "review"
+                  : "added",
+              };
+            })}
             showConstraints
           />
           <PairTable

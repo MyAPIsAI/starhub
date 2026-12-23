@@ -11,6 +11,14 @@ import (
 	"gorm.io/gorm"
 )
 
+func samePublishedResourcePolicy(prior ResourceGatewayRoute, next ResourcePublicationRoute) bool {
+	var protocols, capabilities []string
+	if json.Unmarshal([]byte(prior.Protocols), &protocols) != nil || json.Unmarshal([]byte(prior.Capabilities), &capabilities) != nil {
+		return false
+	}
+	return prior.UpstreamModel == next.UpstreamModel && prior.ContextLength == next.ContextLength && strconv.FormatInt(prior.GroupDefinitionID, 10) == next.GroupDefinitionID && sameResourceSet(protocols, next.Protocols) && sameResourceSet(capabilities, next.Capabilities)
+}
+
 func mergeResourcePublicationRoute(first, second ResourcePublicationRoute) ResourcePublicationRoute {
 	result := first
 	seen := map[ResourcePublicationSource]bool{}

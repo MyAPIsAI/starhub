@@ -48,7 +48,10 @@ export interface PublicationPreview extends PublicationContext {
   proposed_pairs: PublicationPair[];
   proposed_routes: PublicationRoute[];
   review_digest: string;
-  existing_pairs: (PublicationPair & { enabled: boolean })[];
+  existing_pairs: (PublicationPair & {
+    enabled: boolean;
+    change?: "removed" | "updated" | "retained";
+  })[];
   issues: PublicationIssue[];
 }
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -184,7 +187,12 @@ export function readPublicationPreview(value: unknown): PublicationPreview {
         !targets.has(pair.gateway_channel_id) ||
         !text(pair.model, 128) ||
         !text(pair.group, 64) ||
-        (entries === value.existing_pairs && typeof pair.enabled !== "boolean")
+        (entries === value.existing_pairs &&
+          (typeof pair.enabled !== "boolean" ||
+            (pair.change !== undefined &&
+              !["removed", "updated", "retained"].includes(
+                String(pair.change),
+              ))))
       )
         return invalid();
       const key = JSON.stringify([

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -111,6 +112,13 @@ func revokeResourceGatewayChannel(tx *gorm.DB, channelID int64) error {
 }
 
 func invalidateResourceGatewaySources(tx *gorm.DB, sources map[string]bool) error {
+	return invalidateResourceGatewayRoutes(tx, sources, nil, nil)
+}
+
+// An inventory change only withdraws published grants that depend on it.
+// Older publications without trustworthy provenance retain source-wide revocation.
+// A true source entry forces source-wide revocation; a false entry checks each route.
+func invalidateResourceGatewayRoutes(tx *gorm.DB, sources map[string]bool, resources map[string]map[string]ResourcePlacement, affected func(ResourceGatewayRoute, string) bool) error {
 	if len(sources) == 0 {
 		return nil
 	}
@@ -125,15 +133,63 @@ func invalidateResourceGatewaySources(tx *gorm.DB, sources map[string]bool) erro
 	if len(managed) == 0 {
 		return nil
 	}
-	if err := advanceChannelConfigurationRevision(tx); err != nil {
-		return err
-	}
+	revisionAdvanced := false
 	for _, entry := range managed {
-		if err := revokeResourceGatewayChannel(tx, entry.ChannelID); err != nil {
+		var routes []ResourceGatewayRoute
+		if err := tx.Where("channel_id = ?", entry.ChannelID).Find(&routes).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("channel_id = ?", entry.ChannelID).Delete(&Ability{}).Error; err != nil {
-			return err
+		withdrawAll := sources[entry.SourceChannelID]
+		var withdraw []ResourceGatewayRoute
+		if !withdrawAll {
+			for _, route := range routes {
+				var provenance []ResourcePublicationSource
+				if json.Unmarshal([]byte(route.Sources), &provenance) != nil || len(provenance) == 0 {
+					withdrawAll = true
+					break
+				}
+				dependent := false
+				for _, source := range provenance {
+					placement, exists := resources[entry.SourceChannelID][source.ResourceID]
+					if source.Kind != "inventory" || source.SourceChannelID != entry.SourceChannelID || !exists || !placement.Enabled || placement.ModelID == nil || *placement.ModelID != route.Model || !slices.Contains(placement.GroupIDs, route.Group) || source.SnapshotID == "" || source.Sequence == "" {
+						withdrawAll = true
+						break
+					}
+					dependent = dependent || affected(route, source.ResourceID)
+				}
+				if withdrawAll {
+					break
+				}
+				if dependent {
+					withdraw = append(withdraw, route)
+				}
+			}
+		}
+		if !withdrawAll && len(withdraw) == 0 {
+			continue
+		}
+		if !revisionAdvanced {
+			if err := advanceChannelConfigurationRevision(tx); err != nil {
+				return err
+			}
+			revisionAdvanced = true
+		}
+		if withdrawAll || len(withdraw) == len(routes) {
+			if err := revokeResourceGatewayChannel(tx, entry.ChannelID); err != nil {
+				return err
+			}
+			if err := tx.Where("channel_id = ?", entry.ChannelID).Delete(&Ability{}).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		for _, route := range withdraw {
+			if err := tx.Where("channel_id = ? AND model = ? AND \"group\" = ?", entry.ChannelID, route.Model, route.Group).Delete(&ResourceGatewayRoute{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("channel_id = ? AND model = ? AND \"group\" = ?", entry.ChannelID, route.Model, route.Group).Delete(&Ability{}).Error; err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -157,11 +213,24 @@ func sameResourceGroupScope(a, b *[]string) bool {
 	return sameResourceSet(*a, *b)
 }
 
-func invalidatedResourceGatewaySources(previous *ResourceSnapshot, next ResourceSnapshot) map[string]bool {
-	changed := map[string]bool{}
-	if previous == nil {
-		return changed
+func inventoryResourcePlacements(catalog *ResourceCatalog) map[string]map[string]ResourcePlacement {
+	resources := map[string]map[string]ResourcePlacement{}
+	for _, resource := range catalog.Snapshot.Instances {
+		if resources[resource.ChannelID] == nil {
+			resources[resource.ChannelID] = map[string]ResourcePlacement{}
+		}
+		resources[resource.ChannelID][resource.ID] = catalog.Placements[resource.ID]
 	}
+	return resources
+}
+
+func invalidateResourceGatewayInventory(tx *gorm.DB, catalog *ResourceCatalog, next ResourceSnapshot) error {
+	changed := map[string]bool{}
+	previous := catalog.Snapshot
+	if previous == nil {
+		return nil
+	}
+	changedResources := map[string]bool{}
 	channels := map[string]ResourceChannel{}
 	resources := map[string]ResourceInstance{}
 	for _, channel := range next.Channels {
@@ -179,8 +248,11 @@ func invalidatedResourceGatewaySources(previous *ResourceSnapshot, next Resource
 	for _, prior := range previous.Instances {
 		current, exists := resources[prior.ID]
 		if !exists || !sameResourceGatewayIdentity(prior, current) {
-			changed[prior.ChannelID] = true
+			if !changed[prior.ChannelID] {
+				changed[prior.ChannelID] = false
+			}
+			changedResources[prior.ID] = true
 		}
 	}
-	return changed
+	return invalidateResourceGatewayRoutes(tx, changed, inventoryResourcePlacements(catalog), func(_ ResourceGatewayRoute, id string) bool { return changedResources[id] })
 }

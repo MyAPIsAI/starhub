@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tokenToPreviewKey } from "./key-adapter";
+import { keyChoiceGroups } from "./token-choices";
 import type { Token } from "./tokens";
 import { getClientModels } from "../client-config";
 import { keyQuotaSummary } from "../key-quota-summary";
@@ -25,6 +26,20 @@ const token: Token = {
   created_at: 0,
 };
 describe("backend smart-routing capability", () => {
+  it("preserves legacy automatic and inherited group choices", () => {
+    const automatic = tokenToPreviewKey({
+      ...token,
+      group: "auto",
+      auto_groups: "pro, default",
+    });
+    expect(keyChoiceGroups(automatic)).toEqual(["pro", "default"]);
+    const inherited = tokenToPreviewKey(
+      { ...token, group: "" },
+      undefined,
+      "partner",
+    );
+    expect(keyChoiceGroups(inherited)).toEqual(["partner"]);
+  });
   it("uses only a valid recorded last-use timestamp", () => {
     expect(
       tokenToPreviewKey({ ...token, last_used_at: 1700000000 }).lastUsedAt,

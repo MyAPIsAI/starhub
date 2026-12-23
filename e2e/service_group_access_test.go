@@ -63,7 +63,7 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 	checkCatalog := func(allowed bool) {
 		t.Helper()
 		for _, session := range []string{env.session, ""} {
-			response := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?group=default&user_id="+strconv.FormatInt(env.rootID, 10), session, nil)
+			response := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?user_id="+strconv.FormatInt(env.rootID, 10), session, nil)
 			var detail struct {
 				Data struct {
 					Group string                 `json:"group"`
@@ -88,6 +88,10 @@ func TestGroupAccountPolicyControlsRealRelayAndPublicCatalog(t *testing.T) {
 				if !allowed && (len(detail.Data.Model.Protocols) != 0 || detail.Data.Model.Reason != "group_not_allowed") {
 					t.Fatalf("denied group protocols advertised: %s", response.Body)
 				}
+			}
+			requested := doRequest(env.base, "GET", "/api/plaza/models/gpt-4o?group=private", session, nil)
+			if (requested.Status == 200) != (allowed && session != "") {
+				t.Fatalf("explicit private group authorization mismatch: %d %s", requested.Status, requested.Body)
 			}
 		}
 		response := doRequest(env.base, "GET", "/api/plaza/models?available_only=1", env.session, nil)

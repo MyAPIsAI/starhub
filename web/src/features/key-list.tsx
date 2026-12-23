@@ -30,8 +30,8 @@ import type { PreviewKey } from "../lib/product-preview";
 import {
   allowsSmartModel,
   allowsSpecifiedModels,
-  getKeyModels,
 } from "../lib/key-model-policy";
+import { keyChoiceGroups, useTokenChoices } from "../lib/api/token-choices";
 import { modelCatalog } from "../lib/platform-catalog";
 import { useModelPricing } from "../lib/model-pricing";
 import { usePreferences } from "../lib/preferences";
@@ -867,11 +867,19 @@ export function KeyDetails({
     i18n.language === "zh" ? zh : i18n.language === "ar" ? ar : en;
   const pricing = useModelPricing((state) => state.config);
   const quota = keyQuotaSummary(item, new Date(now).toISOString());
-  const available = getKeyModels(item, pricing);
+  const choices = useTokenChoices();
+  const choicesKnown = choices.isSuccess && !choices.isError;
+  const available = new Set(
+    choicesKnown
+      ? choices.data.choices
+          .filter((choice) => keyChoiceGroups(item).includes(choice.group))
+          .map((choice) => choice.model)
+      : [],
+  );
   const catalog = modelCatalog(pricing);
   const modelIds =
     item.modelAccess === "all"
-      ? available.map((model) => model.id)
+      ? [...available]
       : (item.allowedModels ?? [item.model]);
   const date = (value?: string | null) =>
     value ? clock.format(value) : text("尚无记录", "Not recorded", "غير مسجّل");
@@ -1005,19 +1013,40 @@ export function KeyDetails({
                 </strong>
                 <code dir="ltr">{id}</code>
               </div>
-              {!available.some((model) => model.id === id) && (
-                <small>
-                  {text(
-                    "当前分组不可用",
-                    "Unavailable in group",
-                    "غير متاح في المجموعة",
-                  )}
+              {choicesKnown && (
+                <small
+                  data-model-availability={
+                    available.has(id) ? "available" : "unavailable"
+                  }
+                >
+                  {available.has(id)
+                    ? text("路由已配置", "Route configured", "المسار مهيأ")
+                    : text(
+                        "当前分组不可用",
+                        "Unavailable in group",
+                        "غير متاح في المجموعة",
+                      )}
                 </small>
               )}
             </li>
           ))}
         </ul>
-        {!modelIds.length && (
+        {!choicesKnown && (
+          <p role="status" className="key-detail-hint">
+            {choices.isError
+              ? text(
+                  "模型可用性暂无法确认。",
+                  "Model availability could not be confirmed.",
+                  "تعذر تأكيد توفر النماذج.",
+                )
+              : text(
+                  "正在读取模型可用性…",
+                  "Loading model availability…",
+                  "جارٍ تحميل توفر النماذج…",
+                )}
+          </p>
+        )}
+        {choicesKnown && !modelIds.length && (
           <p className="key-detail-hint">
             {text(
               "当前没有可用的授权模型。",

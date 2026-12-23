@@ -113,6 +113,7 @@ export function PairTable({
   title: string;
   rows: (PublicationPair & {
     enabled?: boolean;
+    change?: "added" | "removed" | "updated" | "retained" | "review";
     capabilities?: string[];
     upstream_model?: string;
     protocols?: string[];
@@ -125,6 +126,7 @@ export function PairTable({
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / 20));
   const current = Math.min(page, pages - 1);
+  const showChanges = rows.some((row) => row.change);
   return (
     <section className="rp-pairs" data-proposed={showConstraints || undefined}>
       <h3>
@@ -137,6 +139,7 @@ export function PairTable({
               <th>{text("真实渠道标识", "Gateway ID", "معرّف البوابة")}</th>
               <th>{text("模型", "Model", "النموذج")}</th>
               <th>{text("分组", "Group", "المجموعة")}</th>
+              {showChanges && <th>{text("变更", "Change", "التغيير")}</th>}
               {showConstraints && (
                 <>
                   <th>
@@ -179,6 +182,29 @@ export function PairTable({
                 <td>
                   <code>{row.group}</code>
                 </td>
+                {showChanges && (
+                  <td>
+                    {row.change === "added"
+                      ? text("新增", "Added", "إضافة")
+                      : row.change === "removed"
+                        ? text("撤销", "Removed", "إزالة")
+                        : row.change === "updated"
+                          ? text("更新策略", "Policy updated", "تحديث السياسة")
+                          : row.change === "retained"
+                            ? text(
+                                "保留策略",
+                                "Policy retained",
+                                "السياسة محفوظة",
+                              )
+                            : row.change === "review"
+                              ? text(
+                                  "重新审核策略",
+                                  "Review policy",
+                                  "مراجعة السياسة",
+                                )
+                              : "—"}
+                  </td>
+                )}
                 {showConstraints && (
                   <>
                     <td>

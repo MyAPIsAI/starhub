@@ -66,11 +66,15 @@ try {
       }
       res.end();return;
     }
+    if (req.url.endsWith("/v1/responses")) {
+      res.end(JSON.stringify({ id: "resp_probe_fixture", object: "response", status: "completed", model: input.model, output: [{ type: "message", content: [{ type: "output_text", text: "OK" }] }], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } }));
+      return;
+    }
     res.end(
       JSON.stringify({
         id: "chatcmpl-playground-fixture",
         object: "chat.completion",
-        model: input.model,
+        model: `${input.model}-provider-version`,
         choices: [
           {
             index: 0,
@@ -208,7 +212,7 @@ try {
     (await api("GET", "/api/token/owned")).find((row) => row.id === token.id)
       .used_quota_nano;
   const before = await usage();
-  await page.goto(base + "/console/playground");
+  await page.goto(base + "/console/playground?protocol=OpenAI&entry=home");
   await expect(page.locator("#verify-key")).toHaveValue(String(token.id), { timeout: 15000 });
   await expect(page.locator("#verify-model")).toHaveValue("glm-5.2");
   await page.locator("#verify-prompt").fill("Reply with the fixture response.");
@@ -250,6 +254,14 @@ try {
   assert.equal(calls[0].model, "glm-5.2");
   assert.equal(calls[0].prompt_tokens, 7);
   assert.equal(calls[0].completion_tokens, 3);
+  await expect(send()).toBeEnabled();
+  await expect(page.getByText("Actual model", { exact: true }).locator("..").locator("dd")).toHaveText("glm-5.2");
+  await expect(page.getByText("Response model version", { exact: true }).locator("..").locator("dd")).toHaveText("glm-5.2-provider-version");
+  await expect(page.locator(".verify-trace")).toHaveText(calls[0].request_id);
+  const settledKey = (await api("GET", "/api/token/owned")).find((row) => row.id === token.id);
+  const settledQuota = Number(settledKey.remain_quota_nano) / 1e9;
+  await expect(page.getByText("Key remaining", { exact: false }).locator("bdi")).toHaveText(`$${settledQuota.toFixed(6)}`);
+  report.checks.push("Home protocol selects a current model; gateway identity, request ID and settled key quota match the authoritative log and key API");
   const storage = await page.evaluate(() =>
     JSON.stringify({
       local: { ...localStorage },
@@ -467,12 +479,18 @@ try {
     "upstream credential failures remain real API errors and do not fall back to simulated results",
   );
   upstreamFailure = false;
+  const responsesChannel = await api("POST", "/api/channel", {name:"Responses stream fixture",type:1,key:"responses-fixture-key",base_url:upstreamBase,models:"gpt-4o",group:"default",status:1});
+  const probe = await api("POST", `/api/channel/test/${responsesChannel.id}?model=gpt-4o&protocol=Responses`);
+  assert.equal(probe.ok, true, JSON.stringify(probe));
   await api("POST", "/api/channel", {name:"Gemini stream fixture",type:25,key:"gemini-fixture",base_url:upstreamBase,models:"gemini-2.5-flash",group:"default",status:1});
-  const streamToken = await api("POST", "/api/token", {name:"Streaming protocols",group:"default",model_limits:"glm-5.2,gemini-2.5-flash",remain_quota:1000000});
+  const streamToken = await api("POST", "/api/token", {name:"Streaming protocols",group:"default",model_limits:"glm-5.2,gpt-4o,gemini-2.5-flash",remain_quota:1000000});
   for (const protocol of ["OpenAI","Anthropic","Responses","Gemini"]) {
-    const model = protocol === "Gemini" ? "gemini-2.5-flash" : "glm-5.2";
+    const model = protocol === "Gemini" ? "gemini-2.5-flash" : protocol === "Responses" ? "gpt-4o" : "glm-5.2";
     await page.goto(base+`/console/playground?key=${streamToken.id}&model=${model}&protocol=${protocol}`);
+    await expect(page.locator("#verify-key")).toHaveValue(String(streamToken.id));
+    await expect(page.locator("#verify-model")).toHaveValue(model);
     if (protocol === "OpenAI") {
+      await page.locator(".playground-key-unlock").waitFor();
       if (await page.locator('.playground-key-unlock[aria-expanded="false"]').isVisible()) await page.locator(".playground-key-unlock").click();
       await page.locator("#verify-password").fill("PlaygroundChanged93");
       await page.locator("#verify-password").press("Enter");

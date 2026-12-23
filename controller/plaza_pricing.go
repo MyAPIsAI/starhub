@@ -14,6 +14,7 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/channel/ark"
+	"starhub/relay/dto"
 	"starhub/service"
 	"starhub/setting"
 )
@@ -367,6 +368,10 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.Vendor = inferVendorSlug(name)
 			row.VendorDisplay = inferVendorDisplay(name)
 		}
+		row.Vendor = plazaVendorID(row.Vendor)
+		if row.Vendor == "bytedance" {
+			row.VendorDisplay = "字节跳动"
+		}
 
 		video := prices[name].TaskPolicy != nil || ark.IsVideoModel(name) || name == "sora" || strings.HasPrefix(name, "sora-") || m != nil && m.ModelType == "video"
 		for _, ch := range enabledChannels {
@@ -388,7 +393,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			}
 			row.ChannelCount = cov.ChannelCount
 			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
-				row.Protocols = plazaProtocols(cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}].channels) > 0)
+				row.Protocols = plazaProtocols(name, cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}].channels) > 0)
 				row.SupportsChatCompletions = chatModels[name] && !service.HasNonChatTags(row.Tags) && containsString(row.Protocols, "OpenAI")
 			}
 		}
@@ -478,7 +483,7 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 }
 
 // Return gateway request formats supported by enabled channels in this group.
-func plazaProtocols(channelTypes []int, tags []string, responses bool) []string {
+func plazaProtocols(name string, channelTypes []int, tags []string, responses bool) []string {
 	nonChat := !responses && service.HasNonChatTags(tags)
 	for _, channelType := range channelTypes {
 		if nonChat {
@@ -491,6 +496,9 @@ func plazaProtocols(channelTypes []int, tags []string, responses bool) []string 
 			protocols := []string{"OpenAI", "Anthropic"}
 			if responses {
 				protocols = append(protocols, "Responses")
+			}
+			if _, _, err := dto.ParseGeminiPath("/v1beta/models/" + name + ":generateContent"); err == nil {
+				protocols = append(protocols, "Gemini")
 			}
 			return protocols
 		}

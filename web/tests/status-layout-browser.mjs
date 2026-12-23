@@ -111,7 +111,7 @@ try {
             state:
               mode === "healthy-notice-error"
                 ? "operational"
-                : mode === "empty"
+                : mode === "empty" || mode === "partial"
                   ? "unknown"
                   : "degraded",
             models:
@@ -119,7 +119,7 @@ try {
                 ? []
                 : mode === "healthy-notice-error"
                   ? [models[0]]
-                  : models,
+                  : mode === "partial" ? [models[0], models[2]] : models,
           };
         } else if (path === "/api/status/incidents") {
           if (mode === "healthy-notice-error")
@@ -150,6 +150,17 @@ try {
       const card = page.locator('[data-status-model="GPT-4.1"]');
       await page.goto(base);
       await expect(page.locator("[data-status-model]")).toHaveCount(4);
+      if (language === "zh" && width === 1920) {
+        mode = "partial";
+        await page.reload();
+        const heading = page.locator(".public-status-banner h2");
+        await expect(heading).toHaveText("已观测请求正常，部分模型暂无近期样本");
+        await page.locator('[data-status-filter="unknown"]').click();
+        await expect(heading).toHaveText("已观测请求正常，部分模型暂无近期样本");
+        mode = "normal";
+        await page.reload();
+        await expect(page.locator("[data-status-model]")).toHaveCount(4);
+      }
       for (const state of ["operational", "degraded", "unknown", "unavailable"])
         await expect(page.locator(`[data-status-count="${state}"]`)).toHaveText(
           "1",

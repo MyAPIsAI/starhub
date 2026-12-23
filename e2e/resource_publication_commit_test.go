@@ -210,9 +210,11 @@ func TestResourcePublicationActualPolicyReceiptAndGatewayEffects(t *testing.T) {
 	placement.Enabled = false
 	publicationAPIData[model.ResourceCatalog](t, doRequest(env.base, "PUT", "/api/placement/res-alpha", env.session, map[string]any{"expected_revision": state.Revision, "placement": placement}))
 	deny(env.apiKey, "alpha")
-	deny(vipKey, "beta")
+	if res := chat(vipKey, "beta"); res.Status != 200 {
+		t.Fatalf("unrelated published route lost eligibility: %d %s", res.Status, res.Body)
+	}
 	currentBindings := publicationAPIData[model.ResourceBindingState](t, doRequest(env.base, "GET", "/api/resource/publication-state", env.session, nil))
-	if len(currentBindings.Bindings) != 1 || currentBindings.Bindings[0].ConfiguredActive || currentBindings.Bindings[0].StoredPairCount != 0 || currentBindings.Bindings[0].RouteEligiblePairCount != 0 || currentBindings.Bindings[0].SourceChannelID != "inventory-source" || currentBindings.Bindings[0].PublicationID != ack.PublicationID {
+	if len(currentBindings.Bindings) != 1 || !currentBindings.Bindings[0].ConfiguredActive || currentBindings.Bindings[0].StoredPairCount != 1 || currentBindings.Bindings[0].RouteEligiblePairCount != 1 || currentBindings.Bindings[0].SourceChannelID != "inventory-source" || currentBindings.Bindings[0].PublicationID != ack.PublicationID {
 		t.Fatalf("revoked ownership state lost: %+v", currentBindings)
 	}
 	if again := publicationAPIData[model.ResourcePublicationReceipt](t, doRequest(env.base, "GET", receiptPath, env.session, nil)); !reflect.DeepEqual(receipt, again) {

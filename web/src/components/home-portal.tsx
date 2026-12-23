@@ -18,16 +18,24 @@ const routes = [
   {
     name: "OpenAI",
     model: "gpt-4.1",
+    requestProtocol: "OpenAI",
     protocol: "Chat Completions",
     symbol: "✳",
   },
   {
     name: "Claude",
     model: "claude-sonnet-4",
+    requestProtocol: "Anthropic",
     protocol: "Anthropic Messages",
     symbol: "✺",
   },
-  { name: "Gemini", model: "gemini-2.5-pro", protocol: "Gemini", symbol: "✦" },
+  {
+    name: "Gemini",
+    model: "gemini-2.5-pro",
+    requestProtocol: "Gemini",
+    protocol: "Gemini",
+    symbol: "✦",
+  },
 ];
 
 const copy = {
@@ -347,7 +355,7 @@ export function HomePortal({
                 <div className="portal-actions">
                   <Link
                     className="xy-btn xy-btn-blue"
-                    to={`/console/playground?model=${encodeURIComponent(routes[selected].model)}`}
+                    to={`/console/playground?protocol=${routes[selected].requestProtocol}&entry=home`}
                   >
                     {c.start}
                     <ArrowUpRight size={17} />
