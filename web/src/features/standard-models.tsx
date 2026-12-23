@@ -42,6 +42,7 @@ import { StandardModelTable } from "./standard-model-table";
 import { ModelPriceSummary } from "./model-price-summary";
 import { ModelIdentifierCorrection } from "./model-identifier-correction";
 import { ModelEnrichmentPanel } from "./model-enrichment-panel";
+import { isVideoModelId } from "./channel-media-models";
 import {
   OfficialReferenceImport,
   OfficialReferenceSource,
@@ -85,6 +86,7 @@ export function StandardModels({ role: _role }: { role: number }) {
   const videoModel =
     !!draft?.original &&
     (draft.original.model_type === "video" ||
+      isVideoModelId(draft.original.model) ||
       draft.original.tags.split(/[,\s]+/).includes("video"));
   const videoTab =
     videoModel && editorTab === "price" && !review && !draft?.remove;

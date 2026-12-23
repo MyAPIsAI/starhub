@@ -3,11 +3,13 @@
   --muted: #5e6b7f;
   --key-success: #167452;
   --key-warning: #805000;
+  --key-danger: #a92531;
 }
 :root[data-theme="dark"] :is(.key-manager, .key-detail) {
   --muted: #94a3b8;
   --key-success: #62d6ab;
   --key-warning: #fbc36c;
+  --key-danger: var(--danger);
 }
 .key-manager-header {
   display: flex;
@@ -281,7 +283,7 @@
   border-color: color-mix(in srgb, var(--key-warning) 20%, transparent);
 }
 .key-status-pill.is-exhausted {
-  color: var(--danger);
+  color: var(--key-danger);
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 20%, transparent);
 }
@@ -403,6 +405,7 @@
   width: 32px;
   height: 32px;
   padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -413,20 +416,9 @@
   background: var(--subtle);
 }
 .key-more-menu {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
-  width: max-content;
-  min-width: 178px;
-  max-width: calc(100vw - 42px);
-  padding: 5px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  box-shadow: 0 8px 28px #15274521;
-  z-index: 20;
+  width: min(220px, calc(100vw - 16px));
 }
-.key-more-menu button {
+.key-more-menu [role="menuitem"] {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -439,15 +431,15 @@
   font-size: 13px;
   text-align: start;
 }
-.key-more-menu button:hover,
-.key-more-menu button:focus-visible {
+.key-more-menu [role="menuitem"]:hover,
+.key-more-menu [role="menuitem"]:focus-visible {
   background: var(--subtle);
 }
-.key-more-menu button:disabled {
+.key-more-menu [role="menuitem"]:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.key-more-menu button.is-danger {
+.key-more-menu [role="menuitem"].is-danger {
   color: var(--danger);
   border-top: 1px solid var(--border);
   margin-top: 4px;

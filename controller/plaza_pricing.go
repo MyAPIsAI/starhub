@@ -382,6 +382,9 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		if video && !containsString(row.Tags, "video") {
 			row.Tags = append(row.Tags, "video")
 		}
+		if video && row.ModelType == "" {
+			row.ModelType = "video"
+		}
 		if m != nil && m.ModelType != "" && !containsString(row.Tags, m.ModelType) {
 			row.Tags = append(row.Tags, m.ModelType)
 		}

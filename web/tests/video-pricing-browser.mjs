@@ -83,10 +83,10 @@ try {
         writes = 0,
         previews = 0;
       const model = {
-        model: "fixture-video",
+        model: width === 390 ? "doubao-seedance-2.5" : "fixture-video",
         display_name: "Video fixture",
-        model_type: "video",
-        tags: "video",
+        model_type: width === 390 ? "" : "video",
+        tags: width === 390 ? "" : "video",
         vendor: "openai",
         vendor_display: "OpenAI",
         description: "Fixture",
@@ -140,7 +140,7 @@ try {
             version,
             loaded_version: version,
             atomic_batch: true,
-            video_policies: policy ? { "fixture-video": policy } : {},
+            video_policies: policy ? { [model.model]: policy } : {},
             options: Object.entries({
               model_ratio: {},
               completion_ratio: {},
@@ -176,18 +176,18 @@ try {
             ],
           };
         else if (
-          path === "/api/model-pricing/fixture-video" &&
+          path === `/api/model-pricing/${model.model}` &&
           req.method() === "GET"
         )
           data = {
-            model: "fixture-video",
+            model: model.model,
             version,
             loaded_version: version,
             policy,
             eligible: true,
             history: [],
           };
-        else if (path === "/api/model-pricing/fixture-video/compile") {
+        else if (path === `/api/model-pricing/${model.model}/compile`) {
           const input = req.postDataJSON();
           if (input.policy.expression.includes("unknown"))
             return route.fulfill({
@@ -198,7 +198,7 @@ try {
               },
             });
           data = { policy: { ...input.policy, matrix: uniformMatrix() } };
-        } else if (path === "/api/model-pricing/fixture-video/preview") {
+        } else if (path === `/api/model-pricing/${model.model}/preview`) {
           previews++;
           const input = req.postDataJSON();
           assert.equal(input.group, "default");
@@ -284,7 +284,7 @@ try {
             evidence: {},
           };
         } else if (
-          path === "/api/model-pricing/fixture-video" &&
+          path === `/api/model-pricing/${model.model}` &&
           req.method() === "PUT"
         ) {
           const input = req.postDataJSON();
@@ -314,7 +314,7 @@ try {
             group: "default",
             items: [
               {
-                id: "fixture-video",
+                id: model.model,
                 protocols: ["OpenAI"],
                 available_groups: ["default"],
                 is_available: true,
@@ -346,9 +346,10 @@ try {
       });
       await page.goto(`${base}/console/system/models`);
       await page
-        .locator('[data-server-model="fixture-video"]')
-        .getByRole("button")
-        .last()
+        .locator('select:has(option[value="video"])')
+        .selectOption("video");
+      await page
+        .locator(`[data-server-model="${model.model}"] .sm-row-edit`)
         .click();
       const dialog = page.locator(".sm-model-inspector");
       await expect(dialog).toBeVisible();
@@ -488,6 +489,9 @@ try {
       languages: ["zh", "en", "ar"],
     }),
   );
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   await browser?.close();
 }

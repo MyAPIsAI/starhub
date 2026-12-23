@@ -9,6 +9,9 @@ export function ModelRowMenu({
   actions,
   children,
   triggerLabel,
+  triggerData,
+  triggerClassName,
+  menuClassName,
 }: {
   model: string;
   actions: {
@@ -16,9 +19,14 @@ export function ModelRowMenu({
     run: () => void;
     disabled?: boolean;
     danger?: boolean;
+    icon?: ReactNode;
+    data?: Record<`data-${string}`, string>;
   }[];
   children?: ReactNode;
   triggerLabel?: string;
+  triggerData?: Record<`data-${string}`, string | boolean>;
+  triggerClassName?: string;
+  menuClassName?: string;
 }) {
   const { text } = useSettingsText();
   const id = useId();
@@ -66,7 +74,25 @@ export function ModelRowMenu({
         close();
     };
     const scroll = (event: Event) => {
-      if (!popup.contains(event.target as Node)) position();
+      if (popup.contains(event.target as Node)) return;
+      if (
+        event.target instanceof Element &&
+        trigger.current &&
+        event.target.contains(trigger.current)
+      ) {
+        const bounds = event.target.getBoundingClientRect();
+        const anchor = trigger.current.getBoundingClientRect();
+        if (
+          anchor.right <= bounds.left ||
+          anchor.left >= bounds.right ||
+          anchor.bottom <= bounds.top ||
+          anchor.top >= bounds.bottom
+        ) {
+          close();
+          return;
+        }
+      }
+      position();
     };
     document.addEventListener("pointerdown", outside);
     window.addEventListener("scroll", scroll, true);
@@ -84,7 +110,8 @@ export function ModelRowMenu({
         ref={trigger}
         id={`${id}-trigger`}
         type="button"
-        className="sm-row-more-trigger"
+        className={`sm-row-more-trigger${triggerClassName ? ` ${triggerClassName}` : ""}`}
+        {...triggerData}
         aria-label={
           triggerLabel ??
           `${text("更多模型操作", "More model actions", "المزيد من إجراءات النموذج")} ${model}`
@@ -93,6 +120,12 @@ export function ModelRowMenu({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
       >
         <MoreHorizontal size={16} aria-hidden="true" />
       </button>
@@ -100,8 +133,17 @@ export function ModelRowMenu({
         createPortal(
           <div
             ref={panel}
-            className="sm-row-menu-popover"
+            className={`sm-row-menu-popover${menuClassName ? ` ${menuClassName}` : ""}`}
             style={{ visibility: "hidden" }}
+            onBlur={(event) => {
+              if (
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null,
+                ) &&
+                event.relatedTarget !== trigger.current
+              )
+                close();
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -159,12 +201,14 @@ export function ModelRowMenu({
                   role="menuitem"
                   tabIndex={-1}
                   disabled={action.disabled}
+                  {...action.data}
                   className={action.danger ? "is-danger" : undefined}
                   onClick={() => {
                     close(true);
                     action.run();
                   }}
                 >
+                  {action.icon}
                   {action.label}
                 </button>
               ))}

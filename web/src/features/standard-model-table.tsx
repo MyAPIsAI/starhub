@@ -15,8 +15,13 @@ import { summarizeStandardPricing } from "../lib/standard-model-pricing";
 import { useServerTokenTimePricing } from "../lib/api/time-token-pricing";
 import { StandardModelPriceCell } from "./standard-model-price-cell";
 import { ModelRowMenu } from "./model-row-menu";
+import { isVideoModelId } from "./channel-media-models";
 
-export function standardModelType(tags: string, explicit?: string): string {
+export function standardModelType(
+  tags: string,
+  explicit?: string,
+  modelId?: string,
+): string {
   if (
     explicit &&
     ["text", "embedding", "rerank", "image", "audio", "video"].includes(
@@ -24,6 +29,7 @@ export function standardModelType(tags: string, explicit?: string): string {
     )
   )
     return explicit;
+  if (modelId && isVideoModelId(modelId)) return "video";
   const values = tags.toLowerCase().split(/[,\s]+/);
   return (
     ["video", "image", "audio", "embedding", "rerank"].find((v) =>
@@ -92,7 +98,8 @@ export function StandardModelTable({
   const identity = useSessionQueryIdentity();
   const filtered = rows.filter(
     (row) =>
-      (!type || standardModelType(row.tags, row.model_type) === type) &&
+      (!type ||
+        standardModelType(row.tags, row.model_type, row.model) === type) &&
       `${row.model} ${row.display_name ?? ""} ${row.vendor} ${row.vendor_display} ${row.tags} ${row.description}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -260,7 +267,11 @@ export function StandardModelTable({
                         types.find(
                           ([value]) =>
                             value ===
-                            standardModelType(row.tags, row.model_type),
+                            standardModelType(
+                              row.tags,
+                              row.model_type,
+                              row.model,
+                            ),
                         )?.[1]
                       }
                     </td>

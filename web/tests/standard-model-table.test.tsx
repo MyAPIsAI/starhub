@@ -32,6 +32,15 @@ describe("standard model table projections", () => {
     expect(standardModelType("video,vision", "text")).toBe("text");
     expect(standardModelType("embedding", "invalid")).toBe("embedding");
   });
+  it("classifies known video identifiers with missing metadata", () => {
+    expect(standardModelType("", "", "doubao-seedance-2.0")).toBe("video");
+    expect(standardModelType("", "", "doubao-seedance-2.5")).toBe("video");
+    expect(standardModelType("", "", "sora-2")).toBe("video");
+    expect(standardModelType("", "", "deepseek-v4.1-flash-1017")).toBe(
+      "unknown",
+    );
+    expect(standardModelType("", "text", "doubao-seedance-2.0")).toBe("text");
+  });
   it.each([
     ["vision,reasoning", "text"],
     ["audio,text", "audio"],

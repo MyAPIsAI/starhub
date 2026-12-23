@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { createServer } from "vite";
 import { chromium, expect } from "playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -8,13 +9,20 @@ const probe = net.createServer();
 await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
 const port = probe.address().port;
 await new Promise((resolve) => probe.close(resolve));
-const server = await createServer({
-  server: { host: "127.0.0.1", port, strictPort: true },
-  logLevel: "error",
-});
+const builtAssets = process.env.KEY_CARDS_BUILT_ASSETS === "1";
+const assetRoot = resolve("dist");
+const base = builtAssets
+  ? "https://key-cards.test"
+  : `http://127.0.0.1:${port}`;
+const server = builtAssets
+  ? null
+  : await createServer({
+      server: { host: "127.0.0.1", port, strictPort: true },
+      logLevel: "error",
+    });
 let browser;
 try {
-  await server.listen();
+  await server?.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
   await mkdir("test-results/key-cards", { recursive: true });
   for (const language of ["zh", "en", "ar", "ko"])
@@ -25,6 +33,30 @@ try {
         permissions: ["clipboard-read", "clipboard-write"],
       });
       const page = await context.newPage();
+      if (builtAssets)
+        await context.route("**/*", async (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin !== base) return route.abort();
+          if (url.pathname.startsWith("/api/")) return route.fallback();
+          const file = resolve(
+            assetRoot,
+            url.pathname.startsWith("/assets/")
+              ? url.pathname.slice(1)
+              : "index.html",
+          );
+          assert.ok(file.startsWith(assetRoot + sep));
+          const types = {
+            ".html": "text/html",
+            ".js": "text/javascript",
+            ".css": "text/css",
+            ".woff2": "font/woff2",
+            ".woff": "font/woff",
+          };
+          await route.fulfill({
+            path: file,
+            contentType: types[extname(file)] ?? "application/octet-stream",
+          });
+        });
       page.setDefaultTimeout(12000);
       await page.clock.install({ time: new Date("2026-12-01T08:00:00Z") });
       const errors = [];
@@ -233,7 +265,9 @@ try {
         await expect(badge.locator("svg")).toBeVisible();
       };
       const action = (id, name) =>
-        row(id).locator(`[data-key-action="${name}"]`);
+        ["more", "copy", "usage", "quota", "status"].includes(name)
+          ? row(id).locator(`[data-key-action="${name}"]`)
+          : page.getByRole("menu").locator(`[data-key-action="${name}"]`);
       const close = async () => {
         await page.keyboard.press("Escape");
         await page.locator(".overlay").waitFor({ state: "hidden" });
@@ -242,7 +276,7 @@ try {
         await action(id, "more").click();
         await action(id, name).click();
       };
-      await page.goto(`http://127.0.0.1:${port}/console/keys`);
+      await page.goto(`${base}/console/keys`);
       await row(1).waitFor();
       await expect(page.locator("[data-key-id]")).toHaveCount(7);
       assert.match(await page.locator(".key-count").innerText(), /7 \/ 200/);
@@ -267,10 +301,14 @@ try {
           `card height ${card.height}`,
         );
         const quotaRect = await row(1).locator(".key-list-quota").boundingBox();
+        const quotaHeader = await page
+          .locator(".key-list-table thead th")
+          .nth(3)
+          .boundingBox();
         assert.ok(
-          language === "ar"
-            ? quotaRect.x < card.x + card.width / 2
-            : quotaRect.x > card.x + card.width / 2,
+          Math.abs(quotaRect.x - quotaHeader.x) < 2 &&
+            Math.abs(quotaRect.width - quotaHeader.width) < 2,
+          "Usage and limit must remain aligned with column four",
         );
         assert.ok((await row(2).boundingBox()).y >= card.y + card.height - 1);
       }
@@ -279,6 +317,7 @@ try {
       ).toBeVisible();
       await expect(action(1, "usage").locator("bdi")).toHaveText("$0.19");
       await expect(row(1).locator(".key-recent-bars > span")).toHaveCount(7);
+      await expect(row(1).locator(".key-recent-bars")).toBeHidden();
       await expect(
         row(3).locator(".key-status-pill.is-disabled"),
       ).toBeVisible();
@@ -325,7 +364,29 @@ try {
             .toBe(true);
           await action(1, "more").click();
           const rect = await page.getByRole("menu").boundingBox();
-          assert.ok(rect.x >= 0 && rect.x + rect.width <= narrowWidth);
+          assert.ok(
+            rect.x >= 0 &&
+              rect.x + rect.width <= narrowWidth &&
+              rect.y >= 0 &&
+              rect.y + rect.height <= 911,
+          );
+          await expect(action(1, "edit")).toBeVisible();
+          assert.ok(
+            await action(1, "edit").evaluate((node) => {
+              const rect = node.getBoundingClientRect();
+              return node.contains(
+                document.elementFromPoint(
+                  rect.x + rect.width / 2,
+                  rect.y + rect.height / 2,
+                ),
+              );
+            }),
+            "Menu must be actionable outside the scrolling table",
+          );
+          if (narrowWidth === 320)
+            await page.screenshot({
+              path: `test-results/key-cards/${language}-320-menu.png`,
+            });
           await page.keyboard.press("Escape");
           if (narrowWidth === 320 || narrowWidth === 1440)
             await page.screenshot({
@@ -387,8 +448,16 @@ try {
       await close();
       await action(1, "usage").click();
       await page.locator("[data-key-detail]").waitFor();
-      await expect(page.locator('[data-key-detail="1"] [data-model-availability="available"]')).toHaveCount(1);
-      await expect(page.locator('[data-key-detail="1"] [data-model-availability="unavailable"]')).toHaveCount(0);
+      await expect(
+        page.locator(
+          '[data-key-detail="1"] [data-model-availability="available"]',
+        ),
+      ).toHaveCount(1);
+      await expect(
+        page.locator(
+          '[data-key-detail="1"] [data-model-availability="unavailable"]',
+        ),
+      ).toHaveCount(0);
       await close();
       for (const name of ["delete", "regenerate"]) {
         await choose(1, name);
@@ -440,7 +509,10 @@ try {
       await choose(1, "toggle");
       await expectDisabledStatus(1);
       await choose(1, "toggle");
-      await expect(row(1).locator(".key-status-pill.is-enabled")).toBeVisible();
+      await expect(row(1).getByRole("switch")).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
       assert.deepEqual(
         writes.map((body) => body.payload.status),
         [2, 1],
@@ -494,7 +566,10 @@ try {
       );
       await context.close();
     }
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

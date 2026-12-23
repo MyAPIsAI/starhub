@@ -26,9 +26,14 @@ func TestPlazaUnpricedVideoIdentityAndTaskAdmission(t *testing.T) {
 	if err != nil || len(rows) != 4 {
 		t.Fatalf("catalog rows: %v %v", rows, err)
 	}
+	filter := parsePlazaFilters(httptest.NewRequest(http.MethodGet, "/?call_types=video", nil))
 	for _, row := range rows {
-		if row.ID != "deepseek-v4.1-flash-1017" && !containsString(row.Tags, "video") {
+		video := row.ID != "deepseek-v4.1-flash-1017"
+		if video && (!containsString(row.Tags, "video") || row.ModelType != "video") {
 			t.Fatalf("video model mislabeled: %+v", row)
+		}
+		if filter.matches(&row) != video || len(row.InputModalities) != 0 || len(row.OutputModalities) != 0 {
+			t.Fatalf("unexpected video filtering or unverified modalities: %+v", row)
 		}
 		if row.Pricing.Mode != "unpriced" || row.Pricing.Explicit || row.Pricing.InputPerM != nil || row.Pricing.OutputPerM != nil || row.IsAvailable || row.UnavailableReason == nil || *row.UnavailableReason != "pricing_not_configured" {
 			t.Fatalf("fallback price advertised: %+v", row)

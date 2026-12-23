@@ -2,7 +2,7 @@ import { ConfirmDialog } from "../components/ui/overlay";
 import "./system-alignment.css";
 import { useConsoleTime } from "../components/console-time";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Circle,
@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -38,6 +37,7 @@ import { usePreferences } from "../lib/preferences";
 import { serviceGroupLabel } from "../lib/service-group-label";
 import TokenQuotaDetails from "./token-quota-details";
 import KeyRecentUsage from "./key-recent-usage";
+import { ModelRowMenu } from "./model-row-menu";
 import "./key-list.css";
 
 type Text = (zh: string, en: string, ar: string) => string;
@@ -150,181 +150,76 @@ function KeyActionsMenu({
   onDelete: KeyAction;
   onDebug: KeyAction;
 }) {
-  const [open, setOpen] = useState(false);
-  const wrapper = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuId = `key-actions-${item.id}`;
-  useEffect(() => {
-    if (!open) return;
-    menu.current
-      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
-      ?.focus();
-    const outside = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !wrapper.current?.contains(event.target)
-      )
-        setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside, true);
-    return () => document.removeEventListener("pointerdown", outside, true);
-  }, [open]);
-  const choose = (action: KeyAction) => {
-    trigger.current?.focus();
-    setOpen(false);
-    action(item);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-      event.preventDefault();
-      const items = Array.from(
-        menu.current?.querySelectorAll<HTMLButtonElement>(
-          "button:not(:disabled)",
-        ) ?? [],
-      );
-      const current = items.indexOf(
-        document.activeElement as HTMLButtonElement,
-      );
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? items.length - 1
-            : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
-              items.length;
-      items[next]?.focus();
-    }
-  };
   return (
-    <div
-      className="key-more"
-      ref={wrapper}
-      onKeyDown={onKeyDown}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-          setOpen(false);
-      }}
-    >
-      <button
-        type="button"
-        ref={trigger}
-        className="key-more-trigger"
-        data-key-more
-        data-key-action="more"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={text(
+    <div className="key-more">
+      <ModelRowMenu
+        model={item.name}
+        triggerLabel={text(
           `${item.name} 的更多操作`,
           `More actions for ${item.name}`,
           `المزيد من إجراءات ${item.name}`,
         )}
-        onClick={() => setOpen(!open)}
-        onKeyDown={(event) => {
-          if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        <MoreHorizontal size={17} />
-      </button>
-      {open && (
-        <div
-          className="key-more-menu"
-          id={menuId}
-          role="menu"
-          ref={menu}
-          aria-label={text("密钥操作", "Key actions", "إجراءات المفتاح")}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="edit"
-            onClick={() => choose(onEdit)}
-          >
-            <Pencil size={15} />
-            {text("编辑密钥", "Edit key", "تعديل المفتاح")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="connect"
-            disabled={!usable}
-            onClick={() => choose(onConnect)}
-          >
-            <Plug size={15} />
-            {text("获取接入配置", "Connection setup", "إعداد الاتصال")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="reveal"
-            onClick={() => choose(onReveal)}
-          >
-            {visible ? <EyeOff size={15} /> : <Eye size={15} />}
-            {visible
+        triggerClassName="key-more-trigger"
+        triggerData={{ "data-key-more": true, "data-key-action": "more" }}
+        menuClassName="key-more-menu"
+        actions={[
+          {
+            label: text("编辑密钥", "Edit key", "تعديل المفتاح"),
+            icon: <Pencil size={15} />,
+            data: { "data-key-action": "edit" },
+            run: () => onEdit(item),
+          },
+          {
+            label: text("获取接入配置", "Connection setup", "إعداد الاتصال"),
+            icon: <Plug size={15} />,
+            data: { "data-key-action": "connect" },
+            disabled: !usable,
+            run: () => onConnect(item),
+          },
+          {
+            label: visible
               ? text("隐藏密钥", "Hide key", "إخفاء المفتاح")
-              : text("查看完整密钥", "Reveal full key", "عرض المفتاح الكامل")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="debug"
-            disabled={!usable}
-            onClick={() => choose(onDebug)}
-          >
-            <Play size={15} />
-            {text("调试", "Test", "اختبار")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="details"
-            onClick={() => choose(onDetails)}
-          >
-            <List size={15} />
-            {text("密钥详情", "Key details", "تفاصيل المفتاح")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="toggle"
-            onClick={() => choose(onToggle)}
-          >
-            {item.active ? <Pause size={15} /> : <Play size={15} />}
-            {item.active
+              : text("查看完整密钥", "Reveal full key", "عرض المفتاح الكامل"),
+            icon: visible ? <EyeOff size={15} /> : <Eye size={15} />,
+            data: { "data-key-action": "reveal" },
+            run: () => onReveal(item),
+          },
+          {
+            label: text("调试", "Test", "اختبار"),
+            icon: <Play size={15} />,
+            data: { "data-key-action": "debug" },
+            disabled: !usable,
+            run: () => onDebug(item),
+          },
+          {
+            label: text("密钥详情", "Key details", "تفاصيل المفتاح"),
+            icon: <List size={15} />,
+            data: { "data-key-action": "details" },
+            run: () => onDetails(item),
+          },
+          {
+            label: item.active
               ? text("停用密钥", "Disable key", "تعطيل المفتاح")
-              : text("启用密钥", "Enable key", "تفعيل المفتاح")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="regenerate"
-            onClick={() => choose(onRegenerate)}
-          >
-            <RotateCcw size={15} />
-            {text("重置密钥", "Regenerate key", "تجديد المفتاح")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-key-action="delete"
-            className="is-danger"
-            onClick={() => choose(onDelete)}
-          >
-            <Trash2 size={15} />
-            {text("删除密钥", "Delete key", "حذف المفتاح")}
-          </button>
-        </div>
-      )}
+              : text("启用密钥", "Enable key", "تفعيل المفتاح"),
+            icon: item.active ? <Pause size={15} /> : <Play size={15} />,
+            data: { "data-key-action": "toggle" },
+            run: () => onToggle(item),
+          },
+          {
+            label: text("重置密钥", "Regenerate key", "تجديد المفتاح"),
+            icon: <RotateCcw size={15} />,
+            data: { "data-key-action": "regenerate" },
+            run: () => onRegenerate(item),
+          },
+          {
+            label: text("删除密钥", "Delete key", "حذف المفتاح"),
+            icon: <Trash2 size={15} />,
+            data: { "data-key-action": "delete" },
+            danger: true,
+            run: () => onDelete(item),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -544,7 +439,16 @@ export default function KeyList({
         </div>
       ) : (
         <>
-          <div className="key-table-frame">
+          <div
+            className="key-table-frame"
+            role="region"
+            aria-label={text(
+              "访问密钥列表",
+              "API key list",
+              "قائمة مفاتيح API",
+            )}
+            tabIndex={0}
+          >
             <table
               className="key-list-table"
               aria-label={text(

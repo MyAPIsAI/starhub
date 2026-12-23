@@ -210,7 +210,7 @@ try {
   const row = (id) => page.locator(`[data-key-id="${id}"]`).first();
   async function keyAction(id, action) {
     await row(id).locator('[data-key-action="more"]').click();
-    await row(id)
+    await page
       .getByRole("menu")
       .locator(`[data-key-action="${action}"]`)
       .click();
