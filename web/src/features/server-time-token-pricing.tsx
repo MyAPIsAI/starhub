@@ -31,12 +31,14 @@ type Draft = {
   schedule: TokenTimeSchedule;
 };
 
-export function ServerTokenTimePricingEditor() {
+export function ServerTokenTimePricingEditor({
+  model,
+}: { model?: string } = {}) {
   const scope = useSessionQueryIdentity();
-  return <TokenTimeEditor key={JSON.stringify(scope)} />;
+  return <TokenTimeEditor model={model} key={JSON.stringify(scope)} />;
 }
 
-function TokenTimeEditor() {
+function TokenTimeEditor({ model }: { model?: string }) {
   const { text, lang } = useSettingsText(),
     scope = useSessionQueryIdentity();
   const allowed = scope[1] !== null && isAdmin(scope[3]);
@@ -219,51 +221,73 @@ function TokenTimeEditor() {
         "أسعار فترات الخادم المستقلة",
       )}
     >
-      <header>
-        <div>
-          <h3>
-            {text(
-              "服务器独立时段单价",
-              "Server independent window prices",
-              "أسعار فترات الخادم المستقلة",
-            )}
-          </h3>
-          <p>
-            {text(
-              "每个模型独立设置输入、输出、缓存读取、5分钟/1小时及未知期限缓存写入、音频单价，单位为美元/百万词元。新规则默认全天，可再细分时段。分组与分时倍率继续叠加；预扣按最贵输入类别保留额度，结算按上游实际分类用量。未报告期限的写入使用未知期限价格；旧规则沿用原写入价，历史请求保留原价格快照。",
-              "Set all eight token prices per window in USD per million tokens. Supports synchronous and asynchronous token billing with group and time multipliers. Tasks freeze admission prices and bill reported usage; missing usage uses the labelled admission estimate (failed: refund; cancelled: half estimate).",
-              "حدد أسعار فئات الرموز الثماني لكل فترة بالدولار لكل مليون رمز، بما فيها كتابة الذاكرة لخمس دقائق ولساعة وللمدة غير المعروفة. تدعم الطلبات المتزامنة والمهام مع معاملات المجموعة والوقت. تُثبّت أسعار القبول وتُحسب الرموز الفعلية؛ عند غيابها يُستخدم تقدير القبول المعلن، مع رد الفشل ونصف التقدير للإلغاء.",
-            )}
-          </p>
-        </div>
+      {model ? (
         <div className="stp-actions">
           <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-            }}
-          >
-            {text(
-              "刷新独立单价",
-              "Refresh independent prices",
-              "تحديث الأسعار المستقلة",
-            )}
-          </Button>
-          <Button
             disabled={
-              !writable || (!!data && Object.keys(data.rules).length >= 1024)
+              !writable ||
+              (!!data &&
+                !Object.hasOwn(data.rules, model) &&
+                Object.keys(data.rules).length >= 1024)
             }
-            onClick={() => begin()}
+            onClick={() => begin(model)}
           >
-            {text(
-              "登记独立单价",
-              "Configure independent prices",
-              "تعيين أسعار مستقلة",
-            )}
+            {text("配置时段", "Configure schedule", "ضبط الفترات")} ·{" "}
+            <bdi>{model}</bdi>
           </Button>
+          {data && Object.hasOwn(data.rules, model) && (
+            <Button disabled={!writable} onClick={() => begin(model, true)}>
+              {text("移除时段规则", "Remove schedule", "إزالة الجدول")}
+            </Button>
+          )}
         </div>
-      </header>
+      ) : (
+        <header>
+          <div>
+            <h3>
+              {text(
+                "服务器独立时段单价",
+                "Server independent window prices",
+                "أسعار فترات الخادم المستقلة",
+              )}
+            </h3>
+            <p>
+              {text(
+                "每个模型独立设置输入、输出、缓存读取、5分钟/1小时及未知期限缓存写入、音频单价，单位为美元/百万词元。新规则默认全天，可再细分时段。分组与分时倍率继续叠加；预扣按最贵输入类别保留额度，结算按上游实际分类用量。未报告期限的写入使用未知期限价格；旧规则沿用原写入价，历史请求保留原价格快照。",
+                "Set all eight token prices per window in USD per million tokens. Supports synchronous and asynchronous token billing with group and time multipliers. Tasks freeze admission prices and bill reported usage; missing usage uses the labelled admission estimate (failed: refund; cancelled: half estimate).",
+                "حدد أسعار فئات الرموز الثماني لكل فترة بالدولار لكل مليون رمز، بما فيها كتابة الذاكرة لخمس دقائق ولساعة وللمدة غير المعروفة. تدعم الطلبات المتزامنة والمهام مع معاملات المجموعة والوقت. تُثبّت أسعار القبول وتُحسب الرموز الفعلية؛ عند غيابها يُستخدم تقدير القبول المعلن، مع رد الفشل ونصف التقدير للإلغاء.",
+              )}
+            </p>
+          </div>
+          <div className="stp-actions">
+            <Button
+              disabled={query.isFetching}
+              onClick={() => {
+                setNotice("");
+                void query.refetch();
+              }}
+            >
+              {text(
+                "刷新独立单价",
+                "Refresh independent prices",
+                "تحديث الأسعار المستقلة",
+              )}
+            </Button>
+            <Button
+              disabled={
+                !writable || (!!data && Object.keys(data.rules).length >= 1024)
+              }
+              onClick={() => begin()}
+            >
+              {text(
+                "登记独立单价",
+                "Configure independent prices",
+                "تعيين أسعار مستقلة",
+              )}
+            </Button>
+          </div>
+        </header>
+      )}
       {query.isLoading && (
         <p role="status">
           {text(
@@ -283,7 +307,7 @@ function TokenTimeEditor() {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {data && (
+      {!model && data && (
         <>
           <p>
             {text(
@@ -633,6 +657,27 @@ function TokenTimeEditor() {
                         />
                       </label>
                     </div>
+                    <Button
+                      disabled={!window.prices.input_per_m}
+                      onClick={() => {
+                        const value = window.prices.input_per_m;
+                        updateWindow(index, {
+                          prices: {
+                            ...window.prices,
+                            cache_read_per_m: value,
+                            cache_write_per_m: value,
+                            cache_write_5m_per_m: value,
+                            cache_write_1h_per_m: value,
+                          },
+                        });
+                      }}
+                    >
+                      {text(
+                        "将当前输入价填入四项缓存价（仅复制数值）",
+                        "Copy current input price to all four cache fields once",
+                        "نسخ سعر الإدخال الحالي إلى حقول التخزين الأربعة مرة واحدة",
+                      )}
+                    </Button>
                     <div className="token-window-inputs">
                       {tokenPriceKeys.map((key) => (
                         <label key={key}>

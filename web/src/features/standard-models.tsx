@@ -1,3 +1,5 @@
+import { ServerTimePricingEditor } from "./server-time-pricing";
+import { ServerTokenTimePricingEditor } from "./server-time-token-pricing";
 import { ModelListingControl } from "./model-listing-control";
 import "./system-alignment.css";
 import { lazy, Suspense, useId, useRef, useState } from "react";
@@ -894,7 +896,36 @@ export function StandardModels({ role: _role }: { role: number }) {
                         model={draft.row.model}
                         onEditing={setEditingPrice}
                       />
-                      <ModelBasePriceEstimate model={draft.row.model} />
+                      <details className="sm-inline-fold">
+                        <summary>
+                          {text(
+                            "缓存单价与独立时段",
+                            "Cache prices and time windows",
+                            "أسعار التخزين والفترات",
+                          )}
+                        </summary>
+                        <ServerTokenTimePricingEditor model={draft.row.model} />
+                      </details>
+                      <details className="sm-inline-fold">
+                        <summary>
+                          {text(
+                            "每周分时倍率",
+                            "Weekly multipliers",
+                            "معاملات أسبوعية",
+                          )}
+                        </summary>
+                        <ServerTimePricingEditor model={draft.row.model} />
+                      </details>
+                      <details className="sm-inline-fold">
+                        <summary>
+                          {text(
+                            "基准价试算",
+                            "Base price estimate",
+                            "تقدير السعر الأساسي",
+                          )}
+                        </summary>
+                        <ModelBasePriceEstimate model={draft.row.model} />
+                      </details>
                     </>
                   ) : (
                     <p>

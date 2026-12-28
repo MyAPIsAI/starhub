@@ -27,7 +27,7 @@ type Draft = {
   remove: boolean;
   schedule: TimeScheduleDraft;
 };
-export function ServerTimePricingEditor() {
+export function ServerTimePricingEditor({ model }: { model?: string } = {}) {
   const { text } = useSettingsText(),
     role = useSystemAccess((state) => state.role),
     authenticated = useSystemAccess(
@@ -189,43 +189,69 @@ export function ServerTimePricingEditor() {
   };
   return (
     <section className="server-time-pricing">
-      <header>
-        <div>
-          <h3>
-            {text(
-              "服务器分时倍率",
-              "Server time-based multipliers",
-              "معاملات الخادم حسب الوقت",
-            )}
-          </h3>
-          <p>
-            {text(
-              "真实周重复时段，适用于已接入的三类计价模式。未命中时使用倍率 1；不会创建渠道、投放或密钥权限。",
-              "Actual weekly windows apply to all three pricing modes. Unmatched windows use multiplier 1. Schedules do not create channels, placements or key permissions.",
-              "تطبق الفترات الأسبوعية الفعلية على أنماط التسعير الثلاثة. خارج الفترات يُستخدم المعامل 1 دون إنشاء قنوات أو موارد أو صلاحيات للمفاتيح.",
-            )}
-          </p>
-        </div>
+      {model ? (
         <div className="stp-actions">
           <Button
-            disabled={query.isFetching}
-            onClick={() => {
-              setNotice("");
-              void query.refetch();
-            }}
-          >
-            {text("刷新时段", "Refresh schedules", "تحديث الجداول")}
-          </Button>
-          <Button
             disabled={
-              !writable || (!!data && Object.keys(data.rules).length >= 1024)
+              !writable ||
+              (!!data &&
+                !Object.hasOwn(data.rules, model) &&
+                Object.keys(data.rules).length >= 1024)
             }
-            onClick={() => begin()}
+            onClick={() => begin(model)}
           >
-            {text("登记分时时段", "Configure time schedule", "تعيين جدول زمني")}
+            {text("配置时段", "Configure schedule", "ضبط الفترات")} ·{" "}
+            <bdi>{model}</bdi>
           </Button>
+          {data && Object.hasOwn(data.rules, model) && (
+            <Button disabled={!writable} onClick={() => begin(model, true)}>
+              {text("移除时段规则", "Remove schedule", "إزالة الجدول")}
+            </Button>
+          )}
         </div>
-      </header>
+      ) : (
+        <header>
+          <div>
+            <h3>
+              {text(
+                "服务器分时倍率",
+                "Server time-based multipliers",
+                "معاملات الخادم حسب الوقت",
+              )}
+            </h3>
+            <p>
+              {text(
+                "真实周重复时段，适用于已接入的三类计价模式。未命中时使用倍率 1；不会创建渠道、投放或密钥权限。",
+                "Actual weekly windows apply to all three pricing modes. Unmatched windows use multiplier 1. Schedules do not create channels, placements or key permissions.",
+                "تطبق الفترات الأسبوعية الفعلية على أنماط التسعير الثلاثة. خارج الفترات يُستخدم المعامل 1 دون إنشاء قنوات أو موارد أو صلاحيات للمفاتيح.",
+              )}
+            </p>
+          </div>
+          <div className="stp-actions">
+            <Button
+              disabled={query.isFetching}
+              onClick={() => {
+                setNotice("");
+                void query.refetch();
+              }}
+            >
+              {text("刷新时段", "Refresh schedules", "تحديث الجداول")}
+            </Button>
+            <Button
+              disabled={
+                !writable || (!!data && Object.keys(data.rules).length >= 1024)
+              }
+              onClick={() => begin()}
+            >
+              {text(
+                "登记分时时段",
+                "Configure time schedule",
+                "تعيين جدول زمني",
+              )}
+            </Button>
+          </div>
+        </header>
+      )}
       {query.isLoading && (
         <p role="status">
           {text(
@@ -245,7 +271,7 @@ export function ServerTimePricingEditor() {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {data && (
+      {!model && data && (
         <>
           <p>
             {text(
