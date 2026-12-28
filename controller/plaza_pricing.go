@@ -400,6 +400,14 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 				row.SupportsChatCompletions = chatModels[name] && !service.HasNonChatTags(row.Tags) && containsString(row.Protocols, "OpenAI")
 			}
 		}
+		// A published chat route proves text support for legacy metadata. Keep
+		// explicit types and unserved/unknown models unchanged.
+		if row.ModelType == "" && row.SupportsChatCompletions {
+			row.ModelType = "text"
+			if !containsString(row.Tags, "text") {
+				row.Tags = append(row.Tags, "text")
+			}
+		}
 
 		p := plazaPriceFromInputs(prices[name], group, userGroup)
 		expression := ""

@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { apiGet } from "./http";
-import { usePlazaModels, usePlazaModel, usePlazaFilters } from "./plaza";
+import {
+  usePlazaModels,
+  usePlazaModel,
+  usePlazaFilters,
+  plazaToDirectoryModel,
+  type PlazaRow,
+} from "./plaza";
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: unknown) => options,
 }));
@@ -17,6 +23,27 @@ type Plan = {
 const plan = (value: unknown) => value as Plan;
 beforeEach(() => vi.mocked(apiGet).mockReset());
 describe("plaza browse response guards", () => {
+  it("does not invent text capabilities for unknown or non-chat catalog rows", () => {
+    const base = {
+      tags: [],
+      protocols: [],
+      available_groups: [],
+    } as unknown as PlazaRow;
+    expect(plazaToDirectoryModel(base).capabilities).toEqual([]);
+    expect(
+      plazaToDirectoryModel({ ...base, model_type: "embedding" }).capabilities,
+    ).not.toContain("text");
+    expect(
+      plazaToDirectoryModel({ ...base, model_type: "video" }).capabilities,
+    ).toEqual(["video"]);
+    expect(
+      plazaToDirectoryModel({
+        ...base,
+        model_type: "text",
+        tags: ["reasoning"],
+      }).capabilities,
+    ).toEqual(["reasoning", "text"]);
+  });
   it("preserves legacy default query keys and filters", async () => {
     vi.mocked(apiGet).mockResolvedValue({
       group: "default",
