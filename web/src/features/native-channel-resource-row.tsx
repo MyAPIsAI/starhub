@@ -1,5 +1,6 @@
+import { Drawer } from "../components/ui/overlay";
 import { useState } from "react";
-import { Activity } from "lucide-react";
+import { Activity, PanelRightOpen } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useSetChannelResourceStatus } from "../lib/api/channel";
 import type { DirectoryResource } from "../lib/system-channel-directory";
@@ -22,6 +23,7 @@ export function NativeChannelResourceRow({
 }) {
   const { text } = useSettingsText();
   const mutation = useSetChannelResourceStatus();
+  const [details, setDetails] = useState(false);
   const [pending, setPending] = useState(false);
   const upstream = resource.upstreamModels;
   const probeModel =
@@ -164,6 +166,91 @@ export function NativeChannelResourceRow({
         )}
       </span>
       <div className="scd-row-actions">
+        <Button
+          aria-label={`${text("资源详情", "Resource details", "تفاصيل المورد")} ${resource.model}`}
+          variant="ghost"
+          size="icon"
+          onClick={() => setDetails(true)}
+        >
+          <PanelRightOpen size={15} />
+        </Button>
+        <Drawer
+          open={details}
+          onOpenChange={setDetails}
+          title={text("资源详情", "Resource details", "تفاصيل المورد")}
+          description={`${resource.channel.name} · ${resource.model}`}
+          footer={
+            <Button
+              onClick={() => {
+                setDetails(false);
+                onEdit();
+              }}
+            >
+              {text("编辑所属渠道", "Edit parent channel", "تحرير القناة")}
+            </Button>
+          }
+        >
+          <dl className="scd-facts">
+            {[
+              [
+                text("上游映射", "Upstream mapping", "تعيين المنبع"),
+                upstream?.join(" · "),
+              ],
+              [
+                text("标准模型", "Standard model", "النموذج القياسي"),
+                resource.model,
+              ],
+              [
+                text("启用状态", "Enabled state", "حالة التفعيل"),
+                resource.enabled === undefined
+                  ? unknown
+                  : resource.enabled
+                    ? text("启用", "Enabled", "مفعّل")
+                    : text("关闭", "Closed", "مغلق"),
+              ],
+              [
+                text("服务分组", "Service groups", "المجموعات"),
+                resource.groups
+                  ?.map((id) => groupNames.get(id) || id)
+                  .join(" · "),
+              ],
+              [
+                text(
+                  "最近探测协议",
+                  "Latest probe protocol",
+                  "بروتوكول آخر فحص",
+                ),
+                probe?.protocol,
+              ],
+              [
+                text("最近探测时间", "Latest probe time", "وقت آخر فحص"),
+                probe?.checked_at
+                  ? new Date(probe.checked_at * 1000).toISOString()
+                  : "",
+              ],
+              [
+                text("探测结果", "Probe result", "نتيجة الفحص"),
+                probe
+                  ? `${readOnlyProbe ? text("目录／本地", "Catalog/local", "محلي") : "HTTP"} · ${probe.code || probe.http_status} · ${probe.elapsed_ms} ms`
+                  : "",
+              ],
+            ].map(([key, value]) => (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>
+                  <bdi>{value || unknown}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            {text(
+              "此处显示渠道与标准模型的资源映射。实例级路由、权重及继承来源未确认。",
+              "This view shows the channel-to-model mapping. Instance-level routing, weight and inheritance are unconfirmed.",
+              "يعرض هذا القسم تعيين القناة إلى النموذج. لا تتوفر معلومات مؤكدة عن التوجيه والوزن والوراثة على مستوى المثيل.",
+            )}
+          </p>
+        </Drawer>
         {probeModel ? (
           <ChannelProbeControls
             channel={resource.channel}
