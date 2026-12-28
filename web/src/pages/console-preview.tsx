@@ -1236,7 +1236,7 @@ function ConsoleWorkspace() {
         size="default"
         open={exportModalOpen}
         onOpenChange={setExportModalOpen}
-        title={t("createExport")}
+        title={c("生成 CSV 导出", "Generate CSV export", "إنشاء تصدير CSV")}
         description={
           exportType === "ledger"
             ? c(
@@ -1298,6 +1298,25 @@ function ConsoleWorkspace() {
             </select>
           </div>
 
+          <p>
+            {exportType === "ledger"
+              ? c(
+                  "包含账本记录、金额及交易类型。",
+                  "Includes ledger entries, amounts and transaction types.",
+                  "يتضمن قيود السجل والمبالغ وأنواع المعاملات.",
+                )
+              : exportType === "usage"
+                ? c(
+                    "包含用量汇总与费用。",
+                    "Includes aggregate usage and charges.",
+                    "يتضمن إجمالي الاستخدام والرسوم.",
+                  )
+                : c(
+                    "包含请求记录、用量及费用。",
+                    "Includes request records, usage and charges.",
+                    "يتضمن سجلات الطلبات والاستخدام والرسوم.",
+                  )}
+          </p>
           <div>
             <label
               htmlFor="export-task-days"

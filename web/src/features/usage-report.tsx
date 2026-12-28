@@ -1,3 +1,4 @@
+import { Modal } from "../components/ui/overlay";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -240,6 +241,7 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
     : [];
   const csvSearch = new URLSearchParams(search);
   csvSearch.set("dimension", dimension);
+  const [exportOpen, setExportOpen] = useState(false);
   const csvHref = `/api/user/usage-report?${csvSearch}&format=csv`;
   const details = usageDetails(search)!;
   const state = (dim: UsageDimension) =>
@@ -325,22 +327,86 @@ export default function UsageReport({ keys = [] }: { keys?: PreviewKey[] }) {
           <h1>{text("用量", "Usage", "الاستخدام")}</h1>
         </div>
         <div className="usage-report-actions">
-          <Button
-            asChild={Boolean(data?.rows.length)}
-            disabled={!data?.rows.length}
+          <Button onClick={() => setExportOpen(true)}>
+            <Download size={14} />
+            {text("导出报表", "Export report", "تصدير التقرير")}
+          </Button>
+          <Modal
+            open={exportOpen}
+            onOpenChange={setExportOpen}
+            title={text("导出 CSV", "Export CSV", "تصدير CSV")}
+            description={text(
+              "当前账号的用量汇总、请求明细或独立导出记录。",
+              "Export usage totals, request details, or a separate account report.",
+              "صدّر إجمالي الاستخدام أو تفاصيل الطلبات أو تقريرًا مستقلاً للحساب.",
+            )}
+            footer={
+              <Button onClick={() => setExportOpen(false)}>
+                {text("关闭", "Close", "إغلاق")}
+              </Button>
+            }
           >
-            {data?.rows.length ? (
-              <a href={csvHref} download>
-                <Download size={14} />
-                {text("导出报表", "Export report", "تصدير التقرير")}
-              </a>
-            ) : (
+            {data && (
               <>
-                <Download size={14} />
-                {text("导出报表", "Export report", "تصدير التقرير")}
+                <h3>
+                  {text("当前筛选", "Current filters", "المرشحات الحالية")}
+                </h3>
+                <p dir="ltr">
+                  <bdi>
+                    {new Date(from * 1000).toISOString()} →{" "}
+                    {new Date(until * 1000).toISOString()}
+                  </bdi>
+                </p>
+                <p>
+                  {text(
+                    "范围的结束时间不包含在内。汇总包含调用数、用量和费用；明细按请求导出。",
+                    "The end time is exclusive. Totals include requests, usage and charges; details contain one row per request.",
+                    "وقت النهاية غير مشمول. تشمل الإجماليات الطلبات والاستخدام والرسوم، والتفاصيل صف لكل طلب.",
+                  )}
+                </p>
+                <div className="usage-report-actions">
+                  <Button asChild>
+                    <a href={csvHref} download>
+                      {text(
+                        "下载用量汇总",
+                        "Download usage totals",
+                        "تنزيل إجمالي الاستخدام",
+                      )}
+                    </a>
+                  </Button>
+                  <Button asChild>
+                    <a
+                      href={`/api/user/usage-report?${search}&format=requests_csv`}
+                      download
+                    >
+                      {text(
+                        "下载请求明细",
+                        "Download request details",
+                        "تنزيل تفاصيل الطلبات",
+                      )}
+                    </a>
+                  </Button>
+                </div>
               </>
             )}
-          </Button>
+            <h3>{text("独立导出记录", "Export records", "سجلات التصدير")}</h3>
+            <p>
+              {text(
+                "从导出记录生成请求、账本或用量文件，按独立 UTC 滚动窗口。",
+                "Generate request, ledger or usage files for a separate rolling UTC window.",
+                "أنشئ ملف الطلبات أو السجل أو الاستخدام لنافذة UTC مستقلة.",
+              )}
+            </p>
+            <Button asChild>
+              <Link to="/console/usage/exports">
+                {text(
+                  "打开导出记录",
+                  "Open export records",
+                  "فتح سجلات التصدير",
+                )}
+              </Link>
+            </Button>
+          </Modal>
         </div>
       </header>
       <PageTabs
