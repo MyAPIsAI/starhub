@@ -408,6 +408,24 @@
   background: transparent;
   color: var(--muted);
 }
+.account-directory
+  .accounts-table-scroll
+  :is(.accounts-actions-heading, .system-row-actions) {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: -8px 0 12px -12px var(--text);
+}
+.account-directory .accounts-table-scroll .accounts-actions-heading {
+  background: var(--subtle);
+}
+[dir="rtl"]
+  .account-directory
+  .accounts-table-scroll
+  :is(.accounts-actions-heading, .system-row-actions) {
+  box-shadow: 8px 0 12px -12px var(--text);
+}
 .account-directory .accounts-pagination {
   justify-content: flex-end;
   gap: 12px;
