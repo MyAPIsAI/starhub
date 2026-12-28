@@ -300,6 +300,30 @@
 .native-channel-advanced-fields {
   margin-top: 14px;
 }
+.native-channel-traffic {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 0;
+  padding: 14px;
+  background: var(--surface);
+}
+.native-channel-traffic legend {
+  padding-inline: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.native-channel-traffic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.native-channel-traffic > .native-channel-hint {
+  margin-block-start: 12px;
+}
+.native-channel-scheduling {
+  background: var(--surface);
+}
 @media (max-width: 639px) {
   .native-channel-editor {
     width: calc(100vw - 24px);
@@ -314,6 +338,9 @@
   }
   .native-channel-fields,
   .native-channel-advanced-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .native-channel-traffic-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .native-channel-wide > label:has(#native-channel-vendor) {

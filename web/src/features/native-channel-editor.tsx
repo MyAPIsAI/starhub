@@ -19,6 +19,7 @@ import { useSessionQueryIdentity } from "../lib/system-access";
 import { ChannelGroupPicker } from "./channel-group-picker";
 import { ChannelModelDiscovery } from "./channel-model-discovery";
 import { ChannelRoutingNotice } from "./channel-routing-notice";
+import { ChannelTrafficFields } from "./channel-traffic-fields";
 import { TaskPluginChannel } from "./task-plugin-channel";
 import { useSettingsText } from "./settings-text";
 import "./native-channel-editor.css";
@@ -560,12 +561,13 @@ function ChannelEditor({
               }
             />
           </div>
-          <details className="native-channel-advanced native-channel-wide">
+          <ChannelTrafficFields draft={draft} onChange={setDraft} />
+          <details className="native-channel-advanced native-channel-wide native-channel-scheduling">
             <summary>
               {text(
-                "高级设置 · 外部关联与流量限制",
-                "Advanced settings · Connections and traffic",
-                "إعدادات متقدمة · الاتصالات وحركة المرور",
+                "调度与连接设置",
+                "Scheduling and connection settings",
+                "إعدادات الجدولة والاتصال",
               )}
             </summary>
             <div className="native-channel-advanced-fields">
@@ -656,13 +658,12 @@ function ChannelEditor({
               </label>
               <p className="native-channel-hint native-channel-wide">
                 {text(
-                  "地址留空使用协议默认值。Azure 请填写资源根地址，不追加部署路径。流量限制尚无渠道级设置入口。",
-                  "An empty URL uses the protocol default. For Azure, enter the resource root without deployment paths. Per-channel traffic limits are not configurable here yet.",
-                  "يستخدم العنوان الفارغ الإعداد الافتراضي. في Azure أدخل جذر المورد دون مسارات نشر. حدود حركة المرور لكل قناة غير قابلة للإعداد هنا بعد.",
+                  "地址留空使用协议默认值。Azure 请填写资源根地址，不追加部署路径。",
+                  "An empty URL uses the protocol default. For Azure, enter the resource root without deployment paths.",
+                  "يستخدم العنوان الفارغ الإعداد الافتراضي. في Azure أدخل جذر المورد دون مسارات نشر.",
                 )}
               </p>
             </div>
-            {!editingId && <ChannelRoutingNotice onOpenBindings={close} />}
           </details>
         </fieldset>
       </form>
