@@ -1,10 +1,9 @@
 import { toast } from "sonner";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, PanelRightOpen, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { ConfirmDialog } from "../components/ui/overlay";
-import { useAdminChannels } from "../lib/api/admin";
+import { useAdminChannels, type AdminChannel } from "../lib/api/admin";
 import { useDeleteChannel } from "../lib/api/channel";
 import { useServiceGroupCatalog } from "../lib/api/service-group";
 import { useRoutingSyncStatus } from "../lib/api/routing-sync";
@@ -19,7 +18,9 @@ import { ChannelStatusControl } from "./channel-status-control";
 import { ModelRowMenu } from "./model-row-menu";
 import { useSettingsText } from "./settings-text";
 import "./system-channel-directory.css";
+import { NativeChannelEditor } from "./native-channel-editor";
 import { NativeChannelResourceRow } from "./native-channel-resource-row";
+import { newChannelDraft, savedChannelDraft } from "../lib/channel-editor";
 
 export function SystemChannelDirectory({
   refreshResources,
@@ -37,6 +38,7 @@ export function SystemChannelDirectory({
     [page, setPage] = useState(0),
     [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [editor, setEditor] = useState<{ channel?: AdminChannel } | null>(null);
   const notify = (message: string, failed = false) => {
     setNotice(message);
     if (failed) toast.error(message, { position: "top-center" });
@@ -206,10 +208,12 @@ export function SystemChannelDirectory({
             >
               {text("刷新", "Refresh", "تحديث")}
             </Button>
-            <Button size="small" variant="primary" asChild>
-              <Link to="/admin?tab=channels&create_channel=new">
-                {text("新增渠道", "New channel", "قناة جديدة")}
-              </Link>
+            <Button
+              size="small"
+              variant="primary"
+              onClick={() => setEditor({})}
+            >
+              {text("新增渠道", "New channel", "قناة جديدة")}
             </Button>
           </div>
         </div>
@@ -233,6 +237,7 @@ export function SystemChannelDirectory({
             row={row}
             groupNames={names}
             onNotice={notify}
+            onEdit={(channel) => setEditor({ channel })}
           />
         ))}
         {!rows.length && (
@@ -274,6 +279,17 @@ export function SystemChannelDirectory({
           </div>
         )}
       </section>
+      {editor && (
+        <NativeChannelEditor
+          initialValue={
+            editor.channel
+              ? savedChannelDraft(editor.channel)
+              : newChannelDraft()
+          }
+          channel={editor.channel}
+          onClose={() => setEditor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -281,13 +297,14 @@ function ChannelDirectoryRow({
   row,
   groupNames,
   onNotice,
+  onEdit,
 }: {
   row: DirectoryRow;
   groupNames: Map<string, string>;
   onNotice: (message: string, failed?: boolean) => void;
+  onEdit: (channel: AdminChannel) => void;
 }) {
-  const { text } = useSettingsText(),
-    navigate = useNavigate();
+  const { text } = useSettingsText();
   const [open, setOpen] = useState(false),
     [page, setPage] = useState(0),
     [deleting, setDeleting] = useState(false),
@@ -295,10 +312,18 @@ function ChannelDirectoryRow({
   const deletion = useDeleteChannel();
   const channel = row.channel,
     type = channel && channelTypeOption(channel.type);
+  const category = channel?.category
+    ? (
+        {
+          official: ["原厂", "Official provider", "المزوّد الأصلي"],
+          cloud: ["云平台", "Cloud platform", "منصة سحابية"],
+          self_hosted: ["自建", "Self-hosted", "استضافة ذاتية"],
+          reseller: ["中转服务", "Reseller", "خدمة وسيطة"],
+        } as const
+      )[channel.category]
+    : undefined;
   const pages = Math.max(1, Math.ceil(row.resources.length / 20)),
     currentPage = Math.min(page, pages - 1);
-  const edit = (id: number) =>
-    navigate(`/admin?tab=channels&edit_channel=${id}`);
   const copy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -352,11 +377,13 @@ function ChannelDirectoryRow({
           </span>
         </button>
         <span className="scd-type">
-          {type
-            ? text(...type.label)
-            : channel
-              ? `Type ${channel.type}`
-              : text("标准模型", "Standard model", "نموذج قياسي")}
+          {category
+            ? text(category[0], category[1], category[2])
+            : type
+              ? text(...type.label)
+              : channel
+                ? `Type ${channel.type}`
+                : text("标准模型", "Standard model", "نموذج قياسي")}
         </span>
         <span className="system-badges scd-groups">
           {row.groups.map((id) => (
@@ -406,7 +433,7 @@ function ChannelDirectoryRow({
                 actions={[
                   {
                     label: text("编辑渠道", "Edit channel", "تحرير القناة"),
-                    run: () => edit(channel.id),
+                    run: () => onEdit(channel),
                   },
                   {
                     label: text(
@@ -480,7 +507,7 @@ function ChannelDirectoryRow({
                 groupNames={groupNames}
                 byChannel={!!channel}
                 onNotice={onNotice}
-                onEdit={() => edit(resource.channel.id)}
+                onEdit={() => onEdit(resource.channel)}
               />
             ))}
           {!row.resources.length && (

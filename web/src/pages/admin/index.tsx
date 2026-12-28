@@ -22,7 +22,6 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/overlay";
 import { StandardModels } from "../../features/standard-models";
-import { ChannelGroupPicker } from "../../features/channel-group-picker";
 import { ServiceGroups } from "../../features/service-groups";
 import { ResourceInventory } from "../../features/resource-inventory";
 import { useSystemAccess, isAdmin, ROLE_ROOT } from "../../lib/system-access";
@@ -32,8 +31,6 @@ import { ServerTokenPricing } from "../../features/server-token-pricing";
 import { ResourceRegions } from "../../features/resource-regions";
 import { RegionProfileDashboard } from "../../features/region-profile-dashboard";
 import { AuditLog } from "../../features/audit-log";
-import { ChannelRoutingNotice } from "../../features/channel-routing-notice";
-import { ChannelModelDiscovery } from "../../features/channel-model-discovery";
 import { UpstreamUsageControl } from "../../features/upstream-usage-control";
 import { ChannelProbeControls } from "../../features/channel-probe-controls";
 import { ChannelStatusControl } from "../../features/channel-status-control";
@@ -45,59 +42,21 @@ import {
   userIsActive,
   quotaToUsd,
   type AdminUser,
-  type AdminChannel,
 } from "../../lib/api/admin";
-import {
-  useCreateChannel,
-  useUpdateChannel,
-  useDeleteChannel,
-  type ChannelInput,
-} from "../../lib/api/channel";
+import { useDeleteChannel, type ChannelInput } from "../../lib/api/channel";
 import { TaskPlugins } from "../../features/task-plugins";
 import { RedemptionCodes } from "../../features/redemption-codes";
-import { TaskPluginChannel } from "../../features/task-plugin-channel";
-import {
-  useTaskPlugins,
-  TASK_PLUGIN_CHANNEL_TYPE,
-} from "../../lib/api/task-plugin";
 import { ApiError } from "../../lib/api/http";
 import { useAdminIncidents, useCreateIncident } from "../../lib/api/incident";
 import { IncidentList } from "../../features/incident-list";
 import { IncidentManagement } from "../../features/incident-management";
 import { LocalizedTextFields } from "../../components/localized-text-fields";
 import type { LocalizedText } from "../../lib/localized-text";
-import { channelTypeOptions, channelTypeOption } from "../../lib/channel-types";
-
-const newChannelForm = (type = 1): ChannelInput => ({
-  name: "",
-  key: "",
-  models: "",
-  group: "default",
-  base_url: "",
-  api_version: type === 3 ? "2025-04-01-preview" : undefined,
-  key_mode: "",
-  type,
-  status: 1,
-  priority: 0,
-  weight: 1,
-});
-
-const channelDraft = (ch: AdminChannel): ChannelInput => ({
-  name: ch.name,
-  key: "",
-  models: ch.models,
-  model_capabilities: ch.model_capabilities ?? {},
-  model_observations: ch.model_observations ?? {},
-  group: ch.group || "default",
-  base_url: ch.base_url,
-  api_version: ch.type === 3 ? ch.api_version : undefined,
-  key_mode: ch.key_mode,
-  type: ch.type,
-  task_plugin_id: ch.task_plugin_id ?? 0,
-  status: ch.status,
-  priority: ch.priority,
-  weight: ch.weight,
-});
+import { NativeChannelEditor } from "../../features/native-channel-editor";
+import {
+  newChannelDraft as newChannelForm,
+  savedChannelDraft as channelDraft,
+} from "../../lib/channel-editor";
 
 export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const { t, i18n } = useTranslation();
@@ -144,16 +103,12 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   const updateUserMut = useUpdateUser();
   const metricsQuery = useAdminMetrics(tab === "channels");
   const channelsQuery = useAdminChannels();
-  const pluginsQuery = useTaskPlugins();
-  const createChannelMut = useCreateChannel();
-  const updateChannelMut = useUpdateChannel();
   const deleteChannelMut = useDeleteChannel();
   const incidentsQuery = useAdminIncidents(tab === "incidents");
   const createIncidentMut = useCreateIncident();
 
   // Channel create/edit modal state.
   const [channelModalOpen, setChannelModalOpen] = useState(false);
-  const [pluginBusy, setPluginBusy] = useState(false);
   const [editingChannel, setEditingChannel] = useState<number | null>(null);
   const [channelActionError, setChannelActionError] = useState("");
   const [channelForm, setChannelForm] = useState<ChannelInput>(newChannelForm);
@@ -225,13 +180,6 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [tab, hash, channelModalOpen, channelsQuery.isLoading]);
-
-  const pluginUnavailable =
-    channelForm.type === TASK_PLUGIN_CHANNEL_TYPE &&
-    (channelForm.status ?? 1) === 1 &&
-    !pluginsQuery.data?.some(
-      (plugin) => plugin.id === channelForm.task_plugin_id && plugin.enabled,
-    );
 
   // Top-up modal state — targets a specific user.
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -1351,321 +1299,22 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
         </form>
       </Modal>
 
-      {/* Channel create/edit modal */}
-      <Modal
-        size="default"
-        preventOutsideClose
-        open={channelModalOpen}
-        onOpenChange={setChannelModalOpen}
-        onAfterClose={() => {
-          if (returnToChannels.current) {
-            returnToChannels.current = false;
-            channelsSection.current?.focus({ preventScroll: true });
-          }
-        }}
-        title={
-          editingChannel
-            ? text("编辑渠道", "Edit channel", "تعديل القناة")
-            : text("新建渠道", "New channel", "قناة جديدة")
-        }
-        description={text(
-          "配置渠道名称、密钥、模型和分组。",
-          "Configure channel name, key, models and group.",
-          "تكوين اسم القناة والمفتاح والنماذج والمجموعة.",
-        )}
-        footer={
-          <>
-            <Button onClick={() => setChannelModalOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              form="admin-channel-form"
-              disabled={
-                createChannelMut.isPending ||
-                updateChannelMut.isPending ||
-                pluginBusy ||
-                pluginUnavailable
-              }
-            >
-              {editingChannel
-                ? text("保存", "Save", "حفظ")
-                : text("创建", "Create", "إنشاء")}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="admin-channel-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (pluginBusy || pluginUnavailable) return;
-            if (editingChannel) {
-              updateChannelMut.mutate(
-                { ...channelForm, id: editingChannel },
-                { onSuccess: () => setChannelModalOpen(false) },
-              );
-            } else {
-              createChannelMut.mutate(channelForm, {
-                onSuccess: () => setChannelModalOpen(false),
-              });
+      {channelModalOpen && (
+        <NativeChannelEditor
+          initialValue={channelForm}
+          channelId={editingChannel ?? undefined}
+          channel={channelsQuery.data?.find(
+            (channel) => channel.id === editingChannel,
+          )}
+          onClose={() => setChannelModalOpen(false)}
+          onAfterClose={() => {
+            if (returnToChannels.current) {
+              returnToChannels.current = false;
+              channelsSection.current?.focus({ preventScroll: true });
             }
           }}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)",
-          }}
-        >
-          <ChannelRoutingNotice
-            onOpenBindings={() => setChannelModalOpen(false)}
-          />
-          <div className="task-plugin-channel-field">
-            <label htmlFor="ch-type">
-              {text("渠道类型", "Channel type", "نوع القناة")}
-            </label>
-            <select
-              id="ch-type"
-              value={channelForm.type ?? 1}
-              onChange={(e) =>
-                setChannelForm((f) => ({
-                  ...f,
-                  type: Number(e.target.value),
-                  api_version:
-                    Number(e.target.value) === 3 ? "2025-04-01-preview" : "",
-                  task_plugin_id: 0,
-                  model_capabilities: {},
-                  model_observations: {},
-                }))
-              }
-            >
-              {channelTypeOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {text(...option.label)}
-                </option>
-              ))}
-            </select>
-            {channelTypeOption(channelForm.type ?? 1)?.chatOnly && (
-              <p className="channel-model-hint">
-                {text(
-                  "当前接入对话接口，请使用对应供应商的密钥和模型 ID。",
-                  "Chat API supported. Use this provider’s API key and model IDs.",
-                  "واجهة المحادثة مدعومة. استخدم مفتاح هذا المزوّد ومعرّفات نماذجه.",
-                )}
-              </p>
-            )}
-          </div>
-          {channelForm.type === TASK_PLUGIN_CHANNEL_TYPE && (
-            <TaskPluginChannel
-              onBusyChange={setPluginBusy}
-              value={channelForm.task_plugin_id ?? 0}
-              onChange={(id) =>
-                setChannelForm((form) => ({ ...form, task_plugin_id: id }))
-              }
-              disabled={
-                createChannelMut.isPending || updateChannelMut.isPending
-              }
-            />
-          )}
-
-          <div>
-            <label
-              htmlFor="ch-name"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("名称", "Name", "الاسم")}
-            </label>
-            <Input
-              id="ch-name"
-              value={channelForm.name}
-              onChange={(e) =>
-                setChannelForm((f) => ({ ...f, name: e.target.value }))
-              }
-              required
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="ch-key"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("密钥", "API Key", "المفتاح")}
-            </label>
-            <Input
-              id="ch-key"
-              type="password"
-              autoComplete="new-password"
-              value={channelForm.key}
-              onChange={(e) =>
-                setChannelForm((f) => ({ ...f, key: e.target.value }))
-              }
-              placeholder={
-                editingChannel
-                  ? text(
-                      "留空则不修改",
-                      "Leave empty to keep",
-                      "اترك فارغًا للإبقاء",
-                    )
-                  : ""
-              }
-              required={!editingChannel}
-            />
-          </div>
-          <ChannelModelDiscovery
-            savedKeyStatuses={
-              channelsQuery.data?.find((ch) => ch.id === editingChannel)
-                ?.multi_key_status ?? []
-            }
-            connection={{
-              channel_id: editingChannel ?? undefined,
-              task_plugin_id: channelForm.task_plugin_id,
-              type: channelForm.type ?? 1,
-              base_url: channelForm.base_url ?? "",
-              key: channelForm.key || undefined,
-            }}
-            plugin={pluginsQuery.data?.find(
-              (plugin) => plugin.id === channelForm.task_plugin_id,
-            )}
-            models={channelForm.models}
-            capabilities={channelForm.model_capabilities}
-            observations={channelForm.model_observations}
-            onChange={(models, capabilities, observations) =>
-              setChannelForm((form) => ({
-                ...form,
-                models,
-                model_observations: Object.fromEntries(
-                  Object.entries(
-                    observations ?? form.model_observations ?? {},
-                  ).filter(([id]) =>
-                    models
-                      .split(",")
-                      .map((value) => value.trim())
-                      .includes(id),
-                  ),
-                ),
-                model_capabilities: Object.fromEntries(
-                  Object.entries(
-                    capabilities ?? form.model_capabilities ?? {},
-                  ).filter(([id]) =>
-                    models
-                      .split(",")
-                      .map((value) => value.trim())
-                      .includes(id),
-                  ),
-                ),
-              }))
-            }
-            disabled={createChannelMut.isPending || updateChannelMut.isPending}
-          />
-          <div>
-            <ChannelGroupPicker
-              value={channelForm.group ?? "default"}
-              onChange={(group) => setChannelForm((f) => ({ ...f, group }))}
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="ch-base-url"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {channelForm.type === 3
-                ? text(
-                    "Azure 资源地址",
-                    "Azure resource URL",
-                    "عنوان مورد Azure",
-                  )
-                : text(
-                    "Base URL（可选）",
-                    "Base URL (optional)",
-                    "عنوان أساسي (اختياري)",
-                  )}
-            </label>
-            <Input
-              id="ch-base-url"
-              dir={channelForm.type === 3 ? "ltr" : undefined}
-              required={channelForm.type === 3}
-              value={channelForm.base_url}
-              onChange={(e) =>
-                setChannelForm((f) => ({
-                  ...f,
-                  base_url: e.target.value,
-                  model_capabilities: {},
-                  model_observations: {},
-                }))
-              }
-              placeholder={
-                channelForm.type === 3
-                  ? "https://your-resource.openai.azure.com"
-                  : (channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL ??
-                    "https://api.openai.com")
-              }
-            />
-            {channelForm.type === 3 && (
-              <p className="channel-model-hint">
-                {text(
-                  "填写资源根地址，不要追加部署路径或查询参数。",
-                  "Enter the resource root URL without a deployment path or query parameters.",
-                  "أدخل عنوان جذر المورد دون مسار نشر أو معلمات استعلام.",
-                )}
-              </p>
-            )}
-            {channelTypeOption(channelForm.type ?? 1)?.defaultBaseURL && (
-              <p className="channel-model-hint">
-                {text(
-                  "留空使用上方默认地址；也可填写自定义上游根地址或该供应商的 API 前缀。",
-                  "Leave empty to use the default above, or enter a custom upstream root or this provider’s API prefix.",
-                  "اتركه فارغًا لاستخدام العنوان الافتراضي أعلاه، أو أدخل جذر مزوّد مخصص أو بادئة واجهته.",
-                )}
-              </p>
-            )}
-          </div>
-          {channelForm.type === 3 && (
-            <div>
-              <label htmlFor="ch-api-version">
-                {text("API 版本", "API version", "إصدار الواجهة")}
-              </label>
-              <Input
-                id="ch-api-version"
-                dir="ltr"
-                value={channelForm.api_version ?? ""}
-                placeholder="2025-04-01-preview"
-                maxLength={32}
-                pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}(-preview)?"
-                onChange={(event) =>
-                  setChannelForm((form) => ({
-                    ...form,
-                    api_version: event.target.value,
-                    model_observations: {},
-                  }))
-                }
-              />
-              <p className="channel-model-hint">
-                {text(
-                  "留空使用 2025-04-01-preview。修改版本后需重新测试，已发布的资源需重新发布。",
-                  "Defaults to 2025-04-01-preview. Test again after changing the version; published resources require republication.",
-                  "القيمة الافتراضية 2025-04-01-preview. أعد الاختبار بعد تغيير الإصدار وأعد نشر الموارد المنشورة.",
-                )}
-              </p>
-            </div>
-          )}
-        </form>
-      </Modal>
+        />
+      )}
 
       {/* Account detail modal */}
     </WorkspaceLayout>

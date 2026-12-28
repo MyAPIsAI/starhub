@@ -139,6 +139,7 @@ export function ChannelModelDiscovery({
   capabilities = {},
   observations = {},
   savedKeyStatuses = [],
+  compact = false,
 }: {
   connection: ChannelModelsInput;
   models: string;
@@ -148,6 +149,7 @@ export function ChannelModelDiscovery({
     observations?: Record<string, ChannelModelObservation>,
   ) => void;
   disabled: boolean;
+  compact?: boolean;
   plugin?: TaskPluginVersion;
   capabilities?: Record<string, string>;
   observations?: Record<string, ChannelModelObservation>;
@@ -382,22 +384,43 @@ export function ChannelModelDiscovery({
     );
   };
 
+  const [manualModels, setManualModels] = useState("");
+  const addManualModels = () => {
+    const added = manualModels
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (!added.length || disabled) return;
+    onChange([...new Set([...current, ...added])].join(","));
+    setManualModels("");
+  };
   return (
     <div className="channel-model-discovery">
       <div className="channel-model-heading">
         <label htmlFor="ch-models">
-          {connection.type === 3
-            ? text(
-                "部署名称（逗号分隔）",
-                "Deployment names (comma-separated)",
-                "أسماء النشر (مفصولة بفواصل)",
-              )
-            : text(
-                "模型（逗号分隔）",
-                "Models (comma-separated)",
-                "النماذج (مفصولة بفواصل)",
-              )}
+          {compact
+            ? text("上游可用模型", "Upstream models", "نماذج المزود")
+            : connection.type === 3
+              ? text(
+                  "部署名称（逗号分隔）",
+                  "Deployment names (comma-separated)",
+                  "أسماء النشر (مفصولة بفواصل)",
+                )
+              : text(
+                  "模型（逗号分隔）",
+                  "Models (comma-separated)",
+                  "النماذج (مفصولة بفواصل)",
+                )}
         </label>
+        {compact && (
+          <small className="channel-model-count">
+            {text(
+              `已勾选 ${current.length} / 已发现 ${coherent ? state.models.length : 0} 个模型`,
+              `${current.length} selected / ${coherent ? state.models.length : 0} discovered`,
+              `${current.length} محدد / ${coherent ? state.models.length : 0} مكتشف`,
+            )}
+          </small>
+        )}
         {supported && (
           <Button
             size="small"
@@ -452,35 +475,86 @@ export function ChannelModelDiscovery({
           )}
         </p>
       )}
-      <Input
-        id="ch-models"
-        value={models}
-        onChange={(event) => onChange(event.target.value)}
-        required
-        aria-invalid={invalidArkName || undefined}
-        ref={(node) =>
-          node?.setCustomValidity(
-            invalidArkName
+      <div className={compact ? "channel-model-manual" : undefined}>
+        <Input
+          id="ch-models"
+          disabled={disabled}
+          value={compact ? manualModels : models}
+          onChange={(event) =>
+            compact
+              ? setManualModels(event.target.value)
+              : onChange(event.target.value)
+          }
+          onKeyDown={(event) => {
+            if (compact && event.key === "Enter") {
+              event.preventDefault();
+              addManualModels();
+            }
+          }}
+          required={!compact}
+          aria-invalid={invalidArkName || undefined}
+          ref={(node) =>
+            node?.setCustomValidity(
+              invalidArkName
+                ? text(
+                    "请获取并选择准确模型版本，替换当前短名后保存。",
+                    "Fetch an exact model version and replace the short name before saving.",
+                    "اجلب إصدار النموذج الدقيق واستبدل الاسم المختصر قبل الحفظ.",
+                  )
+                : "",
+            )
+          }
+          placeholder={
+            compact
               ? text(
-                  "请获取并选择准确模型版本，替换当前短名后保存。",
-                  "Fetch an exact model version and replace the short name before saving.",
-                  "اجلب إصدار النموذج الدقيق واستبدل الاسم المختصر قبل الحفظ.",
+                  "手动输入模型名（回车添加，支持逗号分隔）",
+                  "Enter models (Enter to add, comma-separated)",
+                  "أدخل النماذج (Enter للإضافة، مفصولة بفواصل)",
                 )
-              : "",
-          )
-        }
-        placeholder={
-          connection.type === 3
-            ? "prod-east-chat,prod-west-chat"
-            : typeOption?.chatOnly
-              ? text(
-                  "填写上游模型 ID，多个用逗号分隔",
-                  "Upstream model IDs, separated by commas",
-                  "معرّفات نماذج المزوّد مفصولة بفواصل",
-                )
-              : "gpt-4.1,claude-sonnet-4-20250514"
-        }
-      />
+              : connection.type === 3
+                ? "prod-east-chat,prod-west-chat"
+                : typeOption?.chatOnly
+                  ? text(
+                      "填写上游模型 ID，多个用逗号分隔",
+                      "Upstream model IDs, separated by commas",
+                      "معرّفات نماذج المزوّد مفصولة بفواصل",
+                    )
+                  : "gpt-4.1,claude-sonnet-4-20250514"
+          }
+        />
+        {compact && (
+          <Button
+            size="small"
+            disabled={disabled || !manualModels.trim()}
+            onClick={addManualModels}
+          >
+            {text("添加", "Add", "إضافة")}
+          </Button>
+        )}
+      </div>
+      {compact && !!current.length && (
+        <div className="channel-model-selected">
+          {current.map((id) => (
+            <span key={id}>
+              <bdi>{id}</bdi>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={text(
+                  `移除模型 ${id}`,
+                  `Remove model ${id}`,
+                  `إزالة النموذج ${id}`,
+                )}
+                onClick={() =>
+                  onChange(current.filter((model) => model !== id).join(","))
+                }
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {supported && (
         <p className="channel-model-hint">
           {connection.key?.trim()

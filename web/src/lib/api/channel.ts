@@ -4,9 +4,35 @@
 // Create, update, and delete channels. List and test are in
 // lib/api/admin.ts (useAdminChannels, useTestChannel).
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiPost, apiPut, apiDelete, apiRequest } from "./http";
 import type { AdminChannel } from "./admin";
+import { useSessionQueryIdentity } from "../system-access";
+import { apiGet } from "./http";
+
+export function useChannelConfiguration() {
+  const identity = useSessionQueryIdentity();
+  return useQuery({
+    queryKey: ["channel-configuration", identity],
+    retry: false,
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async ({ signal }) => {
+      const result = await apiGet<{
+        schema?: string;
+        billing_policies?: string[];
+      }>("/api/channel/configuration", signal);
+      if (
+        result.schema !== "channel_configuration_v1" ||
+        !["empty_response", "content_filtered", "interrupted"].every((id) =>
+          result.billing_policies?.includes(id),
+        )
+      )
+        throw Error("Channel configuration capability unavailable");
+      return result;
+    },
+  });
+}
 
 export interface ChannelModelsInput {
   channel_id?: number;
@@ -46,6 +72,10 @@ export function fetchChannelModels(
 }
 
 export interface ChannelInput {
+  category?: AdminChannel["category"];
+  vendor?: string;
+  supported_protocols?: string[];
+  billing_policy?: AdminChannel["billing_policy"];
   name: string;
   task_plugin_id?: number;
   type?: number;
