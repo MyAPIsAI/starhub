@@ -74,6 +74,14 @@ export function NativeKeyForm({
     [receipt, setReceipt] = useState(""),
     [created, setCreated] = useState<Token | null>(null),
     [busy, setBusy] = useState(false);
+  const originalExpiry = item?.validUntil?.slice(0, 19) ?? "";
+  const [expiry, setExpiry] = useState(originalExpiry);
+  const [permanent, setPermanent] = useState(!originalExpiry);
+  const expirySeconds = permanent ? -1 : Date.parse(expiry + "Z") / 1000;
+  const expiryChanged = permanent
+    ? !!originalExpiry
+    : !originalExpiry ||
+      expirySeconds !== Date.parse(originalExpiry + "Z") / 1000;
   const quotaPanel = useRef<HTMLDetailsElement>(null);
   const pending = useRef(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -164,6 +172,21 @@ export function NativeKeyForm({
       return;
     }
     if (quotaChanged && quotaPanel.current) quotaPanel.current.open = true;
+    if (
+      !permanent &&
+      expiryChanged &&
+      (!Number.isSafeInteger(expirySeconds) ||
+        expirySeconds * 1000 <= Date.now())
+    ) {
+      setError(
+        c(
+          "请指定未来的到期时间（UTC）。",
+          "Choose a future expiry time in UTC.",
+          "اختر وقت انتهاء مستقبليًا بتوقيت UTC.",
+        ),
+      );
+      return;
+    }
     let remain: string | undefined;
     let periodLimit: string | undefined;
     if (
@@ -219,6 +242,7 @@ export function NativeKeyForm({
       };
       const payload = {
         name: name.trim(),
+        ...(expiryChanged ? { expired_time: expirySeconds } : {}),
         allow_ips: ips
           .split("\n")
           .map((x) => x.trim())
@@ -821,9 +845,38 @@ export function NativeKeyForm({
                       )}
                 </p>
               </details>
-              <h3>
-                04 · {c("来源限制", "Source restrictions", "قيود المصدر")}
-              </h3>
+              <h3>04 · {c("访问控制", "Access controls", "ضوابط الوصول")}</h3>
+              <label>
+                {c("有效期", "Validity", "الصلاحية")}
+                <select
+                  className="select-trigger"
+                  value={permanent ? "never" : "until"}
+                  onChange={(e) => setPermanent(e.target.value === "never")}
+                >
+                  <option value="never">
+                    {c("永久有效", "No expiry", "بلا انتهاء")}
+                  </option>
+                  <option value="until">
+                    {c("指定到期日", "Expires at", "ينتهي في")}
+                  </option>
+                </select>
+              </label>
+              {!permanent && (
+                <label>
+                  {c(
+                    "到期时间（UTC，精确到秒）",
+                    "Expiry (UTC, seconds)",
+                    "وقت الانتهاء (UTC بالثواني)",
+                  )}
+                  <Input
+                    type="datetime-local"
+                    required
+                    step={1}
+                    value={expiry}
+                    onChange={(e) => setExpiry(e.target.value)}
+                  />
+                </label>
+              )}
               <label className="native-key-full">
                 {c(
                   "允许的 IP 地址（每行一个，留空不限）",
