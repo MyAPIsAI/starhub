@@ -559,8 +559,6 @@ try {
       await cards.nth(0).locator(".mwp-compare-add").click();
       await cards.nth(1).locator(".mwp-compare-add").click();
       const compare = root.locator(".mwp-comparison-dock .button-primary");
-      await expect(compare).toBeVisible();
-      await compare.click();
       await expect(page.locator(".mwp-comparison-dialog table")).toBeVisible();
       await expect(page.locator(".mwp-comparison-dialog")).toContainText(
         "$4.00",
@@ -569,7 +567,7 @@ try {
       await capture(page, `${language}-${width}-comparison`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(compare).toBeFocused();
+      await expect(cards.nth(1).locator(".mwp-compare-add")).toBeFocused();
       quoteFactor = 1.5;
       const beforeFresh = reads.length;
       await compare.click();
@@ -742,8 +740,13 @@ try {
         });
         await cards.first().locator(".mwp-favorite").click();
         await cards.first().locator(".mwp-favorite").click();
-        for (let i = 0; i < 4; i++)
+        for (let i = 0; i < 4; i++) {
           await cards.nth(i).locator(".mwp-compare-add").click();
+          if (i === 1) {
+            await page.getByRole("dialog").waitFor();
+            await page.keyboard.press("Escape");
+          }
+        }
         await cards.nth(4).locator(".mwp-compare-add").click();
         await expect(root.locator(".mwp-message")).toContainText("最多对比 4");
         await expect(cards.nth(4).locator(".mwp-compare-add")).toHaveAttribute(
