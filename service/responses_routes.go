@@ -22,6 +22,9 @@ func HasNonChatTags(tags []string) bool {
 }
 
 func ChannelAllowsResponses(ch *model.Channel, name string, meta *model.ModelMeta) bool {
+	if !ch.AllowsRequestProtocol("Responses") {
+		return false
+	}
 	if setting.TaskPricingPolicy(name) != nil || !ChannelAllowsTextGeneration(ch, name) {
 		return false
 	}

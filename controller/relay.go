@@ -362,6 +362,20 @@ type relayFlow struct {
 }
 
 func newRelayFlow(ctx context.Context, w http.ResponseWriter, req relayRequest, inbound dto.InboundFormat, mode string) *relayFlow {
+	previousCheck := req.channelCheck
+	requestProtocol := req.protocol
+	if mode == "responses" {
+		requestProtocol = "Responses"
+	}
+	req.channelCheck = func(ch *model.Channel, group string) (bool, error) {
+		if !ch.AllowsRequestProtocol(requestProtocol) {
+			return false, nil
+		}
+		if previousCheck != nil {
+			return previousCheck(ch, group)
+		}
+		return true, nil
+	}
 	middleware.SetRequestStage(ctx, "routing")
 	if observation := middleware.RequestObservation(ctx); observation != nil {
 		observation.Entry.UserID, observation.Entry.TokenID, observation.Entry.TokenName = req.userID, req.tokenID, req.tokenName

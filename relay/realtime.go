@@ -145,6 +145,9 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		tried[ch.ID] = true
+		if !ch.AllowsRequestProtocol("OpenAI") {
+			continue
+		}
 		resourcePolicy, managed, policyErr := model.ReadResourceGatewayPolicy(r.Context(), ch.ID, group, modelName)
 		if policyErr != nil {
 			break
