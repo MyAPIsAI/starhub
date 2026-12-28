@@ -84,7 +84,8 @@ function ChannelEditor({
       saving.current ||
       pluginUnavailable ||
       !configuration.data ||
-      configuration.isError
+      configuration.isError ||
+      configuration.isFetching
     )
       return;
     setError("");
@@ -179,7 +180,8 @@ function ChannelEditor({
               busy ||
               pluginUnavailable ||
               !configuration.data ||
-              configuration.isError
+              configuration.isError ||
+              configuration.isFetching
             }
             loading={pending}
           >
@@ -188,7 +190,7 @@ function ChannelEditor({
         </>
       }
     >
-      {configuration.isPending && (
+      {configuration.isFetching && (
         <p role="status">
           {text(
             "正在确认渠道配置能力…",
