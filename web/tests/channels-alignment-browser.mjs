@@ -386,6 +386,17 @@ try {
       await root.locator("select").first().selectOption("max");
       await expect(root.locator("[data-gateway-channel]")).toHaveCount(1);
       await root.locator("select").first().selectOption("");
+      const channelDetails = row(1002)
+        .locator(".scd-row-actions > button")
+        .first();
+      await channelDetails.click();
+      await expect(modal.locator(".scd-facts").first()).toContainText(
+        "22 / 22",
+      );
+      await expect(modal).not.toContainText("fixture-masked");
+      await capture(page, `channel-details-${language}-${width}`);
+      await page.keyboard.press("Escape");
+      await expect(channelDetails).toBeFocused();
       await row(1002).locator(".scd-channel-name").click();
       await expect(row(1002).locator("[data-native-resource]")).toHaveCount(20);
       await row(1002).locator(".system-list-pagination button").last().click();
