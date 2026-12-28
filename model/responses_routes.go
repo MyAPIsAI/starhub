@@ -11,14 +11,15 @@ import (
 )
 
 type ResponsesRoute struct {
-	Channel   *Channel `gorm:"-"`
-	ChannelID int64
-	Policy    ResourceGatewayRoute `gorm:"embedded;embeddedPrefix:policy_"`
-	Model     string
-	Group     string
-	ModelType string
-	Tags      string
-	Managed   bool
+	Channel        *Channel `gorm:"-"`
+	ChannelID      int64
+	Policy         ResourceGatewayRoute `gorm:"embedded;embeddedPrefix:policy_"`
+	Model          string
+	Group          string
+	ModelType      string
+	Tags           string
+	Managed        bool
+	LocalProtocols map[string]bool `gorm:"-"`
 }
 
 // ListResponsesRoutes loads each channel's credential and probe data once, even
@@ -66,7 +67,7 @@ func listProtocolRoutes(ctx context.Context, name, group string, includeCredenti
 				ids = append(ids, route.ChannelID)
 			}
 		}
-		columns := []string{"id", "type", "model_capabilities"}
+		columns := []string{"id", "type", "model_capabilities", "local_resources", "group", "status", "supported_protocols"}
 		if includeCredentials {
 			columns = append(columns, "base_url", "api_version", "key", "multi_key_status", "protocol_probes", "responses_probe_states")
 		}
@@ -81,9 +82,30 @@ func listProtocolRoutes(ctx context.Context, name, group string, includeCredenti
 				channels[rows[i].ID] = &rows[i]
 			}
 		}
+		var localChannels []Channel
+		for _, ch := range channels {
+			if ch.LocalResources {
+				localChannels = append(localChannels, *ch)
+			}
+		}
+		resourceStates, err := readChannelResourceStates(tx, localChannels)
+		if err != nil {
+			return err
+		}
 		active := routes[:0]
 		for _, route := range routes {
 			if route.Channel = channels[route.ChannelID]; route.Channel != nil {
+				if route.Channel.LocalResources && !route.Managed {
+					route.LocalProtocols = map[string]bool{}
+					for _, resource := range resourceStates[route.ChannelID].Resources {
+						if resource.Model == route.Model {
+							for _, protocol := range resource.ProtocolsByGroup[route.Group] {
+								route.LocalProtocols[protocol] = true
+							}
+							break
+						}
+					}
+				}
 				active = append(active, route)
 			}
 		}
@@ -97,6 +119,9 @@ func listProtocolRoutes(ctx context.Context, name, group string, includeCredenti
 }
 
 func (r ResponsesRoute) AllowsResponses() bool {
+	if r.LocalProtocols != nil {
+		return r.LocalProtocols["Responses"]
+	}
 	return !r.Managed || resourceGatewayPolicyForRoute(r.Policy).Allows("/v1/responses", nil, 0, 0)
 }
 

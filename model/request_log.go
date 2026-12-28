@@ -182,6 +182,7 @@ func mergeRequestObservation(bill, observation *Log) {
 	bill.AdmissionRejected = observation.AdmissionRejected
 	bill.UpstreamAttempts, bill.HTTPStatus = observation.UpstreamAttempts, observation.HTTPStatus
 	bill.RequestPath = observation.RequestPath
+	bill.LocalResourceInstanceID = observation.LocalResourceInstanceID
 	bill.RequestGroup, bill.CallType, bill.RequestMode = observation.RequestGroup, observation.CallType, observation.RequestMode
 	bill.FirstContentMS = observation.FirstContentMS
 	if observation.TimingVersion > 0 {

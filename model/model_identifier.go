@@ -210,6 +210,9 @@ func readIdentifierState(tx *gorm.DB, old, next string) (*identifierState, *Mode
 		}
 	}
 	for _, ch := range allChannels {
+		if ch.LocalResources && slices.Contains(SplitList(ch.Models), old) {
+			return nil, nil, fmt.Errorf("update the affected local resource mappings before changing this model identifier")
+		}
 		if slices.Contains(SplitList(ch.Models), next) {
 			return nil, nil, fmt.Errorf("target model already appears in channel configuration")
 		}

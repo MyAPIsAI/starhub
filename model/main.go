@@ -183,7 +183,7 @@ func InitDBWithConfig(cfg DatabaseConfig) (initErr error) {
 	if err := migrate(&OwnedTokenReceipt{}); err != nil {
 		return fmt.Errorf("migrate owned token receipts: %w", err)
 	}
-	if err := migrate(&ResourceGatewayManagedChannel{}, &ResourceGatewayRoute{}, &ResourceGatewayPublication{}, &ResourceGatewayBindingChange{}, &ChannelResourceDisable{}); err != nil {
+	if err := migrate(&ResourceGatewayManagedChannel{}, &ResourceGatewayRoute{}, &ResourceGatewayPublication{}, &ResourceGatewayBindingChange{}, &ChannelResourceDisable{}, &LocalResourceInstance{}); err != nil {
 		return fmt.Errorf("migrate resource gateway ownership: %w", err)
 	}
 	if err := migrate(&ResourceEntryImportState{}, &ResourceEntryChannelMapping{}, &ResourceEntryTakeoverArchive{}); err != nil {

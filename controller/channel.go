@@ -291,7 +291,7 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, model.ErrTaskPluginConfiguration) || errors.Is(err, model.ErrChannelConfiguration) {
 			status = http.StatusBadRequest
 		}
-		if errors.Is(err, model.ErrTaskPluginChannelBusy) {
+		if errors.Is(err, model.ErrTaskPluginChannelBusy) || errors.Is(err, model.ErrLocalResourceUnavailable) {
 			status = http.StatusConflict
 		}
 		common.ApiError(w, status, err.Error())
@@ -542,6 +542,7 @@ func normalizeBaseURL(w http.ResponseWriter, raw string) (string, bool) {
 func maskedChannel(c *model.Channel) map[string]any {
 	return map[string]any{
 		"id":                  c.ID,
+		"local_resources":     c.LocalResources,
 		"task_plugin_id":      c.TaskPluginID,
 		"name":                c.Name,
 		"category":            c.Category,

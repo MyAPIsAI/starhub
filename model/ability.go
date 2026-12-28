@@ -47,6 +47,9 @@ func addAbilities(tx *gorm.DB, c *Channel) error {
 	if managed, err := addResourceGatewayAbilities(tx, c); managed || err != nil {
 		return err
 	}
+	if c.LocalResources {
+		return addLocalResourceAbilities(tx, c)
+	}
 	return addModelAbilities(tx, c, SplitList(c.Models))
 }
 
@@ -181,19 +184,6 @@ func getSatisfiedChannelTraffic(group, model string, exclude map[int64]bool, pre
 	if err != nil {
 		return nil, err
 	}
-	if allocation != nil {
-		filtered := rows[:0]
-		for _, row := range rows {
-			if weight := allocation.Weight(row.ChannelID); weight > 0 {
-				row.Weight = weight
-				row.Priority = allocation.Priority(row.ChannelID, row.Priority)
-				filtered = append(filtered, row)
-			}
-		}
-		rows = filtered
-		// Overrides can move a channel across tiers, so re-sort before the tier walk.
-		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Priority > rows[j].Priority })
-	}
 	if len(rows) == 0 {
 		return nil, ErrNoChannel
 	}
@@ -218,6 +208,30 @@ func getSatisfiedChannelTraffic(group, model string, exclude map[int64]bool, pre
 	if err := prepareUpstreamAdmissions(pointers, group, model, fallback, profiles...); err != nil {
 		return nil, err
 	}
+	localRoutes := map[int64]*Channel{}
+	for _, ch := range pointers {
+		if ch.RuntimeLocalResource != nil {
+			localRoutes[ch.ID] = ch
+		}
+	}
+	for i := range rows {
+		if ch := localRoutes[rows[i].ChannelID]; ch != nil {
+			rows[i].Priority = ch.RuntimeLocalResource.priority(ch)
+			rows[i].Weight = ch.RuntimeLocalWeight
+		}
+	}
+	if allocation != nil {
+		filtered := rows[:0]
+		for _, row := range rows {
+			if weight := allocation.Weight(row.ChannelID); weight > 0 {
+				row.Weight = weight
+				row.Priority = allocation.Priority(row.ChannelID, row.Priority)
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Priority > rows[j].Priority })
 	skipped := []int64{}
 	for i := range channels {
 		if exclude == nil || !exclude[channels[i].ID] {

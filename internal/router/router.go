@@ -153,6 +153,8 @@ func New() http.Handler {
 	mux.Handle("GET /api/channel", middleware.AdminAuth(http.HandlerFunc(controller.ListChannels)))
 	mux.Handle("GET /api/channel/configuration", middleware.AdminAuth(http.HandlerFunc(controller.ChannelConfiguration)))
 	mux.Handle("GET /api/channel/", middleware.AdminAuth(http.HandlerFunc(controller.ListChannels)))
+	mux.Handle("GET /api/channel/{id}/instances", middleware.AdminAuth(http.HandlerFunc(controller.ChannelInstances)))
+	mux.Handle("PUT /api/channel/{id}/instances", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.ChannelInstances))))
 	mux.Handle("GET /api/channel/{id}", middleware.AdminAuth(http.HandlerFunc(controller.GetChannel)))
 	mux.Handle("PUT /api/channel", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.UpdateChannel))))
 	mux.Handle("PUT /api/channel/{id}/status", middleware.Audit(middleware.AdminAuth(http.HandlerFunc(controller.SetChannelStatus))))

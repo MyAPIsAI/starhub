@@ -25,10 +25,11 @@ var chatCapableChannelTypes = []int{
 
 func ListNativeGeminiModels(ctx context.Context, group string) ([]string, error) {
 	var rows []struct {
-		ChannelID int64
-		Model     string
+		ChannelID      int64
+		Model          string
+		LocalResources bool
 	}
-	err := DB.WithContext(ctx).Table("abilities AS a").Select("a.channel_id, a.model").
+	err := DB.WithContext(ctx).Table("abilities AS a").Select("a.channel_id, a.model, c.local_resources").
 		Joins("JOIN channels c ON c.id = a.channel_id").
 		Where("a.\"group\" = ? AND a.enabled = ? AND c.status = ? AND c.type IN ?", group, true, common.ChannelStatusEnabled, chatCapableChannelTypes).
 		Where(resourceGatewayAbilityCondition("a")).Distinct().Order("a.model, a.channel_id").Scan(&rows).Error
@@ -37,9 +38,34 @@ func ListNativeGeminiModels(ctx context.Context, group string) ([]string, error)
 	}
 	names := []string{}
 	seen := map[string]bool{}
+	local := map[int64][]ChannelResource{}
 	for _, row := range rows {
 		if seen[row.Model] {
 			continue
+		}
+		if row.LocalResources {
+			if _, cached := local[row.ChannelID]; !cached {
+				ch, err := GetChannelByID(row.ChannelID)
+				if err != nil {
+					return nil, err
+				}
+				states, err := ReadChannelResourceStates([]Channel{*ch})
+				if err != nil {
+					return nil, err
+				}
+				local[row.ChannelID] = states[ch.ID].Resources
+			}
+			allowed := false
+			for _, resource := range local[row.ChannelID] {
+				if resource.Model == row.Model {
+					for _, protocol := range resource.ProtocolsByGroup[group] {
+						allowed = allowed || protocol == "Gemini"
+					}
+				}
+			}
+			if !allowed {
+				continue
+			}
 		}
 		policy, managed, err := ReadResourceGatewayPolicy(ctx, row.ChannelID, group, row.Model)
 		if err != nil {

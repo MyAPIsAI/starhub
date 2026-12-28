@@ -146,10 +146,17 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 	}
 	upstreamKey, keyIdx := ch.SelectKey()
 	p := upstream.CurrentPolicy()
-	if p.Enabled {
+	if p.Enabled || ch.LocalResources {
 		allowed := false
+		clientProtocol := protocol
+		switch protocol {
+		case "VideoTasks", "ImageModels":
+			clientProtocol = "OpenAI"
+		case "":
+			clientProtocol = channelNativeProbeProtocol(ch.Type)
+		}
 		for _, group := range model.ChannelGroups(ch) {
-			ok, err := model.PrepareUpstreamAdmission(ch, group, modelName, upstream.Profile{Capability: capability})
+			ok, err := model.PrepareUpstreamAdmission(ch, group, modelName, upstream.Profile{Capability: capability, Protocol: clientProtocol})
 			if err != nil {
 				return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "probe admission unavailable"}
 			}
@@ -162,22 +169,24 @@ func ProbeChannelProtocol(ctx context.Context, ch *model.Channel, modelName, pro
 			return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "no unprotected probe credential"}
 		}
 		upstreamKey, keyIdx = ch.ProtectedKey(upstreamKey, keyIdx)
-		identity := model.UpstreamIdentity(ch, modelName, upstreamKey)
-		identity.Capability = capability
-		lease, err := upstream.ClaimCheck(model.DB.WithContext(ctx), identity, p)
-		if err != nil || lease == "" {
-			return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "probe deferred by resource protection", KeyIdx: keyIdx}
-		}
-		defer func() {
-			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-			defer cancel()
-			if err := upstream.ReleaseCheck(model.DB.WithContext(saveCtx), lease); err != nil {
-				upstream.PersistenceFailed()
+		if p.Enabled {
+			identity := model.UpstreamIdentity(ch, modelName, upstreamKey)
+			identity.Capability = capability
+			lease, err := upstream.ClaimCheck(model.DB.WithContext(ctx), identity, p)
+			if err != nil || lease == "" {
+				return ProbeResult{Scope: "protected_skip", Code: "probe_blocked", Message: "probe deferred by resource protection", KeyIdx: keyIdx}
 			}
-		}()
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(p.ProbeTimeout)*time.Second)
-		defer cancel()
+			defer func() {
+				saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+				defer cancel()
+				if err := upstream.ReleaseCheck(model.DB.WithContext(saveCtx), lease); err != nil {
+					upstream.PersistenceFailed()
+				}
+			}()
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, time.Duration(p.ProbeTimeout)*time.Second)
+			defer cancel()
+		}
 	}
 	if ch.RuntimeModel != "" {
 		modelName = ch.RuntimeModel
@@ -590,4 +599,15 @@ func (u UpstreamKeyUsage) MarshalJSON() ([]byte, error) {
 		AvailableNano string `json:"total_available_nano"`
 		GrantedNano   string `json:"total_granted_nano"`
 	}{alias(u), common.QuotaMoney(u.TotalUsed, 0).String(), common.QuotaMoney(u.TotalAvailable, 0).String(), common.QuotaMoney(u.TotalGranted, 0).String()})
+}
+
+func channelNativeProbeProtocol(channelType int) string {
+	switch channelType {
+	case channel.ChannelTypeClaude:
+		return "Anthropic"
+	case channel.ChannelTypeGemini, channel.ChannelTypeVertex:
+		return "Gemini"
+	default:
+		return "OpenAI"
+	}
 }

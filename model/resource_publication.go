@@ -259,12 +259,16 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 				continue
 			}
 			var source Channel
-			if err := tx.Select("id", "name", "type", "status", "models").First(&source, id).Error; err != nil {
+			if err := tx.Select("id", "name", "type", "status", "models", "local_resources").First(&source, id).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					result.Issues = append(result.Issues, ResourcePublicationIssue{SourceChannelID: binding.SourceChannelID, Code: "unknown_source_channel"})
 					continue
 				}
 				return err
+			}
+			if source.LocalResources {
+				result.Issues = append(result.Issues, ResourcePublicationIssue{SourceChannelID: binding.SourceChannelID, Code: "local_instance_authority"})
+				continue
 			}
 			models := map[string]bool{}
 			for _, modelName := range SplitList(source.Models) {
@@ -331,6 +335,13 @@ func previewResourcePublicationInTransaction(tx *gorm.DB, expected ResourcePubli
 			}
 			if _, exists := gateway[binding.GatewayChannelID]; !exists {
 				result.Issues = append(result.Issues, ResourcePublicationIssue{SourceChannelID: binding.SourceChannelID, Code: "unknown_gateway_channel"})
+			}
+			var localTarget int64
+			if err := tx.Model(&Channel{}).Where("id = ? AND local_resources = TRUE", binding.GatewayChannelID).Count(&localTarget).Error; err != nil {
+				return err
+			}
+			if localTarget > 0 {
+				result.Issues = append(result.Issues, ResourcePublicationIssue{SourceChannelID: binding.SourceChannelID, Code: "local_instance_authority"})
 			}
 			if owner, exists := ownersByTarget[binding.GatewayChannelID]; exists && owner.SourceChannelID != "" && owner.SourceChannelID != binding.SourceChannelID {
 				result.Issues = append(result.Issues, ResourcePublicationIssue{SourceChannelID: binding.SourceChannelID, Code: "gateway_bound_to_other_source"})

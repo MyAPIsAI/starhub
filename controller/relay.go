@@ -545,9 +545,9 @@ func (f *relayFlow) pickChannel() (*model.Channel, error) {
 			}
 		}
 		if scoredMode || f.routingStage == model.RoutingOrdinaryFallback {
-			ch, err = model.GetScoredChannelStage(f.routingStage, f.currentGroup, f.req.modelName, excluded, preferred, hashKey, model.RoutingTextMode(f.mode), f.req.channelCheck, upstream.Profile{Capability: f.mode, Stream: f.req.stream})
+			ch, err = model.GetScoredChannelStage(f.routingStage, f.currentGroup, f.req.modelName, excluded, preferred, hashKey, model.RoutingTextMode(f.mode), f.req.channelCheck, f.upstreamProfile())
 		} else {
-			ch, err = model.GetSatisfiedChannelTraffic(f.currentGroup, f.req.modelName, excluded, preferred, hashKey, f.trafficRule, upstream.Profile{Capability: f.mode, Stream: f.req.stream})
+			ch, err = model.GetSatisfiedChannelTraffic(f.currentGroup, f.req.modelName, excluded, preferred, hashKey, f.trafficRule, f.upstreamProfile())
 		}
 		if ch != nil {
 			f.recordProtectedSkips(ch.RuntimeSkipped)
@@ -1006,6 +1006,14 @@ type upstreamCall struct {
 // non-nil attemptResult means the attempt is over (nothing else may read
 // the response); a nil result hands the open response to the caller, who
 // owns closing it.
+func (f *relayFlow) upstreamProfile() upstream.Profile {
+	protocol := f.req.protocol
+	if f.mode == "responses" {
+		protocol = "Responses"
+	}
+	return upstream.Profile{Capability: f.mode, Stream: f.req.stream, Protocol: protocol}
+}
+
 func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 	PrepareRequest(*http.Request, string, []byte) error
 }, call upstreamCall) (*http.Response, *attemptResult) {
@@ -1051,7 +1059,7 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 			cause: fmt.Errorf("channel %d: prepare request: %v", ch.ID, err)}
 	}
 
-	protected, admissionErr := model.CaptureChannelAttempt(ctx, ch, f.currentGroup, f.req.modelName, call.key, upstream.Profile{Capability: f.mode, Stream: f.req.stream}, upstream.CurrentPolicy(), f.req.channelCheck)
+	protected, admissionErr := model.CaptureChannelAttempt(ctx, ch, f.currentGroup, f.req.modelName, call.key, f.upstreamProfile(), upstream.CurrentPolicy(), f.req.channelCheck)
 	if admissionErr != nil {
 		if errors.Is(admissionErr, upstream.ErrBlocked) {
 			// An unsent protection rejection only excludes this routing stage.
@@ -1087,6 +1095,10 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
 		observation.Entry.UpstreamAttempts++
 		observation.Entry.RequestGroup = f.currentGroup
+		observation.Entry.LocalResourceInstanceID = 0
+		if ch.RuntimeLocalResource != nil {
+			observation.Entry.LocalResourceInstanceID = ch.RuntimeLocalResource.ID
+		}
 		observation.Stage = "upstream"
 	}
 	trafficStarted = true

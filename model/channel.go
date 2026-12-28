@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
@@ -30,14 +31,17 @@ const (
 )
 
 type Channel struct {
-	RuntimePublication     *PublicationOrigin `gorm:"-" json:"-"`
-	RuntimeKeys            map[string]bool    `gorm:"-" json:"-"`
-	RuntimeSkipped         []int64            `gorm:"-" json:"-"`
-	UsedQuotaRemainderNano int64              `gorm:"not null;default:0" json:"-"`
-	RuntimeRoute           *RoutingAttempt    `gorm:"-" json:"-"`
-	RuntimeModel           string             `gorm:"-" json:"-"`
-	RuntimeProbeContext    string             `gorm:"-" json:"-"`
-	RuntimeStage           RoutingStage       `gorm:"-" json:"-"`
+	LocalResources         bool                   `gorm:"not null;default:false" json:"local_resources"`
+	RuntimeLocalResource   *LocalResourceInstance `gorm:"-" json:"-"`
+	RuntimeLocalWeight     int64                  `gorm:"-" json:"-"`
+	RuntimePublication     *PublicationOrigin     `gorm:"-" json:"-"`
+	RuntimeKeys            map[string]bool        `gorm:"-" json:"-"`
+	RuntimeSkipped         []int64                `gorm:"-" json:"-"`
+	UsedQuotaRemainderNano int64                  `gorm:"not null;default:0" json:"-"`
+	RuntimeRoute           *RoutingAttempt        `gorm:"-" json:"-"`
+	RuntimeModel           string                 `gorm:"-" json:"-"`
+	RuntimeProbeContext    string                 `gorm:"-" json:"-"`
+	RuntimeStage           RoutingStage           `gorm:"-" json:"-"`
 	runtimeFallback        *fallbackPermit
 	ID                     int64                                  `gorm:"primaryKey;autoIncrement" json:"id"`
 	TaskPluginID           int64                                  `gorm:"not null;default:0;index" json:"task_plugin_id"`
@@ -100,11 +104,15 @@ func UpdateChannel(c *Channel) error {
 	c.ModelObservations = CleanChannelModelObservations(c.Models, c.ModelObservations)
 	return mutateChannelConfiguration(func(tx *gorm.DB) error {
 		var previous Channel
-		err := tx.Select("id", "type", "key", "base_url", "api_version", "task_plugin_id", "models", "model_capabilities", "responses_probe_states").First(&previous, "id = ?", c.ID).Error
+		err := tx.Select("id", "local_resources", "type", "key", "base_url", "api_version", "task_plugin_id", "models", "model_capabilities", "responses_probe_states").First(&previous, "id = ?", c.ID).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		if err == nil {
+			c.LocalResources = previous.LocalResources
+			if previous.LocalResources && (c.Models != previous.Models || c.Type != previous.Type || c.TaskPluginID != previous.TaskPluginID || c.Weight > 1_000_000) {
+				return ErrLocalResourceUnavailable
+			}
 			c.ResponsesProbeStates = previous.ResponsesProbeStates
 			if previous.Type != c.Type || previous.Key != c.Key || previous.BaseURL != c.BaseURL || previous.APIVersion != c.APIVersion || previous.Models != c.Models || previous.TaskPluginID != c.TaskPluginID || !reflect.DeepEqual(previous.ModelCapabilities, c.ModelCapabilities) {
 				c.ProtocolProbes = nil
@@ -150,6 +158,9 @@ func AppendChannelModel(channelID int64, name string) (bool, error) {
 				return ErrChannelNotFound
 			}
 			return err
+		}
+		if ch.LocalResources {
+			return ErrLocalResourceUnavailable
 		}
 		var managed int64
 		if err := tx.Model(&ResourceGatewayManagedChannel{}).Where("channel_id = ?", channelID).Count(&managed).Error; err != nil {
@@ -212,6 +223,11 @@ func DeleteChannel(id int64) error {
 		}
 		if err := guardTaskPluginChannel(tx, &previous, nil); err != nil {
 			return err
+		}
+		if previous.LocalResources {
+			if err := tx.Model(&LocalResourceInstance{}).Where("channel_id = ? AND retired_at = 0", id).Updates(map[string]any{"retired_at": time.Now().Unix(), "enabled": false}).Error; err != nil {
+				return err
+			}
 		}
 		res := tx.Delete(&Channel{}, "id = ?", id)
 		if res.Error != nil {

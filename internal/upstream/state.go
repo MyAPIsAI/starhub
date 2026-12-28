@@ -41,6 +41,7 @@ func (i Identity) key(scope string) string {
 }
 
 type Profile struct {
+	Protocol   string
 	Capability string
 	Stream     bool
 }

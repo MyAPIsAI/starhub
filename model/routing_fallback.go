@@ -92,6 +92,11 @@ func ordinaryPlatformAdmission(ch *Channel, name string) (bool, string) {
 // before allowing a final fallback to cross historical automatic protection.
 func CaptureChannelAttempt(ctx context.Context, ch *Channel, group, name, key string, profile upstream.Profile, policy upstream.Policy, checks ...func(*Channel, string) (bool, error)) (*upstream.Attempt, error) {
 	identity := UpstreamIdentity(ch, name, key)
+	if ch.RuntimeLocalResource != nil {
+		if err := verifyLocalResourceAttempt(ctx, ch, group, name, key, profile.Protocol); err != nil {
+			return nil, err
+		}
+	}
 	identity.Capability, identity.Stream = profile.Capability, profile.Stream
 	var attempt *upstream.Attempt
 	var err error
@@ -119,7 +124,10 @@ func CaptureChannelAttempt(ctx context.Context, ch *Channel, group, name, key st
 		if count == 0 {
 			return nil, upstream.ErrBlocked
 		}
-		if err := prepareUpstreamAdmissions([]*Channel{&current}, group, name, true, profile); err != nil {
+		if ch.RuntimeLocalResource != nil {
+			current.RuntimeModel = ch.RuntimeModel
+			current.RuntimeKeys = map[string]bool{identity.Credential: true}
+		} else if err := prepareUpstreamAdmissions([]*Channel{&current}, group, name, true, profile); err != nil {
 			return nil, err
 		}
 		for _, check := range checks {

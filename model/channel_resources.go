@@ -21,10 +21,11 @@ type ChannelResourceDisable struct {
 }
 
 type ChannelResource struct {
-	Model          string   `json:"model"`
-	Enabled        bool     `json:"enabled"`
-	UpstreamModels []string `json:"upstream_models"`
-	Groups         []string `json:"groups"`
+	Model            string              `json:"model"`
+	Enabled          bool                `json:"enabled"`
+	UpstreamModels   []string            `json:"upstream_models"`
+	Groups           []string            `json:"groups"`
+	ProtocolsByGroup map[string][]string `json:"-"`
 }
 
 type ChannelResourceState struct {
@@ -56,6 +57,23 @@ func readChannelResourceStates(tx *gorm.DB, channels []Channel) (map[int64]Chann
 	}
 	var owners []ResourceGatewayManagedChannel
 	var routes []ResourceGatewayRoute
+	var localRows []LocalResourceInstance
+	var localIDs []int64
+	for _, ch := range channels {
+		if ch.LocalResources {
+			localIDs = append(localIDs, ch.ID)
+		}
+	}
+	if len(localIDs) > 0 {
+		if err := tx.Where("channel_id IN ? AND retired_at = 0", localIDs).Find(&localRows).Error; err != nil {
+			return nil, err
+		}
+	}
+	local := map[ChannelResourceDisable][]LocalResourceInstance{}
+	for _, row := range localRows {
+		key := ChannelResourceDisable{ChannelID: row.ChannelID, Model: row.Model}
+		local[key] = append(local[key], row)
+	}
 	var disabled []ChannelResourceDisable
 	if err := tx.Where("channel_id IN ?", ids).Find(&owners).Error; err != nil {
 		return nil, err
@@ -108,6 +126,30 @@ func readChannelResourceStates(tx *gorm.DB, channels []Channel) (map[int64]Chann
 				resource.UpstreamModels = uniqueModelNames(resource.UpstreamModels)
 				resource.Groups = uniqueModelNames(resource.Groups)
 			}
+			if ch.LocalResources && managed[ch.ID].ChannelID == 0 {
+				resource.UpstreamModels, resource.Groups = []string{}, []string{}
+				resource.Enabled = false
+				resource.ProtocolsByGroup = map[string][]string{}
+				for _, row := range local[key] {
+					resource.UpstreamModels = append(resource.UpstreamModels, row.UpstreamModel)
+					groups := row.effectiveGroups(&ch)
+					resource.Groups = append(resource.Groups, groups...)
+					for _, group := range groups {
+						if !available || !row.allows(&ch, group, row.Protocol) {
+							continue
+						}
+						resource.Enabled = true
+						for _, protocol := range ChannelRequestProtocols {
+							if ch.AllowsRequestProtocol(protocol) && row.allows(&ch, group, protocol) {
+								resource.ProtocolsByGroup[group] = append(resource.ProtocolsByGroup[group], protocol)
+							}
+						}
+					}
+				}
+				resource.UpstreamModels = uniqueModelNames(resource.UpstreamModels)
+				resource.Groups = uniqueModelNames(resource.Groups)
+				enabled = resource.Enabled
+			}
 			sort.Strings(resource.UpstreamModels)
 			sort.Strings(resource.Groups)
 			state.Resources = append(state.Resources, resource)
@@ -134,6 +176,9 @@ func SetChannelResourceEnabled(id int64, name string, enabled bool) (*Channel, e
 				return ErrChannelNotFound
 			}
 			return err
+		}
+		if ch.LocalResources {
+			return ErrChannelResourceUnavailable
 		}
 		states, err := readChannelResourceStates(tx, []Channel{ch})
 		if err != nil {

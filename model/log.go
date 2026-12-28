@@ -65,6 +65,7 @@ type Log struct {
 	RequestDurationMS          int64                          `gorm:"not null;default:0" json:"request_duration_ms"`
 	BillingRecoveredAt         int64                          `gorm:"not null;default:0" json:"billing_recovered_at"`
 	FirstContentMS             *int64                         `json:"first_content_ms"`
+	LocalResourceInstanceID    int64                          `gorm:"not null;default:0" json:"local_resource_instance_id,string,omitempty"`
 	RequestGroup               string                         `gorm:"size:64;not null;default:''" json:"request_group"`
 	CallType                   string                         `gorm:"size:32;not null;default:''" json:"call_type"`
 	RequestMode                string                         `gorm:"size:16;not null;default:''" json:"request_mode"`

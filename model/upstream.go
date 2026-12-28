@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"gorm.io/gorm"
+	"math/rand/v2"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,21 @@ func UpstreamProbeAllowed(ch *Channel, actual string, paths ...string) (bool, er
 		return false, err
 	}
 	for _, ability := range abilities {
+		if ch.LocalResources {
+			if !supportsLocalResources(ch) {
+				return false, nil
+			}
+			var rows []LocalResourceInstance
+			if err := DB.Where("channel_id = ? AND model = ? AND upstream_model = ? AND enabled = TRUE AND retired_at = 0", ch.ID, ability.Model, actual).Find(&rows).Error; err != nil {
+				return false, err
+			}
+			for _, row := range rows {
+				if row.allows(ch, ability.Group, row.Protocol) && localResourceProbePath(row.Protocol, paths) {
+					return true, nil
+				}
+			}
+			continue
+		}
 		policy, managed, err := ReadResourceGatewayPolicy(context.Background(), ch.ID, ability.Group, ability.Model)
 		if err != nil {
 			return false, err
@@ -101,6 +117,11 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 	}
 	all := []upstream.Identity{}
 	byChannel := map[int64][]upstream.Identity{}
+	type localCandidate struct {
+		row        LocalResourceInstance
+		identities []upstream.Identity
+	}
+	local := map[int64][]localCandidate{}
 	for start := 0; start < len(channels); start += 200 {
 		batch := channels[start:min(start+200, len(channels))]
 		ids := make([]int64, 0, len(batch))
@@ -110,9 +131,21 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 		}
 		var owners []ResourceGatewayManagedChannel
 		var routes []ResourceGatewayRoute
+		var resources []LocalResourceInstance
 		err := DB.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Where("channel_id IN ?", ids).Find(&owners).Error; err != nil {
 				return err
+			}
+			var localIDs []int64
+			for _, ch := range batch {
+				if ch.LocalResources {
+					localIDs = append(localIDs, ch.ID)
+				}
+			}
+			if len(localIDs) > 0 {
+				if err := tx.Where("channel_id IN ? AND model = ? AND enabled = TRUE AND retired_at = 0", localIDs, name).Find(&resources).Error; err != nil {
+					return err
+				}
 			}
 			if len(owners) == 0 {
 				return nil
@@ -130,8 +163,12 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 		for _, route := range routes {
 			policies[route.ChannelID] = resourceGatewayPolicyForRoute(route)
 		}
+		localRows := map[int64][]LocalResourceInstance{}
+		for _, row := range resources {
+			localRows[row.ChannelID] = append(localRows[row.ChannelID], row)
+		}
 		for _, ch := range batch {
-			ch.RuntimeModel = ""
+			ch.RuntimeModel, ch.RuntimeLocalResource, ch.RuntimeLocalWeight = "", nil, 0
 			if profile.Capability != "realtime" && !channelguard.Default.Available(ch.ID, UpstreamEndpointGeneration(ch), ch.TrafficPolicy) {
 				continue
 			}
@@ -146,6 +183,28 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 				keys = []string{""}
 			}
 			statuses := ch.KeyStatuses()
+			if !managed[ch.ID] && ch.LocalResources {
+				if !supportsLocalResources(ch) {
+					continue
+				}
+				for _, row := range localRows[ch.ID] {
+					if !row.allows(ch, group, profile.Protocol) {
+						continue
+					}
+					candidate := localCandidate{row: row}
+					for i, key := range keys {
+						if i < len(statuses) && statuses[i] != common.StatusEnabled {
+							continue
+						}
+						identity := UpstreamIdentity(ch, row.UpstreamModel, key)
+						identity.Capability, identity.Stream = profile.Capability, profile.Stream
+						candidate.identities = append(candidate.identities, identity)
+						all = append(all, identity)
+					}
+					local[ch.ID] = append(local[ch.ID], candidate)
+				}
+				continue
+			}
 			for index, key := range keys {
 				if index < len(statuses) && statuses[index] != common.StatusEnabled {
 					continue
@@ -162,6 +221,38 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 		return err
 	}
 	for _, ch := range channels {
+		var priority, weight int64
+		var chosen *LocalResourceInstance
+		var chosenKeys map[string]bool
+		for _, candidate := range local[ch.ID] {
+			keys := map[string]bool{}
+			for _, identity := range candidate.identities {
+				if fallback || !upstream.IsBlocked(identity, blocked) {
+					keys[identity.Credential] = true
+				}
+			}
+			if len(keys) == 0 {
+				continue
+			}
+			p, w := candidate.row.priority(ch), candidate.row.weight(ch)
+			if chosen == nil || p > priority {
+				weight, priority = 0, p
+			}
+			if priority != p {
+				continue
+			}
+			weight += w
+			if rand.Int64N(weight) < w {
+				row := candidate.row
+				chosen, chosenKeys = &row, keys
+			}
+		}
+		if chosen != nil {
+			ch.RuntimeLocalResource, ch.RuntimeLocalWeight, ch.RuntimeKeys = chosen, weight, chosenKeys
+			if chosen.UpstreamModel != name {
+				ch.RuntimeModel = chosen.UpstreamModel
+			}
+		}
 		for _, identity := range byChannel[ch.ID] {
 			if fallback || !upstream.IsBlocked(identity, blocked) {
 				ch.RuntimeKeys[identity.Credential] = true
@@ -169,6 +260,25 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 		}
 	}
 	return nil
+}
+
+func localResourceProbePath(protocol string, paths []string) bool {
+	if protocol == "" || len(paths) == 0 {
+		return true
+	}
+	path := paths[0]
+	switch protocol {
+	case "Responses":
+		return path == "/v1/responses"
+	case "Anthropic":
+		return path == "/v1/messages"
+	case "Gemini":
+		return strings.HasPrefix(path, "/v1beta/models/")
+	case "OpenAI":
+		return strings.HasPrefix(path, "/v1/") && path != "/v1/responses" && path != "/v1/messages"
+	default:
+		return false
+	}
 }
 
 func UpstreamStateCurrent(ch *Channel, s upstream.State) bool {

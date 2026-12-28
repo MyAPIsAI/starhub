@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 
 	"gorm.io/gorm"
@@ -16,7 +17,11 @@ type ChannelConfigurationState struct {
 }
 
 func mutateChannelConfiguration(mutate func(*gorm.DB) error) error {
-	return DB.Transaction(func(tx *gorm.DB) error {
+	return mutateChannelConfigurationContext(context.Background(), mutate)
+}
+
+func mutateChannelConfigurationContext(ctx context.Context, mutate func(*gorm.DB) error) error {
+	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := advanceChannelConfigurationRevision(tx); err != nil {
 			return err
 		}

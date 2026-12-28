@@ -328,10 +328,17 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			if !resource.Enabled || !containsString(resource.Groups, group) {
 				continue
 			}
+			if resource.ProtocolsByGroup != nil && len(resource.ProtocolsByGroup[group]) == 0 {
+				continue
+			}
 			if channelFormats[resource.Model] == nil {
 				channelFormats[resource.Model] = map[string]bool{}
 			}
-			for _, protocol := range model.ChannelRequestProtocols {
+			protocols := model.ChannelRequestProtocols
+			if resource.ProtocolsByGroup != nil {
+				protocols = resource.ProtocolsByGroup[group]
+			}
+			for _, protocol := range protocols {
 				if ch.AllowsRequestProtocol(protocol) {
 					channelFormats[resource.Model][protocol] = true
 				}

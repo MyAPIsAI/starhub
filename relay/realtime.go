@@ -129,9 +129,9 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		var ch *model.Channel
 		var err error
 		if setting.IsCommercialMode() || routingStage == model.RoutingOrdinaryFallback {
-			ch, err = model.GetScoredChannelStage(routingStage, group, modelName, excluded, preferred, "", false, nil, upstream.Profile{Capability: "realtime"})
+			ch, err = model.GetScoredChannelStage(routingStage, group, modelName, excluded, preferred, "", false, nil, upstream.Profile{Capability: "realtime", Protocol: "OpenAI"})
 		} else {
-			ch, err = model.GetSatisfiedChannelTraffic(group, modelName, excluded, preferred, "", trafficRule, upstream.Profile{Capability: "realtime"})
+			ch, err = model.GetSatisfiedChannelTraffic(group, modelName, excluded, preferred, "", trafficRule, upstream.Profile{Capability: "realtime", Protocol: "OpenAI"})
 		}
 		if err != nil {
 			if errors.Is(err, model.ErrNoChannel) && routingStage < model.RoutingOrdinaryFallback {
@@ -181,7 +181,7 @@ func RelayRealtime(w http.ResponseWriter, r *http.Request) {
 		key, keyIdx = ch.ProtectedKey(key, keyIdx)
 		// Fallback switch and interval take effect per dial, like the HTTP path.
 		sendPolicy := upstream.CurrentPolicy()
-		protected, err := model.CaptureChannelAttempt(ctx, ch, group, modelName, key, upstream.Profile{Capability: "realtime"}, sendPolicy, func(current *model.Channel, group string) (bool, error) {
+		protected, err := model.CaptureChannelAttempt(ctx, ch, group, modelName, key, upstream.Profile{Capability: "realtime", Protocol: "OpenAI"}, sendPolicy, func(current *model.Channel, group string) (bool, error) {
 			resource, managed, err := model.ReadResourceGatewayPolicy(ctx, current.ID, group, modelName)
 			return !managed || resource.Allows("/v1/realtime", nil, 0, 0), err
 		})
