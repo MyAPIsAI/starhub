@@ -38,6 +38,105 @@
   margin: 0;
   min-width: 0;
 }
+.channel-instance-editor {
+  width: min(600px, calc(100vw - 24px));
+}
+.channel-instance-editor .task-dialog-header {
+  border-bottom: 0;
+  padding: 24px 24px 18px;
+}
+.channel-instance-editor .task-dialog-header h2 {
+  font-size: 18px;
+}
+.channel-instance-editor .task-dialog-body {
+  padding: 0 24px 24px;
+}
+.channel-instance-editor .task-dialog-footer {
+  padding: 16px 24px;
+}
+.channel-instance-form > fieldset {
+  gap: 20px;
+}
+.channel-instance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.channel-instance-grid label {
+  min-width: 0;
+}
+.channel-instance-grid .input,
+.channel-instance-grid select {
+  width: 100%;
+  min-width: 0;
+}
+.channel-instance-form .channel-instance-groups {
+  padding: 14px;
+  border-radius: 12px;
+}
+.channel-instance-groups legend {
+  padding-inline: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.channel-instance-group-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.channel-instance-group-mode .button {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.channel-instance-group-mode .button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface);
+}
+.channel-instance-form .channel-instance-group-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 0;
+}
+.channel-instance-groups p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.channel-instance-routing {
+  padding: 14px;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  border-radius: 10px;
+}
+.channel-instance-routing summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.channel-instance-routing .channel-instance-grid {
+  margin-top: 14px;
+}
+@media (max-width: 480px) {
+  .channel-instance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .channel-instance-editor .task-dialog-body {
+    padding-inline: 16px;
+  }
+  .channel-instance-editor .task-dialog-header,
+  .channel-instance-editor .task-dialog-footer {
+    padding-inline: 16px;
+  }
+}
 .channel-instance-form fieldset fieldset {
   padding: 8px;
   border: 1px solid var(--border);
