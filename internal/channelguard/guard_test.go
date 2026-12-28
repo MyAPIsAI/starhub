@@ -1,6 +1,10 @@
 package channelguard
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -83,5 +87,68 @@ func TestConsecutiveSlowResponsesCooldownAndConfigurationChanges(t *testing.T) {
 	finish(150 * time.Millisecond)
 	if !m.Available(1, "a", p) {
 		t.Fatal("old endpoint result altered new feedback")
+	}
+}
+
+func TestDeadlinesCoverHeadersAndBodyAndReleaseCapacity(t *testing.T) {
+	for _, kind := range []string{"first-byte", "total"} {
+		t.Run(kind, func(t *testing.T) {
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(200)
+				w.(http.Flusher).Flush()
+				if kind == "total" {
+					_, _ = w.Write([]byte("a"))
+					w.(http.Flusher).Flush()
+				}
+				<-r.Context().Done()
+			}))
+			defer up.Close()
+			p := common.ChannelTrafficPolicy{MaxConcurrency: 1}
+			if kind == "first-byte" {
+				p.FirstByteTimeoutMS = 80
+			} else {
+				p.FirstByteTimeoutMS, p.TotalTimeoutMS = 1000, 160
+			}
+			m := NewManager()
+			lease, _ := m.Acquire(1, "a", p)
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			r, _ := http.NewRequestWithContext(ctx, "GET", up.URL, nil)
+			resp, err := lease.Do(up.Client(), r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err == nil || ctx.Err() != nil || !m.Available(1, "a", p) {
+				t.Fatal("channel deadline did not interrupt and release", err, ctx.Err())
+			}
+		})
+	}
+}
+
+func TestFirstByteTimerStopsWhileTotalDeadlineStillApplies(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("a"))
+		w.(http.Flusher).Flush()
+		select {
+		case <-time.After(150 * time.Millisecond):
+			_, _ = w.Write([]byte("b"))
+		case <-r.Context().Done():
+		}
+	}))
+	defer up.Close()
+	p := common.ChannelTrafficPolicy{MaxConcurrency: 1, FirstByteTimeoutMS: 80, TotalTimeoutMS: 1000}
+	m := NewManager()
+	lease, _ := m.Acquire(1, "a", p)
+	r, _ := http.NewRequest("GET", up.URL, nil)
+	resp, err := lease.Do(up.Client(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil || string(value) != "ab" || !m.Available(1, "a", p) {
+		t.Fatal("first-byte timer interrupted a healthy body", string(value), err)
 	}
 }

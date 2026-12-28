@@ -2,7 +2,10 @@
 package channelguard
 
 import (
+	"context"
 	"errors"
+	"io"
+	"net/http"
 	"sync"
 	"time"
 
@@ -10,6 +13,8 @@ import (
 )
 
 var ErrUnavailable = errors.New("channel concurrency limit or slow-response cooldown reached")
+var ErrFirstByteTimeout = errors.New("channel first-byte timeout exceeded")
+var ErrTotalTimeout = errors.New("channel total timeout exceeded")
 
 type state struct {
 	policy       common.ChannelTrafficPolicy
@@ -119,3 +124,87 @@ func (l *Lease) complete(first time.Duration, known bool) {
 		}
 	})
 }
+
+// Do keeps the concurrency lease and total deadline until EOF or Body.Close.
+// Headers alone do not satisfy the first-body-byte deadline.
+func (l *Lease) Do(client *http.Client, req *http.Request) (*http.Response, error) {
+	if !gated(l.policy) && l.policy.FirstByteTimeoutMS == 0 && l.policy.TotalTimeoutMS == 0 {
+		return client.Do(req)
+	}
+	parent := req.Context()
+	ctx, cancel := context.WithCancelCause(parent)
+	started := time.Now()
+	var mu sync.Mutex
+	first, seen, done := time.Duration(0), false, false
+	var firstTimer, totalTimer *time.Timer
+	if l.policy.FirstByteTimeoutMS > 0 {
+		firstTimer = time.AfterFunc(time.Duration(l.policy.FirstByteTimeoutMS)*time.Millisecond, func() {
+			mu.Lock()
+			defer mu.Unlock()
+			if !seen && !done {
+				cancel(ErrFirstByteTimeout)
+			}
+		})
+	}
+	if l.policy.TotalTimeoutMS > 0 {
+		totalTimer = time.AfterFunc(time.Duration(l.policy.TotalTimeoutMS)*time.Millisecond, func() { cancel(ErrTotalTimeout) })
+	}
+	var finishOnce sync.Once
+	finish := func() {
+		finishOnce.Do(func() {
+			mu.Lock()
+			done = true
+			if firstTimer != nil {
+				firstTimer.Stop()
+			}
+			if totalTimer != nil {
+				totalTimer.Stop()
+			}
+			latency, known := first, seen
+			if !known && parent.Err() == nil && (errors.Is(context.Cause(ctx), ErrFirstByteTimeout) || errors.Is(context.Cause(ctx), ErrTotalTimeout)) {
+				latency, known = time.Since(started), true
+			}
+			mu.Unlock()
+			l.complete(latency, known)
+			cancel(nil)
+		})
+	}
+	markFirst := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !seen {
+			first, seen = time.Since(started), true
+			if firstTimer != nil {
+				firstTimer.Stop()
+			}
+		}
+	}
+	resp, err := client.Do(req.WithContext(ctx))
+	if err != nil {
+		finish()
+		return resp, err
+	}
+	if resp.Body == nil {
+		finish()
+		return resp, nil
+	}
+	resp.Body = &body{ReadCloser: resp.Body, first: markFirst, finish: finish}
+	return resp, nil
+}
+
+type body struct {
+	io.ReadCloser
+	first, finish func()
+}
+
+func (b *body) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if n > 0 {
+		b.first()
+	}
+	if err != nil {
+		b.finish()
+	}
+	return n, err
+}
+func (b *body) Close() error { defer b.finish(); return b.ReadCloser.Close() }
