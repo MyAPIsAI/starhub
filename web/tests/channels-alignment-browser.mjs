@@ -524,25 +524,29 @@ try {
         await page.evaluate(() => {
           window.__failClipboard = false;
         });
-        await root.getByRole("link", { name: "新增渠道", exact: true }).click();
-        await expect(page.getByRole("dialog")).toContainText("新建渠道");
-        await expect(page.locator("#ch-name")).toHaveValue("");
+        await root
+          .getByRole("button", { name: "新增渠道", exact: true })
+          .click();
+        await expect(page.getByRole("dialog")).toContainText("新增渠道");
+        await expect(page.locator("#native-channel-name")).toHaveValue("");
         await page
           .getByRole("dialog")
           .getByRole("button", { name: "取消", exact: true })
           .click();
-        await page.goBack();
+        await expect(page).toHaveURL(/\/console\/system\/channels/);
         await expect(root).toBeVisible();
         await row(1030).locator(".sm-row-more-trigger").click();
         await page.getByRole("menuitem").first().click();
         await expect(page.getByRole("dialog")).toContainText("编辑渠道");
-        await expect(page.locator("#ch-name")).toHaveValue("星云引力-0.6");
-        await expect(page.locator("#ch-key")).toHaveValue("");
+        await expect(page.locator("#native-channel-name")).toHaveValue(
+          "星云引力-0.6",
+        );
+        await expect(page.locator("#native-channel-key")).toHaveValue("");
         await page
           .getByRole("dialog")
           .getByRole("button", { name: "取消", exact: true })
           .click();
-        await page.goBack();
+        await expect(page).toHaveURL(/\/console\/system\/channels/);
         await expect(root).toBeVisible();
         await row(1040).locator(".sm-row-more-trigger").click();
         await page.getByRole("menuitem").last().click();
