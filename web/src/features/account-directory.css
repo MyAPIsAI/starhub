@@ -491,3 +491,35 @@
   overflow-wrap: anywhere;
   text-align: end;
 }
+.account-summary-sections h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.account-summary-sections > section + section {
+  margin-top: 24px;
+}
+.account-summary-money {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+  margin: 24px 0;
+  border-radius: 12px;
+  background: var(--subtle);
+}
+.account-summary-money dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-summary-money dd {
+  margin: 8px 0 0;
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .account-summary-money {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

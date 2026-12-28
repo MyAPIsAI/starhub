@@ -703,45 +703,135 @@ export function AccountDirectory({
         }
       >
         {summary && (
-          <dl className="account-summary-facts">
-            {[
-              [
-                text("账号状态", "Account status", "حالة الحساب", "계정 상태"),
-                statusLabel(summary.status),
-              ],
-              [text("角色", "Role", "الدور", "역할"), roleLabel(summary.role)],
-              [
-                text("余额", "Balance", "الرصيد", "잔액"),
-                money(quotaMoneyNano(summary.quota_nano, summary.quota)),
-              ],
-              [
-                text(
-                  "累计消费",
-                  "Total spend",
-                  "الإنفاق الإجمالي",
-                  "누적 사용액",
-                ),
-                money(
-                  quotaMoneyNano(summary.used_quota_nano, summary.used_quota),
-                ),
-              ],
-              [
-                text("请求数", "Requests", "الطلبات", "요청 수"),
-                count(summary.directory?.request_count),
-              ],
-              [
-                text("总词元", "Total tokens", "إجمالي الرموز", "총 토큰"),
-                count(summary.directory?.total_tokens),
-              ],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <bdi>{value}</bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <div className="account-summary-sections">
+            <section>
+              <h3>
+                {text("账号资料", "Account profile", "ملف الحساب", "계정 정보")}
+              </h3>
+              <dl className="account-summary-facts">
+                {[
+                  [
+                    text(
+                      "账号状态",
+                      "Account status",
+                      "حالة الحساب",
+                      "계정 상태",
+                    ),
+                    statusLabel(summary.status),
+                  ],
+                  [
+                    text("角色", "Role", "الدور", "역할"),
+                    roleLabel(summary.role),
+                  ],
+                  [
+                    text(
+                      "注册时间",
+                      "Registered",
+                      "تاريخ التسجيل",
+                      "가입 시간",
+                    ),
+                    date(summary.created_at),
+                  ],
+                  [
+                    text("邮箱", "Email", "البريد الإلكتروني", "이메일"),
+                    summary.email || "—",
+                  ],
+                  [
+                    text("手机号", "Phone", "رقم الهاتف", "전화번호"),
+                    summary.directory?.masked_phone || "—",
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <bdi>{value}</bdi>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <dl className="account-summary-money">
+              {[
+                [
+                  text("余额", "Balance", "الرصيد", "잔액"),
+                  money(quotaMoneyNano(summary.quota_nano, summary.quota)),
+                ],
+                [
+                  text(
+                    "本月消费",
+                    "Month spend",
+                    "إنفاق الشهر",
+                    "이번 달 사용액",
+                  ),
+                  summary.directory?.month_spend_nano
+                    ? money(summary.directory.month_spend_nano)
+                    : "—",
+                ],
+                [
+                  text(
+                    "累计消费",
+                    "Total spend",
+                    "الإنفاق الإجمالي",
+                    "누적 사용액",
+                  ),
+                  money(
+                    quotaMoneyNano(summary.used_quota_nano, summary.used_quota),
+                  ),
+                ],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <bdi>{value}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <section>
+              <h3>{text("使用情况", "Usage", "الاستخدام", "사용량")}</h3>
+              <dl className="account-summary-facts">
+                {[
+                  [
+                    text("请求数", "Requests", "الطلبات", "요청 수"),
+                    count(summary.directory?.request_count),
+                  ],
+                  [
+                    text("总词元", "Total tokens", "إجمالي الرموز", "총 토큰"),
+                    count(summary.directory?.total_tokens),
+                  ],
+                  [
+                    text(
+                      "启用状态密钥（含过期）",
+                      "Enabled keys (including expired)",
+                      "المفاتيح المفعلة (تشمل المنتهية)",
+                      "활성 키 (만료 포함)",
+                    ),
+                    count(summary.directory?.enabled_key_count),
+                  ],
+                  [
+                    text(
+                      "密钥总数",
+                      "Total keys",
+                      "إجمالي المفاتيح",
+                      "전체 키",
+                    ),
+                    count(summary.directory?.key_count),
+                  ],
+                  [
+                    text("最近请求", "Last request", "آخر طلب", "최근 요청"),
+                    date(summary.directory?.last_call_at),
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <bdi>{value}</bdi>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </div>
         )}
       </Drawer>
     </section>
