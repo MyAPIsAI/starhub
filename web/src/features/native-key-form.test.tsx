@@ -5,6 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { NativeKeyForm } from "./native-key-form";
 import { tokenToPreviewKey } from "../lib/api/key-adapter";
 
+vi.mock("../lib/api/plaza", () => ({
+  usePlazaFilters: () => ({
+    data: {
+      groups: [
+        { id: "default", name: "Public default" },
+        { id: "foreign-private", name: "Must stay hidden" },
+      ],
+    },
+  }),
+}));
 vi.mock("../lib/api/token-choices", () => ({
   useTokenChoices: () => ({
     data: {
@@ -29,7 +39,7 @@ vi.mock("../lib/api/tokens", () => ({
   }),
 }));
 vi.mock("../components/ui/overlay", () => ({
-  Modal: ({ children }: { children: ReactNode }) =>
+  Drawer: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),
 }));
 vi.mock("react-i18next", () => ({
@@ -66,6 +76,8 @@ describe("editing existing native keys", () => {
       );
       expect(html).toContain('value="auto" selected=""');
       expect(html).toContain('id="new-key-quota"');
+      expect(html).toContain("Public default");
+      expect(html).not.toContain("Must stay hidden");
       expect(html).toContain('value="100"');
       if (limits)
         expect(html).toContain('type="checkbox" disabled="" checked=""');
