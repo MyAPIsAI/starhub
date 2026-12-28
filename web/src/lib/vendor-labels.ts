@@ -41,7 +41,11 @@ export function localizedVendorName(
 ): string {
   const normalized = slug?.trim().toLowerCase() ?? "";
   const key =
-    normalized === "z.ai" || normalized === "zai" ? "zhipu" : normalized;
+    normalized === "z.ai" || normalized === "zai"
+      ? "zhipu"
+      : ["byte dance", "字节跳动", "豆包", "doubao"].includes(normalized)
+        ? "bytedance"
+        : normalized;
   const entry = Object.hasOwn(vendorNames, key) ? vendorNames[key] : undefined;
   if (entry) {
     return lang === "zh"

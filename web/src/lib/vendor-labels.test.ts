@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { localizedVendorName } from "./vendor-labels";
 
 describe("localizedVendorName", () => {
+  it.each(["bytedance", "Byte Dance", "字节跳动", "豆包", "doubao"])(
+    "groups ByteDance alias %s under the same localized name",
+    (slug) => {
+      expect(localizedVendorName(slug, slug, "en")).toBe("ByteDance");
+      expect(localizedVendorName(slug, slug, "zh")).toBe("字节跳动");
+    },
+  );
   it("localizes well-known vendor slugs per language", () => {
     expect(localizedVendorName("zhipu", "智谱 AI", "en")).toBe("Zhipu AI");
     expect(localizedVendorName("zhipu", "智谱 AI", "zh")).toBe("智谱 AI");
