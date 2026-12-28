@@ -16,20 +16,24 @@ import (
 )
 
 type channelPayload struct {
-	Name              string                                    `json:"name"`
-	TaskPluginID      *int64                                    `json:"task_plugin_id"`
-	Type              *int                                      `json:"type"`
-	Key               string                                    `json:"key"`
-	KeyMode           string                                    `json:"key_mode"`
-	APIVersion        *string                                   `json:"api_version"`
-	BaseURL           string                                    `json:"base_url"`
-	Models            string                                    `json:"models"`
-	ModelCapabilities *map[string]string                        `json:"model_capabilities"`
-	ModelObservations *map[string]model.ChannelModelObservation `json:"model_observations"`
-	Group             string                                    `json:"group"`
-	Status            *int                                      `json:"status"`
-	Priority          *int64                                    `json:"priority"`
-	Weight            *int64                                    `json:"weight"`
+	Category           *string                                   `json:"category"`
+	Vendor             *string                                   `json:"vendor"`
+	SupportedProtocols *[]string                                 `json:"supported_protocols"`
+	BillingPolicy      *common.ChannelBillingPolicy              `json:"billing_policy"`
+	Name               string                                    `json:"name"`
+	TaskPluginID       *int64                                    `json:"task_plugin_id"`
+	Type               *int                                      `json:"type"`
+	Key                string                                    `json:"key"`
+	KeyMode            string                                    `json:"key_mode"`
+	APIVersion         *string                                   `json:"api_version"`
+	BaseURL            string                                    `json:"base_url"`
+	Models             string                                    `json:"models"`
+	ModelCapabilities  *map[string]string                        `json:"model_capabilities"`
+	ModelObservations  *map[string]model.ChannelModelObservation `json:"model_observations"`
+	Group              string                                    `json:"group"`
+	Status             *int                                      `json:"status"`
+	Priority           *int64                                    `json:"priority"`
+	Weight             *int64                                    `json:"weight"`
 }
 
 var arkModelShortName = regexp.MustCompile(`^doubao-(seedream|seedance)-[0-9]+\.[0-9]+(-(pro|lite|fast|mini))?$`)
@@ -129,6 +133,7 @@ func CreateChannel(w http.ResponseWriter, r *http.Request) {
 		Priority: priority,
 		Weight:   weight,
 	}
+	applyChannelPresentation(ch, req)
 	if req.APIVersion != nil {
 		ch.APIVersion = *req.APIVersion
 	}
@@ -194,6 +199,7 @@ func UpdateChannel(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusNotFound, "channel not found")
 		return
 	}
+	applyChannelPresentation(ch, req.channelPayload)
 	if req.Type != nil && *req.Type != ch.Type || req.BaseURL != nil && *req.BaseURL != ch.BaseURL {
 		ch.ModelCapabilities = nil
 		ch.ModelObservations = nil
@@ -532,26 +538,45 @@ func normalizeBaseURL(w http.ResponseWriter, raw string) (string, bool) {
 
 func maskedChannel(c *model.Channel) map[string]any {
 	return map[string]any{
-		"id":                 c.ID,
-		"task_plugin_id":     c.TaskPluginID,
-		"name":               c.Name,
-		"type":               c.Type,
-		"key":                common.MaskKey(c.Key),
-		"key_mode":           c.KeyMode,
-		"key_count":          len(c.Keys()),
-		"multi_key_status":   c.KeyStatuses(),
-		"base_url":           c.BaseURL,
-		"api_version":        c.APIVersion,
-		"models":             c.Models,
-		"model_capabilities": c.ModelCapabilities,
-		"model_observations": c.ModelObservations,
-		"group":              c.Group,
-		"status":             c.Status,
-		"priority":           c.Priority,
-		"weight":             c.Weight,
-		"response_time":      c.ResponseTime,
-		"protocol_probes":    c.ProtocolProbes,
-		"used_quota":         c.UsedQuota, "used_quota_nano": common.QuotaMoney(c.UsedQuota, c.UsedQuotaRemainderNano).String(),
+		"id":                  c.ID,
+		"task_plugin_id":      c.TaskPluginID,
+		"name":                c.Name,
+		"category":            c.Category,
+		"vendor":              c.Vendor,
+		"supported_protocols": c.SupportedProtocols,
+		"billing_policy":      c.BillingPolicy,
+		"type":                c.Type,
+		"key":                 common.MaskKey(c.Key),
+		"key_mode":            c.KeyMode,
+		"key_count":           len(c.Keys()),
+		"multi_key_status":    c.KeyStatuses(),
+		"base_url":            c.BaseURL,
+		"api_version":         c.APIVersion,
+		"models":              c.Models,
+		"model_capabilities":  c.ModelCapabilities,
+		"model_observations":  c.ModelObservations,
+		"group":               c.Group,
+		"status":              c.Status,
+		"priority":            c.Priority,
+		"weight":              c.Weight,
+		"response_time":       c.ResponseTime,
+		"protocol_probes":     c.ProtocolProbes,
+		"used_quota":          c.UsedQuota, "used_quota_nano": common.QuotaMoney(c.UsedQuota, c.UsedQuotaRemainderNano).String(),
 		"created_at": c.CreatedAt,
+	}
+}
+
+func applyChannelPresentation(ch *model.Channel, req channelPayload) {
+	if req.Category != nil {
+		ch.Category = *req.Category
+	}
+	if req.Vendor != nil {
+		ch.Vendor = *req.Vendor
+	}
+	if req.SupportedProtocols != nil {
+		ch.SupportedProtocols = *req.SupportedProtocols
+	}
+	if req.BillingPolicy != nil {
+		ch.BillingPolicy = *req.BillingPolicy
 	}
 }

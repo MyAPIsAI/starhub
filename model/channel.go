@@ -42,6 +42,10 @@ type Channel struct {
 	ID                     int64                                  `gorm:"primaryKey;autoIncrement" json:"id"`
 	TaskPluginID           int64                                  `gorm:"not null;default:0;index" json:"task_plugin_id"`
 	Name                   string                                 `gorm:"size:128;not null;default:''" json:"name"`
+	Category               string                                 `gorm:"size:24;not null;default:''" json:"category"`
+	Vendor                 string                                 `gorm:"size:256;not null;default:''" json:"vendor"`
+	SupportedProtocols     []string                               `gorm:"serializer:json;type:text" json:"supported_protocols"`
+	BillingPolicy          common.ChannelBillingPolicy            `gorm:"serializer:json;type:text" json:"billing_policy"`
 	Type                   int                                    `gorm:"not null;default:1" json:"type"`
 	Key                    string                                 `gorm:"type:text;serializer:channel_credential;not null;default:''" json:"key"`
 	KeyMode                string                                 `gorm:"size:16;not null;default:''" json:"key_mode"`

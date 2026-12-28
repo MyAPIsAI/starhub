@@ -13,6 +13,9 @@ var ErrChannelConfiguration = errors.New("invalid channel connection")
 
 // NormalizeChannelConnection applies the same rules to manual and imported channels.
 func NormalizeChannelConnection(ch *Channel) error {
+	if err := normalizeChannelPresentation(ch); err != nil {
+		return err
+	}
 	if ch.Type != channel.ChannelTypeAzure {
 		if ch.APIVersion != "" {
 			return fmt.Errorf("%w: api_version requires an Azure channel", ErrChannelConfiguration)

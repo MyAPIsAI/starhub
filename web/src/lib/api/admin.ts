@@ -98,6 +98,14 @@ export interface ChannelResourceState {
 }
 
 export interface AdminChannel {
+  category?: "" | "official" | "cloud" | "self_hosted" | "reseller";
+  vendor?: string;
+  supported_protocols?: string[] | null;
+  billing_policy?: {
+    empty_response: boolean;
+    content_filtered: boolean;
+    interrupted: boolean;
+  };
   protocol_probes?: Record<
     string,
     {
