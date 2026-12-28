@@ -407,6 +407,15 @@ export const VideoPricingEditor = forwardRef<VideoPricingHandle, Props>(
     );
     return (
       <section className="video-pricing-editor">
+        {!query.data.eligible && (
+          <p role="status" className="vp-current">
+            {text(
+              "该模型尚未确认为视频类型。请先在模型资料中将调用类型设置为视频，保存后重新打开定价。",
+              "This model is not confirmed as video. Set its call type to video in model details, save, and reopen pricing.",
+              "لم يُؤكد هذا النموذج كنموذج فيديو. اضبط نوعه على فيديو في تفاصيل النموذج واحفظ ثم أعد فتح التسعير.",
+            )}
+          </p>
+        )}
         <div className="vp-current">
           <strong>
             {text("当前生效价格", "Active pricing", "التسعير الفعّال")} · v

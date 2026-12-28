@@ -7,16 +7,26 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"starhub/common"
 	"starhub/pkg/taskpricing"
 	"starhub/relay/channel"
+	"starhub/relay/channel/ark"
 	"starhub/setting"
 )
 
 var ErrVideoPolicyWrite = errors.New("use the model video-pricing endpoint to change an explicit video contract")
+
+// Match the catalog's known-video fallback without overriding an explicit type.
+func videoPricingEligible(meta ModelMeta) bool {
+	if meta.ModelType != "" {
+		return meta.ModelType == "video"
+	}
+	return slices.Contains(meta.TagList(), "video") || ark.IsVideoModel(meta.Model) || meta.Model == "sora" || strings.HasPrefix(meta.Model, "sora-")
+}
 
 type VideoPolicyState struct {
 	Model         string              `json:"model"`
@@ -63,7 +73,7 @@ func ReadVideoPolicy(ctx context.Context, name string) (*VideoPolicyState, error
 		if err := tx.First(&meta, "model = ?", name).Error; err != nil {
 			return err
 		}
-		state.Eligible = meta.ModelType == "video" || slices.Contains(SplitList(meta.Tags), "video")
+		state.Eligible = videoPricingEligible(meta)
 		var changes []OptionChange
 		if err := tx.Where(productionQuote(tx, "key")+" = ?", setting.OptionKeyModelBillingPolicies).Order("version DESC").Limit(100).Find(&changes).Error; err != nil {
 			return err
@@ -181,7 +191,7 @@ func SaveVideoPolicy(ctx context.Context, name string, policy taskpricing.Policy
 		if err := tx.First(&meta, "model = ?", name).Error; err != nil {
 			return err
 		}
-		if meta.ModelType != "video" && !slices.Contains(SplitList(meta.Tags), "video") {
+		if !videoPricingEligible(meta) {
 			return errors.New("mark the standard model as video before publishing video pricing")
 		}
 		var incompatible int64

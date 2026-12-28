@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"starhub/model"
@@ -61,5 +63,35 @@ func TestPlazaLegacyChatTypeMatchesFacetAndFilter(t *testing.T) {
 	decodeData(t, w, &purpose)
 	if purpose.Total != page.Total || len(purpose.Items) != 1 || purpose.Items[0].ID != "legacy-chat" {
 		t.Fatalf("purpose filter disagrees with model type: %s", w.Body.String())
+	}
+}
+
+func TestVideoPricingEligibilityMatchesLegacyVideoCatalog(t *testing.T) {
+	newTestDB(t)
+	for _, name := range []string{"doubao-seedance-2.0", "doubao-seedance-2.5", "sora-2"} {
+		if err := model.UpsertModelMeta(&model.ModelMeta{Model: name}); err != nil {
+			t.Fatal(err)
+		}
+		if err := model.InsertChannel(&model.Channel{Name: name, Type: 1, Models: name, Group: "default", Status: 1}); err != nil {
+			t.Fatal(err)
+		}
+		state, err := model.ReadVideoPolicy(context.Background(), name)
+		if err != nil || !state.Eligible {
+			t.Fatalf("known video %s cannot be priced: %+v %v", name, state, err)
+		}
+		if _, err := model.SaveVideoPolicy(context.Background(), name, videoPolicyFixture("per_request"), state.Version, 1, false); err != nil {
+			t.Fatalf("known video %s cannot publish a valid contract: %v", name, err)
+		}
+	}
+	// Explicit non-video metadata remains authoritative even for a known name.
+	if err := model.DB.Model(&model.ModelMeta{}).Where("model = ?", "sora-2").UpdateColumn("model_type", "text").Error; err != nil {
+		t.Fatal(err)
+	}
+	state, err := model.ReadVideoPolicy(context.Background(), "sora-2")
+	if err != nil || state.Eligible {
+		t.Fatalf("explicit text type overridden: %+v %v", state, err)
+	}
+	if _, err := model.SaveVideoPolicy(context.Background(), "sora-2", videoPolicyFixture("per_request"), state.Version, 1, false); err == nil || !strings.Contains(err.Error(), "mark the standard model as video") {
+		t.Fatalf("non-video pricing accepted: %v", err)
 	}
 }
