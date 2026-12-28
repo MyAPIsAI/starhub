@@ -1,4 +1,10 @@
-import { useRef, useState, type FormEvent } from "react";
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import { Eye, EyeOff, Info, KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
@@ -10,7 +16,14 @@ import { AccountPhone } from "./account-phone";
 
 type Profile = ReturnType<typeof useUserProfile>["data"];
 
-export function AccountSecurity({ profile }: { profile: Profile }) {
+export type AccountSecurityAction = "password" | "email" | "phone";
+export function AccountSecurity({
+  profile,
+  actionRef,
+}: {
+  profile: Profile;
+  actionRef?: Ref<(action: AccountSecurityAction) => boolean>;
+}) {
   const language = usePreferences((state) => state.language);
   const c = (zh: string, en: string, ar: string) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
@@ -49,6 +62,13 @@ export function AccountSecurity({ profile }: { profile: Profile }) {
     setMode(next);
     setEmail(profile?.email ?? "");
   }
+  const phoneAction = useRef<() => boolean>(null);
+  useImperativeHandle(actionRef, () => (action) => {
+    if (action === "phone") return phoneAction.current?.() ?? false;
+    if (!allowed || active.current) return false;
+    open(action);
+    return true;
+  });
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!mode || !allowed || active.current || uncertain) return;
@@ -205,7 +225,7 @@ export function AccountSecurity({ profile }: { profile: Profile }) {
             {c("修改密码", "Change password", "تغيير كلمة المرور")}
           </Button>
         </div>
-        <AccountPhone />
+        <AccountPhone actionRef={phoneAction} />
         <div className="ac-security-row">
           <span className="ac-row-icon">
             <Mail size={19} />

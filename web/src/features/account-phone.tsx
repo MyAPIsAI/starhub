@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
 import { toast } from "sonner";
@@ -21,14 +28,24 @@ import {
 import { PhoneCodeFields, usePhoneCode } from "./phone-code-fields";
 import { SMSConfigurationButton } from "./sms-configuration";
 
-export function AccountPhone() {
+export function AccountPhone({
+  actionRef,
+}: { actionRef?: Ref<() => boolean> } = {}) {
   const scope = useSessionQueryIdentity();
-  return <AccountPhoneState key={JSON.stringify(scope)} scope={scope} />;
+  return (
+    <AccountPhoneState
+      key={JSON.stringify(scope)}
+      scope={scope}
+      actionRef={actionRef}
+    />
+  );
 }
 
 function AccountPhoneState({
   scope,
+  actionRef,
 }: {
+  actionRef?: Ref<() => boolean>;
   scope: ReturnType<typeof useSessionQueryIdentity>;
 }) {
   const language = usePreferences((s) => s.language);
@@ -58,6 +75,18 @@ function AccountPhoneState({
     void status.refetch();
     void capability.refetch();
   };
+  useImperativeHandle(actionRef, () => () => {
+    if (
+      bound ||
+      !available ||
+      !status.data ||
+      status.isError ||
+      status.isFetching
+    )
+      return false;
+    setOpen(true);
+    return true;
+  });
   return (
     <>
       <div className="ac-security-row">

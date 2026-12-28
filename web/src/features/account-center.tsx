@@ -1,3 +1,4 @@
+import { Drawer } from "../components/ui/overlay";
 import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { ConsoleTime as ConsoleTimestamp } from "../components/console-time";
 import { Link, useSearchParams } from "react-router-dom";
@@ -21,7 +22,10 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
-import { AccountSecurity } from "./account-security";
+import {
+  AccountSecurity,
+  type AccountSecurityAction,
+} from "./account-security";
 import { AccountSecurityHistory } from "./account-security-history";
 import { AccountClosurePreview } from "./account-closure-preview";
 import { useProductPreview } from "../lib/product-preview";
@@ -90,6 +94,9 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
     ["devices", c("登录设备", "Devices", "الأجهزة")],
     ["close", c("注销账号", "Close account", "إغلاق الحساب")],
   ];
+  const securityAction =
+    useRef<(action: AccountSecurityAction) => boolean>(null);
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -195,6 +202,172 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
       signingOut.current = false;
     }
   }
+  const devices = (
+    <section
+      className="ac-card ac-devices-card"
+      aria-labelledby="ac-devices-title"
+    >
+      <div className="ac-section-heading ac-devices-heading">
+        <div>
+          <h2 id="ac-devices-title">
+            {c("登录设备", "Signed-in devices", "أجهزة الدخول")}
+          </h2>
+          <p>
+            {c(
+              "活跃会话列表。",
+              "Active sessions for your account.",
+              "الجلسات النشطة لحسابك.",
+            )}
+          </p>
+        </div>
+        <Button
+          size="small"
+          variant="secondary"
+          disabled={!otherSessions || terminateOthersMut.isPending}
+          onClick={() => {
+            terminateOthersMut.mutate(undefined, {
+              onSuccess: () => {
+                setNotice(
+                  c(
+                    "其他设备已下线。",
+                    "Other devices were signed out.",
+                    "سُجل خروج الأجهزة الأخرى.",
+                  ),
+                );
+              },
+              onError: () =>
+                setNotice(
+                  c(
+                    "未能确认设备操作结果，请重新读取列表后核对。",
+                    "The device operation could not be confirmed. Reload the list to check.",
+                    "تعذر تأكيد عملية الأجهزة. أعد تحميل القائمة للتحقق.",
+                  ),
+                ),
+            });
+          }}
+        >
+          {c(
+            "退出其他所有设备",
+            "Sign out all other devices",
+            "خروج جميع الأجهزة الأخرى",
+          )}
+        </Button>
+      </div>
+      <div className="ac-devices">
+        {backendSessions.map((session, i) => (
+          <div
+            className={`ac-device${session.is_current ? " ac-device--current" : ""}`}
+            key={i}
+          >
+            <Monitor size={18} />
+            <div>
+              <div className="ac-device-title">
+                <strong>
+                  {session.is_current
+                    ? c("当前会话", "Current session", "الجلسة الحالية")
+                    : c("其他会话", "Other session", "جلسة أخرى")}
+                </strong>
+                {session.is_current && (
+                  <span className="ac-badge ac-badge--success">
+                    {c("当前设备", "Current device", "الجهاز الحالي")}
+                  </span>
+                )}
+              </div>
+              <p dir="ltr">
+                {c("创建于", "Created", "أُنشئت")}{" "}
+                <ConsoleTimestamp value={session.created_at * 1000} />
+              </p>
+            </div>
+            <small className="ac-device-expiry">
+              {c("过期于", "Expires", "تنتهي")}{" "}
+              <bdi dir="ltr">
+                <ConsoleTimestamp value={session.expires_at * 1000} />
+              </bdi>
+            </small>
+          </div>
+        ))}
+        {sessionsQuery.isLoading && (
+          <p role="status" className="ac-empty-hint">
+            {c(
+              "正在读取登录设备…",
+              "Loading account devices…",
+              "جارٍ تحميل أجهزة الحساب…",
+            )}
+          </p>
+        )}
+        {sessionsQuery.isError && (
+          <div role="alert">
+            <p className="ac-empty-hint">
+              {deviceOwnerChanged
+                ? c(
+                    "登录账号可能已变化，请重新确认当前账号。",
+                    "The signed-in account may have changed. Confirm the current account.",
+                    "ربما تغير الحساب المسجل. أكّد الحساب الحالي.",
+                  )
+                : c(
+                    "暂时无法读取设备列表，旧记录已隐藏。",
+                    "The device list is unavailable. Previous records are hidden.",
+                    "قائمة الأجهزة غير متاحة. أُخفيت السجلات السابقة.",
+                  )}
+            </p>
+          </div>
+        )}
+        {!backendSessions.length &&
+          !sessionsQuery.isLoading &&
+          !sessionsQuery.isError &&
+          session.accountId !== null && (
+            <p className="ac-empty-hint">
+              {c(
+                "暂无活跃会话。",
+                "No active sessions.",
+                "لا توجد جلسات نشطة.",
+              )}
+            </p>
+          )}
+      </div>
+      {logoutError && (
+        <div className="ac-devices">
+          <p role="alert" className="ac-empty-hint">
+            {logoutError}
+          </p>
+        </div>
+      )}
+      <div className="ac-device-actions">
+        <Button
+          size="small"
+          variant="ghost"
+          onClick={() =>
+            deviceOwnerChanged
+              ? window.location.reload()
+              : void sessionsQuery.refetch()
+          }
+          disabled={
+            sessionsQuery.isFetching ||
+            terminateOthersMut.isPending ||
+            session.accountId === null
+          }
+        >
+          {deviceOwnerChanged
+            ? c(
+                "确认当前账号",
+                "Confirm current account",
+                "تأكيد الحساب الحالي",
+              )
+            : c("重新读取设备", "Reload devices", "إعادة تحميل الأجهزة")}
+        </Button>
+        <Button
+          size="small"
+          variant="ghost"
+          disabled={logoutCurrent.isPending || session.accountId === null}
+          loading={logoutCurrent.isPending}
+          onClick={() => signOut()}
+        >
+          <LogOut size={14} />
+          {c("退出当前账号", "Sign out", "تسجيل الخروج")}
+        </Button>
+      </div>
+    </section>
+  );
   return (
     <div className="account-center">
       <header className="ac-heading">
@@ -442,179 +615,10 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             </section>
           </div>
           <div data-account-panel="security" hidden={tab !== "security"}>
-            <AccountSecurity profile={profile} />
+            <AccountSecurity profile={profile} actionRef={securityAction} />
           </div>
           <div data-account-panel="devices" hidden={tab !== "devices"}>
-            <section
-              className="ac-card ac-devices-card"
-              aria-labelledby="ac-devices-title"
-            >
-              <div className="ac-section-heading ac-devices-heading">
-                <div>
-                  <h2 id="ac-devices-title">
-                    {c("登录设备", "Signed-in devices", "أجهزة الدخول")}
-                  </h2>
-                  <p>
-                    {c(
-                      "活跃会话列表。",
-                      "Active sessions for your account.",
-                      "الجلسات النشطة لحسابك.",
-                    )}
-                  </p>
-                </div>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  disabled={!otherSessions || terminateOthersMut.isPending}
-                  onClick={() => {
-                    terminateOthersMut.mutate(undefined, {
-                      onSuccess: () => {
-                        setNotice(
-                          c(
-                            "其他设备已下线。",
-                            "Other devices were signed out.",
-                            "سُجل خروج الأجهزة الأخرى.",
-                          ),
-                        );
-                      },
-                      onError: () =>
-                        setNotice(
-                          c(
-                            "未能确认设备操作结果，请重新读取列表后核对。",
-                            "The device operation could not be confirmed. Reload the list to check.",
-                            "تعذر تأكيد عملية الأجهزة. أعد تحميل القائمة للتحقق.",
-                          ),
-                        ),
-                    });
-                  }}
-                >
-                  {c(
-                    "退出其他所有设备",
-                    "Sign out all other devices",
-                    "خروج جميع الأجهزة الأخرى",
-                  )}
-                </Button>
-              </div>
-              <div className="ac-devices">
-                {backendSessions.map((session, i) => (
-                  <div
-                    className={`ac-device${session.is_current ? " ac-device--current" : ""}`}
-                    key={i}
-                  >
-                    <Monitor size={18} />
-                    <div>
-                      <div className="ac-device-title">
-                        <strong>
-                          {session.is_current
-                            ? c("当前会话", "Current session", "الجلسة الحالية")
-                            : c("其他会话", "Other session", "جلسة أخرى")}
-                        </strong>
-                        {session.is_current && (
-                          <span className="ac-badge ac-badge--success">
-                            {c("当前设备", "Current device", "الجهاز الحالي")}
-                          </span>
-                        )}
-                      </div>
-                      <p dir="ltr">
-                        {c("创建于", "Created", "أُنشئت")}{" "}
-                        <ConsoleTimestamp value={session.created_at * 1000} />
-                      </p>
-                    </div>
-                    <small className="ac-device-expiry">
-                      {c("过期于", "Expires", "تنتهي")}{" "}
-                      <bdi dir="ltr">
-                        <ConsoleTimestamp value={session.expires_at * 1000} />
-                      </bdi>
-                    </small>
-                  </div>
-                ))}
-                {sessionsQuery.isLoading && (
-                  <p role="status" className="ac-empty-hint">
-                    {c(
-                      "正在读取登录设备…",
-                      "Loading account devices…",
-                      "جارٍ تحميل أجهزة الحساب…",
-                    )}
-                  </p>
-                )}
-                {sessionsQuery.isError && (
-                  <div role="alert">
-                    <p className="ac-empty-hint">
-                      {deviceOwnerChanged
-                        ? c(
-                            "登录账号可能已变化，请重新确认当前账号。",
-                            "The signed-in account may have changed. Confirm the current account.",
-                            "ربما تغير الحساب المسجل. أكّد الحساب الحالي.",
-                          )
-                        : c(
-                            "暂时无法读取设备列表，旧记录已隐藏。",
-                            "The device list is unavailable. Previous records are hidden.",
-                            "قائمة الأجهزة غير متاحة. أُخفيت السجلات السابقة.",
-                          )}
-                    </p>
-                  </div>
-                )}
-                {!backendSessions.length &&
-                  !sessionsQuery.isLoading &&
-                  !sessionsQuery.isError &&
-                  session.accountId !== null && (
-                    <p className="ac-empty-hint">
-                      {c(
-                        "暂无活跃会话。",
-                        "No active sessions.",
-                        "لا توجد جلسات نشطة.",
-                      )}
-                    </p>
-                  )}
-              </div>
-              {logoutError && (
-                <div className="ac-devices">
-                  <p role="alert" className="ac-empty-hint">
-                    {logoutError}
-                  </p>
-                </div>
-              )}
-              <div className="ac-device-actions">
-                <Button
-                  size="small"
-                  variant="ghost"
-                  onClick={() =>
-                    deviceOwnerChanged
-                      ? window.location.reload()
-                      : void sessionsQuery.refetch()
-                  }
-                  disabled={
-                    sessionsQuery.isFetching ||
-                    terminateOthersMut.isPending ||
-                    session.accountId === null
-                  }
-                >
-                  {deviceOwnerChanged
-                    ? c(
-                        "确认当前账号",
-                        "Confirm current account",
-                        "تأكيد الحساب الحالي",
-                      )
-                    : c(
-                        "重新读取设备",
-                        "Reload devices",
-                        "إعادة تحميل الأجهزة",
-                      )}
-                </Button>
-                <Button
-                  size="small"
-                  variant="ghost"
-                  disabled={
-                    logoutCurrent.isPending || session.accountId === null
-                  }
-                  loading={logoutCurrent.isPending}
-                  onClick={() => signOut()}
-                >
-                  <LogOut size={14} />
-                  {c("退出当前账号", "Sign out", "تسجيل الخروج")}
-                </Button>
-              </div>
-            </section>
+            {tab === "devices" && devices}
           </div>
           {tab === "close" && (
             <AccountClosurePreview onDeactivate={onDeactivate} />
@@ -656,6 +660,7 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             {[
               {
                 icon: KeyRound,
+                action: "password" as const,
                 title: c("登录密码", "Password", "كلمة المرور"),
                 value: c(
                   "在安全设置中管理",
@@ -666,19 +671,24 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
               },
               {
                 icon: Smartphone,
+                action: "phone" as const,
                 title: c("手机号", "Phone", "الهاتف"),
                 value: phoneLabel,
                 direction: phone?.bound ? "ltr" : undefined,
               },
               {
                 icon: Mail,
+                action: "email" as const,
                 title: c("资料邮箱", "Profile email", "بريد الحساب"),
                 value: emailLabel,
                 direction: profile?.email ? "ltr" : undefined,
               },
-            ].map(({ icon: Icon, title, value, direction }) => (
+            ].map(({ icon: Icon, title, value, direction, action }) => (
               <Link
                 className="ac-security-shortcut"
+                onClick={(event) => {
+                  if (securityAction.current?.(action)) event.preventDefault();
+                }}
                 to={tabLink("security")}
                 key={title}
               >
@@ -692,7 +702,14 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
                 <ArrowRight size={14} />
               </Link>
             ))}
-            <Link className="ac-device-shortcut" to={tabLink("devices")}>
+            <Link
+              className="ac-device-shortcut"
+              to={tabLink("devices")}
+              onClick={(event) => {
+                event.preventDefault();
+                setDevicesOpen(true);
+              }}
+            >
               <Monitor size={15} />
               <span>
                 {sessionsQuery.isSuccess
@@ -711,6 +728,18 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             </Link>
           </section>
           <AccountSecurityHistory />
+          <Drawer
+            open={devicesOpen && tab !== "devices"}
+            onOpenChange={setDevicesOpen}
+            title={c("管理登录设备", "Manage devices", "إدارة الأجهزة")}
+            description={c(
+              "检查或退出已登录的会话。",
+              "Review or sign out active sessions.",
+              "راجع الجلسات النشطة أو سجل خروجها.",
+            )}
+          >
+            {devices}
+          </Drawer>
         </aside>
       </div>
     </div>
