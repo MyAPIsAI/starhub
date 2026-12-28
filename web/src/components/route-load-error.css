@@ -1,0 +1,43 @@
+.route-load-error {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--canvas);
+  color: var(--text);
+}
+.route-load-error > section {
+  width: min(460px, 100%);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.route-load-error h1 {
+  font-size: 24px;
+  line-height: 1.4;
+  margin: 0;
+}
+.route-load-error p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin-block: 14px 24px;
+}
+.route-load-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.route-load-error-actions .button {
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .route-load-error {
+    padding: 16px;
+  }
+  .route-load-error > section {
+    padding: 20px;
+  }
+}

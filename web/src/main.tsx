@@ -53,6 +53,7 @@ import StaffSecuritySetup from "./features/staff-security-setup";
 import { ManualCopyDialog } from "./components/manual-copy-dialog";
 import { loginReturnURL } from "./lib/auth-return";
 import { PublicFooter } from "./components/public-footer";
+import { RouteLoadError } from "./components/route-load-error";
 
 const ResourceWorkspace = lazy(() => import("./components/resource-workspace"));
 const DesignSystem = lazy(() => import("./pages/design-system"));
@@ -253,7 +254,7 @@ function RoutedApp() {
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route element={<RoutedApp />}>
+    <Route element={<RoutedApp />} errorElement={<RouteLoadError />}>
       {/* Public Marketing & Specs */}
       <Route path="/" element={<BrandHome />} />
       <Route path="/preview/home" element={<BrandHome />} />
