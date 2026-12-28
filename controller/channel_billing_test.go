@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,9 +12,70 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/dto"
+	"starhub/service"
 	"strings"
 	"testing"
 )
+
+func TestChannelBillingBackgroundResponsesFreezeAndSettleOnce(t *testing.T) {
+	for _, outcome := range []string{"empty", "filtered", "cancelled", "delivered"} {
+		t.Run(outcome, func(t *testing.T) {
+			newTestDB(t)
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == "POST" {
+					io.WriteString(w, `{"id":"resp_policy_bg","model":"gpt-4o","status":"queued","background":true,"store":true}`)
+					return
+				}
+				status, output, extra := "completed", `[]`, ""
+				if outcome == "filtered" {
+					status, extra = "failed", `,"error":{"code":"content_policy_violation"}`
+				}
+				if outcome == "cancelled" {
+					status = "cancelled"
+				}
+				if outcome == "delivered" {
+					output = `[{"type":"message","content":[{"type":"output_text","text":"answer"}]}]`
+				}
+				fmt.Fprintf(w, `{"id":"resp_policy_bg","model":"gpt-4o","status":%q,"output":%s,"usage":{"input_tokens":10,"output_tokens":5}%s}`, status, output, extra)
+			}))
+			defer up.Close()
+			ch := responsesTestChannel(t, up.URL, channel.ChannelTypeOpenAI)
+			ch.BillingPolicy = common.ChannelBillingPolicy{EmptyResponse: true, ContentFiltered: true, Interrupted: true}
+			if err := model.UpdateChannel(ch); err != nil {
+				t.Fatal(err)
+			}
+			u := newUser(t, "bg-policy", common.RoleUser, 10000000)
+			token := mustToken(t, u.ID, 1000000)
+			w := httptest.NewRecorder()
+			responsesTestHandler().ServeHTTP(w, responsesTestRequest(token.PlaintextKey(), `{"model":"gpt-4o","input":"hello","background":true,"store":true,"max_output_tokens":20}`))
+			if w.Code != 200 {
+				t.Fatalf("submission: %d %s", w.Code, w.Body)
+			}
+			var tasks []model.Task
+			if err := model.DB.Where("platform = ?", "responses").Find(&tasks).Error; err != nil || len(tasks) != 1 {
+				t.Fatalf("task missing: %+v %v", tasks, err)
+			}
+			ch.BillingPolicy = common.ChannelBillingPolicy{}
+			if err := model.UpdateChannel(ch); err != nil {
+				t.Fatal(err)
+			}
+			finished, err := service.PollTask(context.Background(), &tasks[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := service.PollTask(context.Background(), finished); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{"empty": "empty_response", "filtered": "content_filtered", "cancelled": "interrupted"}[outcome]
+			assertChannelPolicyLog(t, u.ID, want, w.Code)
+			logs, _, _ := model.ListLogs(u.ID, 1, 10, "")
+			if logs[0].PromptTokens != 10 || logs[0].CompletionTokens != 5 {
+				t.Fatal("exemption erased usage", logs[0])
+			}
+		})
+	}
+}
 
 func TestChannelBillingPolicyHTTPSettlement(t *testing.T) {
 	for _, api := range []string{"chat-json", "chat-stream", "responses-json", "responses-stream"} {

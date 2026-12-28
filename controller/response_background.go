@@ -20,7 +20,7 @@ func beginBackgroundResponse(flow *relayFlow, ch *model.Channel, capture *respon
 		return nil, errors.New("background ownership snapshot is required")
 	}
 	r := capture.reference
-	snapshot := relay.BackgroundResponseSnapshot{Binding: relay.ResponseTaskBinding{ChannelID: r.ChannelID, GroupDefinitionID: r.GroupDefinitionID, CredentialIdentity: r.CredentialIdentity, AccountIdentity: r.AccountIdentity, UpstreamModel: r.UpstreamModel, Model: r.Model, Group: r.Group, HasImages: r.HasImages, HasTools: r.HasTools, HasReasoning: r.HasReasoning}, PriceData: *flow.req.priceFor(flow.settleGroup()), InputTokens: request.InputTokens, CreatedAt: capture.at.Unix()}
+	snapshot := relay.BackgroundResponseSnapshot{Binding: relay.ResponseTaskBinding{ChannelID: r.ChannelID, GroupDefinitionID: r.GroupDefinitionID, CredentialIdentity: r.CredentialIdentity, AccountIdentity: r.AccountIdentity, UpstreamModel: r.UpstreamModel, Model: r.Model, Group: r.Group, HasImages: r.HasImages, HasTools: r.HasTools, HasReasoning: r.HasReasoning}, PriceData: *flow.channelPrice(ch, nil), InputTokens: request.InputTokens, CreatedAt: capture.at.Unix()}
 	lease, _ := flow.ctx.Value(common.CtxResponseConversationLease).(*model.ResponseConversationLease)
 	if lease != nil {
 		snapshot.Binding.ConversationID = lease.Conversation.ID

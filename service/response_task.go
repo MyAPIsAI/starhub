@@ -116,6 +116,12 @@ func ObserveBackgroundResponse(task *model.Task, raw []byte) (*model.Task, error
 	var response struct {
 		ID, Status, Model string
 		Output            json.RawMessage
+		IncompleteDetails *struct {
+			Reason string `json:"reason"`
+		} `json:"incomplete_details"`
+		Error *struct {
+			Code string `json:"code"`
+		} `json:"error"`
 	}
 	if json.Unmarshal(raw, &response) != nil || response.ID != task.TaskID || (response.Model != "" && response.Model != func() string {
 		var saved relay.BackgroundResponseSnapshot
@@ -173,11 +179,23 @@ func ObserveBackgroundResponse(task *model.Task, raw []byte) (*model.Task, error
 	if snapshot.PriceData.ModelName == "" {
 		snapshot.PriceData.ModelName = task.Model
 	}
+	reason, code := "", ""
+	if response.IncompleteDetails != nil {
+		reason = response.IncompleteDetails.Reason
+	}
+	if response.Error != nil {
+		code = response.Error.Code
+	}
+	facts := dto.ResponsesBillingFacts(response.Output, response.Status, reason, code, "", true)
+	usage.ResponseFacts = &facts
 	evidence, err := relay.EncodeTokenBillingEvidence(&snapshot.PriceData, usage)
 	if err != nil {
 		return task, err
 	}
 	actual := relay.ComputeUsageQuota(&snapshot.PriceData, usage)
+	if snapshot.PriceData.ChannelBillingPolicy != nil && snapshot.PriceData.ChannelBillingPolicy.Exemption(facts) != "" {
+		actual = 0
+	}
 	failedReason := ""
 	if actual < 0 {
 		evidence, err = relay.MarkBillingEvidenceFailure(evidence)
