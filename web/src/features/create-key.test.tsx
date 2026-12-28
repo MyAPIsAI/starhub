@@ -4,6 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CreateKey from "./create-key";
 
+vi.mock("../lib/api/plaza", () => ({
+  usePlazaFilters: () => ({ data: { groups: [] } }),
+}));
 vi.mock("../lib/api/token-choices", () => ({
   useTokenChoices: () => ({
     data: {
@@ -39,7 +42,7 @@ vi.mock("../lib/api/tokens", async (importOriginal) => ({
   useTokenQuotaRegions: () => ({ data: [], isError: false }),
 }));
 vi.mock("../components/ui/overlay", () => ({
-  Modal: ({ children }: { children: ReactNode }) =>
+  Drawer: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),
 }));
 vi.mock("react-i18next", () => ({
