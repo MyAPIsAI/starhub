@@ -71,7 +71,25 @@ function GatewayWorkspace({ embedded }: { embedded: boolean }) {
   const active = tabs.some(([id]) => id === selected) ? selected : "limits";
   return (
     <div className="extension-page gateway-settings gateway-workspace">
-      {!embedded && (
+      {embedded ? (
+        <section className="gateway-embedded-summary">
+          <div>
+            <h2>{text("网关策略", "Gateway policies", "سياسات البوابة")}</h2>
+            <p>
+              {text(
+                "限流、渠道流量和上游保护各自保存。提交后可查看同步状态与历史记录。",
+                "Save limits, channel traffic and upstream protection separately. Check synchronization and history after saving.",
+                "احفظ الحدود وحركة القنوات وحماية المنبع بشكل مستقل. تحقق من المزامنة والسجل بعد الحفظ.",
+              )}
+            </p>
+          </div>
+          <Button asChild size="small">
+            <Link to="/console/system/sync?ops=sync">
+              {text("查看同步状态", "View sync status", "عرض حالة المزامنة")}
+            </Link>
+          </Button>
+        </section>
+      ) : (
         <ExtensionPageHeader
           title={text("网关配置", "Gateway settings", "إعدادات البوابة")}
           description={text(

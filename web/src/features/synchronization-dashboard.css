@@ -425,3 +425,10 @@
 .sync-resource-card > .sync-caption {
   padding: 12px 20px 0;
 }
+
+.sync-diagnostics > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}

@@ -339,3 +339,24 @@
     padding: 18px;
   }
 }
+
+.gateway-embedded-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.gateway-embedded-summary h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.gateway-embedded-summary p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}

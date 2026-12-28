@@ -671,119 +671,132 @@ function SynchronizationView() {
           </footer>
         )}
       </section>
-      <div className="sync-records">
-        <section className="sync-card">
-          <h2>
-            {text("同步失败记录", "Sync failure records", "سجلات فشل المزامنة")}
-          </h2>
-          <p className="sync-caption">
-            {text(
-              "最近一次加载/拒绝和事件投递错误，不代表完整历史。",
-              "Latest load/rejection and delivery errors; not a complete history.",
-              "آخر أخطاء التحميل والرفض والتسليم؛ ليست سجلاً كاملاً.",
-            )}
-          </p>
-          <ul>
-            {process?.last_error && (
-              <li>
-                <small>{date(process.observed_at)}</small>
-                <p>{process.last_error}</p>
-              </li>
-            )}
-            {process?.last_rejected_error && (
-              <li>
-                <small>
-                  {date(process.last_rejected_at)} ·{" "}
-                  <bdi>{process.last_rejected_version}</bdi>
-                </small>
-                <p>{process.last_rejected_error}</p>
-              </li>
-            )}
-            {failures.slice(0, 3).map((event) => (
-              <li key={event.event_id}>
-                <small>{date(event.created_at)}</small>
-                <p>{event.last_error}</p>
-              </li>
-            ))}
-          </ul>
-          {!process?.last_error &&
-            !process?.last_rejected_error &&
-            !failures.length && (
+      <details className="sync-diagnostics">
+        <summary>
+          {text(
+            "同步诊断与事件记录",
+            "Synchronization diagnostics and events",
+            "تشخيص المزامنة وسجل الأحداث",
+          )}
+        </summary>
+        <div className="sync-records">
+          <section className="sync-card">
+            <h2>
+              {text(
+                "同步失败记录",
+                "Sync failure records",
+                "سجلات فشل المزامنة",
+              )}
+            </h2>
+            <p className="sync-caption">
+              {text(
+                "最近一次加载/拒绝和事件投递错误，不代表完整历史。",
+                "Latest load/rejection and delivery errors; not a complete history.",
+                "آخر أخطاء التحميل والرفض والتسليم؛ ليست سجلاً كاملاً.",
+              )}
+            </p>
+            <ul>
+              {process?.last_error && (
+                <li>
+                  <small>{date(process.observed_at)}</small>
+                  <p>{process.last_error}</p>
+                </li>
+              )}
+              {process?.last_rejected_error && (
+                <li>
+                  <small>
+                    {date(process.last_rejected_at)} ·{" "}
+                    <bdi>{process.last_rejected_version}</bdi>
+                  </small>
+                  <p>{process.last_rejected_error}</p>
+                </li>
+              )}
+              {failures.slice(0, 3).map((event) => (
+                <li key={event.event_id}>
+                  <small>{date(event.created_at)}</small>
+                  <p>{event.last_error}</p>
+                </li>
+              ))}
+            </ul>
+            {!process?.last_error &&
+              !process?.last_rejected_error &&
+              !failures.length && (
+                <p>
+                  {status
+                    ? text(
+                        "当前返回范围内无失败记录。",
+                        "No failures in the returned observations.",
+                        "لا توجد إخفاقات في الملاحظات المستلمة.",
+                      )
+                    : "—"}
+                </p>
+              )}
+          </section>
+          <section className="sync-card">
+            <h2>
+              {text(
+                "价格档位不一致",
+                "Price tier mismatch",
+                "عدم تطابق فئات الأسعار",
+              )}
+            </h2>
+            <RoutingTierEvents />
+          </section>
+          <section className="sync-card">
+            <h2>
+              {text(
+                "异常上报记录",
+                "Reported anomalies",
+                "الحالات غير الطبيعية المبلغ عنها",
+              )}
+            </h2>
+            <p className="sync-caption">
+              {text(
+                "最近 100 条事件中的最新记录；投递回执不代表资源恢复。",
+                "Latest entries among up to 100 events; delivery acknowledgment does not mean resource recovery.",
+                "أحدث السجلات ضمن 100 حدث؛ إقرار التسليم لا يعني تعافي المورد.",
+              )}
+            </p>
+            <ul>
+              {(status?.events ?? []).slice(0, 3).map((event) => (
+                <li key={event.event_id}>
+                  <small>{date(event.created_at)}</small>
+                  <p>
+                    <bdi>{event.path}</bdi>
+                  </p>
+                  <span
+                    className="sync-badge"
+                    data-tone={event.delivered_at ? "ok" : "warn"}
+                  >
+                    {event.delivered_at
+                      ? text("已收到回执", "Acknowledged", "تم الإقرار")
+                      : text(
+                          "待投递 / 待回执",
+                          "Pending delivery / acknowledgment",
+                          "بانتظار التسليم / الإقرار",
+                        )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!status?.events?.length && (
               <p>
-                {status
+                {status?.events === undefined
                   ? text(
-                      "当前返回范围内无失败记录。",
-                      "No failures in the returned observations.",
-                      "لا توجد إخفاقات في الملاحظات المستلمة.",
+                      "当前服务器未提供事件记录。",
+                      "Event records are unavailable from this server.",
+                      "سجلات الأحداث غير متاحة من هذا الخادم.",
                     )
-                  : "—"}
+                  : text(
+                      "当前返回范围内无上报记录。",
+                      "No reports in the returned observations.",
+                      "لا توجد تقارير ضمن الملاحظات المستلمة.",
+                    )}
               </p>
             )}
-        </section>
-        <section className="sync-card">
-          <h2>
-            {text(
-              "价格档位不一致",
-              "Price tier mismatch",
-              "عدم تطابق فئات الأسعار",
-            )}
-          </h2>
-          <RoutingTierEvents />
-        </section>
-        <section className="sync-card">
-          <h2>
-            {text(
-              "异常上报记录",
-              "Reported anomalies",
-              "الحالات غير الطبيعية المبلغ عنها",
-            )}
-          </h2>
-          <p className="sync-caption">
-            {text(
-              "最近 100 条事件中的最新记录；投递回执不代表资源恢复。",
-              "Latest entries among up to 100 events; delivery acknowledgment does not mean resource recovery.",
-              "أحدث السجلات ضمن 100 حدث؛ إقرار التسليم لا يعني تعافي المورد.",
-            )}
-          </p>
-          <ul>
-            {(status?.events ?? []).slice(0, 3).map((event) => (
-              <li key={event.event_id}>
-                <small>{date(event.created_at)}</small>
-                <p>
-                  <bdi>{event.path}</bdi>
-                </p>
-                <span
-                  className="sync-badge"
-                  data-tone={event.delivered_at ? "ok" : "warn"}
-                >
-                  {event.delivered_at
-                    ? text("已收到回执", "Acknowledged", "تم الإقرار")
-                    : text(
-                        "待投递 / 待回执",
-                        "Pending delivery / acknowledgment",
-                        "بانتظار التسليم / الإقرار",
-                      )}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {!status?.events?.length && (
-            <p>
-              {status?.events === undefined
-                ? text(
-                    "当前服务器未提供事件记录。",
-                    "Event records are unavailable from this server.",
-                    "سجلات الأحداث غير متاحة من هذا الخادم.",
-                  )
-                : text(
-                    "当前返回范围内无上报记录。",
-                    "No reports in the returned observations.",
-                    "لا توجد تقارير ضمن الملاحظات المستلمة.",
-                  )}
-            </p>
-          )}
-        </section>
-      </div>
+          </section>
+        </div>
+      </details>
       <Modal
         open={selected !== null}
         onOpenChange={(open) => {
