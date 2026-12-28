@@ -1153,7 +1153,11 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
         onOpenChange={(open) => {
           if (!createIncidentMut.isPending) setIncidentOpen(open);
         }}
-        title={t("publishIncident")}
+        title={text(
+          "发布公告或故障",
+          "Publish an announcement or incident",
+          "نشر إعلان أو حادث",
+        )}
         description={text(
           "普通公告用于上新与通知，不影响服务状态；实际故障请选择对应影响级别。",
           "Use informational announcements for releases and news. Select an impact level for actual service incidents.",
@@ -1201,35 +1205,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
             </p>
           )}
           <div>
-            <label
-              htmlFor="admin-incident-title"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {text("公告标题", "Notice title", "عنوان الإشعار")}
-            </label>
-            <Input
-              id="admin-incident-title"
-              disabled={createIncidentMut.isPending}
-              type="text"
-              value={incTitle}
-              onChange={(e) => setIncTitle(e.target.value)}
-              placeholder={text(
-                "例如：部分模型响应延迟增加",
-                "e.g. Increased response latency for some models",
-                "مثل: زيادة زمن استجابة بعض النماذج",
-              )}
-              required
-            />
-          </div>
-
-          <div>
             <label htmlFor="admin-incident-severity">
-              {text("公告类型", "Notice type", "نوع الإشعار")}
+              {text("公告类型", "Publication type", "نوع النشر")}
             </label>
             <select
               id="admin-incident-severity"
@@ -1256,6 +1233,33 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               </option>
             </select>
           </div>
+          <div>
+            <label
+              htmlFor="admin-incident-title"
+              style={{
+                display: "block",
+                fontSize: "var(--text-xs)",
+                fontWeight: 600,
+                marginBottom: 4,
+              }}
+            >
+              {text("公告标题", "Notice title", "عنوان الإشعار")}
+            </label>
+            <Input
+              id="admin-incident-title"
+              disabled={createIncidentMut.isPending}
+              type="text"
+              value={incTitle}
+              onChange={(e) => setIncTitle(e.target.value)}
+              placeholder={text(
+                "例如：部分模型响应延迟增加",
+                "e.g. Increased response latency for some models",
+                "مثل: زيادة زمن استجابة بعض النماذج",
+              )}
+              required
+            />
+          </div>
+
           <div>
             <label
               htmlFor="admin-incident-vendor"
