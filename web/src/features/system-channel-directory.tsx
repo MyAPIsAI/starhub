@@ -10,6 +10,7 @@ import { useRoutingSyncStatus } from "../lib/api/routing-sync";
 import {
   browseSystemChannels,
   channelGroups,
+  knownChannelResources,
   type DirectoryRow,
 } from "../lib/system-channel-directory";
 import { channelTypeOption } from "../lib/channel-types";
@@ -55,7 +56,7 @@ export function SystemChannelDirectory({
     ...new Set([
       ...(channels ?? []).flatMap(channelGroups),
       ...(channels ?? []).flatMap((channel) =>
-        (channel.resource_state?.resources ?? []).flatMap((resource) =>
+        (knownChannelResources(channel)?.rows ?? []).flatMap((resource) =>
           Array.isArray(resource.groups)
             ? resource.groups.filter(
                 (id) => typeof id === "string" && !!id.trim(),
