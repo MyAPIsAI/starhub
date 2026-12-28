@@ -7,6 +7,25 @@
 .native-key-editor fieldset > :is(h3, p, details, div, .native-key-full) {
   grid-column: 1/-1;
 }
+.native-key-editor fieldset > .native-key-name-field {
+  grid-column: auto;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.native-key-editor .task-dialog-footer {
+  flex-wrap: wrap;
+}
+.native-key-editor .native-key-form-error {
+  flex-basis: 100%;
+  max-height: 100px;
+  overflow-y: auto;
+}
+.native-key-editor :is(.native-key-form-error, .native-key-field-error) {
+  color: var(--danger);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .native-key-editor h3 {
   margin: 12px 0 0;
   padding-block: 12px;

@@ -74,6 +74,10 @@ export function NativeKeyForm({
     [created, setCreated] = useState<Token | null>(null),
     [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const modelField = useRef<HTMLDivElement>(null);
+  const nameId = item ? "edit-key-name" : "new-key-name";
+  const invalidName = submitted && !name.trim();
   const copyOwner = useCopyOwner(created);
   const groups = [...new Set(choices?.choices.map((c) => c.group) ?? [])];
   const effectiveGroup = groups.includes(group)
@@ -136,18 +140,19 @@ export function NativeKeyForm({
       query.isError
     )
       return;
+    if (!name.trim()) {
+      setError("");
+      nameInput.current?.scrollIntoView({ block: "center" });
+      nameInput.current?.focus({ preventScroll: true });
+      return;
+    }
     if (
-      !name.trim() ||
-      (policyChanged &&
-        (!selected.length || selected.some((m) => !available.includes(m))))
+      policyChanged &&
+      (!selected.length || selected.some((m) => !available.includes(m)))
     ) {
-      setError(
-        c(
-          "请填写名称并选择可用模型。",
-          "Enter a name and select available models.",
-          "أدخل اسمًا واختر نماذج متاحة.",
-        ),
-      );
+      setError("");
+      modelField.current?.scrollIntoView({ block: "center" });
+      modelField.current?.focus({ preventScroll: true });
       return;
     }
     let remain: string | undefined;
@@ -299,6 +304,11 @@ export function NativeKeyForm({
       )}
       footer={
         <>
+          {error && (
+            <p role="alert" className="native-key-form-error">
+              {error}
+            </p>
+          )}
           <Button disabled={busy} onClick={onClose}>
             {c("关闭", "Close", "إغلاق")}
           </Button>
@@ -430,15 +440,34 @@ export function NativeKeyForm({
               }}
             >
               <h3>{c("基本设置", "Basic settings", "الإعدادات الأساسية")}</h3>
-              <label>
-                {c("密钥名称", "Key name", "اسم المفتاح")}
+              <div className="native-key-name-field">
+                <label htmlFor={nameId}>
+                  {c("密钥名称", "Key name", "اسم المفتاح")}
+                </label>
                 <Input
-                  id={item ? "edit-key-name" : "new-key-name"}
+                  id={nameId}
+                  ref={nameInput}
+                  aria-required="true"
+                  aria-invalid={invalidName}
+                  aria-describedby={invalidName ? `${nameId}-error` : undefined}
                   value={name}
                   maxLength={64}
                   onChange={(e) => setName(e.target.value)}
                 />
-              </label>
+                {invalidName && (
+                  <p
+                    id={`${nameId}-error`}
+                    role="alert"
+                    className="native-key-field-error"
+                  >
+                    {c(
+                      "请输入密钥名称。",
+                      "Enter a key name.",
+                      "أدخل اسم المفتاح.",
+                    )}
+                  </p>
+                )}
+              </div>
               <label>
                 {c("服务器分组", "Server group", "مجموعة الخادم")}
                 <select
@@ -531,6 +560,8 @@ export function NativeKeyForm({
               )}
               <div
                 className="native-key-models"
+                ref={modelField}
+                tabIndex={-1}
                 aria-describedby="native-model-help"
               >
                 <h3>{c("模型授权", "Model permissions", "صلاحيات النماذج")}</h3>
@@ -743,7 +774,6 @@ export function NativeKeyForm({
               )}
             </p>
           )}
-          {error && <p role="alert">{error}</p>}
           {operation && (
             <>
               <p>
