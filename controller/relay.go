@@ -34,6 +34,8 @@ var upstreamHTTPClient = &http.Client{Timeout: 10 * time.Minute}
 // code so the metric layer can classify the request outcome without
 // poking at the writer from every error path.
 type statusWriter struct {
+	billingFacts  common.ResponseBillingFacts
+	responseBytes int64
 	http.ResponseWriter
 	status             int
 	wrote              bool
@@ -84,6 +86,7 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 		w.wrote = true
 	}
 	n, err := w.ResponseWriter.Write(b)
+	w.responseBytes += int64(n)
 	if err == nil && n != len(b) {
 		err = io.ErrShortWrite
 	}
@@ -727,6 +730,7 @@ func (f *relayFlow) settleGroup() string {
 // be on it.
 func (f *relayFlow) begin(ch *model.Channel) {
 	f.protection = relayProtection{}
+	f.sw.billingFacts = common.ResponseBillingFacts{}
 	if observation := middleware.RequestObservation(f.ctx); observation != nil {
 		observation.Entry.ChannelID = ch.ID
 		observation.Entry.RoutingFallback = f.modelFallback || len(f.trail) > 0 || ch.RuntimeStage != model.RoutingNormal
@@ -1592,6 +1596,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if chatResp.Model == "" || ch.RuntimeModel != "" && ch.RuntimeModel != flow.req.modelName {
 			chatResp.Model = flow.req.modelName
 		}
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: chatResp.BillingOutput || strings.TrimSpace(chatResp.OutputText()) != "", Filtered: chatResp.BillingFiltered || common.FilteredFinish(chatResp.FinishReason)})
 		if inbound == dto.InboundClaude || inbound == dto.InboundGemini {
 			for _, call := range chatResp.ToolCalls {
 				if _, err := dto.GeminiToolArguments(call.Name, call.Arguments); err != nil {
@@ -1665,6 +1670,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 		if ev.FinishReason != "" {
 			finishReason = ev.FinishReason
 		}
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, HasOutput: ev.BillingOutput || strings.TrimSpace(ev.OutputText()) != "", Filtered: ev.BillingFiltered})
 		if ev.TextDelta != "" || ev.ReasoningDelta != "" || len(ev.ToolCalls) > 0 {
 			textRunes := int64(utf8.RuneCountInString(ev.TextDelta) + utf8.RuneCountInString(ev.ReasoningDelta))
 			receivedRunes += textRunes
@@ -1723,6 +1729,7 @@ func convertedChatAttempt(flow *relayFlow, ch *model.Channel, adaptor channel.Ch
 	if lastUsage == nil && visibleRunes > 0 {
 		lastUsage = &relay.Usage{UsageSource: "estimated", CompletionTokens: dto.EstimateRuneTokens(visibleRunes)}
 	}
+	flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: streamError == nil, Filtered: common.FilteredFinish(finishReason), Interrupted: streamError != nil && !common.FilteredFinish(finishReason)})
 	return settleChatAttempt(flow, ch, ir, lastUsage, "", chatDeliveryError(finishReason, streamError))
 }
 
@@ -1730,7 +1737,7 @@ var errChatFiltered = errors.New("response blocked by the provider content polic
 
 // A completed policy refusal is a client-visible result with separate health attribution.
 func chatDeliveryError(finish string, err error) error {
-	if err == nil && finish == "content_filter" {
+	if err == nil && common.FilteredFinish(finish) {
 		return errChatFiltered
 	}
 	return err
@@ -1762,8 +1769,12 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 			responseErr = io.ErrUnexpectedEOF
 		}
 	}
+	if responseErr == nil && flow.sw.billingFacts.Filtered {
+		responseErr = errChatFiltered
+	}
 	status := middleware.RecordRelayOutcome(flow.ctx, responseErr, flow.sw.responseCompleted)
 	filtered := errors.Is(responseErr, errChatFiltered)
+	flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, HasOutput: strings.TrimSpace(content) != "", Complete: flow.sw.responseCompleted, Filtered: filtered, Interrupted: flow.req.stream && status != 1 && !filtered})
 	if filtered {
 		flow.attempt.RecordResourceResult(metric.ResourceCustomerError)
 		middleware.SetRequestFailure(flow.ctx, "response", "content_filtered", "The provider blocked the response.")
@@ -1775,7 +1786,7 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 	}
 	// An empty failed response has no confirmed usage to settle.
 	// The deferred refund releases the reservation exactly once.
-	if status != 1 && (usage == nil || usage.TotalTokens() == 0) && content == "" {
+	if status != 1 && (usage == nil || usage.TotalTokens() == 0) && content == "" && ch.BillingPolicy.Exemption(flow.sw.billingFacts) == "" {
 		if filtered {
 			return attemptResult{outcome: attemptClientError, statusCode: http.StatusOK}
 		}
@@ -1802,7 +1813,7 @@ func settleChatAttempt(flow *relayFlow, ch *model.Channel, ir *dto.ChatRequest, 
 	usage.RequestProtocol = flow.req.protocol
 	usage.RoutingFallback = flow.modelFallback || len(flow.trail) > 1 || ch.RuntimeStage != model.RoutingNormal
 	usage.ActualVendor = flow.vendor
-	if err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
+	if err := relay.PostConsumeQuotaWithPrice(flow.channelPrice(ch, usage), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage,
 		flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel); err != nil {
 		if relay.SettlementOwnsReservation(err) {

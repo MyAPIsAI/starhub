@@ -370,10 +370,16 @@ func settleModeAttempt(flow *relayFlow, ch *model.Channel, usage *relay.Usage) a
 	if usage == nil {
 		usage = &relay.Usage{}
 	}
+	if !flow.sw.billingFacts.Observed {
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: flow.sw.writeError == nil, HasOutput: flow.sw.responseBytes > 0, Interrupted: flow.sw.writeError != nil})
+	}
+	if flow.sw.writeError == nil {
+		flow.sw.RecordResponseComplete()
+	}
 	flow.annotateUsage(usage)
 	usage.RequestProtocol = flow.req.protocol
 	usage.RoutingFallback = flow.modelFallback || len(flow.trail) > 1 || ch.RuntimeStage != model.RoutingNormal
-	err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
+	err := relay.PostConsumeQuotaWithPrice(flow.channelPrice(ch, usage), flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage,
 		flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
 	if err != nil {

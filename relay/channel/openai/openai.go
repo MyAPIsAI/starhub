@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"starhub/common"
 	"strings"
 
 	"starhub/relay/channel"
@@ -122,13 +123,14 @@ func handleNonStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, st
 		return nil, "", err
 	}
 	contentType := resp.Header.Get("Content-Type")
+	common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: ir.BillingOutput, Filtered: ir.BillingFiltered})
 	if contentType == "" {
 		contentType = "application/json"
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write(body); err != nil {
-		return nil, "", err
+		return counts.WithFallback(ir.Usage), ir.OutputText(), err
 	}
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
@@ -183,6 +185,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 			return counts.WithFallback(usage), content.String(), fmt.Errorf("invalid upstream stream frame")
 		}
 		textDelta, chunkUsage, finishReason := event.TextDelta, event.Usage, event.FinishReason
+		common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, HasOutput: event.BillingOutput, Complete: finishReason != "", Filtered: event.BillingFiltered})
 		if finishReason != "" {
 			terminal = true
 		}
@@ -213,6 +216,7 @@ func handleStream(w http.ResponseWriter, resp *http.Response) (*dto.Usage, strin
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()
 	}
+	common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, Complete: terminal})
 	return counts.WithFallback(usage), content.String(), nil
 }
 

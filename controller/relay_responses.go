@@ -231,7 +231,7 @@ func settleNativeUsage(flow *relayFlow, ch *model.Channel, usage *relay.Usage, s
 	usage.RequestProtocol = flow.req.protocol
 	usage.RoutingFallback = flow.modelFallback || len(flow.trail) > 1 || ch.RuntimeStage != model.RoutingNormal
 	usage.RequestStatus = status
-	err := relay.PostConsumeQuotaWithPrice(flow.req.priceFor(flow.settleGroup()), flow.req.userID, flow.req.tokenID, flow.req.tokenName, flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
+	err := relay.PostConsumeQuotaWithPrice(flow.channelPrice(ch, usage), flow.req.userID, flow.req.tokenID, flow.req.tokenName, flow.req.tokenUnlimited, ch.ID, flow.req.modelName, usage, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), middleware.CtxRequestIDValue(flow.ctx), flow.req.requestedModel)
 	if err != nil {
 		log.Printf("%s quota settlement failed: %s", flow.mode, relay.SettlementFailureMessage(err))
 		service.NotifyBillingFailure(flow.req.userID, relay.SettlementFailureMessage(err))
@@ -274,6 +274,10 @@ func relayResponsesJSON(flow *relayFlow, ch *model.Channel, resp *http.Response,
 	}
 	flow.w.Header().Set("X-StarHub-Response-Reference", observeResponseReference(flow, capture, result, usage))
 	writePassthroughBody(flow.w, resp, body)
+	if flow.sw.writeError == nil {
+		flow.sw.RecordResponseComplete()
+	}
+	flow.sw.RecordBillingFacts(responsePolicyFacts(result, "", true))
 	settleNativeUsage(flow, ch, usage, status)
 	outcome := attemptSuccess
 	if status != 1 {
@@ -416,6 +420,9 @@ func relayResponsesStream(flow *relayFlow, ch *model.Channel, resp *http.Respons
 		}
 	}
 	flow.w.Header().Set("X-StarHub-Response-Reference", observeResponseReference(flow, capture, terminalResponse, usage))
+	facts := responsePolicyFacts(terminalResponse, text.String(), terminal && streamErr == nil)
+	facts.Interrupted = !terminal || streamErr != nil
+	flow.sw.RecordBillingFacts(facts)
 	settleNativeUsage(flow, ch, usage, status)
 	if !terminal || streamErr != nil {
 		return attemptResult{outcome: attemptUncertain, statusCode: resp.StatusCode, cause: fmt.Errorf("Responses stream stopped: %w", streamErr), usage: usage}

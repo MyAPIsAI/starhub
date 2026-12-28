@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"starhub/common"
 	"strings"
 
 	"starhub/relay/channel"
@@ -65,13 +66,14 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 		if err != nil {
 			return nil, "", err
 		}
-		writeJSONHead(w, resp)
-		if _, err := w.Write(body); err != nil {
-			return nil, "", err
-		}
 		ir, err := dto.ParseClaudeChatResponse(body)
 		if err != nil {
 			return nil, "", err
+		}
+		common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: ir.BillingOutput || strings.TrimSpace(ir.OutputText()) != "", Filtered: common.FilteredFinish(ir.FinishReason)})
+		writeJSONHead(w, resp)
+		if _, err := w.Write(body); err != nil {
+			return ir.Usage, ir.OutputText(), err
 		}
 		if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 			observer.RecordResponseComplete()
@@ -120,6 +122,7 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 		if _, err := accounting.Merge(ev.UsageFields); err != nil {
 			return accounting.Snapshot(), content.String(), err
 		}
+		common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, Complete: ev.Type == "message_stop", HasOutput: ev.BillingOutput || strings.TrimSpace(ev.TextDelta+ev.JSONFragment+ev.ToolName) != "", Filtered: common.FilteredFinish(ev.StopReason)})
 		switch ev.Type {
 		case "content_block_start":
 			content.WriteString(ev.ToolName)
@@ -210,8 +213,9 @@ func (s *streamReader) Next() (*dto.ChatStreamEvent, error) {
 			continue // ping / unrelated content_block_start shapes
 		}
 		out := &dto.ChatStreamEvent{
-			TextDelta:    ev.TextDelta,
-			FinishReason: openAIFinishReason(ev.StopReason),
+			BillingOutput: ev.BillingOutput,
+			TextDelta:     ev.TextDelta,
+			FinishReason:  openAIFinishReason(ev.StopReason),
 		}
 		ordinal, seen := s.toolOrdinals[ev.BlockIndex]
 		if ev.ToolID != "" || ev.ToolName != "" || (seen && ev.JSONFragment != "") {

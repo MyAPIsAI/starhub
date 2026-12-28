@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"starhub/common"
 	"strings"
 
 	"starhub/relay/channel"
@@ -74,13 +75,14 @@ func (Adaptor) HandlePassthroughResponse(w http.ResponseWriter, resp *http.Respo
 		return nil, "", err
 	}
 	contentType := resp.Header.Get("Content-Type")
+	common.ObserveResponseBilling(w, common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: strings.TrimSpace(ir.OutputText()) != "", Filtered: common.FilteredFinish(ir.FinishReason)})
 	if contentType == "" {
 		contentType = "application/json"
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write(body); err != nil {
-		return nil, "", err
+		return ir.Usage, ir.OutputText(), err
 	}
 	if observer, ok := w.(interface{ RecordResponseComplete() }); ok {
 		observer.RecordResponseComplete()

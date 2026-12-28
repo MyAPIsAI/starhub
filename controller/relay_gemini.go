@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"starhub/common"
 	"strings"
 	"time"
 
@@ -186,12 +187,13 @@ func relayGeminiJSON(flow *relayFlow, ch *model.Channel, resp *http.Response, re
 		usage = &relay.Usage{UsageSource: "estimated", PromptTokens: req.InputTokens, CompletionTokens: geminiFallbackOutput(result)}
 	}
 	writePassthroughBody(flow.w, resp, body)
+	flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: dto.GeminiResponseHasOutput(result), Filtered: completion.Blocked})
 	if flow.sw.writeError != nil {
 		status = 3
 	} else {
 		flow.sw.RecordResponseComplete()
 	}
-	if status == 1 || usage.UsageSource != "estimated" || usage.CompletionTokens > 0 {
+	if status == 1 || usage.UsageSource != "estimated" || usage.CompletionTokens > 0 || ch.BillingPolicy.Exemption(flow.sw.billingFacts) != "" {
 		settleNativeUsage(flow, ch, usage, status)
 	}
 	outcome := attemptSuccess
@@ -240,6 +242,7 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 			}
 		}
 		chunkOutput := geminiFallbackOutput(chunk)
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, HasOutput: dto.GeminiResponseHasOutput(chunk)})
 		if chunkOutput > 0 {
 			flow.attempt.RecordFirstContentAt(receivedAt)
 		}
@@ -294,13 +297,19 @@ func relayGeminiStream(flow *relayFlow, ch *model.Channel, resp *http.Response, 
 	if usage == nil && (status == 1 || output > 0) {
 		usage = &relay.Usage{UsageSource: "estimated", PromptTokens: req.InputTokens, CompletionTokens: output}
 	}
+	flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: complete, HasOutput: output+pendingOutput > 0, Filtered: completion.Blocked, Interrupted: !complete})
+	if usage == nil && ch.BillingPolicy.Exemption(flow.sw.billingFacts) != "" {
+		usage = &relay.Usage{UsageSource: "estimated"}
+	}
+	if complete && flow.sw.writeError == nil {
+		flow.sw.RecordResponseComplete()
+	}
 	if usage != nil && (complete || flow.sw.wrote) {
 		settleNativeUsage(flow, ch, usage, status)
 	}
 	if !complete {
 		return attemptResult{outcome: attemptUncertain, cause: fmt.Errorf("incomplete Gemini stream: %w", streamErr), usage: usage}
 	}
-	flow.sw.RecordResponseComplete()
 	outcome := attemptSuccess
 	if status != 1 {
 		outcome = attemptClientError
