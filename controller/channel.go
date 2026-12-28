@@ -16,6 +16,8 @@ import (
 )
 
 type channelPayload struct {
+	ExternalChannelID  *string                                   `json:"external_channel_id"`
+	EndpointCode       *string                                   `json:"endpoint_code"`
 	Category           *string                                   `json:"category"`
 	Vendor             *string                                   `json:"vendor"`
 	SupportedProtocols *[]string                                 `json:"supported_protocols"`
@@ -543,6 +545,8 @@ func maskedChannel(c *model.Channel) map[string]any {
 		"name":                c.Name,
 		"category":            c.Category,
 		"vendor":              c.Vendor,
+		"external_channel_id": c.ExternalChannelID,
+		"endpoint_code":       c.EndpointCode,
 		"supported_protocols": c.SupportedProtocols,
 		"billing_policy":      c.BillingPolicy,
 		"type":                c.Type,
@@ -567,6 +571,12 @@ func maskedChannel(c *model.Channel) map[string]any {
 }
 
 func applyChannelPresentation(ch *model.Channel, req channelPayload) {
+	if req.ExternalChannelID != nil {
+		ch.ExternalChannelID = *req.ExternalChannelID
+	}
+	if req.EndpointCode != nil {
+		ch.EndpointCode = *req.EndpointCode
+	}
 	if req.Category != nil {
 		ch.Category = *req.Category
 	}

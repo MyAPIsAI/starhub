@@ -12,6 +12,12 @@ var ChannelCategories = []string{"", "official", "cloud", "self_hosted", "resell
 var ChannelRequestProtocols = []string{"OpenAI", "Responses", "Anthropic", "Gemini"}
 
 func normalizeChannelPresentation(ch *Channel) error {
+	ch.ExternalChannelID, ch.EndpointCode = strings.TrimSpace(ch.ExternalChannelID), strings.TrimSpace(ch.EndpointCode)
+	for _, value := range []string{ch.ExternalChannelID, ch.EndpointCode} {
+		if utf8.RuneCountInString(value) > 128 || strings.ContainsFunc(value, unicode.IsControl) {
+			return fmt.Errorf("%w: channel references must contain at most 128 characters without control characters", ErrChannelConfiguration)
+		}
+	}
 	if !slices.Contains(ChannelCategories, ch.Category) {
 		return fmt.Errorf("%w: unsupported channel category", ErrChannelConfiguration)
 	}
