@@ -150,6 +150,15 @@ func PollTask(ctx context.Context, task *model.Task) (*model.Task, error) {
 			result, err = parser.ParseTaskResultForPolicy(resp.StatusCode, body)
 		}
 	}
+	if errors.Is(err, dto.ErrEmptyTaskOutput) && result != nil {
+		policy, policyErr := relay.FrozenTaskChannelPolicy(task.PricingMeta)
+		if policyErr != nil {
+			return task, policyErr
+		}
+		if policy != nil && policy.EmptyResponse {
+			err = nil
+		}
+	}
 	if err != nil {
 		return task, err
 	}
@@ -238,6 +247,16 @@ func taskFinalQuota(task *model.Task, adaptor channel.TaskAdaptor, result *dto.T
 	evidence, err := relay.EncodeNativeBillingEvidence(priceData, pricing)
 	if err != nil {
 		return 0, err
+	}
+	if priceData.ChannelBillingPolicy != nil {
+		var reason string
+		evidence, reason, err = relay.WithChannelBillingFacts(evidence, *priceData.ChannelBillingPolicy, dto.TaskResponseBillingFacts(result))
+		if err != nil {
+			return 0, err
+		}
+		if reason != "" {
+			actual = 0
+		}
 	}
 	if actual < 0 {
 		evidence, err = relay.MarkBillingEvidenceFailure(evidence)

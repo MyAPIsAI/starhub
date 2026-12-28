@@ -98,7 +98,7 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 			return task, errors.New("invalid plugin result URL")
 		}
 	}
-	result := &dto.TaskResult{Status: parsed.Status, Progress: parsed.Progress, FailReason: parsed.FailReason, Outputs: parsed.Outputs}
+	result := &dto.TaskResult{Status: parsed.Status, Progress: parsed.Progress, FailReason: parsed.FailReason, FailureCode: parsed.FailureCode, Outputs: parsed.Outputs}
 	if task.BillingStatus != "" {
 		result.BillingFacts = parsed.BillingFacts
 		if parsed.Usage != nil && parsed.Usage.Seconds > 0 {
@@ -112,7 +112,13 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 	}
 	if parsed.Status == dto.TaskStatusSucceeded {
 		if len(parsed.Outputs) == 0 {
-			return task, errors.New("plugin reports success without deliverable results; task remains pending")
+			policy, err := relay.FrozenTaskChannelPolicy(task.PricingMeta)
+			if err != nil {
+				return task, err
+			}
+			if policy == nil || !policy.EmptyResponse {
+				return task, errors.New("plugin reports success without deliverable results; task remains pending")
+			}
 		}
 		result.Progress = 100
 	}
@@ -140,6 +146,17 @@ func pollPluginTask(ctx context.Context, task *model.Task, ch *model.Channel) (*
 		evidence, err := relay.EncodePluginBillingEvidence(pricing, parsed)
 		if err != nil {
 			return task, err
+		}
+		if pricing.PriceData.ChannelBillingPolicy != nil {
+			var reason string
+			evidence, reason, err = relay.WithChannelBillingFacts(evidence, *pricing.PriceData.ChannelBillingPolicy, dto.TaskResponseBillingFacts(result))
+			if err != nil {
+				return task, err
+			}
+			if reason != "" {
+				quota = 0
+				pricingFailed = false
+			}
 		}
 		if pricingFailed {
 			evidence, err = relay.MarkBillingEvidenceFailure(evidence)

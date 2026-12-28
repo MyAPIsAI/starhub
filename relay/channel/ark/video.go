@@ -309,7 +309,11 @@ func (VideoTaskAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResul
 		Status   string          `json:"status"`
 		Duration int             `json:"duration"`
 		Usage    json.RawMessage `json:"usage"`
-		Content  struct {
+		Error    *struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+		Content struct {
 			URL string `json:"video_url"`
 		} `json:"content"`
 	}
@@ -317,16 +321,25 @@ func (VideoTaskAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResul
 		return nil, errors.New("invalid Ark video task response")
 	}
 	out := &dto.TaskResult{Seconds: result.Duration}
+	emptyOutput := false
+	if result.Error != nil {
+		out.FailureCode = result.Error.Code
+	}
 	switch result.Status {
 	case "queued":
 		out.Status = dto.TaskStatusSubmitted
 	case "running":
 		out.Status = dto.TaskStatusInProgress
 	case "succeeded":
-		if !validVideoURL(result.Content.URL) {
+		if result.Content.URL == "" {
+			emptyOutput = true
+		} else if !validVideoURL(result.Content.URL) {
 			return nil, errors.New("successful Ark video task has no usable video URL")
 		}
-		out.Status, out.Progress, out.Outputs = dto.TaskStatusSucceeded, 100, []string{result.Content.URL}
+		out.Status, out.Progress = dto.TaskStatusSucceeded, 100
+		if !emptyOutput {
+			out.Outputs = []string{result.Content.URL}
+		}
 	case "failed", "expired":
 		out.Status, out.Progress, out.FailReason = dto.TaskStatusFailed, 100, "Ark video task "+result.Status
 	case "cancelled":
@@ -353,12 +366,18 @@ func (VideoTaskAdaptor) ParseTaskResult(status int, body []byte) (*dto.TaskResul
 			return out, err
 		}
 	}
+	if emptyOutput {
+		return out, dto.ErrEmptyTaskOutput
+	}
 	return out, nil
 }
 
 // Explicit contracts preserve a valid delivery even when metering needs repair.
 func (a VideoTaskAdaptor) ParseTaskResultForPolicy(status int, body []byte) (*dto.TaskResult, error) {
 	result, err := a.ParseTaskResult(status, body)
+	if errors.Is(err, dto.ErrEmptyTaskOutput) {
+		return result, err
+	}
 	if err != nil && result != nil {
 		result.BillingFactError = err.Error()
 		return result, nil

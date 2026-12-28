@@ -29,6 +29,7 @@ func settleVideoContract(task *model.Task, result *dto.TaskResult, forcedRefund 
 		result.Status = previous.Status
 		result.Outputs = previous.Outputs
 		result.FailReason = previous.FailReason
+		result.FailureCode = previous.FailureCode
 		combined := mapCopyVideoFacts(previous.BillingFacts)
 		for name, value := range result.BillingFacts {
 			combined[name] = value
@@ -39,8 +40,16 @@ func settleVideoContract(task *model.Task, result *dto.TaskResult, forcedRefund 
 		forcedRefund = "video_usage_timeout"
 	}
 	facts, factErr := relay.VideoResultFacts(pd, &request, result)
+	responseFacts := dto.TaskResponseBillingFacts(result)
+	exemption := ""
+	if pd.ChannelBillingPolicy != nil {
+		exemption = pd.ChannelBillingPolicy.Exemption(responseFacts)
+	}
+	if exemption != "" {
+		forcedRefund = "channel_policy_" + exemption
+	}
 	required, err := pd.TaskPolicy.RequiredFactsFor(facts)
-	if err != nil {
+	if err != nil && forcedRefund == "" {
 		return task, err
 	}
 	needsTokens := slices.Contains(required, "prompt_tokens") || slices.Contains(required, "completion_tokens") || slices.Contains(required, "total_tokens")
@@ -85,6 +94,12 @@ func settleVideoContract(task *model.Task, result *dto.TaskResult, forcedRefund 
 	result.BillingEvidence, err = relay.EncodeVideoBillingEvidence(pd, evidence)
 	if err != nil {
 		return task, err
+	}
+	if pd.ChannelBillingPolicy != nil {
+		result.BillingEvidence, _, err = relay.WithChannelBillingFacts(result.BillingEvidence, *pd.ChannelBillingPolicy, responseFacts)
+		if err != nil {
+			return task, err
+		}
 	}
 	metadata, err := json.Marshal(result)
 	if err != nil {

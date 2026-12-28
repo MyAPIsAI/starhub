@@ -141,7 +141,7 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 		flow.errorOut(502, "server_error", "invalid_plugin_request", err.Error())
 		return true
 	}
-	pd := flow.req.priceFor(flow.settleGroup())
+	pd := flow.channelPrice(ch, nil)
 	if err := relay.ValidateVideoProviderSpec(pd, taskReq, prepared.Request.Body); err != nil {
 		flow.errorOut(400, "invalid_request_error", "invalid_task_pricing", err.Error())
 		return true

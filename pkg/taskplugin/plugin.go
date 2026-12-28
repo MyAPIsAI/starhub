@@ -101,6 +101,7 @@ type Submitted struct {
 }
 
 type Result struct {
+	FailureCode  string            `json:"failure_code,omitempty"`
 	BillingFacts map[string]string `json:"billing_facts,omitempty"`
 	Status       string            `json:"status"`
 	Progress     int               `json:"progress"`

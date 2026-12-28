@@ -149,7 +149,7 @@ func taskSubmitAttempt(flow *relayFlow, ch *model.Channel, platform string, task
 		return attemptResult{outcome: attemptUnsupported,
 			cause: fmt.Errorf("channel %d does not serve platform %q", ch.ID, platform)}
 	}
-	priceData := flow.req.priceFor(flow.settleGroup())
+	priceData := flow.channelPrice(ch, nil)
 	if !model.VideoPolicyChannelReady(ch, flow.req.modelName, priceData.TaskPolicy) {
 		return attemptResult{outcome: attemptUnsupported}
 	}

@@ -15,6 +15,19 @@ type TaskBillingSnapshot struct {
 	Estimate  channel.TaskPricing `json:"estimate"`
 }
 
+func FrozenTaskChannelPolicy(raw string) (*common.ChannelBillingPolicy, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var snapshot struct {
+		PriceData PriceData `json:"price_data"`
+	}
+	if err := json.Unmarshal([]byte(raw), &snapshot); err != nil {
+		return nil, err
+	}
+	return snapshot.PriceData.ChannelBillingPolicy, nil
+}
+
 // Version two snapshots carry independent unit prices and complete token facts.
 func (s TaskBillingSnapshot) MarshalJSON() ([]byte, error) {
 	if s.Version < 0 || s.Version > 5 {
