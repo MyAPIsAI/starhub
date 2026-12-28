@@ -937,3 +937,26 @@
 .overview-success-meter::-webkit-meter-optimum-value {
   background: color-mix(in srgb, var(--success) 18%, transparent);
 }
+
+.overview-endpoint button:last-of-type {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.quick-snippet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.quick-snippet code {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  background: var(--subtle);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+}

@@ -1,3 +1,5 @@
+import { Modal } from "../components/ui/overlay";
+import { Button } from "../components/ui/button";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -209,6 +211,8 @@ export default function ConsoleOverview({
           : text("晚上好", "Good evening", "مساء الخير", "좋은 저녁입니다");
   const username = sessionUsername(session);
   const endpoint = `${globalThis.location.origin}/v1`;
+  const [quick, setQuick] = useState(false);
+  const sample = `curl "${endpoint}/models" -H "Authorization: Bearer $VEYRA_API_KEY"`;
   const [copied, setCopied] = useState(false);
   const expired = (key: PreviewKey) =>
     Boolean(key.validUntil && Date.parse(key.validUntil) <= now);
@@ -355,10 +359,72 @@ export default function ConsoleOverview({
           >
             {copied ? <Check size={15} /> : <Copy size={15} />}
           </button>
-          <Link to="/console/connect">
+          <button
+            className="overview-icon-button"
+            onClick={() => setQuick(true)}
+          >
             {text("快速接入", "Quickstart", "البدء السريع", "빠른 시작")}
             <ArrowUpRight size={14} />
-          </Link>
+          </button>
+          <Modal
+            open={quick}
+            onOpenChange={setQuick}
+            title={text("快速接入", "Quickstart", "البدء السريع", "빠른 시작")}
+            description={text(
+              "在终端中设置环境变量 VEYRA_API_KEY，再查询可用模型。",
+              "Set VEYRA_API_KEY in your shell, then list available models.",
+              "اضبط VEYRA_API_KEY ثم اعرض النماذج المتاحة.",
+              "환경 변수 VEYRA_API_KEY를 설정하고 모델을 조회하세요.",
+            )}
+            footer={
+              <>
+                <Button asChild>
+                  <Link to="/docs">
+                    {text("开发文档", "Documentation", "الوثائق", "개발 문서")}
+                  </Link>
+                </Button>
+                <Button variant="primary" asChild>
+                  <Link to="/console/connect">
+                    {text(
+                      "完整接入配置",
+                      "Full setup",
+                      "الإعداد الكامل",
+                      "전체 설정",
+                    )}
+                  </Link>
+                </Button>
+              </>
+            }
+          >
+            {[endpoint, sample].map((value, i) => (
+              <div className="quick-snippet" key={i}>
+                <strong>
+                  {i
+                    ? "cURL"
+                    : text(
+                        "基础地址",
+                        "Base URL",
+                        "العنوان الأساسي",
+                        "기본 주소",
+                      )}
+                </strong>
+                <Button
+                  size="small"
+                  onClick={() =>
+                    void copyText(
+                      value,
+                      text("已复制", "Copied", "تم النسخ", "복사됨"),
+                      text("复制失败", "Copy failed", "فشل النسخ", "복사 실패"),
+                    )
+                  }
+                >
+                  <Copy size={14} />
+                  {text("复制", "Copy", "نسخ", "복사")}
+                </Button>
+                <code dir="ltr">{value}</code>
+              </div>
+            ))}
+          </Modal>
         </div>
       </div>
       <div className="console-overview-metrics">
