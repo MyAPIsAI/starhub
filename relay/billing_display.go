@@ -11,26 +11,27 @@ import (
 )
 
 type BillingDisplay struct {
-	Video         *VideoPolicyEvidence `json:"video,omitempty"`
-	Error         string               `json:"error,omitempty"`
-	Schema        string               `json:"schema"`
-	Available     bool                 `json:"available"`
-	Kind          string               `json:"kind,omitempty"`
-	Mode          string               `json:"mode,omitempty"`
-	Group         string               `json:"group,omitempty"`
-	PriceVersion  string               `json:"price_version,omitempty"`
-	Unit          string               `json:"unit,omitempty"`
-	Rates         map[string]string    `json:"rates,omitempty"`
-	Multipliers   map[string]string    `json:"multipliers,omitempty"`
-	Expression    string               `json:"expression,omitempty"`
-	Window        string               `json:"window,omitempty"`
-	Timezone      string               `json:"timezone,omitempty"`
-	Usage         *dto.Usage           `json:"usage,omitempty"`
-	Native        *channel.TaskPricing `json:"native,omitempty"`
-	Plugin        *PluginBillingFacts  `json:"plugin,omitempty"`
-	ChargedNano   string               `json:"charged_nano"`
-	UnfundedNano  string               `json:"unfunded_nano"`
-	ReservationID string               `json:"reservation_id,omitempty"`
+	ExemptionReason string               `json:"exemption_reason,omitempty"`
+	Video           *VideoPolicyEvidence `json:"video,omitempty"`
+	Error           string               `json:"error,omitempty"`
+	Schema          string               `json:"schema"`
+	Available       bool                 `json:"available"`
+	Kind            string               `json:"kind,omitempty"`
+	Mode            string               `json:"mode,omitempty"`
+	Group           string               `json:"group,omitempty"`
+	PriceVersion    string               `json:"price_version,omitempty"`
+	Unit            string               `json:"unit,omitempty"`
+	Rates           map[string]string    `json:"rates,omitempty"`
+	Multipliers     map[string]string    `json:"multipliers,omitempty"`
+	Expression      string               `json:"expression,omitempty"`
+	Window          string               `json:"window,omitempty"`
+	Timezone        string               `json:"timezone,omitempty"`
+	Usage           *dto.Usage           `json:"usage,omitempty"`
+	Native          *channel.TaskPricing `json:"native,omitempty"`
+	Plugin          *PluginBillingFacts  `json:"plugin,omitempty"`
+	ChargedNano     string               `json:"charged_nano"`
+	UnfundedNano    string               `json:"unfunded_nano"`
+	ReservationID   string               `json:"reservation_id,omitempty"`
 }
 
 func frozenDecimal(value *big.Rat) string {
@@ -64,6 +65,10 @@ func DescribeBilling(entry *model.Log) BillingDisplay {
 		return result
 	}
 	p := evidence.Price
+	if validateChannelExemption(evidence) != nil || evidence.ExemptionReason != entry.BillingExemption {
+		return result
+	}
+	result.ExemptionReason = evidence.ExemptionReason
 	result.Error = evidence.Error
 	result.Available = true
 	result.Kind = evidence.Kind

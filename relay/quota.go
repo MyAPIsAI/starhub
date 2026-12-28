@@ -251,6 +251,13 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		return errors.New("unsupported settlement log status")
 	}
 	actual := ComputeUsageQuota(pd, usage)
+	exemption := ""
+	if pd != nil && pd.ChannelBillingPolicy != nil && usage.ResponseFacts != nil {
+		exemption = pd.ChannelBillingPolicy.Exemption(*usage.ResponseFacts)
+	}
+	if exemption != "" {
+		actual = 0
+	}
 	pricingFailed := actual < 0
 	if pricingFailed {
 		actual = 0
@@ -261,6 +268,7 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		originalModel = requestedModel[0]
 	}
 	entry := &model.Log{
+		BillingExemption:  exemption,
 		RoutingEvidence:   usage.RoutingEvidence,
 		UsageSource:       usage.UsageSource,
 		UpstreamRequestID: usage.UpstreamRequestID,
@@ -282,6 +290,9 @@ func PostConsumeQuotaWithPrice(pd *PriceData, userID, tokenID int64, tokenName s
 		ExactFeeMicroUSD:  ExactFeeMicroUSD(pd, usage),
 		ExactFeeNanoUSD:   strconv.FormatInt(ComputeUsageNano(pd, usage), 10),
 		RequestID:         requestID,
+	}
+	if exemption != "" {
+		entry.ExactFeeMicroUSD, entry.ExactFeeNanoUSD = 0, "0"
 	}
 	if pd != nil {
 		entry.QuotaReservationID = pd.QuotaReservationID

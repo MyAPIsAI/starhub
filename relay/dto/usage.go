@@ -7,15 +7,18 @@
 // IR before being re-serialized for the client (P3.2 format matrix).
 package dto
 
+import "starhub/common"
+
 // Usage mirrors the OpenAI usage report. The detail fields are subsets of
 // the totals (OpenAI counts cached / audio tokens inside prompt_tokens and
 // completion_tokens) and drive the fine-grained settlement pricing.
 type Usage struct {
-	RoutingEvidence   string `json:"-"`
-	UsageSource       string `json:"-"`
-	UpstreamRequestID string `json:"-"`
-	RoutingFallback   bool   `json:"-"`
-	ActualVendor      string `json:"-"`
+	ResponseFacts     *common.ResponseBillingFacts `json:"-"`
+	RoutingEvidence   string                       `json:"-"`
+	UsageSource       string                       `json:"-"`
+	UpstreamRequestID string                       `json:"-"`
+	RoutingFallback   bool                         `json:"-"`
+	ActualVendor      string                       `json:"-"`
 	// RequestProtocol is gateway-owned metadata; upstream JSON cannot set it.
 	RequestProtocol string `json:"-"`
 	// RequestStatus is a gateway-owned outcome, defaulting to success.

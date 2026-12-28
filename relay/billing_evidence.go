@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 
 	"starhub/common"
 	"starhub/model"
@@ -15,14 +16,16 @@ import (
 // BillingEvidence contains prices and classified meter facts, never content.
 // The whole document is frozen inside the durable settlement intent.
 type BillingEvidence struct {
-	Video   *VideoPolicyEvidence `json:"video,omitempty"`
-	Error   string               `json:"error,omitempty"`
-	Version int                  `json:"version"`
-	Kind    string               `json:"kind"`
-	Price   PriceData            `json:"price"`
-	Usage   *dto.Usage           `json:"usage,omitempty"`
-	Native  *channel.TaskPricing `json:"native,omitempty"`
-	Plugin  *PluginBillingFacts  `json:"plugin,omitempty"`
+	ResponseFacts   *common.ResponseBillingFacts `json:"response_facts,omitempty"`
+	ExemptionReason string                       `json:"exemption_reason,omitempty"`
+	Video           *VideoPolicyEvidence         `json:"video,omitempty"`
+	Error           string                       `json:"error,omitempty"`
+	Version         int                          `json:"version"`
+	Kind            string                       `json:"kind"`
+	Price           PriceData                    `json:"price"`
+	Usage           *dto.Usage                   `json:"usage,omitempty"`
+	Native          *channel.TaskPricing         `json:"native,omitempty"`
+	Plugin          *PluginBillingFacts          `json:"plugin,omitempty"`
 }
 
 // MarkBillingEvidenceFailure preserves the original prices and meter facts.
@@ -87,6 +90,13 @@ func ApplyBillingEvidence(entry *model.Log, raw string) error {
 		return errors.New("billing evidence does not match settlement")
 	}
 	entry.PriceVersion = evidence.Price.PriceVersion
+	if err := validateChannelExemption(evidence); err != nil {
+		return err
+	}
+	entry.BillingExemption = evidence.ExemptionReason
+	if entry.BillingExemption != "" && (entry.Quota != 0 || entry.QuotaRemainderNano != 0 || entry.UnfundedQuota != 0 || entry.UnfundedQuotaRemainderNano != 0) {
+		return errors.New("exempt settlement must have zero quota")
+	}
 	if evidence.Usage != nil {
 		entry.PromptTokens, entry.CompletionTokens = evidence.Usage.PromptTokens, evidence.Usage.CompletionTokens
 	}
@@ -94,7 +104,9 @@ func ApplyBillingEvidence(entry *model.Log, raw string) error {
 	if evidence.Kind == "video_policy" && evidence.Video != nil {
 		entry.PromptTokens, _ = strconv.ParseInt(evidence.Video.Facts["prompt_tokens"], 10, 64)
 		entry.CompletionTokens, _ = strconv.ParseInt(evidence.Video.Facts["completion_tokens"], 10, 64)
-		entry.ErrorCode = evidence.Video.RefundReason
+		if !strings.HasPrefix(evidence.Video.RefundReason, "channel_policy_") {
+			entry.ErrorCode = evidence.Video.RefundReason
+		}
 	}
 	if evidence.Error != "" {
 		if evidence.Error != "pricing_expression_failed" || entry.Quota != 0 {
@@ -122,7 +134,12 @@ func attachTokenBillingEvidence(entry *model.Log, price *PriceData, usage *Usage
 	if frozen.ModelName == "" {
 		frozen.ModelName = entry.Model
 	}
-	return setBillingEvidence(entry, BillingEvidence{Version: 1, Kind: "tokens", Price: frozen, Usage: copy})
+	evidence := BillingEvidence{Version: 1, Kind: "tokens", Price: frozen, Usage: copy, ResponseFacts: usage.ResponseFacts}
+	if frozen.ChannelBillingPolicy != nil && usage.ResponseFacts != nil {
+		evidence.ExemptionReason = frozen.ChannelBillingPolicy.Exemption(*usage.ResponseFacts)
+	}
+	entry.BillingExemption = evidence.ExemptionReason
+	return setBillingEvidence(entry, evidence)
 }
 
 func setBillingEvidence(entry *model.Log, evidence BillingEvidence) error {
@@ -146,6 +163,18 @@ func RecomputeBilledNano(entry *model.Log) (string, error) {
 	}
 	if evidence.Price.PriceVersion != entry.PriceVersion || evidence.Price.ModelName != entry.Model || evidence.Price.AmountUnit != entry.AmountUnit || (evidence.Usage != nil && (evidence.Usage.PromptTokens != entry.PromptTokens || evidence.Usage.CompletionTokens != entry.CompletionTokens)) {
 		return "", errors.New("billing evidence does not match the metering record")
+	}
+	if err := validateChannelExemption(evidence); err != nil {
+		return "", err
+	}
+	if evidence.ExemptionReason != entry.BillingExemption {
+		return "", errors.New("billing exemption does not match the log")
+	}
+	if evidence.ExemptionReason != "" {
+		if entry.Quota != 0 || entry.QuotaRemainderNano != 0 || entry.UnfundedQuota != 0 || entry.UnfundedQuotaRemainderNano != 0 {
+			return "", errors.New("exempt record contains a monetary charge")
+		}
+		return "0", nil
 	}
 	var quota int64
 	switch evidence.Kind {
@@ -201,4 +230,33 @@ func RecomputeBilledNano(entry *model.Log) (string, error) {
 		return strconv.FormatInt(quota, 10), nil
 	}
 	return common.QuotaMoney(quota, 0).String(), nil
+}
+
+func validateChannelExemption(evidence BillingEvidence) error {
+	switch evidence.Kind {
+	case "tokens", "image_per_call", "image_tokens", "native", "image_expression", "plugin", "video_policy":
+	default:
+		return errors.New("unsupported billing evidence kind")
+	}
+	reason := ""
+	if evidence.Price.ChannelBillingPolicy != nil && evidence.ResponseFacts != nil {
+		reason = evidence.Price.ChannelBillingPolicy.Exemption(*evidence.ResponseFacts)
+	}
+	if reason != evidence.ExemptionReason {
+		return errors.New("billing exemption does not match the frozen channel policy")
+	}
+	return nil
+}
+
+// WithChannelBillingFacts freezes policy and response observations into monetary evidence.
+func WithChannelBillingFacts(raw string, policy common.ChannelBillingPolicy, facts common.ResponseBillingFacts) (string, string, error) {
+	var evidence BillingEvidence
+	if json.Unmarshal([]byte(raw), &evidence) != nil || evidence.Version != 1 {
+		return "", "", errors.New("billing evidence unavailable or unsupported")
+	}
+	evidence.Price.ChannelBillingPolicy = &policy
+	evidence.ResponseFacts = &facts
+	evidence.ExemptionReason = policy.Exemption(facts)
+	encoded, err := json.Marshal(evidence)
+	return string(encoded), evidence.ExemptionReason, err
 }

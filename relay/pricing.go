@@ -24,11 +24,12 @@ import (
 // resolution, video seconds, ...) via AddOtherRatio — the image / video
 // relays (P3) plug in here without touching the settlement core.
 type PriceData struct {
-	TaskPolicy             *taskpricing.Policy `json:"task_policy,omitempty"`
-	PriceVersion           int64               `json:"price_version"`
-	AmountUnit             string              `json:"amount_unit,omitempty"`
-	OtherRatioExact        string              `json:"other_ratio_exact,omitempty"`
-	QuotaReservationID     string              `json:"-"`
+	ChannelBillingPolicy   *common.ChannelBillingPolicy `json:"channel_billing_policy,omitempty"`
+	TaskPolicy             *taskpricing.Policy          `json:"task_policy,omitempty"`
+	PriceVersion           int64                        `json:"price_version"`
+	AmountUnit             string                       `json:"amount_unit,omitempty"`
+	OtherRatioExact        string                       `json:"other_ratio_exact,omitempty"`
+	QuotaReservationID     string                       `json:"-"`
 	ModelName              string
 	ModelRatio             float64
 	CompletionRatio        float64

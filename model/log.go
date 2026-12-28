@@ -55,6 +55,7 @@ func utcMidnight() int64 {
 }
 
 type Log struct {
+	BillingExemption           string                         `gorm:"size:32;not null;default:''" json:"billing_exemption,omitempty"`
 	AdmissionEvidence          *common.QuotaAdmissionSnapshot `gorm:"serializer:json;type:text" json:"admission_evidence,omitempty"`
 	BillingRecoveryStatus      string                         `gorm:"-" json:"billing_recovery_status,omitempty"`
 	BillingRecoveryCompletedAt int64                          `gorm:"-" json:"billing_recovery_completed_at,omitempty"`
