@@ -2,7 +2,7 @@
   --drawer-width: 600px;
 }
 .native-key-editor fieldset {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 .native-key-editor fieldset > :is(h3, p, details, div, .native-key-full) {
   grid-column: 1/-1;
@@ -27,9 +27,12 @@
   overflow-wrap: anywhere;
 }
 .native-key-editor h3 {
-  margin: 12px 0 0;
-  padding-block: 12px;
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding-block: 14px 0;
+  border-top: 1px solid var(--border);
   font-size: 15px;
   color: var(--text);
 }
@@ -40,10 +43,39 @@
   align-content: start;
 }
 .native-key-editor .native-key-models {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  padding: 22px 0 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.native-key-editor .drawer-body {
+  padding-top: 14px;
+}
+.native-key-editor h3:first-child {
+  border-top: 0;
+}
+.native-key-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
   background: var(--subtle);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.native-key-editor h3 .native-key-step {
+  margin-inline-end: 0;
+}
+.native-key-editor .native-key-models[open] > summary {
+  margin-bottom: 16px;
+}
+.native-key-editor .native-key-models > :is(label, .cm-actions) {
+  margin-top: 12px;
 }
 .native-key-editor .native-key-models h3 {
   margin: 0;
@@ -79,7 +111,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  flex-basis: 100%;
+  flex: 1 1 240px;
   justify-content: space-between;
   color: var(--muted);
   font-size: 13px;

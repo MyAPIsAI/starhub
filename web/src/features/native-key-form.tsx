@@ -83,6 +83,7 @@ export function NativeKeyForm({
     : !originalExpiry ||
       expirySeconds !== Date.parse(originalExpiry + "Z") / 1000;
   const quotaPanel = useRef<HTMLDetailsElement>(null);
+  const accessPanel = useRef<HTMLDetailsElement>(null);
   const pending = useRef(false);
   const nameInput = useRef<HTMLInputElement>(null);
   const modelField = useRef<HTMLDetailsElement>(null);
@@ -178,6 +179,7 @@ export function NativeKeyForm({
       (!Number.isSafeInteger(expirySeconds) ||
         expirySeconds * 1000 <= Date.now())
     ) {
+      if (accessPanel.current) accessPanel.current.open = true;
       setError(
         c(
           "请指定未来的到期时间（UTC）。",
@@ -472,6 +474,7 @@ export function NativeKeyForm({
           )}
           <form
             id={item ? "edit-key-form" : "new-key-form"}
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               void submit();
@@ -488,7 +491,8 @@ export function NativeKeyForm({
               }}
             >
               <h3>
-                01 · {c("基本设置", "Basic settings", "الإعدادات الأساسية")}
+                <span className="native-key-step">1</span>
+                {c("名称", "Name", "الاسم")}
               </h3>
               <div className="native-key-name-field">
                 <label htmlFor={nameId}>
@@ -518,6 +522,10 @@ export function NativeKeyForm({
                   </p>
                 )}
               </div>
+              <h3>
+                <span className="native-key-step">2</span>
+                {c("服务分组", "Service group", "مجموعة الخدمة")}
+              </h3>
               <label>
                 {c("服务器分组", "Server group", "مجموعة الخادم")}
                 <select
@@ -647,14 +655,14 @@ export function NativeKeyForm({
                 </details>
               )}
               <details
-                open
                 className="native-key-models"
                 ref={modelField}
                 tabIndex={-1}
                 aria-describedby="native-model-help"
               >
                 <summary>
-                  02 · {c("模型授权", "Model permissions", "صلاحيات النماذج")} (
+                  <span className="native-key-step">3</span>
+                  {c("模型授权", "Model permissions", "صلاحيات النماذج")} (
                   {selected.length})
                 </summary>
                 <p>
@@ -756,7 +764,7 @@ export function NativeKeyForm({
               </details>
               <details className="native-key-models" ref={quotaPanel}>
                 <summary>
-                  03 ·{" "}
+                  <span className="native-key-step">4</span>
                   {c("消费与周期", "Spending and period", "الإنفاق والفترة")}
                 </summary>
                 <label>
@@ -845,50 +853,55 @@ export function NativeKeyForm({
                       )}
                 </p>
               </details>
-              <h3>04 · {c("访问控制", "Access controls", "ضوابط الوصول")}</h3>
-              <label>
-                {c("有效期", "Validity", "الصلاحية")}
-                <select
-                  className="select-trigger"
-                  value={permanent ? "never" : "until"}
-                  onChange={(e) => setPermanent(e.target.value === "never")}
-                >
-                  <option value="never">
-                    {c("永久有效", "No expiry", "بلا انتهاء")}
-                  </option>
-                  <option value="until">
-                    {c("指定到期日", "Expires at", "ينتهي في")}
-                  </option>
-                </select>
-              </label>
-              {!permanent && (
+              <details className="native-key-models" ref={accessPanel}>
+                <summary>
+                  <span className="native-key-step">5</span>
+                  {c("访问控制", "Access controls", "ضوابط الوصول")}
+                </summary>
                 <label>
+                  {c("有效期", "Validity", "الصلاحية")}
+                  <select
+                    className="select-trigger"
+                    value={permanent ? "never" : "until"}
+                    onChange={(e) => setPermanent(e.target.value === "never")}
+                  >
+                    <option value="never">
+                      {c("永久有效", "No expiry", "بلا انتهاء")}
+                    </option>
+                    <option value="until">
+                      {c("指定到期日", "Expires at", "ينتهي في")}
+                    </option>
+                  </select>
+                </label>
+                {!permanent && (
+                  <label>
+                    {c(
+                      "到期时间（UTC，精确到秒）",
+                      "Expiry (UTC, seconds)",
+                      "وقت الانتهاء (UTC بالثواني)",
+                    )}
+                    <Input
+                      type="datetime-local"
+                      required
+                      step={1}
+                      value={expiry}
+                      onChange={(e) => setExpiry(e.target.value)}
+                    />
+                  </label>
+                )}
+                <label className="native-key-full">
                   {c(
-                    "到期时间（UTC，精确到秒）",
-                    "Expiry (UTC, seconds)",
-                    "وقت الانتهاء (UTC بالثواني)",
+                    "允许的 IP 地址（每行一个，留空不限）",
+                    "Allowed IP addresses (one per line, empty for unrestricted)",
+                    "عناوين IP المسموحة، عنوان لكل سطر، فارغ دون قيد",
                   )}
-                  <Input
-                    type="datetime-local"
-                    required
-                    step={1}
-                    value={expiry}
-                    onChange={(e) => setExpiry(e.target.value)}
+                  <textarea
+                    className="input"
+                    value={ips}
+                    onChange={(e) => setIps(e.target.value)}
                   />
                 </label>
-              )}
-              <label className="native-key-full">
-                {c(
-                  "允许的 IP 地址（每行一个，留空不限）",
-                  "Allowed IP addresses (one per line, empty for unrestricted)",
-                  "عناوين IP المسموحة، عنوان لكل سطر، فارغ دون قيد",
-                )}
-                <textarea
-                  className="input"
-                  value={ips}
-                  onChange={(e) => setIps(e.target.value)}
-                />
-              </label>
+              </details>
             </fieldset>
           </form>
           {!choices && (
