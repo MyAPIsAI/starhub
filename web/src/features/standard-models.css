@@ -83,15 +83,9 @@
   overflow-wrap: anywhere;
 }
 .sm-model-inspector.task-dialog {
-  top: 0;
-  left: auto;
-  inset-inline-end: 0;
-  transform: none;
-  width: min(720px, 100vw);
-  height: 100dvh;
-  max-height: 100dvh;
-  border-radius: 0;
-  animation: none;
+  width: min(780px, calc(100vw - 48px));
+  height: auto;
+  max-height: calc(100dvh - 48px);
 }
 .sm-model-inspector .task-dialog-header {
   padding: 18px 24px 16px;
@@ -338,8 +332,9 @@
 }
 @media (max-width: 640px) {
   .sm-model-inspector.task-dialog {
-    width: 100vw;
-    border-radius: 0;
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 28px);
+    border-radius: 16px;
   }
   .sm-model-inspector .task-dialog-header {
     padding: 16px;

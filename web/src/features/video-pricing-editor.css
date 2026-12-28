@@ -235,7 +235,7 @@
   overflow-wrap: anywhere;
 }
 .sm-model-inspector.task-dialog.sm-model-inspector--expanded {
-  width: min(1120px, 100vw);
+  width: min(1120px, calc(100vw - 24px));
 }
 .vp-form input:focus-visible {
   outline: 2px solid var(--brand);
