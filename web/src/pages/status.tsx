@@ -79,6 +79,8 @@ export default function StatusPage() {
   for (const model of allModels) counts[model.state]++;
   const filtered = search || sampleFilter !== "all" || statusFilter !== "all";
   const incidentImpact =
+    !!view &&
+    !view.scope &&
     !notices.isError &&
     notices.data?.some(
       (notice) =>
@@ -88,7 +90,9 @@ export default function StatusPage() {
   let state: PublicServiceState = view?.state ?? "unknown";
   if (incidentImpact && state !== "unavailable") state = "degraded";
   const unconfirmed =
-    query.isPending || query.isError || notices.isPending || notices.isError;
+    query.isPending ||
+    query.isError ||
+    (!view?.scope && (notices.isPending || notices.isError));
   if (unconfirmed && state === "operational") state = "unknown";
   const labels: Record<PublicServiceState, string> = {
     operational: text(
@@ -155,11 +159,17 @@ export default function StatusPage() {
             </div>
             <h1>{text("服务状态", "Service status", "حالة الخدمة")}</h1>
             <p>
-              {text(
-                "查看公开模型的近期表现与每日历史，快速定位请求异常。",
-                "Review recent requests and daily history for public models.",
-                "راجع الطلبات الأخيرة والسجل اليومي للنماذج العامة.",
-              )}
+              {view?.scope
+                ? text(
+                    "查看所选分组的近期表现与每日历史。",
+                    "Review recent requests and daily history for the selected group.",
+                    "راجع الطلبات الأخيرة والسجل اليومي للمجموعة المحددة.",
+                  )
+                : text(
+                    "查看公开模型的近期表现与每日历史，快速定位请求异常。",
+                    "Review recent requests and daily history for public models.",
+                    "راجع الطلبات الأخيرة والسجل اليومي للنماذج العامة.",
+                  )}
             </p>
           </div>
           <div className="public-status-snapshot">
@@ -278,11 +288,17 @@ export default function StatusPage() {
                         "حالة الخدمة غير مؤكدة",
                       )
                     : view?.models.length === 0 && !incidentImpact
-                      ? text(
-                          "暂无公开模型",
-                          "No public models",
-                          "لا توجد نماذج عامة",
-                        )
+                      ? view.scope
+                        ? text(
+                            "该范围暂无模型",
+                            "No models in this scope",
+                            "لا توجد نماذج في هذا النطاق",
+                          )
+                        : text(
+                            "暂无公开模型",
+                            "No public models",
+                            "لا توجد نماذج عامة",
+                          )
                       : labels[state]}
               </h2>
               <p>
@@ -313,11 +329,17 @@ export default function StatusPage() {
         <div className="public-status-rules">
           <p>
             <AlertCircle size={14} />
-            {text(
-              "统计范围：公开模型在已开放资源上的已记录请求。",
-              "Scope: recorded requests on resources available to public models.",
-              "النطاق: الطلبات المسجلة على موارد النماذج العامة.",
-            )}
+            {view?.scope
+              ? text(
+                  "统计纳入所选服务分组的已记录请求。",
+                  "Statistics cover recorded requests in the selected service group.",
+                  "تشمل الإحصاءات الطلبات المسجلة في مجموعة الخدمة المحددة.",
+                )
+              : text(
+                  "统计范围：公开模型在已开放资源上的已记录请求。",
+                  "Scope: recorded requests on resources available to public models.",
+                  "النطاق: الطلبات المسجلة على موارد النماذج العامة.",
+                )}
           </p>
           <details>
             <summary>
@@ -518,11 +540,17 @@ export default function StatusPage() {
                       "No models match these filters.",
                       "لا نماذج تطابق التصفية.",
                     )
-                  : text(
-                      "暂无已配置的公开模型。",
-                      "No public models are configured.",
-                      "لم يتم إعداد نماذج عامة.",
-                    )}
+                  : view?.scope
+                    ? text(
+                        "该范围暂无可展示的模型。",
+                        "There are no models to display in this scope.",
+                        "لا توجد نماذج لعرضها في هذا النطاق.",
+                      )
+                    : text(
+                        "暂无已配置的公开模型。",
+                        "No public models are configured.",
+                        "لم يتم إعداد نماذج عامة.",
+                      )}
               </p>
               {filtered && (
                 <Button

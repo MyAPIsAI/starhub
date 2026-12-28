@@ -82,6 +82,13 @@ export function usePublicStatus(group = "", internal = false) {
         (!view.scope ||
           view.scope.kind !== kind ||
           !Array.isArray(view.scope.groups) ||
+          view.scope.groups.some(
+            (row) =>
+              !row ||
+              typeof row.id !== "string" ||
+              !row.id ||
+              typeof row.name !== "string",
+          ) ||
           !Number.isSafeInteger(view.scope.min_samples) ||
           view.scope.min_samples < 1 ||
           (group && view.scope.group !== group) ||
