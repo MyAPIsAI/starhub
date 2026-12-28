@@ -329,111 +329,8 @@ export default function ModelDetail() {
                       )}
                 </strong>
               </div>
-              <div id="quality" style={{ scrollMarginTop: 100 }}>
-                <small>
-                  {text("服务质量", "Service quality", "جودة الخدمة")}
-                </small>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "var(--space-2)",
-                    alignItems: "center",
-                    marginTop: 4,
-                  }}
-                >
-                  {modelQuality && modelQuality.total_requests > 0 ? (
-                    <>
-                      <span
-                        className="mono"
-                        style={{
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted)",
-                        }}
-                        dir="ltr"
-                      >
-                        {text("成功率", "Success", "النجاح")}:{" "}
-                        <strong
-                          style={{
-                            color:
-                              modelQuality.success_rate >= 0.99
-                                ? "var(--success)"
-                                : modelQuality.success_rate >= 0.97
-                                  ? "var(--warning, #e0a030)"
-                                  : "var(--danger)",
-                          }}
-                        >
-                          {(modelQuality.success_rate * 100).toFixed(1)}%
-                        </strong>
-                      </span>
-                      <span
-                        className="mono"
-                        style={{
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted)",
-                        }}
-                        dir="ltr"
-                      >
-                        {text("P95 延迟", "P95 latency", "زمن P95")}:{" "}
-                        <strong
-                          style={{
-                            color:
-                              measuredP95 === null
-                                ? "var(--muted)"
-                                : measuredP95 < 3000
-                                  ? "var(--success)"
-                                  : "var(--danger)",
-                          }}
-                        >
-                          {measuredP95 === null
-                            ? noLatencyData
-                            : `${measuredP95}ms`}
-                        </strong>
-                      </span>
-                      <span
-                        className="mono"
-                        style={{
-                          fontSize: "var(--text-xs)",
-                          color: "var(--muted)",
-                        }}
-                        dir="ltr"
-                      >
-                        {text("请求数", "Requests", "الطلبات")}:{" "}
-                        <strong>{modelQuality.total_requests}</strong>
-                      </span>
-                    </>
-                  ) : (
-                    <span
-                      style={{
-                        fontSize: "var(--text-xs)",
-                        color: "var(--muted)",
-                      }}
-                    >
-                      {text(
-                        "暂无请求数据",
-                        "No request data yet",
-                        "لا توجد بيانات طلبات بعد",
-                      )}
-                    </span>
-                  )}
-                  <Link
-                    to={`/console/service-quality?model=${encodeURIComponent(model.id)}`}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      color: "var(--brand)",
-                      fontSize: "var(--text-xs)",
-                      textDecoration: "none",
-                    }}
-                  >
-                    <ShieldCheck size={13} />
-                    {text("查看趋势", "View trends", "عرض الاتجاهات")}
-                  </Link>
-                </div>
-              </div>
             </section>
-            <ModelRequestTrend model={model.id} />
+
             {model.kind === "smart" && (
               <section className="access-panel">
                 <h2>
@@ -460,14 +357,487 @@ export default function ModelDetail() {
                 </p>
               </section>
             )}
-            <section className="access-panel access-public-comparison">
-              <h2>
+            <div className="access-detail-columns">
+              <section className="access-panel">
+                <div className="access-panel-heading">
+                  <h2>
+                    {text(
+                      "当前分组价格",
+                      "Your service group rates",
+                      "أسعار مجموعة الخدمة",
+                    )}
+                  </h2>
+                  <label className="access-inline-label">
+                    {text("服务分组", "Service group", "مجموعة الخدمة")}
+                    <select
+                      value={tier ?? ""}
+                      disabled={!groups.length}
+                      onChange={(e) => setTier(e.target.value)}
+                    >
+                      {!groups.length && (
+                        <option value="">
+                          {text(
+                            "暂无可用分组",
+                            "No available group",
+                            "لا توجد مجموعة متاحة",
+                          )}
+                        </option>
+                      )}
+                      {groups.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p className="access-muted">
+                  {text(
+                    "后端报价 · 按模型计价方式及单位展示 · 已计入当前分组倍率",
+                    "Backend quotes · Configured billing units · Current group multiplier included",
+                    "أسعار الخادم حسب وحدات النموذج وشاملة معامل المجموعة الحالية",
+                  )}
+                </p>
+                {!price?.available ? (
+                  <div className="access-notice access-error">
+                    {text(
+                      "当前服务分组暂无可用模型。请选择其他分组查看，不会自动换模。",
+                      "No model is available in this group. Choose another group to inspect rates.",
+                      "لا يوجد نموذج متاح في هذه المجموعة. اختر مجموعة أخرى لعرض الأسعار.",
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {model.kind === "smart" && (
+                      <div className="access-price-estimate">
+                        <strong dir={price.canEstimate ? "ltr" : undefined}>
+                          {price.canEstimate
+                            ? `${formatMoney(price.minAmountNano!, "call")}–${formatMoney(price.maxAmountNano!, "call")}`
+                            : text(
+                                "暂不可估算",
+                                "Estimate unavailable",
+                                "التقدير غير متاح",
+                              )}
+                        </strong>
+                        <span>
+                          {text(
+                            price.rates.every(
+                              (rate) => rate.rule.mode === "tokens",
+                            )
+                              ? "每次模拟请求估算：普通输入 1,000 + 输出 300 词元，不含缓存。报价失败的候选不计入区间；具体原因见下表。下方仅含支持客户端协议的文本候选，实际范围还需满足密钥白名单及请求能力。"
+                              : "候选采用不同计价规则；区间按下方各自示例用量估算，不是统一词元单价。报价失败候选未计入区间；实际仍受密钥授权、协议和能力约束。",
+                            price.rates.every(
+                              (rate) => rate.rule.mode === "tokens",
+                            )
+                              ? "Estimate per request: 1,000 uncached input + 300 output tokens, no cache. Candidates below are further limited by the key allowlist and request capabilities."
+                              : "Candidates use different pricing rules and the example usage shown below. This is not a common token unit rate. Failed quotes are excluded; key permissions, protocols and capabilities still apply.",
+                            price.rates.every(
+                              (rate) => rate.rule.mode === "tokens",
+                            )
+                              ? "تقدير لكل طلب: 1000 رمز إدخال + 300 إخراج بلا تخزين. تخضع القائمة لصلاحيات المفتاح وقدرات الطلب."
+                              : "للمرشحين قواعد فوترة واستخدام أمثلة مختلفة كما هو مبين أدناه، وليس سعرا موحدا للرموز. تستثنى عروض الأسعار الفاشلة وتبقى قيود المفتاح والبروتوكولات والقدرات.",
+                          )}
+                        </span>
+                      </div>
+                    )}
+                    {model.kind === "specified" ? (
+                      <div className="directory-detail-single">
+                        <DirectoryPrice
+                          plazaPricing={model.pricing}
+                          unavailableReason={model.unavailable_reason}
+                          lang={lang}
+                        />
+                        {model.pricing.mode === "per_token" && (
+                          <p className="access-muted">
+                            {text(
+                              "缓存读取 / 写入（美元 / 百万词元）：",
+                              "Cache read / write (USD / million tokens): ",
+                              "قراءة / كتابة التخزين (دولار / مليون رمز): ",
+                            )}
+                            {amounts?.cacheRead !== undefined
+                              ? `$${amounts.cacheRead}`
+                              : "—"}{" "}
+                            /{" "}
+                            {amounts?.cacheWrite !== undefined
+                              ? `$${amounts.cacheWrite}`
+                              : "—"}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <div
+                          className="access-table-wrap"
+                          tabIndex={0}
+                          role="region"
+                          aria-label={text(
+                            "模型价格表，可横向滚动",
+                            "Model price table, horizontally scrollable",
+                            "جدول الأسعار قابل للتمرير أفقيًا",
+                          )}
+                        >
+                          <table className="access-table">
+                            <thead>
+                              <tr>
+                                <th>{text("模型", "Model", "النموذج")}</th>
+                                <th>
+                                  {text(
+                                    "当前报价与估算假设",
+                                    "Current quote and assumptions",
+                                    "التسعير الحالي وافتراضات التقدير",
+                                  )}
+                                </th>
+                                <th>
+                                  {text(
+                                    "缓存单价",
+                                    "Cache unit rates",
+                                    "أسعار التخزين",
+                                  )}
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {price.rates.map((rate) => (
+                                <tr key={rate.model.id}>
+                                  <td>
+                                    <Link
+                                      state={state}
+                                      to={`/models/${encodeURIComponent(rate.model.id)}?from=${encodeURIComponent(returnTo)}`}
+                                    >
+                                      {rate.model.name}
+                                    </Link>
+                                  </td>
+                                  <td>
+                                    <DirectoryPrice rate={rate} lang={lang} />
+                                  </td>
+                                  <td>
+                                    {rate.rule.mode === "tokens" &&
+                                    rate.quote ? (
+                                      <>
+                                        {text(
+                                          "读取 / 写入",
+                                          "Read / write",
+                                          "قراءة / كتابة",
+                                        )}
+                                        <br />
+                                        {rate.cacheRead !== undefined
+                                          ? `$${rate.cacheRead}`
+                                          : "—"}{" "}
+                                        /{" "}
+                                        {rate.cacheWrite !== undefined
+                                          ? `$${rate.cacheWrite}`
+                                          : "—"}
+                                        <br />
+                                        <small>
+                                          {text(
+                                            "美元 / 百万词元",
+                                            "USD / million tokens",
+                                            "دولار / مليون رمز",
+                                          )}
+                                        </small>
+                                      </>
+                                    ) : (
+                                      text(
+                                        "以左侧规则为准",
+                                        "See configured rule",
+                                        "حسب القاعدة المحددة",
+                                      )
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                    <p className="access-muted">
+                      {text(
+                        `分组倍率 ${model.pricing.group_ratio}× 已包含在上述售价中，不重复计算。未配置缓存价格显示 —，不代表免费。历史账单保留请求当时费率。`,
+                        `Group multiplier ${model.pricing.group_ratio}× is already included. An unconfigured cache rate is —, not free. Historical bills retain their original rates.`,
+                        `معامل المجموعة ${model.pricing.group_ratio}× محسوب بالفعل. — لا تعني المجانية. تحتفظ الفواتير السابقة بالأسعار الأصلية.`,
+                      )}
+                    </p>
+                  </>
+                )}
+                {tierPrices.length > 0 && (
+                  <details className="access-details">
+                    <summary>
+                      {text(
+                        "查看当前分组价格",
+                        "Current group rates",
+                        "أسعار المجموعة الحالية",
+                      )}
+                    </summary>
+                    <p className="access-muted">
+                      {text(
+                        "SLA 为运营方发布的分组目标，与模型实测统计分开，不代表合同保证。空白指标未发布。",
+                        "SLA values are operator-published group targets, separate from model observations and without a contractual guarantee. Blank metrics are unpublished.",
+                        "قيم SLA أهداف للمجموعة ينشرها المشغّل، منفصلة عن إحصاءات النموذج وليست ضمانًا تعاقديًا. المقاييس الفارغة غير منشورة.",
+                      )}
+                    </p>
+                    <div
+                      className="access-table-wrap"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={text(
+                        "模型价格表，可横向滚动",
+                        "Model price table, horizontally scrollable",
+                        "جدول الأسعار قابل للتمرير أفقيًا",
+                      )}
+                    >
+                      <table className="access-table">
+                        <thead>
+                          <tr>
+                            <th>{text("分组", "Group", "المجموعة")}</th>
+                            <th>
+                              {text(
+                                "当前实际价格",
+                                "Current effective price",
+                                "السعر الفعلي الحالي",
+                              )}
+                            </th>
+                            <th>
+                              {text(
+                                "模型7天成功率/P95",
+                                "Model success/P95 (7d)",
+                                "نجاح النموذج/P95 (7 أيام)",
+                              )}
+                            </th>
+                            <th>
+                              {text("SLA 目标", "SLA targets", "أهداف SLA")}
+                            </th>
+                            <th>{text("辅助倍率", "Multiplier", "المعامل")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tierPrices.map(
+                            ({ tier: group, price: groupPrice }) => (
+                              <tr
+                                key={group.id}
+                                className={
+                                  !groupPrice?.available
+                                    ? "detail-group-unavailable"
+                                    : ""
+                                }
+                              >
+                                <td>{group.id}</td>
+                                <td>
+                                  {groupPrice?.available ? (
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 8,
+                                      }}
+                                    >
+                                      <DirectoryPrice
+                                        plazaPricing={model.pricing}
+                                        unavailableReason={
+                                          model.unavailable_reason
+                                        }
+                                        lang={lang}
+                                        compact
+                                      />
+                                      <Link
+                                        to={`/console/keys?create=1&model=${encodeURIComponent(model.id)}&group=${encodeURIComponent(group.id)}`}
+                                        style={{
+                                          fontSize: "var(--text-xs)",
+                                          color: "var(--brand)",
+                                          textDecoration: "none",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        {text(
+                                          "用此分组",
+                                          "Use group",
+                                          "استخدم",
+                                        )}
+                                      </Link>
+                                    </div>
+                                  ) : (
+                                    <span style={{ color: "var(--muted)" }}>
+                                      {text(
+                                        "暂不可用",
+                                        "Unavailable",
+                                        "غير متاح",
+                                      )}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  {modelQuality &&
+                                  modelQuality.total_requests > 0 ? (
+                                    <span
+                                      className="mono"
+                                      style={{ fontSize: "var(--text-xs)" }}
+                                      dir="ltr"
+                                    >
+                                      {(
+                                        modelQuality.success_rate * 100
+                                      ).toFixed(1)}
+                                      % /{" "}
+                                      {measuredP95 === null
+                                        ? noLatencyData
+                                        : `${measuredP95}ms`}
+                                    </span>
+                                  ) : (
+                                    <Link
+                                      to={`/console/service-quality?model=${encodeURIComponent(model.id)}`}
+                                      style={{
+                                        fontSize: "var(--text-xs)",
+                                        color: "var(--brand)",
+                                        textDecoration: "none",
+                                      }}
+                                    >
+                                      {text("查看", "View", "عرض")}
+                                    </Link>
+                                  )}
+                                </td>
+                                <td>
+                                  {groupPrice?.available ? (
+                                    <ServiceLevelValue
+                                      value={plazaDetail.data?.group_sla}
+                                      text={text}
+                                    />
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                                <td>{model.pricing.group_ratio}×</td>
+                              </tr>
+                            ),
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                )}
+              </section>
+              <section className="access-panel access-performance">
+                <div id="quality" style={{ scrollMarginTop: 100 }}>
+                  <small>
+                    {text("服务质量", "Service quality", "جودة الخدمة")}
+                  </small>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: "var(--space-2)",
+                      alignItems: "center",
+                      marginTop: 4,
+                    }}
+                  >
+                    {modelQuality && modelQuality.total_requests > 0 ? (
+                      <>
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: "var(--text-xs)",
+                            color: "var(--muted)",
+                          }}
+                          dir="ltr"
+                        >
+                          {text("成功率", "Success", "النجاح")}:{" "}
+                          <strong
+                            style={{
+                              color:
+                                modelQuality.success_rate >= 0.99
+                                  ? "var(--success)"
+                                  : modelQuality.success_rate >= 0.97
+                                    ? "var(--warning, #e0a030)"
+                                    : "var(--danger)",
+                            }}
+                          >
+                            {(modelQuality.success_rate * 100).toFixed(1)}%
+                          </strong>
+                        </span>
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: "var(--text-xs)",
+                            color: "var(--muted)",
+                          }}
+                          dir="ltr"
+                        >
+                          {text("P95 延迟", "P95 latency", "زمن P95")}:{" "}
+                          <strong
+                            style={{
+                              color:
+                                measuredP95 === null
+                                  ? "var(--muted)"
+                                  : measuredP95 < 3000
+                                    ? "var(--success)"
+                                    : "var(--danger)",
+                            }}
+                          >
+                            {measuredP95 === null
+                              ? noLatencyData
+                              : `${measuredP95}ms`}
+                          </strong>
+                        </span>
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: "var(--text-xs)",
+                            color: "var(--muted)",
+                          }}
+                          dir="ltr"
+                        >
+                          {text("请求数", "Requests", "الطلبات")}:{" "}
+                          <strong>{modelQuality.total_requests}</strong>
+                        </span>
+                      </>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: "var(--text-xs)",
+                          color: "var(--muted)",
+                        }}
+                      >
+                        {text(
+                          "暂无请求数据",
+                          "No request data yet",
+                          "لا توجد بيانات طلبات بعد",
+                        )}
+                      </span>
+                    )}
+                    <Link
+                      to={`/console/service-quality?model=${encodeURIComponent(model.id)}`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        color: "var(--brand)",
+                        fontSize: "var(--text-xs)",
+                        textDecoration: "none",
+                      }}
+                    >
+                      <ShieldCheck size={13} />
+                      {text("查看趋势", "View trends", "عرض الاتجاهات")}
+                    </Link>
+                  </div>
+                </div>
+                <details className="access-detail-fold">
+                  <summary>
+                    {text(
+                      "30 天请求趋势",
+                      "30-day request trends",
+                      "اتجاه الطلبات خلال 30 يومًا",
+                    )}
+                  </summary>
+                  <ModelRequestTrend model={model.id} />
+                </details>
+              </section>
+            </div>
+            <details className="access-panel access-detail-fold access-public-comparison">
+              <summary>
                 {text(
                   "官方参考与平台报价",
                   "Official reference and platform prices",
                   "المرجع الرسمي وأسعار المنصة",
                 )}
-              </h2>
+              </summary>
               <p className="access-muted">
                 {text(
                   "平台报价来自后端当前分组，已包含分组倍率，实际按密钥分组计费。官方参考由平台维护，不自动改变平台计费。",
@@ -480,358 +850,8 @@ export default function ModelDetail() {
                 plazaQuote={{ model, group: quoteGroup }}
                 detailed
               />
-            </section>
-            <section className="access-panel">
-              <div className="access-panel-heading">
-                <h2>
-                  {text(
-                    "当前分组价格",
-                    "Your service group rates",
-                    "أسعار مجموعة الخدمة",
-                  )}
-                </h2>
-                <label className="access-inline-label">
-                  {text("服务分组", "Service group", "مجموعة الخدمة")}
-                  <select
-                    value={tier ?? ""}
-                    disabled={!groups.length}
-                    onChange={(e) => setTier(e.target.value)}
-                  >
-                    {!groups.length && (
-                      <option value="">
-                        {text(
-                          "暂无可用分组",
-                          "No available group",
-                          "لا توجد مجموعة متاحة",
-                        )}
-                      </option>
-                    )}
-                    {groups.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p className="access-muted">
-                {text(
-                  "后端报价 · 按模型计价方式及单位展示 · 已计入当前分组倍率",
-                  "Backend quotes · Configured billing units · Current group multiplier included",
-                  "أسعار الخادم حسب وحدات النموذج وشاملة معامل المجموعة الحالية",
-                )}
-              </p>
-              {!price?.available ? (
-                <div className="access-notice access-error">
-                  {text(
-                    "当前服务分组暂无可用模型。请选择其他分组查看，不会自动换模。",
-                    "No model is available in this group. Choose another group to inspect rates.",
-                    "لا يوجد نموذج متاح في هذه المجموعة. اختر مجموعة أخرى لعرض الأسعار.",
-                  )}
-                </div>
-              ) : (
-                <>
-                  {model.kind === "smart" && (
-                    <div className="access-price-estimate">
-                      <strong dir={price.canEstimate ? "ltr" : undefined}>
-                        {price.canEstimate
-                          ? `${formatMoney(price.minAmountNano!, "call")}–${formatMoney(price.maxAmountNano!, "call")}`
-                          : text(
-                              "暂不可估算",
-                              "Estimate unavailable",
-                              "التقدير غير متاح",
-                            )}
-                      </strong>
-                      <span>
-                        {text(
-                          price.rates.every(
-                            (rate) => rate.rule.mode === "tokens",
-                          )
-                            ? "每次模拟请求估算：普通输入 1,000 + 输出 300 词元，不含缓存。报价失败的候选不计入区间；具体原因见下表。下方仅含支持客户端协议的文本候选，实际范围还需满足密钥白名单及请求能力。"
-                            : "候选采用不同计价规则；区间按下方各自示例用量估算，不是统一词元单价。报价失败候选未计入区间；实际仍受密钥授权、协议和能力约束。",
-                          price.rates.every(
-                            (rate) => rate.rule.mode === "tokens",
-                          )
-                            ? "Estimate per request: 1,000 uncached input + 300 output tokens, no cache. Candidates below are further limited by the key allowlist and request capabilities."
-                            : "Candidates use different pricing rules and the example usage shown below. This is not a common token unit rate. Failed quotes are excluded; key permissions, protocols and capabilities still apply.",
-                          price.rates.every(
-                            (rate) => rate.rule.mode === "tokens",
-                          )
-                            ? "تقدير لكل طلب: 1000 رمز إدخال + 300 إخراج بلا تخزين. تخضع القائمة لصلاحيات المفتاح وقدرات الطلب."
-                            : "للمرشحين قواعد فوترة واستخدام أمثلة مختلفة كما هو مبين أدناه، وليس سعرا موحدا للرموز. تستثنى عروض الأسعار الفاشلة وتبقى قيود المفتاح والبروتوكولات والقدرات.",
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {model.kind === "specified" ? (
-                    <div className="directory-detail-single">
-                      <DirectoryPrice
-                        plazaPricing={model.pricing}
-                        unavailableReason={model.unavailable_reason}
-                        lang={lang}
-                      />
-                      {model.pricing.mode === "per_token" && (
-                        <p className="access-muted">
-                          {text(
-                            "缓存读取 / 写入（美元 / 百万词元）：",
-                            "Cache read / write (USD / million tokens): ",
-                            "قراءة / كتابة التخزين (دولار / مليون رمز): ",
-                          )}
-                          {amounts?.cacheRead !== undefined
-                            ? `$${amounts.cacheRead}`
-                            : "—"}{" "}
-                          /{" "}
-                          {amounts?.cacheWrite !== undefined
-                            ? `$${amounts.cacheWrite}`
-                            : "—"}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <div
-                        className="access-table-wrap"
-                        tabIndex={0}
-                        role="region"
-                        aria-label={text(
-                          "模型价格表，可横向滚动",
-                          "Model price table, horizontally scrollable",
-                          "جدول الأسعار قابل للتمرير أفقيًا",
-                        )}
-                      >
-                        <table className="access-table">
-                          <thead>
-                            <tr>
-                              <th>{text("模型", "Model", "النموذج")}</th>
-                              <th>
-                                {text(
-                                  "当前报价与估算假设",
-                                  "Current quote and assumptions",
-                                  "التسعير الحالي وافتراضات التقدير",
-                                )}
-                              </th>
-                              <th>
-                                {text(
-                                  "缓存单价",
-                                  "Cache unit rates",
-                                  "أسعار التخزين",
-                                )}
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {price.rates.map((rate) => (
-                              <tr key={rate.model.id}>
-                                <td>
-                                  <Link
-                                    state={state}
-                                    to={`/models/${encodeURIComponent(rate.model.id)}?from=${encodeURIComponent(returnTo)}`}
-                                  >
-                                    {rate.model.name}
-                                  </Link>
-                                </td>
-                                <td>
-                                  <DirectoryPrice rate={rate} lang={lang} />
-                                </td>
-                                <td>
-                                  {rate.rule.mode === "tokens" && rate.quote ? (
-                                    <>
-                                      {text(
-                                        "读取 / 写入",
-                                        "Read / write",
-                                        "قراءة / كتابة",
-                                      )}
-                                      <br />
-                                      {rate.cacheRead !== undefined
-                                        ? `$${rate.cacheRead}`
-                                        : "—"}{" "}
-                                      /{" "}
-                                      {rate.cacheWrite !== undefined
-                                        ? `$${rate.cacheWrite}`
-                                        : "—"}
-                                      <br />
-                                      <small>
-                                        {text(
-                                          "美元 / 百万词元",
-                                          "USD / million tokens",
-                                          "دولار / مليون رمز",
-                                        )}
-                                      </small>
-                                    </>
-                                  ) : (
-                                    text(
-                                      "以左侧规则为准",
-                                      "See configured rule",
-                                      "حسب القاعدة المحددة",
-                                    )
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-                  <p className="access-muted">
-                    {text(
-                      `分组倍率 ${model.pricing.group_ratio}× 已包含在上述售价中，不重复计算。未配置缓存价格显示 —，不代表免费。历史账单保留请求当时费率。`,
-                      `Group multiplier ${model.pricing.group_ratio}× is already included. An unconfigured cache rate is —, not free. Historical bills retain their original rates.`,
-                      `معامل المجموعة ${model.pricing.group_ratio}× محسوب بالفعل. — لا تعني المجانية. تحتفظ الفواتير السابقة بالأسعار الأصلية.`,
-                    )}
-                  </p>
-                </>
-              )}
-              {tierPrices.length > 0 && (
-                <details className="access-details">
-                  <summary>
-                    {text(
-                      "查看当前分组价格",
-                      "Current group rates",
-                      "أسعار المجموعة الحالية",
-                    )}
-                  </summary>
-                  <p className="access-muted">
-                    {text(
-                      "SLA 为运营方发布的分组目标，与模型实测统计分开，不代表合同保证。空白指标未发布。",
-                      "SLA values are operator-published group targets, separate from model observations and without a contractual guarantee. Blank metrics are unpublished.",
-                      "قيم SLA أهداف للمجموعة ينشرها المشغّل، منفصلة عن إحصاءات النموذج وليست ضمانًا تعاقديًا. المقاييس الفارغة غير منشورة.",
-                    )}
-                  </p>
-                  <div
-                    className="access-table-wrap"
-                    tabIndex={0}
-                    role="region"
-                    aria-label={text(
-                      "模型价格表，可横向滚动",
-                      "Model price table, horizontally scrollable",
-                      "جدول الأسعار قابل للتمرير أفقيًا",
-                    )}
-                  >
-                    <table className="access-table">
-                      <thead>
-                        <tr>
-                          <th>{text("分组", "Group", "المجموعة")}</th>
-                          <th>
-                            {text(
-                              "当前实际价格",
-                              "Current effective price",
-                              "السعر الفعلي الحالي",
-                            )}
-                          </th>
-                          <th>
-                            {text(
-                              "模型7天成功率/P95",
-                              "Model success/P95 (7d)",
-                              "نجاح النموذج/P95 (7 أيام)",
-                            )}
-                          </th>
-                          <th>
-                            {text("SLA 目标", "SLA targets", "أهداف SLA")}
-                          </th>
-                          <th>{text("辅助倍率", "Multiplier", "المعامل")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tierPrices.map(
-                          ({ tier: group, price: groupPrice }) => (
-                            <tr
-                              key={group.id}
-                              className={
-                                !groupPrice?.available
-                                  ? "detail-group-unavailable"
-                                  : ""
-                              }
-                            >
-                              <td>{group.id}</td>
-                              <td>
-                                {groupPrice?.available ? (
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: 8,
-                                    }}
-                                  >
-                                    <DirectoryPrice
-                                      plazaPricing={model.pricing}
-                                      unavailableReason={
-                                        model.unavailable_reason
-                                      }
-                                      lang={lang}
-                                      compact
-                                    />
-                                    <Link
-                                      to={`/console/keys?create=1&model=${encodeURIComponent(model.id)}&group=${encodeURIComponent(group.id)}`}
-                                      style={{
-                                        fontSize: "var(--text-xs)",
-                                        color: "var(--brand)",
-                                        textDecoration: "none",
-                                        whiteSpace: "nowrap",
-                                      }}
-                                    >
-                                      {text("用此分组", "Use group", "استخدم")}
-                                    </Link>
-                                  </div>
-                                ) : (
-                                  <span style={{ color: "var(--muted)" }}>
-                                    {text(
-                                      "暂不可用",
-                                      "Unavailable",
-                                      "غير متاح",
-                                    )}
-                                  </span>
-                                )}
-                              </td>
-                              <td>
-                                {modelQuality &&
-                                modelQuality.total_requests > 0 ? (
-                                  <span
-                                    className="mono"
-                                    style={{ fontSize: "var(--text-xs)" }}
-                                    dir="ltr"
-                                  >
-                                    {(modelQuality.success_rate * 100).toFixed(
-                                      1,
-                                    )}
-                                    % /{" "}
-                                    {measuredP95 === null
-                                      ? noLatencyData
-                                      : `${measuredP95}ms`}
-                                  </span>
-                                ) : (
-                                  <Link
-                                    to={`/console/service-quality?model=${encodeURIComponent(model.id)}`}
-                                    style={{
-                                      fontSize: "var(--text-xs)",
-                                      color: "var(--brand)",
-                                      textDecoration: "none",
-                                    }}
-                                  >
-                                    {text("查看", "View", "عرض")}
-                                  </Link>
-                                )}
-                              </td>
-                              <td>
-                                {groupPrice?.available ? (
-                                  <ServiceLevelValue
-                                    value={plazaDetail.data?.group_sla}
-                                    text={text}
-                                  />
-                                ) : (
-                                  "—"
-                                )}
-                              </td>
-                              <td>{model.pricing.group_ratio}×</td>
-                            </tr>
-                          ),
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
-              )}
-            </section>
+            </details>
+
             {model.pricing.mode === "per_token" && (
               <section className="access-panel">
                 <h2>{text("定价详情", "Pricing details", "تفاصيل التسعير")}</h2>
@@ -1061,14 +1081,14 @@ export default function ModelDetail() {
                 </section>
               )}
             {supportsClient && (
-              <section className="access-panel">
-                <h2>
+              <details className="access-panel access-detail-fold">
+                <summary>
                   {text(
-                    "在你的工具中选择模型",
+                    "快速接入 · 在工具中选择模型",
                     "Select the model in your tool",
                     "اختر النموذج في أداتك",
                   )}
-                </h2>
+                </summary>
                 <p>
                   {text(
                     "接入中心会根据目标工具生成正确的协议、地址和模型默认值。复制配置后，可发起真实请求验证（可能产生费用），再到调用明细查看实际模型与费用。",
@@ -1093,7 +1113,7 @@ export default function ModelDetail() {
                     <ArrowRight size={16} />
                   </Link>
                 </Button>
-              </section>
+              </details>
             )}
           </>
         )}

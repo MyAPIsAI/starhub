@@ -407,3 +407,31 @@
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+.access-detail-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.access-detail-columns > *,
+.access-detail-fold {
+  min-width: 0;
+}
+.access-performance > div > small {
+  font-weight: 600;
+  font-size: 15px;
+}
+.access-detail-fold > summary {
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.access-performance details {
+  margin-top: 16px;
+}
+@media (max-width: 1040px) {
+  .access-detail-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
