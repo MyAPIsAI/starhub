@@ -739,6 +739,9 @@ func (f *relayFlow) begin(ch *model.Channel) {
 	} else {
 		f.vendor = ""
 	}
+	if ch.Vendor != "" {
+		f.vendor = ch.Vendor
+	}
 	common.SetRelayRouteHeaders(f.w.Header(), f.req.modelName, f.vendor, f.modelFallback || len(f.trail) > 0 || ch.RuntimeStage != model.RoutingNormal)
 	f.skipUnsent(ch.ID)
 	f.trail = append(f.trail, strconv.FormatInt(ch.ID, 10))

@@ -19,6 +19,7 @@ export type DirectoryModel = Omit<
 > & {
   description: ModelItem["description"] & { ko?: string };
   vendor: ModelItem["vendor"] | "MyAPIs";
+  channelVendors?: { id: string; name: string }[];
   kind: "specified" | "smart";
   candidateIds?: string[];
 };

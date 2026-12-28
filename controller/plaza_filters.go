@@ -104,6 +104,9 @@ func (f *plazaFilters) matches(row *plazaRow) bool {
 	}
 	if f.query != "" {
 		hay := strings.ToLower(row.Name + " " + row.ID + " " + row.Vendor + " " + row.VendorDisplay + " " + row.Description + " " + strings.Join(row.Tags, " ") + " " + row.ModelType + " " + plazaCapabilitySearchText(row))
+		for _, vendor := range row.ChannelVendors {
+			hay += " " + strings.ToLower(vendor.ID+" "+vendor.Name)
+		}
 		if row.Vendor == "bytedance" {
 			hay += " doubao 豆包 byte dance"
 		}
@@ -116,7 +119,13 @@ func (f *plazaFilters) matches(row *plazaRow) bool {
 		}
 	}
 	if len(f.vendors) > 0 && !f.vendors[row.Vendor] {
-		return false
+		matched := false
+		for _, vendor := range row.ChannelVendors {
+			matched = matched || f.vendors[vendor.ID]
+		}
+		if !matched {
+			return false
+		}
 	}
 	// Tags use AND semantics: selecting "vision" and "function_call" means
 	// the model must support both. OR would make the result set grow as the

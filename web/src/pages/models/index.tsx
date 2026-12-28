@@ -646,6 +646,18 @@ function PublicModelSquare() {
                     <h2>{model.name}</h2>
                     <ArrowUpRight size={17} />
                   </Link>
+                  {!!model.channelVendors?.length && (
+                    <p className="catalog-channel-vendors">
+                      {text(
+                        "渠道厂商：",
+                        "Channel vendors: ",
+                        "مزوّدو القنوات: ",
+                      )}
+                      {model.channelVendors
+                        .map((vendor) => vendor.name)
+                        .join(" · ")}
+                    </p>
+                  )}
                   <ModelIdCopy id={model.id} />
                   {model.description[lang] && (
                     <p className="catalog-description">

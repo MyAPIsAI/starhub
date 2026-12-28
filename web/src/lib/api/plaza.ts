@@ -43,6 +43,7 @@ export interface PlazaPricing {
 }
 
 export interface PlazaRow {
+  channel_vendors?: { id: string; name: string }[];
   model_type?: string;
   input_modalities?: string[];
   output_modalities?: string[];
@@ -324,6 +325,7 @@ export function plazaToDirectoryModel(row: PlazaRow): PlazaDirectoryModel {
     name: row.name,
     vendor: row.vendor_display || row.vendor,
     vendorId: row.vendor,
+    channelVendors: row.channel_vendors,
     kind: "specified",
     capabilities,
     contextLength: row.context_length,

@@ -198,6 +198,18 @@ export default function ModelDetail() {
                 </h1>
                 <ModelIdCopy id={model.id} />
                 {model.description[lang] && <p>{model.description[lang]}</p>}
+                {!!model.channelVendors?.length && (
+                  <p>
+                    {text(
+                      "渠道厂商：",
+                      "Channel vendors: ",
+                      "مزوّدو القنوات: ",
+                    )}
+                    {model.channelVendors
+                      .map((vendor) => vendor.name)
+                      .join(" · ")}
+                  </p>
+                )}
               </div>
               <div className="access-actions">
                 {canConnect ? (

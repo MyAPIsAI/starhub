@@ -241,6 +241,12 @@ func PlazaFilters(w http.ResponseWriter, r *http.Request) {
 		if _, ok := vendorLabel[rows[i].Vendor]; !ok {
 			vendorLabel[rows[i].Vendor] = rows[i].VendorDisplay
 		}
+		for _, vendor := range rows[i].ChannelVendors {
+			if vendor.ID != rows[i].Vendor {
+				vendorCount[vendor.ID]++
+				vendorLabel[vendor.ID] = vendor.Name
+			}
+		}
 		for _, tag := range rows[i].Tags {
 			tagCount[tag]++
 		}

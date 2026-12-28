@@ -206,20 +206,21 @@ func plazaPriceFromInputs(inputs setting.PricingInputs, group, userGroup string)
 // plazaRow is one model as the plaza API presents it. Prices are always USD;
 // currency conversion is a presentation concern and belongs to the client.
 type plazaRow struct {
-	ModelType               string              `json:"model_type"`
-	InputModalities         []string            `json:"input_modalities"`
-	OutputModalities        []string            `json:"output_modalities"`
-	ID                      string              `json:"id"`
-	Name                    string              `json:"name"`
-	Vendor                  string              `json:"vendor"`
-	VendorDisplay           string              `json:"vendor_display"`
-	Description             string              `json:"description"`
-	Descriptions            model.LocalizedText `json:"descriptions,omitempty"`
-	Tags                    []string            `json:"tags"`
-	ContextLength           int64               `json:"context_length"`
-	MaxOutput               int64               `json:"max_output"`
-	Protocols               []string            `json:"protocols"`
-	SupportsChatCompletions bool                `json:"supports_chat_completions"`
+	ChannelVendors          []plazaChannelVendor `json:"channel_vendors,omitempty"`
+	ModelType               string               `json:"model_type"`
+	InputModalities         []string             `json:"input_modalities"`
+	OutputModalities        []string             `json:"output_modalities"`
+	ID                      string               `json:"id"`
+	Name                    string               `json:"name"`
+	Vendor                  string               `json:"vendor"`
+	VendorDisplay           string               `json:"vendor_display"`
+	Description             string               `json:"description"`
+	Descriptions            model.LocalizedText  `json:"descriptions,omitempty"`
+	Tags                    []string             `json:"tags"`
+	ContextLength           int64                `json:"context_length"`
+	MaxOutput               int64                `json:"max_output"`
+	Protocols               []string             `json:"protocols"`
+	SupportsChatCompletions bool                 `json:"supports_chat_completions"`
 
 	Pricing plazaPricingJSON `json:"pricing"`
 
@@ -312,6 +313,39 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 	if err := model.DB.Where("status = ?", common.ChannelStatusEnabled).Find(&enabledChannels).Error; err != nil {
 		return nil, err
 	}
+	resourceStates, err := model.ReadChannelResourceStates(enabledChannels)
+	if err != nil {
+		return nil, err
+	}
+	channelVendors := map[string]map[string]string{}
+	unspecifiedVendor := map[string]bool{}
+	channelFormats := map[string]map[string]bool{}
+	for _, ch := range enabledChannels {
+		if !access[group] {
+			continue
+		}
+		for _, resource := range resourceStates[ch.ID].Resources {
+			if !resource.Enabled || !containsString(resource.Groups, group) {
+				continue
+			}
+			if channelFormats[resource.Model] == nil {
+				channelFormats[resource.Model] = map[string]bool{}
+			}
+			for _, protocol := range model.ChannelRequestProtocols {
+				if ch.AllowsRequestProtocol(protocol) {
+					channelFormats[resource.Model][protocol] = true
+				}
+			}
+			if ch.Vendor != "" {
+				if channelVendors[resource.Model] == nil {
+					channelVendors[resource.Model] = map[string]string{}
+				}
+				channelVendors[resource.Model][channelVendorID(ch.Vendor)] = ch.Vendor
+			} else {
+				unspecifiedVendor[resource.Model] = true
+			}
+		}
+	}
 	chatModels := make(map[string]bool)
 	for i := range enabledChannels {
 		ch := &enabledChannels[i]
@@ -372,6 +406,13 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 		if row.Vendor == "bytedance" {
 			row.VendorDisplay = "字节跳动"
 		}
+		for id, label := range channelVendors[name] {
+			row.ChannelVendors = append(row.ChannelVendors, plazaChannelVendor{ID: id, Name: label})
+		}
+		sort.Slice(row.ChannelVendors, func(i, j int) bool { return row.ChannelVendors[i].ID < row.ChannelVendors[j].ID })
+		if len(row.ChannelVendors) == 1 && !unspecifiedVendor[name] {
+			row.Vendor, row.VendorDisplay = row.ChannelVendors[0].ID, row.ChannelVendors[0].Name
+		}
 
 		video := prices[name].TaskPolicy != nil || ark.IsVideoModel(name) || name == "sora" || strings.HasPrefix(name, "sora-") || m != nil && m.ModelType == "video"
 		for _, ch := range enabledChannels {
@@ -397,6 +438,15 @@ func buildPlazaRows(ctx context.Context, group, userGroup string, userID int64) 
 			row.ChannelCount = cov.ChannelCount
 			if setting.ContainsGroupRatio(group) && access[group] && m.AllowsGroup(group) {
 				row.Protocols = plazaProtocols(name, cov.ChannelTypes[group], row.Tags, len(responsesRoutes[responsesRouteKey{name, group}].channels) > 0)
+				if allowed := channelFormats[name]; allowed != nil {
+					protocols := []string{}
+					for _, protocol := range row.Protocols {
+						if allowed[protocol] {
+							protocols = append(protocols, protocol)
+						}
+					}
+					row.Protocols = protocols
+				}
 				row.SupportsChatCompletions = chatModels[name] && !service.HasNonChatTags(row.Tags) && containsString(row.Protocols, "OpenAI")
 			}
 		}
