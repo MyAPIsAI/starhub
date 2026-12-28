@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"starhub/common"
+	"starhub/internal/channelguard"
 	"starhub/internal/traffic"
 	"starhub/internal/upstream"
 	"starhub/metric"
@@ -1008,6 +1009,17 @@ type upstreamCall struct {
 func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 	PrepareRequest(*http.Request, string, []byte) error
 }, call upstreamCall) (*http.Response, *attemptResult) {
+	lease, trafficErr := channelguard.Default.Acquire(ch.ID, model.UpstreamEndpointGeneration(ch), ch.TrafficPolicy)
+	if trafficErr != nil {
+		f.skipUnsent(ch.ID)
+		return nil, &attemptResult{outcome: attemptUnsupported, cause: trafficErr}
+	}
+	trafficStarted := false
+	defer func() {
+		if !trafficStarted {
+			lease.Release()
+		}
+	}()
 	ctx := f.ctx
 	if call.ctx != nil {
 		ctx = call.ctx
@@ -1077,7 +1089,8 @@ func (f *relayFlow) callUpstream(ch *model.Channel, adaptor interface {
 		observation.Entry.RequestGroup = f.currentGroup
 		observation.Stage = "upstream"
 	}
-	resp, err := channel.HTTPClient(adaptor, upstreamHTTPClient).Do(req)
+	trafficStarted = true
+	resp, err := lease.Do(channel.HTTPClient(adaptor, upstreamHTTPClient), req)
 	if err != nil {
 		if f.ctx.Err() == nil {
 			f.protection.verdict = upstream.Verdict{Class: "transport_failure", Scope: "interface", Retry: true}

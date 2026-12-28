@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"starhub/common"
+	"starhub/internal/channelguard"
 	"starhub/internal/upstream"
 	"starhub/relay/channel"
 	"starhub/setting"
@@ -131,6 +132,9 @@ func prepareUpstreamAdmissions(channels []*Channel, group, name string, fallback
 		}
 		for _, ch := range batch {
 			ch.RuntimeModel = ""
+			if profile.Capability != "realtime" && !channelguard.Default.Available(ch.ID, UpstreamEndpointGeneration(ch), ch.TrafficPolicy) {
+				continue
+			}
 			if managed[ch.ID] {
 				if policies[ch.ID] == nil {
 					continue
