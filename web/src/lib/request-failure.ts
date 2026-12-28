@@ -1,4 +1,40 @@
 const messages: Record<string, [string, string, string, string]> = {
+  upstream_credential_rejected: [
+    "上游渠道凭据被拒绝，请联系管理员核对该渠道的 API Key（访问密钥）与访问权限。",
+    "The upstream rejected the channel credentials. Contact an administrator to check the channel API key and access permissions.",
+    "رفضت الخدمة العليا بيانات اعتماد القناة. تواصل مع المسؤول للتحقق من مفتاح القناة وصلاحيات الوصول.",
+    "상위 서비스가 채널 인증 정보를 거부했습니다. 관리자에게 채널 API 키와 접근 권한 확인을 요청하세요.",
+  ],
+  upstream_quota_exhausted: [
+    "上游渠道额度已耗尽，请联系管理员核对上游余额或服务额度。",
+    "The upstream channel quota is exhausted. Contact an administrator to check the provider balance or service quota.",
+    "نفدت حصة القناة لدى الخدمة العليا. تواصل مع المسؤول للتحقق من رصيد المزوّد أو حصة الخدمة.",
+    "상위 채널 한도가 소진되었습니다. 관리자에게 제공업체 잔액 또는 서비스 한도 확인을 요청하세요.",
+  ],
+  upstream_model_unavailable: [
+    "上游渠道无法提供所选模型，请联系管理员核对模型名称、映射与上游授权。",
+    "The upstream channel cannot serve the selected model. Contact an administrator to check its model name, mapping and provider access.",
+    "لا تستطيع القناة العليا توفير النموذج المختار. تواصل مع المسؤول للتحقق من اسم النموذج وتعيينه وإذن المزوّد.",
+    "상위 채널이 선택한 모델을 제공할 수 없습니다. 관리자에게 모델 이름, 매핑 및 제공업체 권한 확인을 요청하세요.",
+  ],
+  upstream_rate_limited: [
+    "上游渠道请求受限，请稍后再试；若持续失败，请联系管理员核对上游速率限制。",
+    "The upstream channel is rate limited. Retry later; if it persists, contact an administrator to check the provider rate limits.",
+    "تجاوزت القناة العليا حد الطلبات. حاول لاحقاً؛ وإذا استمر الفشل فتواصل مع المسؤول للتحقق من حدود المزوّد.",
+    "상위 채널의 요청 속도가 제한되었습니다. 나중에 다시 시도하고 문제가 계속되면 관리자에게 제공업체 속도 제한을 확인해 달라고 요청하세요.",
+  ],
+  upstream_request_rejected: [
+    "上游渠道拒绝了请求，请核对请求参数；若持续失败，请联系管理员检查该模型的上游协议与配置。",
+    "The upstream channel rejected the request. Review its parameters; if it persists, contact an administrator to check the model's provider protocol and configuration.",
+    "رفضت القناة العليا الطلب. راجع المعلمات؛ وإذا استمر الفشل فتواصل مع المسؤول للتحقق من بروتوكول النموذج وإعداداته لدى المزوّد.",
+    "상위 채널이 요청을 거부했습니다. 요청 매개변수를 확인하고 문제가 계속되면 관리자에게 모델의 제공업체 프로토콜과 설정 확인을 요청하세요.",
+  ],
+  upstream_unavailable: [
+    "上游渠道暂时不可用，请稍后再试或联系管理员检查渠道状态。",
+    "The upstream channel is temporarily unavailable. Retry later or contact an administrator to check channel health.",
+    "القناة العليا غير متاحة مؤقتاً. حاول لاحقاً أو تواصل مع المسؤول للتحقق من حالة القناة.",
+    "상위 채널을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하거나 관리자에게 채널 상태 확인을 요청하세요.",
+  ],
   key_unavailable: [
     "当前账户或密钥不可用，请核对密钥状态与有效期。",
     "The account or key is unavailable. Check the key status and expiry.",
@@ -214,7 +250,25 @@ export function requestFailureReason(
 
 export function requestFailureDestination(
   code?: string | null,
-): "session" | "security" | "support" | "models" | "billing" | "keys" {
+):
+  | "session"
+  | "security"
+  | "support"
+  | "upstream"
+  | "models"
+  | "billing"
+  | "keys" {
+  if (
+    [
+      "upstream_credential_rejected",
+      "upstream_quota_exhausted",
+      "upstream_model_unavailable",
+      "upstream_rate_limited",
+      "upstream_request_rejected",
+      "upstream_unavailable",
+    ].includes(code ?? "")
+  )
+    return "upstream";
   if (
     [
       "login_required",

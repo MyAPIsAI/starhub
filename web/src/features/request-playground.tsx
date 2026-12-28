@@ -35,6 +35,7 @@ import {
   sessionQueryIdentity,
   useSessionQueryIdentity,
   useSystemAccess,
+  isAdmin,
 } from "../lib/system-access";
 import { resolveVendor, type LogsResponse } from "../lib/api/usage";
 import { apiGet } from "../lib/api/http";
@@ -56,6 +57,10 @@ import {
   writeStoredContent,
 } from "../lib/region-runtime";
 import { requestReplayStorageKey } from "../lib/request-replay";
+import {
+  requestFailureReason,
+  requestFailureDestination,
+} from "../lib/request-failure";
 
 function readDraft(draftKey: string | null, ttl: number) {
   if (!draftKey) return {};
@@ -797,6 +802,12 @@ function PlaygroundView({
     }
   };
   const error = last?.status === "failed";
+  const upstreamFailure =
+    requestFailureDestination(last?.error_code) === "upstream";
+  const failureReason =
+    requestFailureReason(last?.error_code, i18n.language) ??
+    last?.error_message;
+  const canManageChannels = isAdmin(identity[3]);
   const quota = currentKey ? keyQuotaSummary(currentKey) : null;
   const clearConversation = () => {
     updateConversation([]);
@@ -1552,9 +1563,7 @@ function PlaygroundView({
                         )}
                       </div>
                       {error && (
-                        <p className="playground-chat-error">
-                          {last?.error_message}
-                        </p>
+                        <p className="playground-chat-error">{failureReason}</p>
                       )}
                     </>
                   )}
@@ -1773,7 +1782,7 @@ function PlaygroundView({
                   </strong>
                   <p>
                     {error
-                      ? last.error_message
+                      ? failureReason
                       : c(
                           "此处仅显示接口响应。实际结算状态和费用请查看调用日志。",
                           "This shows the API response only. Check request logs for settlement and charges.",
@@ -1781,6 +1790,7 @@ function PlaygroundView({
                         )}
                   </p>
                   {error && <p>{last.recovery_action}</p>}
+                  {error && last.error_code && <code>{last.error_code}</code>}
                 </div>
               </div>
               <dl className="verify-metrics">
@@ -1854,7 +1864,27 @@ function PlaygroundView({
                     <ArrowRight size={14} />
                   </Link>
                 </Button>
-                {error && (
+                {error && upstreamFailure ? (
+                  <Link
+                    to={
+                      canManageChannels
+                        ? "/console/system/channels"
+                        : "/console/account"
+                    }
+                  >
+                    {canManageChannels
+                      ? c(
+                          "检查上游渠道配置",
+                          "Review upstream channels",
+                          "مراجعة إعدادات القنوات العليا",
+                        )
+                      : c(
+                          "查看账户与支持信息",
+                          "Review account and support",
+                          "مراجعة الحساب والدعم",
+                        )}
+                  </Link>
+                ) : error ? (
                   <>
                     <Link to="/console/billing/recharge">
                       {c("充值余额", "Add balance", "إضافة رصيد")}
@@ -1867,7 +1897,7 @@ function PlaygroundView({
                       )}
                     </Link>
                   </>
-                )}
+                ) : null}
               </div>
               {settlement && (
                 <p role="status">

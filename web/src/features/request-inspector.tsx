@@ -227,6 +227,22 @@ export default function RequestInspector({
   ].includes(record?.error_code ?? "");
   const destination = requestFailureDestination(record?.error_code);
   const destinationInfo = {
+    upstream: {
+      path: isOps ? "/console/system/channels" : "/console/account",
+      label: isOps
+        ? [
+            "检查上游渠道配置",
+            "Review upstream channels",
+            "مراجعة إعدادات القنوات العليا",
+            "상위 채널 설정 확인",
+          ]
+        : [
+            "查看账户与支持信息",
+            "Review account and support",
+            "مراجعة الحساب والدعم",
+            "계정 및 지원 정보 확인",
+          ],
+    },
     session: {
       path: "/login",
       label: [

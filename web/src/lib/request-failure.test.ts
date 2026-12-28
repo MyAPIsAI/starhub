@@ -5,6 +5,27 @@ import {
 } from "./request-failure";
 
 describe("gateway rejection guidance", () => {
+  it("distinguishes provider failures from local key or wallet problems", () => {
+    const codes = [
+      "upstream_credential_rejected",
+      "upstream_quota_exhausted",
+      "upstream_model_unavailable",
+      "upstream_rate_limited",
+      "upstream_request_rejected",
+      "upstream_unavailable",
+    ];
+    for (const code of codes) {
+      expect(requestFailureDestination(code)).toBe("upstream");
+      for (const language of ["zh-CN", "en", "ar", "ko"])
+        expect(requestFailureReason(code, language)).toBeTruthy();
+    }
+    expect(requestFailureReason(codes[0], "zh")).toContain(
+      "上游渠道凭据被拒绝",
+    );
+    expect(requestFailureReason(codes[1], "en")).toContain("provider balance");
+    expect(requestFailureDestination("invalid_api_key")).toBe("keys");
+    expect(requestFailureDestination("upstream_unknown_failure")).toBe("keys");
+  });
   it("does not invent a budget comparison for authentication-stage quota exhaustion", () => {
     expect(
       requestFailureReason(
