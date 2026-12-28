@@ -538,9 +538,7 @@ try {
           .getByRole("menuitem", { name: "官方参考价", exact: true })
           .click();
         await expect(
-          parent
-            .locator("details.sm-inline-fold[open]")
-            .filter({ has: parent.locator(".sm-official-editor") }),
+          parent.locator("details.sm-inline-fold[open] .sm-official-editor"),
         ).toBeVisible();
         await expect(
           parent.locator(".sm-official-editor input").first(),
