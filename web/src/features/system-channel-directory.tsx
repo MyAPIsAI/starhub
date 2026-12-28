@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { ChevronRight, PanelRightOpen, Search } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { ConfirmDialog } from "../components/ui/overlay";
+import { ConfirmDialog, Drawer } from "../components/ui/overlay";
 import { useAdminChannels, type AdminChannel } from "../lib/api/admin";
 import { useDeleteChannel } from "../lib/api/channel";
 import { useServiceGroupCatalog } from "../lib/api/service-group";
@@ -305,6 +305,7 @@ function ChannelDirectoryRow({
   onEdit: (channel: AdminChannel) => void;
 }) {
   const { text } = useSettingsText();
+  const [details, setDetails] = useState(false);
   const [open, setOpen] = useState(false),
     [page, setPage] = useState(0),
     [deleting, setDeleting] = useState(false),
@@ -404,9 +405,9 @@ function ChannelDirectoryRow({
           <Button
             size="icon"
             variant="ghost"
-            aria-label={`${text("查看资源", "View resources", "عرض الموارد")} ${row.name}`}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
+            aria-label={`${channel ? text("渠道详情", "Channel details", "تفاصيل القناة") : text("查看资源", "View resources", "عرض الموارد")} ${row.name}`}
+            aria-expanded={channel ? details : open}
+            onClick={() => (channel ? setDetails(true) : setOpen(!open))}
           >
             <PanelRightOpen size={15} aria-hidden="true" />
           </Button>
@@ -546,6 +547,112 @@ function ChannelDirectoryRow({
         <p role="alert" className="scd-notice">
           {error}
         </p>
+      )}
+      {channel && (
+        <Drawer
+          open={details}
+          onOpenChange={setDetails}
+          title={text("渠道详情", "Channel details", "تفاصيل القناة")}
+          description={`#${channel.id} · ${channel.name}`}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setDetails(false);
+                  setOpen(true);
+                }}
+              >
+                {text("查看资源", "View resources", "عرض الموارد")}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setDetails(false);
+                  onEdit(channel);
+                }}
+              >
+                {text("编辑渠道", "Edit channel", "تحرير القناة")}
+              </Button>
+            </>
+          }
+        >
+          <h3>{text("渠道资料", "Channel profile", "بيانات القناة")}</h3>
+          <dl className="scd-facts">
+            {[
+              [
+                text("性质", "Category", "الفئة"),
+                category ? text(category[0], category[1], category[2]) : "—",
+              ],
+              [text("厂商", "Vendor", "المزوّد"), channel.vendor],
+              [
+                text("适配器", "Adapter", "المحول"),
+                type ? text(...type.label) : channel.type,
+              ],
+              [
+                text("客户端协议", "Client protocols", "البروتوكولات"),
+                channel.supported_protocols?.join(" · ") ||
+                  text("适配器默认", "Adapter defaults", "افتراضي"),
+              ],
+              [
+                text("上游地址（仅域名）", "Upstream origin", "نطاق المنبع"),
+                (() => {
+                  try {
+                    const u = new URL(channel.base_url);
+                    return /^https?:$/.test(u.protocol) ? u.origin : "—";
+                  } catch {
+                    return "—";
+                  }
+                })(),
+              ],
+              [
+                text(
+                  "启用资源 / 总数",
+                  "Enabled / total",
+                  "المفعلة / الإجمالي",
+                ),
+                row.summary
+                  ? `${row.summary.enabled} / ${row.summary.total}`
+                  : "—",
+              ],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>
+                  <bdi>{v || "—"}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <h3>
+            {text("路由与追踪", "Routing and references", "التوجيه والتتبع")}
+          </h3>
+          <dl className="scd-facts">
+            <dt>{text("分组", "Groups", "المجموعات")}</dt>
+            <dd>
+              {row.groups.map((id) => groupNames.get(id) || id).join(" · ") ||
+                "—"}
+            </dd>
+            <dt>
+              {text("优先级 / 权重", "Priority / weight", "الأولوية / الوزن")}
+            </dt>
+            <dd>
+              {channel.priority} / {channel.weight}
+            </dd>
+            <dt>
+              {text(
+                "外部编号 / 端点",
+                "External ID / endpoint",
+                "المعرّف / النقطة",
+              )}
+            </dt>
+            <dd>
+              {channel.external_channel_id || "—"} /{" "}
+              {channel.endpoint_code || "—"}
+            </dd>
+            <dt>{text("运行时路由", "Runtime route", "مسار التشغيل")}</dt>
+            <dd>{text("未确认", "Unconfirmed", "غير مؤكد")}</dd>
+          </dl>
+        </Drawer>
       )}
       <ConfirmDialog
         open={deleting}

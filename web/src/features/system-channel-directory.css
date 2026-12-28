@@ -438,3 +438,27 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+.scd-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 13px;
+  margin: 12px 0 24px;
+}
+.scd-facts > div {
+  display: contents;
+}
+.scd-facts dt,
+.scd-facts dd {
+  padding: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+.scd-facts dt {
+  background: var(--subtle);
+  color: var(--muted);
+}
