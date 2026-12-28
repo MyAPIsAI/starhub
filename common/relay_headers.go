@@ -2,6 +2,7 @@ package common
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 )
 
@@ -11,6 +12,9 @@ func SetRelayRouteHeaders(header http.Header, model, vendor string, fallback boo
 	if vendor == "" {
 		vendor = "unknown"
 	}
+	// Encode UTF-8 metadata so header consumers do not decode it as Latin-1.
+	// Existing ASCII identifiers remain unchanged; JSON keeps the original value.
+	vendor = url.PathEscape(vendor)
 	values := []string{model, vendor, strconv.FormatBool(fallback)}
 	for i, name := range RelayRouteHeaderNames {
 		header.Set(name, values[i%3])
