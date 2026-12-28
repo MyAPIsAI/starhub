@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"starhub/common"
+	"starhub/internal/channelguard"
 	"starhub/metric"
 	"starhub/middleware"
 	"starhub/model"
@@ -108,6 +109,12 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	if err != nil || ch.Type != channel.ChannelTypeTaskPlugin || ch.Status != common.ChannelStatusEnabled || !slices.Contains(model.SplitList(ch.Models), flow.req.modelName) || !slices.Contains(model.ChannelGroups(ch), flow.settleGroup()) {
 		return false
 	}
+	lease, trafficErr := channelguard.Default.Acquire(ch.ID, model.UpstreamEndpointGeneration(ch), ch.TrafficPolicy)
+	if trafficErr != nil {
+		flow.lastErr = trafficErr
+		return false
+	}
+	defer lease.Release()
 	plugin, err := relay.LoadTaskPlugin(flow.ctx, ch.TaskPluginID, true)
 	if err != nil {
 		flow.lastErr = err
@@ -202,7 +209,7 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	defer func() { flow.span.EndAttempt(flow.attempt, outcome, status); flow.attempt = nil }()
 	key, _ := ch.SelectKey()
 	flow.attempt.MarkSent()
-	response, err := plugin.Do(flow.ctx, ch.BaseURL, key, prepared.Request, http.MethodPost)
+	response, err := plugin.Do(channelguard.WithLease(flow.ctx, lease), ch.BaseURL, key, prepared.Request, http.MethodPost)
 	if err != nil || response.Status < 200 || response.Status >= 300 {
 		if err == nil {
 			outcome, status = metric.AttemptUpstreamError, response.Status

@@ -208,3 +208,15 @@ func (b *body) Read(p []byte) (int, error) {
 	return n, err
 }
 func (b *body) Close() error { defer b.finish(); return b.ReadCloser.Close() }
+
+type leaseKey struct{}
+
+func WithLease(ctx context.Context, lease *Lease) context.Context {
+	return context.WithValue(ctx, leaseKey{}, lease)
+}
+func Do(ctx context.Context, client *http.Client, req *http.Request) (*http.Response, error) {
+	if lease, ok := ctx.Value(leaseKey{}).(*Lease); ok {
+		return lease.Do(client, req)
+	}
+	return client.Do(req)
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"starhub/internal/channelguard"
 	"time"
 )
 
@@ -36,7 +37,7 @@ func (p *Plugin) Do(ctx context.Context, base, key string, descriptor Request, m
 	} else {
 		req.Header.Set("X-Api-Key", key)
 	}
-	resp, err := client.Do(req)
+	resp, err := channelguard.Do(ctx, client, req)
 	if err != nil {
 		return Response{}, errors.New("plugin upstream request failed; execution may be uncertain")
 	}
