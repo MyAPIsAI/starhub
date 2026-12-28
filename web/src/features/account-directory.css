@@ -454,3 +454,22 @@
     flex: 1;
   }
 }
+
+.account-summary-facts {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.account-summary-facts div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-block: 10px;
+  font-size: 14px;
+}
+.account-summary-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}

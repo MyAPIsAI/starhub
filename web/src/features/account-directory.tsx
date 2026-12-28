@@ -1,3 +1,4 @@
+import { Drawer } from "../components/ui/overlay";
 import { useConsoleTime as useConsoleClock } from "../components/console-time";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,6 +40,7 @@ export function AccountDirectory({
         : i18n.language === "ko"
           ? ko
           : en;
+  const [summary, setSummary] = useState<AdminUser | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -506,7 +508,7 @@ export function AccountDirectory({
                               )}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                onOpen(u);
+                                setSummary(u);
                               }}
                             >
                               <MoreHorizontal size={16} aria-hidden="true" />
@@ -652,6 +654,96 @@ export function AccountDirectory({
           </details>
         </>
       )}
+      <Drawer
+        open={enabled && !!summary}
+        onOpenChange={(open) => {
+          if (!open) setSummary(null);
+        }}
+        title={text(
+          "账号详情",
+          "Account details",
+          "تفاصيل الحساب",
+          "계정 상세",
+        )}
+        description={summary ? `#${summary.id} · ${summary.username}` : ""}
+        footer={
+          summary && (
+            <>
+              {root && onGrant && (
+                <Button
+                  onClick={() => {
+                    setSummary(null);
+                    onGrant(summary);
+                  }}
+                >
+                  {text(
+                    "调整余额",
+                    "Adjust balance",
+                    "تعديل الرصيد",
+                    "잔액 조정",
+                  )}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setSummary(null);
+                  onOpen(summary);
+                }}
+              >
+                {text(
+                  "完整账号记录",
+                  "Full account record",
+                  "سجل الحساب الكامل",
+                  "전체 계정 기록",
+                )}
+              </Button>
+            </>
+          )
+        }
+      >
+        {summary && (
+          <dl className="account-summary-facts">
+            {[
+              [
+                text("账号状态", "Account status", "حالة الحساب", "계정 상태"),
+                statusLabel(summary.status),
+              ],
+              [text("角色", "Role", "الدور", "역할"), roleLabel(summary.role)],
+              [
+                text("余额", "Balance", "الرصيد", "잔액"),
+                money(quotaMoneyNano(summary.quota_nano, summary.quota)),
+              ],
+              [
+                text(
+                  "累计消费",
+                  "Total spend",
+                  "الإنفاق الإجمالي",
+                  "누적 사용액",
+                ),
+                money(
+                  quotaMoneyNano(summary.used_quota_nano, summary.used_quota),
+                ),
+              ],
+              [
+                text("请求数", "Requests", "الطلبات", "요청 수"),
+                count(summary.directory?.request_count),
+              ],
+              [
+                text("总词元", "Total tokens", "إجمالي الرموز", "총 토큰"),
+                count(summary.directory?.total_tokens),
+              ],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <bdi>{value}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Drawer>
     </section>
   );
 }
