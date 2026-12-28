@@ -89,7 +89,12 @@ export interface ChannelResourceState {
   state: "enabled" | "partial" | "closed";
   total: number;
   enabled: number;
-  resources: { model: string; enabled: boolean }[];
+  resources: {
+    model: string;
+    enabled: boolean;
+    upstream_models?: string[];
+    groups?: string[];
+  }[];
 }
 
 export interface AdminChannel {

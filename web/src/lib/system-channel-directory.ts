@@ -5,6 +5,8 @@ export type DirectoryResource = {
   channel: AdminChannel;
   model: string;
   enabled?: boolean;
+  upstreamModels?: string[];
+  groups?: string[];
 };
 export type DirectoryRow = {
   key: string;
@@ -23,6 +25,12 @@ export const channelGroups = (channel: AdminChannel) => [
       .filter(Boolean),
   ),
 ];
+const identifiers = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every(
+    (id) => typeof id === "string" && !!id.trim() && id === id.trim(),
+  ) &&
+  new Set(value).size === value.length;
 export function knownChannelResources(channel: AdminChannel) {
   const state = channelResourceStatus(channel),
     rows = channel.resource_state?.resources;
@@ -63,8 +71,7 @@ export function browseSystemChannels(
     const ids = channelGroups(channel),
       known = knownChannelResources(channel),
       current = known?.state ?? "unknown";
-    if ((group && !ids.includes(group)) || (status && current !== status))
-      continue;
+    if (status && current !== status) continue;
     const models = known
       ? known.rows.map((row) => row.model)
       : [
@@ -76,11 +83,24 @@ export function browseSystemChannels(
           ),
         ];
     const states = new Map(known?.rows.map((row) => [row.model, row.enabled]));
-    const resources = models.map((model) => ({
-      channel,
-      model,
-      enabled: states.get(model),
-    }));
+    const details = new Map(known?.rows.map((row) => [row.model, row]));
+    const resources = models.map((model) => {
+      const detail = details.get(model);
+      return {
+        channel,
+        model,
+        enabled: states.get(model),
+        upstreamModels: identifiers(detail?.upstream_models)
+          ? detail.upstream_models
+          : undefined,
+        groups: identifiers(detail?.groups) ? detail.groups : undefined,
+      };
+    });
+    const visible = resources.filter(
+      (resource) => !group || (resource.groups ?? ids).includes(group),
+    );
+    if (group && !visible.length && (resources.length || !ids.includes(group)))
+      continue;
     const matches = (model = "") =>
       terms.every((term) =>
         `${channel.name} ${channel.id} ${channel.group} ${model}`
@@ -88,19 +108,31 @@ export function browseSystemChannels(
           .includes(term),
       );
     if (view === "channel") {
-      if (!matches(`${channel.models} ${models.join(" ")}`)) continue;
+      if (
+        !matches(
+          `${channel.models} ${models.join(" ")} ${resources.flatMap((resource) => resource.upstreamModels ?? []).join(" ")}`,
+        )
+      )
+        continue;
       result.set(`channel:${channel.id}`, {
         key: `channel:${channel.id}`,
         name: channel.name,
         channel,
-        resources,
-        groups: ids,
+        resources: visible,
+        groups: resources.every((resource) => resource.groups !== undefined)
+          ? [...new Set(resources.flatMap((resource) => resource.groups ?? []))]
+          : ids,
         summary: known && { enabled: known.enabled, total: known.total },
         status: current,
       });
     } else
-      for (const resource of resources) {
-        if (!matches(resource.model)) continue;
+      for (const resource of visible) {
+        if (
+          !matches(
+            `${resource.model} ${resource.upstreamModels?.join(" ") ?? ""}`,
+          )
+        )
+          continue;
         const key = `model:${resource.model}`,
           row = result.get(key) ?? {
             key,
@@ -110,7 +142,7 @@ export function browseSystemChannels(
             status: "unknown" as DirectoryStatus,
           };
         row.resources.push(resource);
-        row.groups = [...new Set([...row.groups, ...ids])];
+        row.groups = [...new Set([...row.groups, ...(resource.groups ?? ids)])];
         result.set(key, row);
       }
   }

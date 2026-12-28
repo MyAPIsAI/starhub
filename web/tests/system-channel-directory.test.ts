@@ -175,4 +175,63 @@ describe("native channel directory", () => {
       ),
     ).toHaveLength(0);
   });
+  it("uses published upstream aliases and resource groups without expanding channel defaults", () => {
+    const mapped = channel(10, {
+      models: "upstream-one,upstream-two",
+      group: "unpublished-default",
+      resource_state: {
+        state: "enabled",
+        total: 2,
+        enabled: 2,
+        resources: [
+          {
+            model: "public-one",
+            enabled: true,
+            upstream_models: ["upstream-one"],
+            groups: ["default"],
+          },
+          {
+            model: "public-two",
+            enabled: true,
+            upstream_models: ["upstream-two"],
+            groups: ["max"],
+          },
+        ],
+      },
+    });
+    const rows = browseSystemChannels(
+      [mapped],
+      "channel",
+      "upstream-one",
+      "default",
+      "",
+    );
+    expect(rows[0].resources).toMatchObject([
+      {
+        model: "public-one",
+        upstreamModels: ["upstream-one"],
+        groups: ["default"],
+      },
+    ]);
+    expect(rows[0].groups).toEqual(["default", "max"]);
+    expect(
+      browseSystemChannels([mapped], "model", "upstream-two", "default", ""),
+    ).toEqual([]);
+    expect(
+      browseSystemChannels([mapped], "model", "public-two", "max", "")[0]
+        .groups,
+    ).toEqual(["max"]);
+  });
+  it("does not guess missing or malformed mapping metadata from unrelated imported resources", () => {
+    const old = channel(1);
+    expect(
+      browseSystemChannels([old], "channel", "", "", "")[0].resources[0]
+        .upstreamModels,
+    ).toBeUndefined();
+    old.resource_state!.resources[0].upstream_models = [" "];
+    expect(
+      browseSystemChannels([old], "channel", "", "", "")[0].resources[0]
+        .upstreamModels,
+    ).toBeUndefined();
+  });
 });

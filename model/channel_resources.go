@@ -21,8 +21,10 @@ type ChannelResourceDisable struct {
 }
 
 type ChannelResource struct {
-	Model   string `json:"model"`
-	Enabled bool   `json:"enabled"`
+	Model          string   `json:"model"`
+	Enabled        bool     `json:"enabled"`
+	UpstreamModels []string `json:"upstream_models"`
+	Groups         []string `json:"groups"`
 }
 
 type ChannelResourceState struct {
@@ -66,12 +68,15 @@ func readChannelResourceStates(tx *gorm.DB, channels []Channel) (map[int64]Chann
 	}
 	managed := map[int64]ResourceGatewayManagedChannel{}
 	names := map[int64][]string{}
+	details := map[ChannelResourceDisable][]ResourceGatewayRoute{}
 	off := map[ChannelResourceDisable]bool{}
 	for _, row := range owners {
 		managed[row.ChannelID] = row
 	}
 	for _, row := range routes {
 		names[row.ChannelID] = append(names[row.ChannelID], row.Model)
+		key := ChannelResourceDisable{ChannelID: row.ChannelID, Model: row.Model}
+		details[key] = append(details[key], row)
 	}
 	for _, row := range disabled {
 		off[row] = true
@@ -86,8 +91,26 @@ func readChannelResourceStates(tx *gorm.DB, channels []Channel) (map[int64]Chann
 		sort.Strings(models)
 		state := ChannelResourceState{State: "closed", Total: len(models), Resources: make([]ChannelResource, 0, len(models))}
 		for _, name := range models {
-			enabled := available && !off[ChannelResourceDisable{ChannelID: ch.ID, Model: name}]
-			state.Resources = append(state.Resources, ChannelResource{Model: name, Enabled: enabled})
+			key := ChannelResourceDisable{ChannelID: ch.ID, Model: name}
+			enabled := available && !off[key]
+			resource := ChannelResource{Model: name, Enabled: enabled, UpstreamModels: []string{name}, Groups: uniqueModelNames(SplitList(ch.Group))}
+			if _, ok := managed[ch.ID]; ok {
+				resource.UpstreamModels = []string{}
+				resource.Groups = []string{}
+				for _, route := range details[key] {
+					upstream := route.UpstreamModel
+					if upstream == "" {
+						upstream = route.Model
+					}
+					resource.UpstreamModels = append(resource.UpstreamModels, upstream)
+					resource.Groups = append(resource.Groups, route.Group)
+				}
+				resource.UpstreamModels = uniqueModelNames(resource.UpstreamModels)
+				resource.Groups = uniqueModelNames(resource.Groups)
+			}
+			sort.Strings(resource.UpstreamModels)
+			sort.Strings(resource.Groups)
+			state.Resources = append(state.Resources, resource)
 			if enabled {
 				state.Enabled++
 			}

@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"starhub/common"
@@ -61,6 +62,10 @@ func TestChannelResourceStateCountsModelsInsteadOfKeys(t *testing.T) {
 		if err != nil || states[ch.ID].State != state || states[ch.ID].Total != 2 || states[ch.ID].Enabled != enabled {
 			t.Fatalf("resources: %+v %v", states, err)
 		}
+		resource := states[ch.ID].Resources[0]
+		if !reflect.DeepEqual(resource.UpstreamModels, []string{"alpha"}) || !reflect.DeepEqual(resource.Groups, []string{"default", "vip"}) {
+			t.Fatalf("ordinary resource details: %+v", resource)
+		}
 	}
 	check("enabled", 2)
 	if err := DB.Create(&ChannelResourceDisable{ChannelID: ch.ID, Model: "alpha"}).Error; err != nil {
@@ -100,6 +105,17 @@ func TestChannelResourceStateUsesPublishedModelAliases(t *testing.T) {
 	states, err := ReadChannelResourceStates([]Channel{*ch})
 	if err != nil || states[ch.ID].Total != 2 || states[ch.ID].Resources[0].Model != "alpha" {
 		t.Fatalf("published resources: %+v %v", states, err)
+	}
+	resource := states[ch.ID].Resources[0]
+	if !reflect.DeepEqual(resource.UpstreamModels, []string{"alpha"}) || !reflect.DeepEqual(resource.Groups, []string{"default", "vip"}) {
+		t.Fatalf("published resource details: %+v", resource)
+	}
+	if err := DB.Model(&ResourceGatewayRoute{}).Where("channel_id = ? AND model = ?", ch.ID, "alpha").Update("upstream_model", "upstream-alpha").Error; err != nil {
+		t.Fatal(err)
+	}
+	states, err = ReadChannelResourceStates([]Channel{*ch})
+	if err != nil || !reflect.DeepEqual(states[ch.ID].Resources[0].UpstreamModels, []string{"upstream-alpha"}) || states[ch.ID].Total != 2 {
+		t.Fatalf("upstream alias projection: %+v %v", states, err)
 	}
 	if err := DB.Create(&ChannelResourceDisable{ChannelID: ch.ID, Model: "alpha"}).Error; err != nil {
 		t.Fatal(err)

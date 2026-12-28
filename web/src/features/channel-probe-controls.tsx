@@ -23,9 +23,11 @@ import { Modal } from "../components/ui/overlay";
 export function ChannelProbeControls({
   channel,
   compact = false,
+  model,
 }: {
   channel: AdminChannel;
   compact?: boolean;
+  model?: string;
 }) {
   const identity = useSessionQueryIdentity();
   // Keep temporary images scoped to the tested connection and signed-in session.
@@ -37,16 +39,26 @@ export function ChannelProbeControls({
     channel.models,
     channel.model_capabilities,
     channel.task_plugin_id,
+    model,
   ]);
-  return <ProbeControls key={signature} channel={channel} compact={compact} />;
+  return (
+    <ProbeControls
+      key={signature}
+      channel={channel}
+      compact={compact}
+      model={model}
+    />
+  );
 }
 
 function ProbeControls({
   channel,
   compact,
+  model,
 }: {
   channel: AdminChannel;
   compact: boolean;
+  model?: string;
 }) {
   const { text } = useSettingsText();
   const test = useTestChannel();
@@ -54,7 +66,7 @@ function ProbeControls({
   const [image, setImage] = useState<ChannelTestResult>();
   const [probeOpen, setProbeOpen] = useState(false);
   const [probeModel, setProbeModel] = useState(
-    channel.models.split(",")[0]?.trim() ?? "",
+    model ?? channel.models.split(",")[0]?.trim() ?? "",
   );
   const [protocol, setProtocol] = useState(
     defaultChannelProbeProtocol(channel, probeModel),
@@ -139,7 +151,7 @@ function ProbeControls({
           size={compact ? "icon" : "small"}
           aria-label={
             compact
-              ? `${text("测试渠道连接", "Test channel connection", "اختبار اتصال القناة")} ${channel.name}`
+              ? `${text("测试渠道连接", "Test channel connection", "اختبار اتصال القناة")} ${channel.name}${model ? ` · ${model}` : ""}`
               : undefined
           }
           disabled={test.isPending}
@@ -202,7 +214,7 @@ function ProbeControls({
                 setResult(undefined);
               }}
             >
-              {channel.models
+              {(model ?? channel.models)
                 .split(",")
                 .map((model) => model.trim())
                 .filter(Boolean)

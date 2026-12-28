@@ -19,6 +19,7 @@ import { ChannelStatusControl } from "./channel-status-control";
 import { ModelRowMenu } from "./model-row-menu";
 import { useSettingsText } from "./settings-text";
 import "./system-channel-directory.css";
+import { NativeChannelResourceRow } from "./native-channel-resource-row";
 
 export function SystemChannelDirectory({
   refreshResources,
@@ -51,6 +52,15 @@ export function SystemChannelDirectory({
   const groupIDs = [
     ...new Set([
       ...(channels ?? []).flatMap(channelGroups),
+      ...(channels ?? []).flatMap((channel) =>
+        (channel.resource_state?.resources ?? []).flatMap((resource) =>
+          Array.isArray(resource.groups)
+            ? resource.groups.filter(
+                (id) => typeof id === "string" && !!id.trim(),
+              )
+            : [],
+        ),
+      ),
       ...(group ? [group] : []),
     ]),
   ].sort();
@@ -444,41 +454,34 @@ function ChannelDirectoryRow({
       </div>
       {open && (
         <div className="scd-resources">
+          {!!row.resources.length && (
+            <div className="scd-resource-head" aria-hidden="true">
+              <span>
+                {channel
+                  ? text("上游模型", "Upstream model", "نموذج المزود")
+                  : text("渠道", "Channel", "القناة")}
+              </span>
+              <span>
+                {text("映射标准模型", "Standard model", "النموذج القياسي")}
+              </span>
+              <span>
+                {text("服务分组", "Service groups", "مجموعات الخدمة")}
+              </span>
+              <span>{text("探活状态", "Probe status", "حالة الفحص")}</span>
+              <span>{text("操作", "Actions", "الإجراءات")}</span>
+            </div>
+          )}
           {row.resources
             .slice(currentPage * 20, (currentPage + 1) * 20)
             .map((resource) => (
-              <div
-                className="scd-resource"
+              <NativeChannelResourceRow
                 key={`${resource.channel.id}:${resource.model}`}
-                data-native-resource={resource.model}
-              >
-                <div>
-                  <strong>
-                    <bdi>
-                      {channel ? resource.model : resource.channel.name}
-                    </bdi>
-                  </strong>
-                  <small>
-                    <bdi>
-                      #{resource.channel.id} · {resource.model}
-                    </bdi>
-                  </small>
-                </div>
-                <span>
-                  {resource.enabled === undefined
-                    ? text(
-                        "状态未确认",
-                        "Status unconfirmed",
-                        "الحالة غير مؤكدة",
-                      )
-                    : resource.enabled
-                      ? text("启用", "Enabled", "مفعلة")
-                      : text("关闭", "Closed", "متوقفة")}
-                </span>
-                <Button size="small" onClick={() => edit(resource.channel.id)}>
-                  {text("编辑渠道", "Edit channel", "تحرير القناة")}
-                </Button>
-              </div>
+                resource={resource}
+                groupNames={groupNames}
+                byChannel={!!channel}
+                onNotice={onNotice}
+                onEdit={() => edit(resource.channel.id)}
+              />
             ))}
           {!row.resources.length && (
             <p>
