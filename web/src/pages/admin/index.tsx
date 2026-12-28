@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw, Plus } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/primitives";
-import { Modal } from "../../components/ui/overlay";
+import { ConfirmDialog, Modal } from "../../components/ui/overlay";
 import { StandardModels } from "../../features/standard-models";
 import { ServiceGroups } from "../../features/service-groups";
 import { ResourceInventory } from "../../features/resource-inventory";
@@ -182,6 +182,11 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
   }, [tab, hash, channelModalOpen, channelsQuery.isLoading]);
 
   // Top-up modal state — targets a specific user.
+  const [balanceReview, setBalanceReview] = useState<{
+    actor: number;
+    username: string;
+    input: MoneyAdjustmentInput;
+  } | null>(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [topUpTarget, setTopUpTarget] = useState<AdminUser | null>(null);
   const [detailUser, setDetailUser] = useState<AdminUser | null>(null);
@@ -246,7 +251,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
     if (!target) return;
     moneyOperation.current = pending;
     setTopUpTarget(target);
-    setTopUpAmount(nanoAdjustmentInput(pending.amount_nano));
+    setTopUpAmount(nanoAdjustmentInput(pending.amount_nano).replace(/^-/, ""));
     const kind = pending.reason.split(": ", 1)[0];
     if (
       ["gift", "compensation", "offline_payment", "clawback"].includes(kind)
@@ -271,7 +276,8 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
     e.preventDefault();
     if (!topUpTarget || !isRoot || moneyAdjustment.isPending) return;
     try {
-      const amount = BigInt(decimalUsdToNano(topUpAmount));
+      const magnitude = BigInt(decimalUsdToNano(topUpAmount));
+      const amount = topUpType === "clawback" ? -magnitude : magnitude;
       if (
         !topUpUncertain &&
         (amount === 0n ||
@@ -308,52 +314,67 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
               operation_id: crypto.randomUUID(),
             };
       if (!moneyActor) return;
-      savePendingMoneyAdjustment(moneyActor, input);
-      moneyOperation.current = input;
-      setTopUpNotice("");
-      moneyAdjustment.mutate(input, {
-        onSuccess: () => {
-          if (useSystemAccess.getState().session.accountId !== moneyActor)
-            return;
-          savePendingMoneyAdjustment(moneyActor, null);
-          moneyOperation.current = null;
-          setTopUpUncertain(false);
-          setTopUpNotice(
-            text(
-              "余额调整已入账。",
-              "Balance adjustment recorded.",
-              "تم تسجيل تعديل الرصيد.",
-            ),
-          );
-          setTopUpOpen(false);
-        },
-        onError: (error) => {
-          if (useSystemAccess.getState().session.accountId !== moneyActor)
-            return;
-          const rejected =
-            error instanceof ApiError &&
-            error.status >= 400 &&
-            error.status < 500 &&
-            error.status !== 408;
-          setTopUpUncertain(!rejected);
-          if (rejected) {
-            savePendingMoneyAdjustment(moneyActor, null);
-            moneyOperation.current = null;
-            void usersQuery.refetch().then((result) => {
-              const target = result.data?.find(
-                (user) => user.id === input.user_id,
-              );
-              if (target) setTopUpTarget(target);
-            });
-          }
-          setTopUpNotice(
-            error instanceof Error ? error.message : String(error),
-          );
-        },
-      });
+      if (topUpUncertain) executeBalanceAdjustment(input, moneyActor);
+      else
+        setBalanceReview({
+          actor: moneyActor,
+          username: topUpTarget.username,
+          input,
+        });
     } catch (error) {
       setTopUpNotice(error instanceof Error ? error.message : String(error));
     }
+  };
+  const executeBalanceAdjustment = (
+    input: MoneyAdjustmentInput,
+    actor: number,
+  ) => {
+    if (
+      !isRoot ||
+      actor !== moneyActor ||
+      actor !== useSystemAccess.getState().session.accountId ||
+      moneyAdjustment.isPending
+    )
+      return;
+    savePendingMoneyAdjustment(moneyActor, input);
+    moneyOperation.current = input;
+    setTopUpNotice("");
+    moneyAdjustment.mutate(input, {
+      onSuccess: () => {
+        if (useSystemAccess.getState().session.accountId !== moneyActor) return;
+        savePendingMoneyAdjustment(moneyActor, null);
+        moneyOperation.current = null;
+        setTopUpUncertain(false);
+        setTopUpNotice(
+          text(
+            "余额调整已入账。",
+            "Balance adjustment recorded.",
+            "تم تسجيل تعديل الرصيد.",
+          ),
+        );
+        setTopUpOpen(false);
+      },
+      onError: (error) => {
+        if (useSystemAccess.getState().session.accountId !== moneyActor) return;
+        const rejected =
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408;
+        setTopUpUncertain(!rejected);
+        if (rejected) {
+          savePendingMoneyAdjustment(moneyActor, null);
+          moneyOperation.current = null;
+          void usersQuery.refetch().then((result) => {
+            const target = result.data?.find(
+              (user) => user.id === input.user_id,
+            );
+            if (target) setTopUpTarget(target);
+          });
+        }
+        setTopUpNotice(error instanceof Error ? error.message : String(error));
+      },
+    });
   };
 
   const handleToggleStatus = (user: AdminUser) => {
@@ -917,11 +938,11 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
         onOpenChange={(open) => {
           if (!moneyAdjustment.isPending && !topUpUncertain) setTopUpOpen(open);
         }}
-        title={t("manualTopUp")}
+        title={text("调整余额", "Adjust balance", "تعديل الرصيد")}
         description={text(
-          "加款提交即入账，操作人、金额、类型与原因全部写入审计日志。",
-          "The credit is applied immediately; operator, amount, type and reason are written to the audit log.",
-          "يُحتسب الرصيد فور الإرسال، ويُسجَّل المشغّل والمبلغ والنوع والسبب في سجل التدقيق.",
+          "确认后按金额增加或扣回余额，操作人、金额、类型与原因写入审计日志。",
+          "Confirm the credit or clawback. The operator, amount, type and reason are audited.",
+          "أكد الإضافة أو الاسترداد. يُسجل المشغّل والمبلغ والنوع والسبب لأغراض التدقيق.",
         )}
         footer={
           <>
@@ -945,7 +966,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                       "Retry original operation",
                       "إعادة العملية الأصلية",
                     )
-                  : text("提交充值", "Submit top-up", "إرسال الشحن")}
+                  : text("预览调整", "Review adjustment", "مراجعة التعديل")}
             </Button>
           </>
         }
@@ -1001,7 +1022,11 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                 marginBottom: 4,
               }}
             >
-              {t("topUpAmount")}
+              {text(
+                "调整金额（美元，填正数）",
+                "Amount in USD (positive)",
+                "المبلغ بالدولار (موجب)",
+              )}
             </label>
             <Input
               id="admin-top-up-amount"
@@ -1061,11 +1086,7 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
                 )}
               </option>
               <option value="clawback">
-                {text(
-                  "拒付追回（负数）",
-                  "Chargeback clawback (negative)",
-                  "استرداد رد المبلغ (سالب)",
-                )}
+                {text("扣回余额", "Claw back balance", "استرداد الرصيد")}
               </option>
             </select>
           </div>
@@ -1098,6 +1119,31 @@ export default function AdminPortal({ routeTab }: { routeTab?: AdminTab }) {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={topUpOpen && balanceReview?.actor === moneyActor}
+        onOpenChange={(open) => {
+          if (!open) setBalanceReview(null);
+        }}
+        title={text(
+          "确认余额调整",
+          "Confirm balance adjustment",
+          "تأكيد تعديل الرصيد",
+        )}
+        description={
+          balanceReview
+            ? `${balanceReview.username} · ${nanoAdjustmentInput(balanceReview.input.amount_nano)} USD · ${balanceReview.input.reason}`
+            : ""
+        }
+        confirmLabel={text("确认入账", "Confirm adjustment", "تأكيد التعديل")}
+        variant="primary"
+        onConfirm={() => {
+          if (balanceReview) {
+            executeBalanceAdjustment(balanceReview.input, balanceReview.actor);
+            setBalanceReview(null);
+          }
+        }}
+      />
 
       {/* Incident Modal */}
       <Modal
