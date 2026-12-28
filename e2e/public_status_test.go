@@ -19,10 +19,19 @@ func TestPublicStatusOverviewUsesOneAnonymousScopeForEveryIdentity(t *testing.T)
 	if group.Status != 200 {
 		t.Fatalf("register private fixture group: %d %s", group.Status, group.Body)
 	}
+	public := true
+	if err := model.UpsertServiceGroup(&model.ServiceGroupConfig{GroupID: "default", Name: "Public fixture", Enabled: true, StatusPublic: &public}); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.DB.Model(&model.ServiceGroupConfig{}).Where("group_id = 'default'").Update("created_at", time.Now().Add(-time.Minute).Unix()).Error; err != nil {
+		t.Fatal(err)
+	}
 	id := createChannelID(t, env, map[string]any{"name": "Public status fixture", "models": "public-model", "key": "private-upstream-key"})
 	createChannelID(t, env, map[string]any{"name": "Private fixture", "models": "hidden-model", "group": "private", "key": "hidden-key"})
-	if err := model.DB.Create(&model.Log{ChannelID: id, Model: "public-model", Status: 2, DurationMs: 25}).Error; err != nil {
-		t.Fatal(err)
+	for range model.StatusGroupMinSamples {
+		if err := model.DB.Create(&model.Log{ChannelID: id, Model: "public-model", RequestGroup: "default", Status: 2, DurationMs: 25}).Error; err != nil {
+			t.Fatal(err)
+		}
 	}
 	user := &model.User{Username: "public-status-viewer", Password: "unused-password", Group: "default", Role: common.RoleUser, Status: 1, AffCode: common.GenerateAffCode()}
 	if err := model.CreateUser(user); err != nil {
@@ -30,7 +39,7 @@ func TestPublicStatusOverviewUsesOneAnonymousScopeForEveryIdentity(t *testing.T)
 	}
 	var models []model.PublicStatusModel
 	for _, token := range []string{"", env.session, fixtureSession(t, user)} {
-		response := doRequest(env.base, http.MethodGet, "/api/status/overview?user_id=999&group=private&days=99999", token, nil)
+		response := doRequest(env.base, http.MethodGet, "/api/status/overview?user_id=999&group=default&days=99999", token, nil)
 		var decoded struct {
 			Data model.PublicStatusOverview `json:"data"`
 		}
@@ -49,7 +58,7 @@ func TestPublicStatusOverviewUsesOneAnonymousScopeForEveryIdentity(t *testing.T)
 			for _, bucket := range current[i].Days {
 				days += bucket.TotalRequests
 			}
-			if hours != 1 || days != 1 {
+			if hours != model.StatusGroupMinSamples || days != model.StatusGroupMinSamples {
 				t.Fatal("public history lost or expanded its anonymous scope", hours, days)
 			}
 			// Bucket boundaries advance with wall time, independently of identity.
@@ -66,6 +75,21 @@ func TestPublicStatusOverviewUsesOneAnonymousScopeForEveryIdentity(t *testing.T)
 			if strings.Contains(response.Body, secret) {
 				t.Fatal("public response exposed private fields", secret)
 			}
+		}
+	}
+	for _, tc := range []struct {
+		path, token string
+		status      int
+	}{
+		{"/api/status/overview?group=private", env.session, 404},
+		{"/api/status/account-overview?group=private", "", 401},
+		{"/api/status/account-overview?group=private", fixtureSession(t, user), 404},
+		{"/api/status/account-overview?group=private", env.session, 200},
+		{"/api/status/admin-overview?group=private", fixtureSession(t, user), 403},
+		{"/api/status/admin-overview?group=private", env.session, 200},
+	} {
+		if response := doRequest(env.base, http.MethodGet, tc.path, tc.token, nil); response.Status != tc.status {
+			t.Fatalf("scope %s: %d %s", tc.path, response.Status, response.Body)
 		}
 	}
 	if response := doRequest(env.base, http.MethodGet, "/api/service-quality", "", nil); response.Status != 401 {

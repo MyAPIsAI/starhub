@@ -209,6 +209,11 @@ func submitPluginTask(flow *relayFlow, picked *model.Channel) bool {
 	defer func() { flow.span.EndAttempt(flow.attempt, outcome, status); flow.attempt = nil }()
 	key, _ := ch.SelectKey()
 	flow.attempt.MarkSent()
+	if observation := middleware.RequestObservation(flow.ctx); observation != nil {
+		observation.Entry.RequestGroup = flow.settleGroup()
+		observation.Entry.UpstreamAttempts++
+		observation.Stage = "upstream"
+	}
 	response, err := plugin.Do(channelguard.WithLease(flow.ctx, lease), ch.BaseURL, key, prepared.Request, http.MethodPost)
 	if err != nil || response.Status < 200 || response.Status >= 300 {
 		if err == nil {
