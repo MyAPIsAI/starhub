@@ -306,7 +306,9 @@ try {
       await page.goto("https://alignment.test/console/system/channels");
       const root = page.locator("[data-channel-directory]"),
         row = (id) => root.locator(`[data-gateway-channel="${id}"]`),
-        refresh = root.locator(".scd-toolbar-actions button"),
+        refresh = root
+          .locator(".scd-toolbar-actions button.button-secondary")
+          .first(),
         search = root.locator(".scd-search input"),
         modal = page.getByRole("dialog");
       const label =
