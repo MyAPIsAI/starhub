@@ -19,6 +19,7 @@ import { ChannelStatusControl } from "./channel-status-control";
 import { ModelRowMenu } from "./model-row-menu";
 import { useSettingsText } from "./settings-text";
 import "./system-channel-directory.css";
+import { ChannelInstances } from "./channel-instances";
 import { NativeChannelEditor } from "./native-channel-editor";
 import { NativeChannelResourceRow } from "./native-channel-resource-row";
 import { newChannelDraft, savedChannelDraft } from "../lib/channel-editor";
@@ -39,6 +40,10 @@ export function SystemChannelDirectory({
     [page, setPage] = useState(0),
     [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [instances, setInstances] = useState<{
+    channel: AdminChannel;
+    model?: string;
+  } | null>(null);
   const [editor, setEditor] = useState<{ channel?: AdminChannel } | null>(null);
   const notify = (message: string, failed = false) => {
     setNotice(message);
@@ -239,6 +244,7 @@ export function SystemChannelDirectory({
             groupNames={names}
             onNotice={notify}
             onEdit={(channel) => setEditor({ channel })}
+            onInstances={(channel, model) => setInstances({ channel, model })}
           />
         ))}
         {!rows.length && (
@@ -280,6 +286,14 @@ export function SystemChannelDirectory({
           </div>
         )}
       </section>
+      {instances && (
+        <ChannelInstances
+          key={instances.channel.id}
+          channel={instances.channel}
+          model={instances.model}
+          onClose={() => setInstances(null)}
+        />
+      )}
       {editor && (
         <NativeChannelEditor
           initialValue={
@@ -299,11 +313,13 @@ function ChannelDirectoryRow({
   groupNames,
   onNotice,
   onEdit,
+  onInstances,
 }: {
   row: DirectoryRow;
   groupNames: Map<string, string>;
   onNotice: (message: string, failed?: boolean) => void;
   onEdit: (channel: AdminChannel) => void;
+  onInstances: (channel: AdminChannel, model?: string) => void;
 }) {
   const { text } = useSettingsText();
   const [details, setDetails] = useState(false);
@@ -510,6 +526,9 @@ function ChannelDirectoryRow({
                 byChannel={!!channel}
                 onNotice={onNotice}
                 onEdit={() => onEdit(resource.channel)}
+                onInstances={() =>
+                  onInstances(resource.channel, resource.model)
+                }
               />
             ))}
           {!row.resources.length && (
@@ -573,6 +592,18 @@ function ChannelDirectoryRow({
                 }}
               >
                 {text("编辑渠道", "Edit channel", "تحرير القناة")}
+              </Button>
+              <Button
+                onClick={() => {
+                  setDetails(false);
+                  onInstances(channel);
+                }}
+              >
+                {text(
+                  "管理资源实例",
+                  "Manage resource instances",
+                  "إدارة مثيلات الموارد",
+                )}
               </Button>
             </>
           }

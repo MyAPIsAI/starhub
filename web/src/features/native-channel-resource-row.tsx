@@ -13,12 +13,14 @@ export function NativeChannelResourceRow({
   groupNames,
   byChannel,
   onEdit,
+  onInstances,
   onNotice,
 }: {
   resource: DirectoryResource;
   groupNames: Map<string, string>;
   byChannel: boolean;
   onEdit: () => void;
+  onInstances: () => void;
   onNotice: (message: string, failed?: boolean) => void;
 }) {
   const { text } = useSettingsText();
@@ -27,6 +29,7 @@ export function NativeChannelResourceRow({
   const [pending, setPending] = useState(false);
   const upstream = resource.upstreamModels;
   const probeModel =
+    !resource.channel.local_resources &&
     upstream?.length === 1 &&
     resource.channel.models
       .split(",")
@@ -180,14 +183,29 @@ export function NativeChannelResourceRow({
           title={text("资源详情", "Resource details", "تفاصيل المورد")}
           description={`${resource.channel.name} · ${resource.model}`}
           footer={
-            <Button
-              onClick={() => {
-                setDetails(false);
-                onEdit();
-              }}
-            >
-              {text("编辑所属渠道", "Edit parent channel", "تحرير القناة")}
-            </Button>
+            resource.channel.local_resources ? (
+              <Button
+                onClick={() => {
+                  setDetails(false);
+                  onInstances();
+                }}
+              >
+                {text(
+                  "查看独立实例",
+                  "View individual instances",
+                  "عرض المثيلات المستقلة",
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => {
+                  setDetails(false);
+                  onEdit();
+                }}
+              >
+                {text("编辑所属渠道", "Edit parent channel", "تحرير القناة")}
+              </Button>
+            )
           }
         >
           <dl className="scd-facts">
@@ -271,7 +289,11 @@ export function NativeChannelResourceRow({
             <Activity size={14} />
           </Button>
         )}
-        {resource.enabled === undefined ? (
+        {resource.channel.local_resources ? (
+          <Button size="small" variant="secondary" onClick={onInstances}>
+            {text("实例启停", "Instance controls", "ضوابط المثيل")}
+          </Button>
+        ) : resource.enabled === undefined ? (
           <span
             className="scd-unknown-status"
             aria-label={text(

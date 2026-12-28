@@ -1,0 +1,59 @@
+.channel-instance-drawer {
+  --drawer-width: 560px;
+}
+.channel-instance-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.channel-instance-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.channel-instance-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.channel-instance-row small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.channel-instance-row > div:last-child,
+.channel-instance-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.channel-instance-form fieldset {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.channel-instance-form fieldset fieldset {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.channel-instance-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.channel-instance-form .channel-instance-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.channel-instance-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}

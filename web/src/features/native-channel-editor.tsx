@@ -105,7 +105,10 @@ function ChannelEditor({
       );
       return;
     }
-    if (!draft.models.split(",").some((model) => model.trim())) {
+    if (
+      !channel?.local_resources &&
+      !draft.models.split(",").some((model) => model.trim())
+    ) {
       setError(
         text(
           "请添加至少一个上游模型。",
@@ -523,34 +526,44 @@ function ChannelEditor({
             </div>
           )}
           <div className="native-channel-models native-channel-wide">
-            <ChannelModelDiscovery
-              compact
-              connection={{
-                channel_id: editingId,
-                task_plugin_id: draft.task_plugin_id,
-                type,
-                base_url: draft.base_url ?? "",
-                key: draft.key || undefined,
-              }}
-              models={draft.models}
-              capabilities={draft.model_capabilities}
-              observations={draft.model_observations}
-              savedKeyStatuses={channel?.multi_key_status ?? []}
-              plugin={plugins.data?.find(
-                (plugin) => plugin.id === draft.task_plugin_id,
-              )}
-              disabled={pending}
-              onChange={(models, capabilities, observations) =>
-                setDraft((current) =>
-                  selectedChannelModels(
-                    current,
-                    models,
-                    capabilities,
-                    observations,
-                  ),
-                )
-              }
-            />
+            {channel?.local_resources ? (
+              <p>
+                {text(
+                  "模型映射由独立资源实例维护。",
+                  "Model mappings are maintained in resource instances.",
+                  "تدار تعيينات النماذج عبر مثيلات الموارد.",
+                )}
+              </p>
+            ) : (
+              <ChannelModelDiscovery
+                compact
+                connection={{
+                  channel_id: editingId,
+                  task_plugin_id: draft.task_plugin_id,
+                  type,
+                  base_url: draft.base_url ?? "",
+                  key: draft.key || undefined,
+                }}
+                models={draft.models}
+                capabilities={draft.model_capabilities}
+                observations={draft.model_observations}
+                savedKeyStatuses={channel?.multi_key_status ?? []}
+                plugin={plugins.data?.find(
+                  (plugin) => plugin.id === draft.task_plugin_id,
+                )}
+                disabled={pending}
+                onChange={(models, capabilities, observations) =>
+                  setDraft((current) =>
+                    selectedChannelModels(
+                      current,
+                      models,
+                      capabilities,
+                      observations,
+                    ),
+                  )
+                }
+              />
+            )}
           </div>
           <div className="native-channel-wide">
             <ChannelGroupPicker

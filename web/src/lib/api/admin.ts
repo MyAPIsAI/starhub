@@ -98,6 +98,7 @@ export interface ChannelResourceState {
 }
 
 export interface AdminChannel {
+  local_resources?: boolean;
   external_channel_id?: string;
   endpoint_code?: string;
   traffic_policy?: {
