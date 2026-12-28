@@ -1,5 +1,5 @@
 .native-key-editor {
-  width: min(900px, calc(100vw - 32px));
+  --drawer-width: 600px;
 }
 .native-key-editor fieldset {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -13,7 +13,7 @@
   gap: 8px;
   align-content: start;
 }
-.native-key-editor .task-dialog-footer {
+.native-key-editor .drawer-footer {
   flex-wrap: wrap;
 }
 .native-key-editor .native-key-form-error {
@@ -67,4 +67,33 @@
   .native-key-editor fieldset {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.native-key-editor summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.native-key-editor .key-recap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  flex-basis: 100%;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.native-key-editor fieldset :is(input, select, textarea, label, details) {
+  min-width: 0;
+  max-width: 100%;
+}
+.native-key-editor .drawer-footer {
+  max-height: 42dvh;
+  overflow: auto;
+  gap: 10px;
+}
+.native-key-editor .native-key-models > label {
+  overflow-wrap: anywhere;
 }

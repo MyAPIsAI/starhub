@@ -91,6 +91,8 @@ export function Drawer({
   children,
   footer,
   initialFocus,
+  className = "",
+  preventOutsideClose = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -98,6 +100,8 @@ export function Drawer({
   description: string;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
+  preventOutsideClose?: boolean;
   initialFocus?: RefObject<HTMLInputElement>;
 }) {
   const { t } = useTranslation();
@@ -107,7 +111,10 @@ export function Drawer({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="overlay" />
         <DialogPrimitive.Content
-          className="drawer"
+          className={`drawer ${className}`}
+          onInteractOutside={(e) => {
+            if (preventOutsideClose) e.preventDefault();
+          }}
           {...focusReturn}
           onOpenAutoFocus={(event) => {
             focusReturn.onOpenAutoFocus();

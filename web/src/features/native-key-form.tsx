@@ -2,7 +2,7 @@ import "./native-key-form.css";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Modal } from "../components/ui/overlay";
+import { Drawer } from "../components/ui/overlay";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/primitives";
 import { useTokenChoices, type TokenChoices } from "../lib/api/token-choices";
@@ -73,9 +73,10 @@ export function NativeKeyForm({
     [receipt, setReceipt] = useState(""),
     [created, setCreated] = useState<Token | null>(null),
     [busy, setBusy] = useState(false);
+  const quotaPanel = useRef<HTMLDetailsElement>(null);
   const pending = useRef(false);
   const nameInput = useRef<HTMLInputElement>(null);
-  const modelField = useRef<HTMLDivElement>(null);
+  const modelField = useRef<HTMLDetailsElement>(null);
   const nameId = item ? "edit-key-name" : "new-key-name";
   const invalidName = submitted && !name.trim();
   const copyOwner = useCopyOwner(created);
@@ -151,10 +152,12 @@ export function NativeKeyForm({
       (!selected.length || selected.some((m) => !available.includes(m)))
     ) {
       setError("");
+      if (modelField.current) modelField.current.open = true;
       modelField.current?.scrollIntoView({ block: "center" });
       modelField.current?.focus({ preventScroll: true });
       return;
     }
+    if (quotaChanged && quotaPanel.current) quotaPanel.current.open = true;
     let remain: string | undefined;
     let periodLimit: string | undefined;
     if (
@@ -282,14 +285,14 @@ export function NativeKeyForm({
     }
   }
   return (
-    <Modal
+    <Drawer
       className="native-key-editor"
       open
       onOpenChange={(open) => {
         if (!open && !pending.current) onClose();
       }}
       preventOutsideClose
-      size="wide"
+
       title={
         created
           ? c("密钥已创建", "Key created", "أُنشئ المفتاح")
@@ -304,6 +307,21 @@ export function NativeKeyForm({
       )}
       footer={
         <>
+          {!created && (
+            <div className="key-recap">
+              <span>{effectiveGroup || "—"}</span>
+              <span>
+                {c("授权模型", "Models", "النماذج")} · {selected.length}
+              </span>
+              <span>
+                {quota
+                  ? "$" + quota
+                  : period === "never"
+                    ? c("不限额", "Unlimited", "بلا حد")
+                    : "—"}
+              </span>
+            </div>
+          )}
           {error && (
             <p role="alert" className="native-key-form-error">
               {error}
@@ -439,7 +457,9 @@ export function NativeKeyForm({
                 gap: "1rem",
               }}
             >
-              <h3>{c("基本设置", "Basic settings", "الإعدادات الأساسية")}</h3>
+              <h3>
+                01 · {c("基本设置", "Basic settings", "الإعدادات الأساسية")}
+              </h3>
               <div className="native-key-name-field">
                 <label htmlFor={nameId}>
                   {c("密钥名称", "Key name", "اسم المفتاح")}
@@ -558,13 +578,17 @@ export function NativeKeyForm({
                   </ul>
                 </details>
               )}
-              <div
+              <details
+                open
                 className="native-key-models"
                 ref={modelField}
                 tabIndex={-1}
                 aria-describedby="native-model-help"
               >
-                <h3>{c("模型授权", "Model permissions", "صلاحيات النماذج")}</h3>
+                <summary>
+                  02 · {c("模型授权", "Model permissions", "صلاحيات النماذج")} (
+                  {selected.length})
+                </summary>
                 <p>
                   {c(
                     "明确授权的模型",
@@ -661,96 +685,101 @@ export function NativeKeyForm({
                       <span>{m}</span>
                     </label>
                   ))}
-              </div>
-              <h3>
-                {c("消费与周期", "Spending and period", "الإنفاق والفترة")}
-              </h3>
-              <label>
-                {period === "never"
-                  ? c(
-                      "消费额度（美元，留空不限额）",
-                      "Spending limit (USD, empty for unlimited)",
-                      "حد الإنفاق بالدولار، فارغ بلا حد",
-                    )
-                  : c(
-                      "周期额度（美元，必填）",
-                      "Period limit (USD, required)",
-                      "حد الفترة بالدولار، مطلوب",
-                    )}
-                <Input
-                  id="new-key-quota"
-                  inputMode="decimal"
-                  value={quota}
-                  onChange={(e) => setQuota(e.target.value)}
-                />
-              </label>
-              <label>
-                {c("额度周期", "Quota period", "فترة الحصة")}
-                <select
-                  id="native-key-period"
-                  className="select-trigger"
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value as typeof period)}
-                >
-                  <option value="never">
-                    {c(
-                      "累计，不重置",
-                      "Lifetime, no reset",
-                      "تراكمي دون إعادة",
-                    )}
-                  </option>
-                  <option value="daily">
-                    {c("每日重置", "Resets daily", "إعادة يومية")}
-                  </option>
-                  <option value="monthly">
-                    {c("每月重置", "Resets monthly", "إعادة شهرية")}
-                  </option>
-                </select>
-              </label>
-              {period !== "never" && (
+              </details>
+              <details className="native-key-models" ref={quotaPanel}>
+                <summary>
+                  03 ·{" "}
+                  {c("消费与周期", "Spending and period", "الإنفاق والفترة")}
+                </summary>
                 <label>
-                  {c(
-                    "额度地区与时区",
-                    "Quota region and timezone",
-                    "منطقة الحصة والمنطقة الزمنية",
-                  )}
-                  <select
-                    id="native-key-quota-region"
-                    className="select-trigger"
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
-                  >
-                    {quotaRegions.data?.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name} · {option.timezone}
-                      </option>
-                    ))}
-                    {item &&
-                      region &&
-                      !quotaRegions.data?.some(
-                        (option) => option.id === region,
-                      ) && (
-                        <option value={region}>
-                          {region} · {item.quotaTimezone}
-                        </option>
+                  {period === "never"
+                    ? c(
+                        "消费额度（美元，留空不限额）",
+                        "Spending limit (USD, empty for unlimited)",
+                        "حد الإنفاق بالدولار، فارغ بلا حد",
+                      )
+                    : c(
+                        "周期额度（美元，必填）",
+                        "Period limit (USD, required)",
+                        "حد الفترة بالدولار، مطلوب",
                       )}
+                  <Input
+                    id="new-key-quota"
+                    inputMode="decimal"
+                    value={quota}
+                    onChange={(e) => setQuota(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {c("额度周期", "Quota period", "فترة الحصة")}
+                  <select
+                    id="native-key-period"
+                    className="select-trigger"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value as typeof period)}
+                  >
+                    <option value="never">
+                      {c(
+                        "累计，不重置",
+                        "Lifetime, no reset",
+                        "تراكمي دون إعادة",
+                      )}
+                    </option>
+                    <option value="daily">
+                      {c("每日重置", "Resets daily", "إعادة يومية")}
+                    </option>
+                    <option value="monthly">
+                      {c("每月重置", "Resets monthly", "إعادة شهرية")}
+                    </option>
                   </select>
                 </label>
-              )}
-              <p>
-                {period === "never"
-                  ? c(
-                      "额度为累计上限，不会按日或按月重置。",
-                      "The spending limit is lifetime; it does not reset daily or monthly.",
-                      "حد الإنفاق تراكمي ولا يُعاد يوميًا أو شهريًا.",
-                    )
-                  : c(
-                      "周期上限按所选地区的零点重置，累计消费保留。更改周期或地区前需等待在途请求结算。",
-                      "The limit resets at midnight in the selected region. Lifetime spending is retained. Pending requests must settle before changing the period or region.",
-                      "يُعاد الحد عند منتصف الليل في المنطقة المحددة مع الاحتفاظ بإجمالي الإنفاق. يجب تسوية الطلبات المعلقة قبل تغيير الفترة أو المنطقة.",
+                {period !== "never" && (
+                  <label>
+                    {c(
+                      "额度地区与时区",
+                      "Quota region and timezone",
+                      "منطقة الحصة والمنطقة الزمنية",
                     )}
-              </p>
-              <h3>{c("来源限制", "Source restrictions", "قيود المصدر")}</h3>
+                    <select
+                      id="native-key-quota-region"
+                      className="select-trigger"
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                    >
+                      {quotaRegions.data?.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.name} · {option.timezone}
+                        </option>
+                      ))}
+                      {item &&
+                        region &&
+                        !quotaRegions.data?.some(
+                          (option) => option.id === region,
+                        ) && (
+                          <option value={region}>
+                            {region} · {item.quotaTimezone}
+                          </option>
+                        )}
+                    </select>
+                  </label>
+                )}
+                <p>
+                  {period === "never"
+                    ? c(
+                        "额度为累计上限，不会按日或按月重置。",
+                        "The spending limit is lifetime; it does not reset daily or monthly.",
+                        "حد الإنفاق تراكمي ولا يُعاد يوميًا أو شهريًا.",
+                      )
+                    : c(
+                        "周期上限按所选地区的零点重置，累计消费保留。更改周期或地区前需等待在途请求结算。",
+                        "The limit resets at midnight in the selected region. Lifetime spending is retained. Pending requests must settle before changing the period or region.",
+                        "يُعاد الحد عند منتصف الليل في المنطقة المحددة مع الاحتفاظ بإجمالي الإنفاق. يجب تسوية الطلبات المعلقة قبل تغيير الفترة أو المنطقة.",
+                      )}
+                </p>
+              </details>
+              <h3>
+                04 · {c("来源限制", "Source restrictions", "قيود المصدر")}
+              </h3>
               <label className="native-key-full">
                 {c(
                   "允许的 IP 地址（每行一个，留空不限）",
@@ -805,6 +834,6 @@ export function NativeKeyForm({
           </Button>
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }
