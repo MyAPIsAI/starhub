@@ -32,6 +32,7 @@ type Draft = {
   description: string;
   multiplier: string;
   enabled: boolean;
+  statusPublic: boolean;
   visibility: "common" | "custom";
   accountText: string;
   replaceAccounts: boolean;
@@ -47,6 +48,7 @@ const draftSignature = (draft: Draft) =>
     description: draft.description,
     multiplier: draft.multiplier,
     enabled: draft.enabled,
+    statusPublic: draft.statusPublic,
     visibility: draft.visibility,
     accountText: draft.accountText,
     replaceAccounts: draft.replaceAccounts,
@@ -143,6 +145,7 @@ export function ServiceGroups({ role: _role }: { role: number }) {
       enabled:
         toggling && original ? !original.enabled : (original?.enabled ?? true),
       visibility: original?.visibility ?? "common",
+      statusPublic: original?.status_public === true,
       accountText: original?.account_ids.join("\n") ?? "",
       replaceAccounts: false,
       optionVersion: data.option_version,
@@ -218,6 +221,12 @@ export function ServiceGroups({ role: _role }: { role: number }) {
           enabled: draft.enabled,
           multiplier: draft.multiplier.trim(),
           visibility: draft.visibility,
+          ...(data?.status_visibility_guard
+            ? {
+                status_public:
+                  draft.visibility === "common" && draft.statusPublic,
+              }
+            : {}),
           account_ids: draftAccounts ?? [],
           ...identity,
         });
@@ -727,6 +736,27 @@ export function ServiceGroups({ role: _role }: { role: number }) {
                       </Button>
                     </div>
                   )}
+                  {data?.status_visibility_guard &&
+                    draft.visibility === "common" && (
+                      <label className="cm-wide cm-check">
+                        <input
+                          type="checkbox"
+                          checked={draft.statusPublic}
+                          disabled={pending || conflict || !versionWritable}
+                          onChange={(event) =>
+                            setDraft({
+                              ...draft,
+                              statusPublic: event.target.checked,
+                            })
+                          }
+                        />
+                        {text(
+                          "在公开状态页展示匿名统计",
+                          "Publish anonymous statistics on the public status page",
+                          "عرض الإحصاءات المجهّلة في صفحة الحالة العامة",
+                        )}
+                      </label>
+                    )}
                   <details className="sgm-editor-metadata">
                     <summary>
                       {text("更多设置", "More settings", "إعدادات أخرى")}

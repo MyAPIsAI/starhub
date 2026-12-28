@@ -612,3 +612,21 @@
     gap: 2px;
   }
 }
+
+.public-status-scope .public-status-group-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.public-status-group-controls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.public-status-group-controls select {
+  max-width: 100%;
+}

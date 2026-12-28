@@ -2,8 +2,10 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"starhub/common"
 	"starhub/metric"
@@ -19,18 +21,34 @@ func PublicStatusHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// PublicStatusOverviewHandler exposes a fixed anonymous projection to every visitor.
 func PublicStatusOverviewHandler(w http.ResponseWriter, r *http.Request) {
-	view, err := model.ReadPublicStatusOverview(r.Context())
+	groupStatusOverview(w, r, 0, false)
+}
+
+func AccountStatusOverviewHandler(w http.ResponseWriter, r *http.Request) {
+	uid, _ := r.Context().Value(common.CtxUserID).(int64)
+	groupStatusOverview(w, r, uid, false)
+}
+
+func InternalStatusOverviewHandler(w http.ResponseWriter, r *http.Request) {
+	groupStatusOverview(w, r, 0, true)
+}
+
+func groupStatusOverview(w http.ResponseWriter, r *http.Request, uid int64, internal bool) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	view, err := model.ReadGroupStatusOverview(r.Context(), strings.TrimSpace(r.URL.Query().Get("group")), uid, internal)
+	if errors.Is(err, model.ErrStatusGroupUnavailable) {
+		common.ApiError(w, http.StatusNotFound, "status group is unavailable")
+		return
+	}
 	if err != nil {
 		common.ApiError(w, http.StatusServiceUnavailable, "public service status is unavailable")
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	common.ApiSuccess(w, view)
 }
 
-// StatusHistoryHandler handles GET /api/status/history?months=3 (public).
+// StatusHistoryHandler handles the internal monthly history.
 // Returns monthly availability aggregated from the Log table.
 func StatusHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	months, _ := strconv.Atoi(r.URL.Query().Get("months"))

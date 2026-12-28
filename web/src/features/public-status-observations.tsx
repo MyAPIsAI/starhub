@@ -44,6 +44,21 @@ export function PublicStatusObservations({
           </Button>
         }
       >
+        {!!model.recent.cancelled_count && (
+          <p>
+            {text("取消请求", "Cancelled requests", "الطلبات الملغاة")} ·{" "}
+            {model.recent.cancelled_count}
+          </p>
+        )}
+        {model.recent.insufficient_data && (
+          <p>
+            {text(
+              "公开样本不足",
+              "Insufficient samples for disclosure",
+              "عينات غير كافية للإفصاح",
+            )}
+          </p>
+        )}
         <dl className="status-observation-metrics">
           <div>
             <dt>

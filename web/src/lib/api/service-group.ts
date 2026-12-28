@@ -21,6 +21,7 @@ export interface ServiceGroup {
   name: string;
   description: string;
   enabled: boolean;
+  status_public?: boolean;
   visibility: "common" | "custom";
   account_ids: string[];
   multiplier: string;
@@ -35,6 +36,7 @@ export interface ServiceGroupInput {
   name: string;
   description?: string;
   enabled?: boolean;
+  status_public?: boolean;
   visibility?: "common" | "custom";
   account_ids?: string[];
   multiplier: string;
@@ -69,6 +71,7 @@ function invalidateGroupConfiguration(
   for (const queryKey of [
     GROUPS_KEY,
     CATALOG_KEY,
+    ["public-status-overview"],
     ["plaza-models"],
     ["plaza-model"],
     ["plaza-filters"],

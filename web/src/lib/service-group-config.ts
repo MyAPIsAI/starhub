@@ -26,6 +26,7 @@ export interface ServiceGroupCatalog {
   option_version_guard: true;
   account_access_guard: true;
   account_list_validation: true;
+  status_visibility_guard?: true;
 }
 
 const integer = (value: unknown, min = 0): value is number =>
@@ -43,6 +44,7 @@ export function readManagedServiceGroup(value: unknown): ManagedServiceGroup {
     typeof g.name !== "string" ||
     typeof g.description !== "string" ||
     typeof g.enabled !== "boolean" ||
+    (g.status_public !== undefined && typeof g.status_public !== "boolean") ||
     (g.visibility !== "common" && g.visibility !== "custom") ||
     !Array.isArray(g.account_ids) ||
     g.account_ids.some((id) => typeof id !== "string") ||
@@ -58,6 +60,7 @@ export function readManagedServiceGroup(value: unknown): ManagedServiceGroup {
     name: g.name,
     description: g.description,
     enabled: g.enabled,
+    status_public: g.status_public,
     visibility: g.visibility,
     account_ids: [...g.account_ids] as string[],
     multiplier: g.multiplier,
@@ -132,6 +135,8 @@ export function readServiceGroupCatalog(value: unknown): ServiceGroupCatalog {
     option_version_guard: true,
     account_access_guard: true,
     account_list_validation: true,
+    status_visibility_guard:
+      c.status_visibility_guard === true ? true : undefined,
   };
 }
 

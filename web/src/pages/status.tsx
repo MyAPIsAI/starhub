@@ -1,3 +1,4 @@
+import { useSessionQueryIdentity, isAdmin } from "../lib/system-access";
 import { useState } from "react";
 import { PublicStatusObservations } from "../features/public-status-observations";
 import { Activity, AlertCircle, CheckCircle2, Search } from "lucide-react";
@@ -30,9 +31,31 @@ const sampleState = (metric: PublicStatusMetric): PublicServiceState =>
 
 export default function StatusPage() {
   const { text, lang } = useSettingsText();
-  const query = usePublicStatus();
+  const identity = useSessionQueryIdentity();
+  const viewer = JSON.stringify(identity);
+  const [selection, setSelection] = useState({
+    viewer,
+    group: "",
+    internal: false,
+  });
+  const scoped = selection.viewer === viewer;
+  const internal = scoped && selection.internal && isAdmin(identity[3]);
+  const group = scoped ? selection.group : "";
+  const query = usePublicStatus(group, internal);
   const notices = usePublicIncidents();
   const view = query.isError ? undefined : query.data;
+  const [available, setAvailable] = useState<{
+    viewer: string;
+    internal: boolean;
+    groups: NonNullable<typeof view>["scope"];
+  }>();
+  if (view?.scope && available?.groups !== view.scope)
+    setAvailable({ viewer, internal, groups: view.scope });
+  const groupOptions =
+    view?.scope?.groups ??
+    (group && available?.viewer === viewer && available.internal === internal
+      ? available.groups?.groups
+      : undefined);
   const [period, setPeriod] = useState<30 | 90>(30);
   const [search, setSearch] = useState("");
   const [sampleFilter, setSampleFilter] = useState("all");
@@ -157,14 +180,75 @@ export default function StatusPage() {
           <div>
             <span>{text("统计范围", "Scope", "النطاق")}</span>
             <strong>
-              {text("公开资源", "Public resources", "الموارد العامة")}
+              {internal
+                ? text("内部视图", "Internal view", "عرض داخلي")
+                : identity[1] == null
+                  ? text("公开分组", "Public groups", "المجموعات العامة")
+                  : text("可见分组", "Accessible groups", "المجموعات المتاحة")}
             </strong>
+          </div>
+          <div className="public-status-group-controls">
+            {!!groupOptions?.length && (
+              <label>
+                {text("服务分组", "Service group", "مجموعة الخدمة")}{" "}
+                <select
+                  className="select-trigger"
+                  value={
+                    group ||
+                    view?.scope?.group ||
+                    available?.groups?.group ||
+                    ""
+                  }
+                  onChange={(event) =>
+                    setSelection({
+                      viewer,
+                      internal,
+                      group: event.target.value,
+                    })
+                  }
+                >
+                  {groupOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {identity[1] != null && isAdmin(identity[3]) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={internal}
+                  onChange={(event) =>
+                    setSelection({
+                      viewer,
+                      group: "",
+                      internal: event.target.checked,
+                    })
+                  }
+                />
+                {text(
+                  "查看内部范围",
+                  "Show internal scope",
+                  "إظهار النطاق الداخلي",
+                )}
+              </label>
+            )}
+            {query.isError && group && (
+              <Button
+                size="small"
+                onClick={() => setSelection({ viewer, internal, group: "" })}
+              >
+                {text("重置分组", "Reset group", "إعادة ضبط المجموعة")}
+              </Button>
+            )}
           </div>
           <p>
             {text(
-              "所有访客查看相同公开范围，不按个人密钥分组筛选。",
-              "All visitors see the same public scope, independent of key groups.",
-              "يرى جميع الزوار النطاق العام نفسه بصرف النظر عن مجموعات المفاتيح.",
+              "按请求实际执行分组统计匿名终态。取消单列，低样本时隐藏指标。",
+              "Anonymous outcomes use the group recorded at execution. Cancellations are counted separately and sparse metrics are withheld.",
+              "تستخدم النتائج المجهّلة مجموعة التنفيذ المسجلة. تُحسب الإلغاءات منفصلة وتُحجب مؤشرات العينات القليلة.",
             )}
           </p>
         </div>

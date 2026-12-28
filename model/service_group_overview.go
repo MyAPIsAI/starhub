@@ -93,7 +93,8 @@ func ReadServiceGroupOverview(ctx context.Context, catalog *ServiceGroupCatalog)
 		return nil, err
 	}
 	for _, row := range scope {
-		if value, ok := result[row.Group]; ok {
+		definition := definitions[row.Group]
+		if value, ok := result[row.Group]; ok && definition.StatusPublic != nil && *definition.StatusPublic {
 			value.StatusIncluded = true
 			result[row.Group] = value
 		}

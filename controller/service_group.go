@@ -18,6 +18,7 @@ type serviceGroupRequest struct {
 	Name                  string          `json:"name"`
 	Description           string          `json:"description"`
 	Enabled               *bool           `json:"enabled"`
+	StatusPublic          *bool           `json:"status_public"`
 	Visibility            string          `json:"visibility"`
 	AccountIDs            []string        `json:"account_ids"`
 	Multiplier            string          `json:"multiplier"`
@@ -58,7 +59,7 @@ func GetServiceGroupCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 	response := map[string]any{"groups": groups, "group_ratios": catalog.GroupRatios, "option_version": catalog.OptionVersion,
 		"loaded_option_version": model.LoadedOptionVersion(), "revision_guards": true, "option_version_guard": true,
-		"account_access_guard": true, "account_list_validation": true}
+		"status_visibility_guard": true, "account_access_guard": true, "account_list_validation": true}
 	if withOverview {
 		overview, err := model.ReadServiceGroupOverview(r.Context(), catalog)
 		if err != nil {
@@ -117,6 +118,10 @@ func UpsertServiceGroup(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, http.StatusBadRequest, "visibility must be common or custom")
 		return
 	}
+	if req.StatusPublic != nil && (expectedID == nil || (visibility != "common" && *req.StatusPublic)) {
+		common.ApiError(w, http.StatusBadRequest, "public status requires revision guards and a common group")
+		return
+	}
 	if visibility == "custom" {
 		for _, account := range req.AccountIDs {
 			if strings.ContainsAny(account, ",\r\n") {
@@ -130,13 +135,14 @@ func UpsertServiceGroup(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 	sgc := &model.ServiceGroupConfig{
-		GroupID:     req.GroupID,
-		Name:        strings.TrimSpace(req.Name),
-		Description: strings.TrimSpace(req.Description),
-		Enabled:     enabled,
-		Visibility:  visibility,
-		AccountIDs:  strings.Join(req.AccountIDs, ","),
-		Multiplier:  multiplier,
+		GroupID:      req.GroupID,
+		Name:         strings.TrimSpace(req.Name),
+		Description:  strings.TrimSpace(req.Description),
+		Enabled:      enabled,
+		Visibility:   visibility,
+		StatusPublic: req.StatusPublic,
+		AccountIDs:   strings.Join(req.AccountIDs, ","),
+		Multiplier:   multiplier,
 	}
 	actorID, _ := r.Context().Value(common.CtxUserID).(int64)
 	// Legacy callers may omit guards; their writes still advance the metadata revision.
@@ -247,18 +253,19 @@ func serviceGroupJSON(sgc *model.ServiceGroupConfig) map[string]any {
 		accountIDs = []string{}
 	}
 	return map[string]any{
-		"id":          sgc.ID,
-		"group_id":    sgc.GroupID,
-		"name":        sgc.Name,
-		"description": sgc.Description,
-		"enabled":     sgc.Enabled,
-		"visibility":  sgc.Visibility,
-		"account_ids": accountIDs,
-		"multiplier":  sgc.Multiplier,
-		"revision":    sgc.Revision,
-		"created_at":  sgc.CreatedAt,
-		"updated_at":  sgc.UpdatedAt,
-		"sla":         sgc.ServiceLevel(),
+		"id":            sgc.ID,
+		"group_id":      sgc.GroupID,
+		"name":          sgc.Name,
+		"description":   sgc.Description,
+		"enabled":       sgc.Enabled,
+		"visibility":    sgc.Visibility,
+		"status_public": sgc.StatusPublic != nil && *sgc.StatusPublic,
+		"account_ids":   accountIDs,
+		"multiplier":    sgc.Multiplier,
+		"revision":      sgc.Revision,
+		"created_at":    sgc.CreatedAt,
+		"updated_at":    sgc.UpdatedAt,
+		"sla":           sgc.ServiceLevel(),
 	}
 }
 

@@ -21,6 +21,7 @@ type ServiceGroupConfig struct {
 	Name          string `gorm:"size:128;not null;default:''" json:"name"`
 	Description   string `gorm:"size:512;not null;default:''" json:"description"`
 	Enabled       bool   `gorm:"not null;default:true" json:"enabled"`
+	StatusPublic  *bool  `gorm:"not null;default:false" json:"status_public"`
 	Visibility    string `gorm:"size:16;not null;default:'common'" json:"visibility"` // common | custom
 	AccountIDs    string `gorm:"size:1024;not null;default:''" json:"account_ids"`    // comma-separated
 	Multiplier    string `gorm:"size:32;not null;default:'1'" json:"multiplier"`      // decimal string, synced to group_ratio
@@ -57,18 +58,24 @@ func upsertServiceGroup(db *gorm.DB, sgc *ServiceGroupConfig) error {
 	if sgc.Multiplier == "" {
 		sgc.Multiplier = "1"
 	}
+	updates := map[string]any{
+		"name":        sgc.Name,
+		"description": sgc.Description,
+		"enabled":     sgc.Enabled,
+		"visibility":  sgc.Visibility,
+		"account_ids": sgc.AccountIDs,
+		"multiplier":  sgc.Multiplier,
+		"revision":    gorm.Expr("revision + 1"),
+	}
+	if sgc.Visibility != "common" {
+		updates["status_public"] = false
+	} else if sgc.StatusPublic != nil {
+		updates["status_public"] = *sgc.StatusPublic
+	}
 	// Try update first; if no row matches, create.
 	res := db.Model(&ServiceGroupConfig{}).
 		Where("group_id = ? AND revision >= 0 AND revision < ?", sgc.GroupID, maxServiceGroupRevision).
-		Updates(map[string]any{
-			"name":        sgc.Name,
-			"description": sgc.Description,
-			"enabled":     sgc.Enabled,
-			"visibility":  sgc.Visibility,
-			"account_ids": sgc.AccountIDs,
-			"multiplier":  sgc.Multiplier,
-			"revision":    gorm.Expr("revision + 1"),
-		})
+		Updates(updates)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -78,14 +85,15 @@ func upsertServiceGroup(db *gorm.DB, sgc *ServiceGroupConfig) error {
 	// On the create path, use a map so zero-value fields (Enabled=false)
 	// are persisted — GORM's struct Create skips zero values.
 	if err := db.Model(&ServiceGroupConfig{}).Create(map[string]any{
-		"group_id":    sgc.GroupID,
-		"name":        sgc.Name,
-		"description": sgc.Description,
-		"enabled":     sgc.Enabled,
-		"visibility":  sgc.Visibility,
-		"account_ids": sgc.AccountIDs,
-		"multiplier":  sgc.Multiplier,
-		"revision":    int64(1),
+		"group_id":      sgc.GroupID,
+		"status_public": sgc.Visibility == "common" && sgc.StatusPublic != nil && *sgc.StatusPublic,
+		"name":          sgc.Name,
+		"description":   sgc.Description,
+		"enabled":       sgc.Enabled,
+		"visibility":    sgc.Visibility,
+		"account_ids":   sgc.AccountIDs,
+		"multiplier":    sgc.Multiplier,
+		"revision":      int64(1),
 	}).Error; err != nil {
 		return err
 	}

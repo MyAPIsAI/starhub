@@ -16,6 +16,8 @@ type PublicStatusMetric struct {
 	SuccessRate         *float64 `json:"success_rate"`
 	AvgDurationMS       *int64   `json:"avg_duration_ms"`
 	FirstContentP95MS   *int64   `json:"first_content_p95_ms"`
+	CancelledCount      int64    `json:"cancelled_count,omitempty"`
+	InsufficientData    bool     `json:"insufficient_data,omitempty"`
 	FirstContentSamples int64    `json:"first_content_samples"`
 }
 
@@ -51,6 +53,7 @@ type PublicStatusOverview struct {
 	Window15Start      int64               `json:"window_15m_start"`
 	HistoryStart       string              `json:"history_start"`
 	Timezone           string              `json:"timezone"`
+	Scope              *StatusGroupScope   `json:"scope,omitempty"`
 	State              string              `json:"state"`
 	Models             []PublicStatusModel `json:"models"`
 }
@@ -71,13 +74,24 @@ func ReadPublicStatusOverview(ctx context.Context) (*PublicStatusOverview, error
 }
 
 func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusOverview, []publicStatusScope, error) {
+	return readStatusCatalog(ctx, now, nil)
+}
+
+func readStatusCatalog(ctx context.Context, now time.Time, selectedGroup *string) (*PublicStatusOverview, []publicStatusScope, error) {
 	now = now.UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	view := &PublicStatusOverview{GeneratedAt: now.Unix(), WindowStart: now.Add(-24 * time.Hour).Unix(), WindowEnd: now.Unix() + 1,
 		Window15Start: now.Unix() + 1 - 900,
 		HistoryStart:  today.AddDate(0, 0, -89).Format("2006-01-02"), Timezone: "UTC", State: "unknown", StateWindowSeconds: 900, Models: []PublicStatusModel{}}
 	var rows []publicStatusScope
-	err := DB.WithContext(ctx).Table("abilities AS a").
+	query := DB.WithContext(ctx).Table("abilities AS a")
+	if selectedGroup != nil {
+		if *selectedGroup == "" {
+			return view, nil, nil
+		}
+		query = query.Where("a.\"group\" = ?", *selectedGroup)
+	}
+	err := query.
 		Select(`a.channel_id, a.model, a."group", CASE WHEN a.enabled = TRUE AND c.status = 1 AND ` + resourceGatewayAbilityCondition("a") + ` THEN 1 ELSE 0 END AS available`).
 		Joins("JOIN channels c ON c.id = a.channel_id").Where(resourceGatewayGrantCondition("a")).
 		Order("a.model, a.channel_id").Scan(&rows).Error
@@ -88,9 +102,12 @@ func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusO
 	for _, row := range rows {
 		groups = append(groups, row.Group)
 	}
-	access, err := ServiceGroupAccess(ctx, groups, 0)
-	if err != nil {
-		return nil, nil, err
+	var access map[string]bool
+	if selectedGroup == nil {
+		access, err = ServiceGroupAccess(ctx, groups, 0)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	metadata, err := ListModelMeta()
 	if err != nil {
@@ -104,7 +121,7 @@ func readPublicStatusCatalog(ctx context.Context, now time.Time) (*PublicStatusO
 	scope := []publicStatusScope{}
 	for _, row := range rows {
 		meta := metadata[row.Model]
-		if !access[row.Group] || !setting.ContainsGroupRatio(row.Group) || !region.ModelVisible(row.Model, meta) {
+		if selectedGroup == nil && !access[row.Group] || !setting.ContainsGroupRatio(row.Group) || !region.ModelVisible(row.Model, meta) {
 			continue
 		}
 		if !meta.AllowsGroup(row.Group) {

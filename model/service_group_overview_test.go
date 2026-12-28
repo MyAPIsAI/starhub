@@ -21,7 +21,9 @@ func TestServiceGroupOverviewCountsAndPublicScope(t *testing.T) {
 	if err := LoadOptionsToSettings(); err != nil {
 		t.Fatal(err)
 	}
+	public := true
 	for _, g := range []ServiceGroupConfig{
+		{GroupID: "default", Name: "Public", Enabled: true, StatusPublic: &public},
 		{GroupID: "private", Name: "Private", Multiplier: "1", Enabled: true, Visibility: "custom", AccountIDs: "1"},
 		{GroupID: "disabled", Name: "Disabled", Multiplier: "1", Enabled: false},
 	} {
