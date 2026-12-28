@@ -559,7 +559,7 @@ function PlaygroundView({
           },
         );
         if (!active()) return;
-        if (streamed.complete && streamed.content)
+        if (streamed.complete && streamed.content) {
           updateConversation([
             ...turns,
             {
@@ -567,6 +567,8 @@ function PlaygroundView({
               assistant: streamed.content,
             },
           ]);
+          setPrompt("");
+        }
         setRelayResult({
           source: "api",
           trace_id: trace,
@@ -693,6 +695,7 @@ function PlaygroundView({
             assistant: content,
           },
         ]);
+        setPrompt("");
       }
       setRelayResult({
         source: "api",
