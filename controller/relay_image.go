@@ -233,13 +233,20 @@ func imageJSONAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response, b
 		body = converted
 	}
 	writePassthroughBody(flow.w, resp, body)
+	if flow.sw.writeError == nil {
+		flow.sw.RecordResponseComplete()
+	}
 
 	count := 0
+	parsed := false
 	var usage *dto.ImageUsage
 	if urls, b64s, u, err := dto.WalkImageResponse(body, nil); err == nil {
+		parsed = true
 		count = max(urls, b64s)
 		usage = u
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: count > 0})
 	}
+	flow.sw.RecordBillingFacts(dto.ImageResponseBillingFacts(body, count, parsed))
 	bill.Group = flow.settleGroup()
 	bill.Pricing = flow.req.priceFor(bill.Group)
 	actual := bill.SettleQuota(count, usage)
@@ -282,6 +289,7 @@ func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response,
 
 	completed := 0
 	var streamErr string
+	readFailed := false
 	var streamUsage *dto.ImageUsage
 	clientGone := false
 	writeRaw := func(chunks ...[]byte) {
@@ -302,6 +310,7 @@ func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response,
 		line, err := reader.Next()
 		if err != nil {
 			if err != io.EOF {
+				readFailed = true
 				log.Printf("image stream read error: %v", err)
 			}
 			break
@@ -326,6 +335,9 @@ func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response,
 		if perr != nil {
 			continue
 		}
+		if common.FilteredProviderCode(ev.ErrorCode) {
+			flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: true, Filtered: true})
+		}
 		if ev.Usage != nil {
 			streamUsage = ev.Usage
 		}
@@ -340,9 +352,14 @@ func imageStreamAttempt(flow *relayFlow, ch *model.Channel, resp *http.Response,
 	if clientGone {
 		flow.span.MarkStreamInterrupted()
 	}
+	complete := streamErr == "" && !readFailed && completed >= max(1, bill.Count)
+	flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: complete, HasOutput: completed > 0, Interrupted: clientGone || !complete})
+	if complete && !clientGone {
+		flow.sw.RecordResponseComplete()
+	}
 	// Nothing delivered and the stream errored: nothing settles, the
 	// deferred refund returns the whole pre-payment.
-	if completed == 0 && streamErr != "" {
+	if completed == 0 && streamErr != "" && ch.BillingPolicy.Exemption(flow.sw.billingFacts) == "" {
 		return attemptResult{outcome: attemptSuccess, statusCode: http.StatusOK}
 	}
 	bill.Group = flow.settleGroup()
@@ -379,6 +396,10 @@ func imageJSONasSSEAttempt(flow *relayFlow, ch *model.Channel, resp *http.Respon
 	// Count first: an unparseable or payload-less response passes
 	// through unchanged.
 	urls, b64s, usage, err := dto.WalkImageResponse(body, nil)
+	flow.sw.RecordBillingFacts(dto.ImageResponseBillingFacts(body, max(urls, b64s), err == nil))
+	if err == nil {
+		flow.sw.RecordBillingFacts(common.ResponseBillingFacts{Observed: true, Complete: true, HasOutput: max(urls, b64s) > 0})
+	}
 	if err != nil || max(urls, b64s) == 0 {
 		// Unparseable / empty: forward the raw JSON unchanged (not SSE) —
 		// better a working answer in the wrong shape than data loss.
@@ -488,7 +509,17 @@ func settleImageAttempt(flow *relayFlow, ch *model.Channel, actual int64, bill *
 		flow.settled = false
 		return
 	}
-	err := relay.PostConsumeQuotaAmountWithEvidence(bill.BillingEvidence, flow.req.userID, flow.req.tokenID, flow.req.tokenName,
+	facts := flow.sw.billingFacts
+	facts.Interrupted = facts.Interrupted || flow.sw.writeError != nil || flow.ctx.Err() != nil && !flow.sw.responseCompleted
+	evidence, reason, err := relay.WithChannelBillingFacts(bill.BillingEvidence, ch.BillingPolicy, facts)
+	if err != nil {
+		service.NotifyBillingFailure(flow.req.userID, "image channel policy evidence could not be frozen")
+		return
+	}
+	if reason != "" {
+		actual = 0
+	}
+	err = relay.PostConsumeQuotaAmountWithEvidence(evidence, flow.req.userID, flow.req.tokenID, flow.req.tokenName,
 		flow.req.tokenUnlimited, ch.ID, flow.req.modelName, actual, flow.preQuota, flow.trailString(), time.Since(flow.startTime).Milliseconds(), 1, flow.req.requestedModel, flow.req.protocol, middleware.CtxRequestIDValue(flow.ctx), flow.req.quotaReservationID)
 	if err != nil {
 		log.Printf("post consume image quota failed: %s", relay.SettlementFailureMessage(err))

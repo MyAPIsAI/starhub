@@ -14,6 +14,7 @@ import (
 	"starhub/relay"
 	"starhub/relay/channel"
 	"starhub/relay/dto"
+	"starhub/setting"
 )
 
 func TestChannelBillingProviderNativeAndConverted(t *testing.T) {
@@ -121,4 +122,45 @@ func channelPolicyProviderWire(provider int, stream bool, outcome string) string
 		wire += "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"reasoning\"}}\n\n"
 	}
 	return wire + fmt.Sprintf("data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":%q},\"usage\":{\"output_tokens\":5}}\n\ndata: {\"type\":\"message_stop\"}\n\n", finish)
+}
+
+func TestChannelBillingImagePolicies(t *testing.T) {
+	for _, tc := range []struct {
+		name, wire      string
+		stream, enabled bool
+		want            string
+	}{
+		{"empty default", `{"data":[]}`, false, false, ""},
+		{"empty opt in", `{"data":[]}`, false, true, "empty_response"},
+		{"delivered opt in", `{"data":[{"b64_json":"QUJD"},{"b64_json":"QUJD"}]}`, false, true, ""},
+		{"filtered stream", "data: {\"type\":\"error\",\"error\":{\"code\":\"content_policy_violation\",\"message\":\"blocked\"}}\n\n", true, true, "content_filtered"},
+		{"partial default", "data: {\"type\":\"image_generation.completed\",\"output_index\":0,\"b64_json\":\"QUJD\"}\n\n", true, false, ""},
+		{"partial opt in", "data: {\"type\":\"image_generation.completed\",\"output_index\":0,\"b64_json\":\"QUJD\"}\n\n", true, true, "interrupted"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newTestDB(t)
+			if err := setting.UpdatePricing(setting.OptionKeyModelPrice, `{"gpt-image-1":0.04}`); err != nil {
+				t.Fatal(err)
+			}
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.stream {
+					w.Header().Set("Content-Type", "text/event-stream")
+				}
+				io.WriteString(w, tc.wire)
+			}))
+			defer up.Close()
+			ch := &model.Channel{Name: "image-policy", Type: channel.ChannelTypeOpenAI, Key: "fixture", BaseURL: up.URL, Models: "gpt-image-1", Group: "default", Status: common.ChannelStatusEnabled, Weight: 1, BillingPolicy: common.ChannelBillingPolicy{EmptyResponse: tc.enabled, ContentFiltered: tc.enabled, Interrupted: tc.enabled}}
+			if err := model.InsertChannel(ch); err != nil {
+				t.Fatal(err)
+			}
+			u := newUser(t, "image-policy", common.RoleUser, 10000000)
+			token := mustToken(t, u.ID, 1000000)
+			r := httptest.NewRequest("POST", "/v1/images/generations", strings.NewReader(fmt.Sprintf(`{"model":"gpt-image-1","prompt":"fixture","n":2,"stream":%t}`, tc.stream)))
+			r.Header.Set("Authorization", "Bearer "+token.PlaintextKey())
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			middleware.RequestLog(middleware.TokenAuth(middleware.Distribute(dto.InboundOpenAI)(http.HandlerFunc(RelayImageGenerations)))).ServeHTTP(w, r)
+			assertChannelPolicyLog(t, u.ID, tc.want, w.Code)
+		})
+	}
 }
