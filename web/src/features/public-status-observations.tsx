@@ -37,7 +37,7 @@ export function PublicStatusObservations({
         open={open}
         onOpenChange={setOpen}
         title={title}
-        description={`${model.model} · UTC`}
+        description={`${model.id} · UTC`}
         footer={
           <Button onClick={() => setOpen(false)}>
             {text("关闭", "Close", "إغلاق")}
