@@ -1378,9 +1378,31 @@ function DocsContent() {
               <tbody>
                 {[
                   [
-                    text("账户余额", "Account balance", "رصيد الحساب"),
+                    text(
+                      "API 可用余额",
+                      "Available API balance",
+                      "رصيد API المتاح",
+                    ),
+                    "4",
+                    "$128.4000",
+                  ],
+                  [
+                    text(
+                      "精确金额与账本",
+                      "Exact amounts and ledger",
+                      "المبالغ الدقيقة ودفتر الحسابات",
+                    ),
+                    "9",
+                    "$128.400000296",
+                  ],
+                  [
+                    text(
+                      "模拟充值金额",
+                      "Simulated top-up amount",
+                      "مبلغ الشحن التجريبي",
+                    ),
                     "2",
-                    "$128.40",
+                    "$100.00",
                   ],
                   [
                     text("用量报表", "Usage totals", "إجمالي الاستخدام"),
