@@ -21,6 +21,7 @@ function OperationsIncidents() {
   const query = useAdminIncidents(true);
   const create = useCreateIncident();
   const [open, setOpen] = useState(false);
+  const [severity, setSeverity] = useState("info");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   return (
@@ -46,7 +47,11 @@ function OperationsIncidents() {
         onOpenChange={(value) => {
           if (!create.isPending) setOpen(value);
         }}
-        title={text("发布公告", "Publish announcement", "نشر إعلان")}
+        title={text(
+          "发布公告或故障",
+          "Publish an announcement or incident",
+          "نشر إعلان أو حادث",
+        )}
         footer={
           <>
             <Button disabled={create.isPending} onClick={() => setOpen(false)}>
@@ -63,11 +68,12 @@ function OperationsIncidents() {
                     title: title.trim(),
                     description: description.trim(),
                     component: "",
-                    severity: "info",
+                    severity,
                   },
                   {
                     onSuccess: () => {
                       setOpen(false);
+                      setSeverity("info");
                       setTitle("");
                       setDescription("");
                     },
@@ -81,6 +87,28 @@ function OperationsIncidents() {
         }
       >
         <div className="system-ops-form">
+          <label>
+            {text("公告类型", "Publication type", "نوع النشر")}
+            <select
+              className="select-trigger"
+              disabled={create.isPending}
+              value={severity}
+              onChange={(event) => setSeverity(event.target.value)}
+            >
+              <option value="info">
+                {text("一般公告", "Announcement", "إعلان")}
+              </option>
+              <option value="warning">
+                {text("服务故障", "Service incident", "حادث خدمة")}
+              </option>
+              <option value="critical">
+                {text("严重故障", "Critical incident", "حادث حرج")}
+              </option>
+              <option value="maintenance">
+                {text("计划维护", "Scheduled maintenance", "صيانة مجدولة")}
+              </option>
+            </select>
+          </label>
           <label>
             {text("标题", "Title", "العنوان")}
             <input
