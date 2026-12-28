@@ -52,3 +52,37 @@
   height: 3px;
   background: var(--brand);
 }
+
+.status-hour-bars {
+  display: flex;
+  gap: 3px;
+  height: 86px;
+  overflow-x: auto;
+  padding: 4px;
+  background: var(--subtle);
+  border-radius: 8px;
+}
+.status-hour-bars button {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  flex: 1 0 11px;
+  min-width: 11px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+}
+.status-hour-bars i {
+  display: block;
+  inline-size: 100%;
+  background: var(--brand);
+  border-radius: 3px;
+}
+.status-hour-bars i[data-empty="true"] {
+  background: var(--border);
+}
+.status-hour-bars button[aria-pressed="true"] {
+  outline: 1px solid var(--brand);
+  outline-offset: -1px;
+}
