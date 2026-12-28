@@ -618,7 +618,7 @@ function AccountWorkspace({ onDeactivate }: { onDeactivate: () => void }) {
             <AccountSecurity profile={profile} actionRef={securityAction} />
           </div>
           <div data-account-panel="devices" hidden={tab !== "devices"}>
-            {tab === "devices" && devices}
+            {!devicesOpen || tab === "devices" ? devices : null}
           </div>
           {tab === "close" && (
             <AccountClosurePreview onDeactivate={onDeactivate} />
