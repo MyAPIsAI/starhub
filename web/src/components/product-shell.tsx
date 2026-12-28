@@ -1,5 +1,5 @@
-import { useModelPricing } from "../lib/model-pricing";
-import { modelCatalog } from "../lib/platform-catalog";
+import { usePlazaModels } from "../lib/api/plaza";
+import { matchesProductPage, productSearchState } from "../lib/product-search";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Link,
@@ -380,14 +380,34 @@ export function ProductSearch({
 }) {
   const { t } = useTranslation(),
     navigate = useNavigate();
-  const modelIds = modelCatalog(useModelPricing((s) => s.config)).map(
-    (m) => m.id,
-  );
   const role = useSystemAccess((s) => s.role);
   const language = usePreferences((s) => s.language);
   const text = (zh: string, en: string, ar: string) =>
     language === "zh" ? zh : language === "ar" ? ar : en;
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [modelSearch, setModelSearch] = useState("");
+  const query = search.trim();
+  useEffect(() => {
+    if (!open || !query) {
+      setModelSearch("");
+      return;
+    }
+    const timer = setTimeout(() => setModelSearch(query), 180);
+    return () => clearTimeout(timer);
+  }, [open, query]);
+  const models = usePlazaModels(
+    { q: modelSearch, page_size: 8 },
+    open && !!modelSearch,
+    true,
+  );
+  const searching = !!query && (query !== modelSearch || models.isPending);
+  const modelResults =
+    !query || searching || models.isError ? [] : (models.data?.items ?? []);
+  const changeOpen = (value: boolean) => {
+    setOpen(value);
+    if (!value) setSearch("");
+  };
   const focus = useFocusReturn();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -399,15 +419,15 @@ export function ProductSearch({
           (!open && document.querySelector('[aria-modal="true"]'))
         )
           return;
-        setOpen((v) => !v);
+        changeOpen(!open);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [open, shortcutDisabled]);
   const go = (path: string) => {
-    setOpen(false);
-    navigate(path);
+    changeOpen(false);
+    navigate(path, { state: productSearchState(path) });
   };
   return (
     <>
@@ -418,9 +438,11 @@ export function ProductSearch({
       >
         <Search size={15} />
         <span>{t("pSearch")}</span>
-        <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K"}</kbd>
+        <kbd>
+          {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K"}
+        </kbd>
       </button>
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root open={open} onOpenChange={changeOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="overlay" />
           <Dialog.Content className="command-modal" {...focus}>
@@ -428,10 +450,12 @@ export function ProductSearch({
             <Dialog.Description className="sr-only">
               {t("pSearch")}
             </Dialog.Description>
-            <Command label={t("pSearch")}>
+            <Command label={t("pSearch")} shouldFilter={false}>
               <div className="command-input">
                 <Search />
                 <Command.Input
+                  value={search}
+                  onValueChange={setSearch}
                   placeholder={t("pSearch")}
                   aria-label={t("pSearch")}
                 />
@@ -439,31 +463,41 @@ export function ProductSearch({
                   variant="ghost"
                   size="icon"
                   aria-label={t("close")}
-                  onClick={() => setOpen(false)}
+                  onClick={() => changeOpen(false)}
                 >
                   <X />
                 </Button>
               </div>
               <Command.List>
-                <Command.Empty>{t("pSearchEmpty")}</Command.Empty>
+                {!searching && !models.isError && (
+                  <Command.Empty>{t("pSearchEmpty")}</Command.Empty>
+                )}
                 <Command.Group heading={t("pWorkspaceSection")}>
                   {[
-                    ["pOverview", "/preview/console"],
+                    ["pOverview", "/console"],
                     ["navModels", "/models"],
                     ["navConnect", "/console/connect"],
-                    ["navServiceQuality", "/console/service-quality"],
+                    ["navServiceQuality", "/console/quality"],
 
                     ["billingTitle", "/console/billing"],
-                    ["pKeys", "/preview/console/keys"],
-                    ["pPlayground", "/preview/console/playground"],
-                    ["pUsage", "/preview/console/requests"],
-                    ["pHome", "/preview/home"],
-                  ].map(([k, path]) => (
-                    <Command.Item key={k} onSelect={() => go(path)}>
-                      {t(k)}
-                      <ArrowRight className="directional" size={16} />
-                    </Command.Item>
-                  ))}
+                    ["pKeys", "/console/keys"],
+                    ["pPlayground", "/console/playground"],
+                    ["pUsage", "/console/usage/logs"],
+                    ["pHome", "/"],
+                  ]
+                    .filter(([k, path]) =>
+                      matchesProductPage(query, t(k), path),
+                    )
+                    .map(([k, path]) => (
+                      <Command.Item
+                        key={k}
+                        value={`page:${path}`}
+                        onSelect={() => go(path)}
+                      >
+                        {t(k)}
+                        <ArrowRight className="directional" size={16} />
+                      </Command.Item>
+                    ))}
                 </Command.Group>
                 {isAdmin(role) && (
                   <Command.Group
@@ -473,35 +507,103 @@ export function ProductSearch({
                       "إعدادات النظام",
                     )}
                   >
-                    <Command.Item onSelect={() => go("/console/model-pricing")}>
-                      {text("标准模型", "Standard models", "النماذج القياسية")}
-                    </Command.Item>
-                    <Command.Item onSelect={() => go("/console/channels")}>
-                      {text("渠道管理", "Channels", "القنوات")}
-                    </Command.Item>
-                    <Command.Item
-                      onSelect={() => go("/console/service-groups")}
-                    >
-                      {text("服务分组", "Service groups", "مجموعات الخدمة")}
-                    </Command.Item>
+                    {[
+                      [
+                        text("标准模型", "Standard models", "النماذج القياسية"),
+                        "/console/system/models",
+                      ],
+                      [
+                        text("渠道管理", "Channels", "القنوات"),
+                        "/console/system/channels",
+                      ],
+                      [
+                        text("服务分组", "Service groups", "مجموعات الخدمة"),
+                        "/console/system/groups",
+                      ],
+                    ]
+                      .filter(([label, path]) =>
+                        matchesProductPage(query, label, path),
+                      )
+                      .map(([label, path]) => (
+                        <Command.Item
+                          key={path}
+                          value={`page:${path}`}
+                          onSelect={() => go(path)}
+                        >
+                          {label}
+                        </Command.Item>
+                      ))}
                   </Command.Group>
                 )}
-                {canReadFinance(role) && (
-                  <Command.Group heading={text("财务", "Finance", "المالية")}>
-                    <Command.Item onSelect={() => go("/finance")}>
-                      {text("财务概览", "Finance overview", "نظرة مالية")}
-                    </Command.Item>
-                  </Command.Group>
+                {canReadFinance(role) &&
+                  matchesProductPage(
+                    query,
+                    text("财务概览", "Finance overview", "نظرة مالية"),
+                    "/console/system/finance",
+                  ) && (
+                    <Command.Group heading={text("财务", "Finance", "المالية")}>
+                      <Command.Item
+                        value="page:finance"
+                        onSelect={() => go("/console/system/finance")}
+                      >
+                        {text("财务概览", "Finance overview", "نظرة مالية")}
+                      </Command.Item>
+                    </Command.Group>
+                  )}
+                {searching && (
+                  <p role="status" className="command-search-status">
+                    {text(
+                      "正在搜索模型…",
+                      "Searching models…",
+                      "جارٍ البحث عن النماذج…",
+                    )}
+                  </p>
+                )}
+                {!!query && !searching && models.isError && (
+                  <div role="alert" className="command-search-status">
+                    <p>
+                      {text(
+                        "暂时无法搜索模型，请重试。",
+                        "Model search is unavailable. Retry.",
+                        "تعذر البحث عن النماذج. حاول مجددًا.",
+                      )}
+                    </p>
+                    <Button onClick={() => void models.refetch()}>
+                      {text("重试", "Retry", "إعادة المحاولة")}
+                    </Button>
+                  </div>
                 )}
                 <Command.Group heading={t("pModels")}>
-                  {modelIds.map((m) => (
+                  {modelResults.map((m) => (
                     <Command.Item
-                      key={m}
-                      onSelect={() => go(`/models/${encodeURIComponent(m)}`)}
+                      key={m.id}
+                      value={`model:${m.id}`}
+                      className="command-result"
+                      onSelect={() => go(`/models/${encodeURIComponent(m.id)}`)}
                     >
-                      {m}
+                      <span>
+                        <b>{m.name || m.id}</b>
+                        {m.name && m.name !== m.id && <small>{m.id}</small>}
+                      </span>
                     </Command.Item>
                   ))}
+                  {!!query &&
+                    !searching &&
+                    !models.isError &&
+                    (models.data?.total ?? 0) > modelResults.length && (
+                      <Command.Item
+                        value="models:all"
+                        onSelect={() =>
+                          go(`/models?q=${encodeURIComponent(query)}`)
+                        }
+                      >
+                        {text(
+                          "查看全部匹配模型",
+                          "View all matching models",
+                          "عرض جميع النماذج المطابقة",
+                        )}
+                      </Command.Item>
+                    )}
                 </Command.Group>
               </Command.List>
             </Command>

@@ -1583,6 +1583,17 @@ h3 {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
+.command-result > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.command-search-status {
+  padding: var(--space-3);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
 .command-result small {
   display: block;
   color: var(--muted);
