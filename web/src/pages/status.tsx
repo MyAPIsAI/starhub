@@ -663,7 +663,14 @@ export default function StatusPage() {
                         {model.days.at(-1)?.date}
                       </time>
                     </div>
-                    <PublicStatusObservations model={model} />
+                    <PublicStatusObservations
+                      model={model}
+                      scopeName={
+                        view?.scope?.groups.find(
+                          (row) => row.id === view.scope?.group,
+                        )?.name
+                      }
+                    />
                     <details className="public-status-daily">
                       <summary>
                         {text(

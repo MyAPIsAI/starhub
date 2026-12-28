@@ -56,19 +56,20 @@
 .status-hour-bars {
   display: flex;
   gap: 3px;
-  height: 86px;
-  overflow-x: auto;
-  padding: 4px;
-  background: var(--subtle);
-  border-radius: 8px;
+  height: 150px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 4px 26px;
+  border-bottom: 1px solid var(--border);
 }
 .status-hour-bars button {
+  position: relative;
   display: flex;
   align-items: end;
   justify-content: center;
-  flex: 1 0 11px;
-  min-width: 11px;
-  padding: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   border-radius: 4px;
@@ -76,11 +77,107 @@
 .status-hour-bars i {
   display: block;
   inline-size: 100%;
-  background: var(--brand);
+  background: var(--success);
   border-radius: 3px;
 }
-.status-hour-bars i[data-empty="true"] {
-  background: var(--border);
+.status-hour-bars i[data-state="unknown"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--muted) 0 2px,
+    var(--border) 2px 4px
+  );
+  opacity: 0.6;
+}
+.status-hour-bars i[data-state="warning"] {
+  background: var(--warning, #d99b19);
+}
+.status-hour-bars i[data-state="degraded"] {
+  background: var(--danger);
+}
+.status-hour-dialog {
+  width: min(850px, calc(100vw - 24px));
+}
+.status-hour-dialog .task-dialog-header {
+  border-bottom: 0;
+  padding-bottom: 10px;
+}
+.status-hour-dialog .task-dialog-header h2 {
+  font-size: 18px;
+}
+.status-hour-window {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  margin-bottom: 20px;
+}
+.status-hour-window > span,
+.status-hour-window > bdi {
+  color: var(--muted);
+}
+.status-hour-window > bdi {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.status-hour-chart {
+  display: flex;
+  gap: 10px;
+  direction: ltr;
+  margin-bottom: 24px;
+}
+.status-hour-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 4px 26px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.status-hour-bars small {
+  position: absolute;
+  inset-block-end: -20px;
+  inset-inline-start: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.status-hour-bars button:last-child small {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+.status-hour-selected {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--subtle);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.status-hour-selected strong {
+  display: block;
+  margin-block: 10px;
+}
+.status-hour-selected p:last-child {
+  margin-bottom: 0;
+}
+.status-hour-evidence {
+  margin-top: 20px;
+  font-size: 12px;
+}
+.status-hour-evidence summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .status-hour-bars {
+    gap: 2px;
+  }
+  .status-hour-bars small {
+    font-size: 8px;
+  }
+  .status-hour-dialog .task-dialog-body {
+    padding: 16px;
+  }
 }
 .status-hour-bars button[aria-pressed="true"] {
   outline: 1px solid var(--brand);
