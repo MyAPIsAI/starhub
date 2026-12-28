@@ -493,18 +493,13 @@ try {
       await page.getByRole("heading", { level: 1 }).click();
       await expect(page.getByRole("menu")).toHaveCount(0);
       await row(ids[0]).locator(".sm-row-edit").click();
-      await expect(parent.getByRole("tab").first()).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(parent.locator(".sm-price-section")).toBeVisible();
+      await expect(parent.getByRole("tab")).toHaveCount(0);
       await parent
         .getByRole("button", { name: labels[0], exact: true })
         .click();
       await row(ids[0]).locator(".sm-standard-price").click();
-      await expect(parent.getByRole("tab").nth(1)).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(parent.locator(".sm-price-section")).toBeVisible();
       await parent
         .getByRole("button", { name: labels[0], exact: true })
         .click();
@@ -542,10 +537,11 @@ try {
         await page
           .getByRole("menuitem", { name: "官方参考价", exact: true })
           .click();
-        await expect(parent.getByRole("tab").nth(2)).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
+        await expect(
+          parent
+            .locator("details.sm-inline-fold[open]")
+            .filter({ has: parent.locator(".sm-official-editor") }),
+        ).toBeVisible();
         await expect(
           parent.locator(".sm-official-editor input").first(),
         ).toHaveValue("9876");
