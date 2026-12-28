@@ -586,6 +586,7 @@ try {
         assert.equal(maps.model_ratio[ids[0]], 3);
         assert.equal(maps.completion_ratio[ids[0]], 2);
         assert.equal(maps.model_ratio[ids[1]], 6);
+        await expect(nested).toHaveCount(0);
         await parent.getByRole("button", { name: "取消", exact: true }).click();
         await expect(row(ids[0]).locator(".sm-standard-price")).toContainText(
           "$6.00",

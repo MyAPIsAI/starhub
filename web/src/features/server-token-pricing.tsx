@@ -56,7 +56,12 @@ function PricingSurface({
 export function ServerTokenPricing({
   model,
   onEditing,
-}: { model?: string; onEditing?: (v: boolean) => void } = {}) {
+  onSaving,
+}: {
+  model?: string;
+  onEditing?: (v: boolean) => void;
+  onSaving?: (saving: boolean) => void;
+} = {}) {
   const { text } = useSettingsText();
   const role = useSystemAccess((s) => s.role),
     authenticated = useSystemAccess((s) => s.session.accountId !== null);
@@ -76,6 +81,10 @@ export function ServerTokenPricing({
     onEditing?.(!!draft);
     return () => onEditing?.(false);
   }, [!!draft, onEditing]);
+  useEffect(() => {
+    onSaving?.(mutation.isPending);
+    return () => onSaving?.(false);
+  }, [mutation.isPending, onSaving]);
   if (!allowed) return null;
   const data = query.isError ? undefined : query.data;
   const models = catalog.isError ? [] : (catalog.data?.models ?? []);
@@ -574,7 +583,13 @@ export function ServerTokenPricing({
               disabled={mutation.isPending}
               onClick={() => setDraft(null)}
             >
-              {text("取消", "Cancel", "إلغاء")}
+              {onEditing
+                ? text(
+                    "取消价格编辑",
+                    "Cancel price editing",
+                    "إلغاء تحرير السعر",
+                  )
+                : text("取消", "Cancel", "إلغاء")}
             </Button>
             <Button
               variant="primary"

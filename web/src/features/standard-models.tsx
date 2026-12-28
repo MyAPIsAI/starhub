@@ -66,6 +66,7 @@ export function StandardModels({ role: _role }: { role: number }) {
   const editorId = useId();
   const videoEditor = useRef<VideoPricingHandle>(null);
   const [editingPrice, setEditingPrice] = useState(false);
+  const [savingPrice, setSavingPrice] = useState(false);
   const [videoDraft, setVideoDraft] = useState<VideoPricingDraft | null>(null);
   const [videoAction, setVideoAction] = useState(emptyVideoAction);
   const [editorTab, setEditorTab] = useState("basic");
@@ -142,7 +143,11 @@ export function StandardModels({ role: _role }: { role: number }) {
   const rows = data?.models ?? [],
     current = rows.find((row) => row.model === selected);
   const readable = !!data && query.isSuccess && !query.isError,
-    pending = upsert.isPending || remove.isPending || videoAction.pending;
+    pending =
+      upsert.isPending ||
+      remove.isPending ||
+      videoAction.pending ||
+      savingPrice;
   const writable =
     !!data && readable && data.revision < Number.MAX_SAFE_INTEGER;
   const conflict = !!draft && (!data || draft.revision !== data.revision);
@@ -895,6 +900,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                       <ServerTokenPricing
                         model={draft.row.model}
                         onEditing={setEditingPrice}
+                        onSaving={setSavingPrice}
                       />
                       <details className="sm-inline-fold">
                         <summary>
