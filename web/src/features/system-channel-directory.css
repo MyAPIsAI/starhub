@@ -462,3 +462,12 @@
   background: var(--subtle);
   color: var(--muted);
 }
+.scd-trace-details summary {
+  cursor: pointer;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--subtle);
+  font-size: 13px;
+  font-weight: 600;
+}

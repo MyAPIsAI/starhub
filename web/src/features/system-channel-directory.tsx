@@ -655,9 +655,7 @@ function ChannelDirectoryRow({
               </div>
             ))}
           </dl>
-          <h3>
-            {text("路由与追踪", "Routing and references", "التوجيه والتتبع")}
-          </h3>
+          <h3>{text("路由设置", "Routing settings", "إعدادات التوجيه")}</h3>
           <dl className="scd-facts">
             <dt>{text("分组", "Groups", "المجموعات")}</dt>
             <dd>
@@ -670,20 +668,27 @@ function ChannelDirectoryRow({
             <dd>
               {channel.priority} / {channel.weight}
             </dd>
-            <dt>
-              {text(
-                "外部编号 / 端点",
-                "External ID / endpoint",
-                "المعرّف / النقطة",
-              )}
-            </dt>
-            <dd>
-              {channel.external_channel_id || "—"} /{" "}
-              {channel.endpoint_code || "—"}
-            </dd>
-            <dt>{text("运行时路由", "Runtime route", "مسار التشغيل")}</dt>
-            <dd>{text("未确认", "Unconfirmed", "غير مؤكد")}</dd>
           </dl>
+          <details className="scd-trace-details">
+            <summary>
+              {text("追踪与核对", "Trace and verification", "التتبع والتحقق")}
+            </summary>
+            <dl className="scd-facts">
+              <dt>
+                {text(
+                  "外部编号 / 端点",
+                  "External ID / endpoint",
+                  "المعرّف / النقطة",
+                )}
+              </dt>
+              <dd>
+                {channel.external_channel_id || "—"} /{" "}
+                {channel.endpoint_code || "—"}
+              </dd>
+              <dt>{text("运行时路由", "Runtime route", "مسار التشغيل")}</dt>
+              <dd>{text("未确认", "Unconfirmed", "غير مؤكد")}</dd>
+            </dl>
+          </details>
         </Drawer>
       )}
       <ConfirmDialog
