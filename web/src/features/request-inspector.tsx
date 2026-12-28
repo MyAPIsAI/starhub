@@ -319,11 +319,16 @@ export default function RequestInspector({
           );
   return (
     <Drawer
+      className="request-detail-drawer"
       open={!!record}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={text("调用明细", "Request details", "تفاصيل الطلب")}
+      title={text(
+        "请求与尝试详情",
+        "Request and attempt details",
+        "تفاصيل الطلب والمحاولات",
+      )}
       description={
         record?.source === "api"
           ? text(
@@ -514,6 +519,7 @@ export default function RequestInspector({
               {formatMoney(record.cost_nano, "call")}
             </strong>
           </div>
+          <h3>{text("基础信息", "Request information", "معلومات الطلب")}</h3>
           <dl className="product-detail-list">
             {record.source === "api" && (
               <>
@@ -634,6 +640,9 @@ export default function RequestInspector({
                 {record.trace_id}
               </dd>
             </div>
+          </dl>
+          <h3>{text("模型与路由", "Model and routing", "النموذج والتوجيه")}</h3>
+          <dl className="product-detail-list">
             <div>
               <dt>{text("请求模型", "Requested model", "النموذج المطلوب")}</dt>
               <dd className="mono" dir="ltr">
@@ -667,6 +676,15 @@ export default function RequestInspector({
                 )}
               </dd>
             </div>
+          </dl>
+          <h3>
+            {text(
+              "消费明细与记录用量",
+              "Billing details and recorded usage",
+              "تفاصيل الفوترة والاستخدام المسجل",
+            )}
+          </h3>
+          <dl className="product-detail-list">
             {record.source === "api" && record.billing_details ? (
               <FrozenBillingDetails
                 details={record.billing_details}
@@ -874,7 +892,7 @@ export default function RequestInspector({
           </p>
           <details className="technical-details">
             <summary>
-              {text("高级诊断", "Advanced diagnostics", "التشخيص المتقدم")}
+              {text("路由诊断", "Routing diagnostics", "تشخيص التوجيه")}
               <Plus size={15} />
             </summary>
             <dl className="product-detail-list">
@@ -964,7 +982,22 @@ export default function RequestInspector({
             )}
           </details>
           {isOps && record.request_id && (
-            <UpstreamEvents requestId={record.request_id} />
+            <section
+              aria-label={text(
+                "上游尝试时间线",
+                "Upstream attempt timeline",
+                "الجدول الزمني لمحاولات المنبع",
+              )}
+            >
+              <h3>
+                {text(
+                  "上游尝试时间线",
+                  "Upstream attempt timeline",
+                  "الجدول الزمني لمحاولات المنبع",
+                )}
+              </h3>
+              <UpstreamEvents requestId={record.request_id} />
+            </section>
           )}
         </>
       )}
