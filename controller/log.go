@@ -146,6 +146,7 @@ func ListLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		if !common.IsAdminRole(requestRole(r)) {
 			view.logProjection.ChannelID = 0
+			view.logProjection.LocalResourceInstanceID = 0
 			view.logProjection.UsedChannels = ""
 			view.logProjection.UpstreamRequestID = ""
 		}

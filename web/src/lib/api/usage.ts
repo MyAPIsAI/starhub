@@ -72,6 +72,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  local_resource_instance_id?: string;
   billing_exemption?: "empty_response" | "content_filtered" | "interrupted";
   log_reference?: string;
   owner_reference?: string;
@@ -325,6 +326,10 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     requested_model: log.requested_model || log.model,
     actual_model: log.actual_model ?? (log.channel_id > 0 ? log.model : ""),
     routing_trace: log.routing_trace,
+    local_resource_instance_id: canonicalReference(
+      log.local_resource_instance_id,
+      0,
+    ),
     channel_id: canonicalReference(log.channel_reference, log.channel_id),
     usage_source:
       log.usage_source === "upstream" ||
@@ -360,6 +365,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  local_resource_instance_id?: string;
   billing_exemption?: "empty_response" | "content_filtered" | "interrupted";
   owner_reference?: string;
   owner_name?: string;

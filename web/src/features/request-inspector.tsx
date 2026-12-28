@@ -899,6 +899,20 @@ export default function RequestInspector({
               {isOps && record.routing_trace?.schema === "routing_trace_v1" && (
                 <RoutingDiagnostics trace={record.routing_trace} text={text} />
               )}
+              {isOps && record.local_resource_instance_id && (
+                <div>
+                  <dt>
+                    {text(
+                      "本地资源实例编号",
+                      "Local resource instance ID",
+                      "معرّف مثيل المورد المحلي",
+                    )}
+                  </dt>
+                  <dd>
+                    <code dir="ltr">#{record.local_resource_instance_id}</code>
+                  </dd>
+                </div>
+              )}
               {isOps && record.resource_id && (
                 <>
                   <div>
