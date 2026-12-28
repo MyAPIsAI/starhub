@@ -399,6 +399,16 @@ try {
       await expect(channelDetails).toBeFocused();
       await row(1002).locator(".scd-channel-name").click();
       await expect(row(1002).locator("[data-native-resource]")).toHaveCount(20);
+      const resource = row(1002).locator("[data-native-resource]").first();
+      const resourceId = await resource.getAttribute("data-native-resource");
+      const resourceDetails = resource
+        .locator(".scd-row-actions > button")
+        .first();
+      await resourceDetails.click();
+      await expect(modal.locator(".scd-facts")).toContainText(resourceId);
+      await capture(page, `resource-details-${language}-${width}`);
+      await page.keyboard.press("Escape");
+      await expect(resourceDetails).toBeFocused();
       await row(1002).locator(".system-list-pagination button").last().click();
       await expect(row(1002).locator("[data-native-resource]")).toHaveCount(2);
       await row(1002).locator(".scd-channel-name").click();
