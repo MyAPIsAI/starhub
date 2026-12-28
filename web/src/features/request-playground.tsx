@@ -578,21 +578,25 @@ function PlaygroundView({
           request_id: trace || undefined,
           protocol: snapshot.protocol,
           vendor: resolveVendor(snapshot.model),
-          status: streamed.complete ? "success" : "failed",
+          status:
+            streamed.complete || streamed.truncated ? "success" : "failed",
+          response_truncated: streamed.truncated === true,
           cost_nano: "0",
           key_id: credential,
           duration_ms: Math.round(performance.now() - started),
           input_tokens: streamed.inputTokens ?? 0,
           output_tokens: streamed.outputTokens ?? 0,
           response_text: streamed.content,
-          error_code: streamed.complete ? "" : "stream_incomplete",
-          error_message: streamed.complete
-            ? ""
-            : c(
-                "响应未完整结束，请查看日志。",
-                "Response was incomplete. Check request logs.",
-                "الرد غير مكتمل. راجع السجلات.",
-              ),
+          error_code:
+            streamed.complete || streamed.truncated ? "" : "stream_incomplete",
+          error_message:
+            streamed.complete || streamed.truncated
+              ? ""
+              : c(
+                  "响应未完整结束，请查看日志。",
+                  "Response was incomplete. Check request logs.",
+                  "الرد غير مكتمل. راجع السجلات.",
+                ),
         } as PreviewRequest);
         return;
       }
@@ -670,6 +674,17 @@ function PlaygroundView({
                   data.promptFeedback.blockReason ===
                     "BLOCK_REASON_UNSPECIFIED")
               : responses?.status === "success";
+      const truncated =
+        snapshot.protocol === "OpenAI"
+          ? data?.choices?.[0]?.finish_reason === "length"
+          : snapshot.protocol === "Anthropic"
+            ? data?.stop_reason === "max_tokens"
+            : snapshot.protocol === "Gemini"
+              ? data?.candidates?.[0]?.finishReason === "MAX_TOKENS" &&
+                gemini?.status === "success"
+              : data?.status === "incomplete" &&
+                !data?.error &&
+                data?.incomplete_details?.reason === "max_output_tokens";
       if (complete && typeof content === "string" && content) {
         updateConversation([
           ...turns,
@@ -685,13 +700,18 @@ function PlaygroundView({
         time: new Date().toISOString(),
         model: snapshot.model,
         vendor: resolveVendor(snapshot.model),
-        status: responses?.status ?? gemini?.status ?? "success",
+        status: truncated
+          ? "success"
+          : (responses?.status ?? gemini?.status ?? "success"),
+        response_truncated: truncated,
         cost_nano: "0",
         duration_ms: Math.round(performance.now() - started),
         key_id: credential,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
-        error_code: responses?.errorCode ?? gemini?.errorCode ?? "",
+        error_code: truncated
+          ? ""
+          : (responses?.errorCode ?? gemini?.errorCode ?? ""),
         error_message:
           responses?.errorMessage ||
           (gemini?.errorCode ? `Gemini: ${gemini.errorCode}` : ""),
@@ -802,6 +822,15 @@ function PlaygroundView({
     }
   };
   const error = last?.status === "failed";
+  const truncated = last?.response_truncated === true;
+  const truncationHint =
+    i18n.language === "ko"
+      ? "최대 출력 토큰에 도달해 응답이 잘렸습니다. 추론 토큰도 한도에 포함됩니다. 출력 한도를 늘리거나 프롬프트를 줄인 후 직접 다시 보내세요. 이 응답은 완전한 대화로 저장되지 않으며, 요금은 호출 로그를 확인하세요."
+      : c(
+          "已达到最大输出词元，回答被截断；推理词元也占用该上限。可提高输出上限或缩短提示后手动重试。此回答未作为完整会话保存，费用请查看调用日志。",
+          "The output token limit was reached, so the answer was truncated. Reasoning tokens also count toward this limit. Increase the limit or shorten the prompt before retrying manually. This answer was not saved as a complete turn; check request logs for charges.",
+          "بلغ الرد حد رموز الإخراج فاقتُطع. تُحتسب رموز التفكير ضمن الحد أيضًا. ارفع الحد أو اختصر الطلب قبل إعادة المحاولة يدويًا. لم يُحفظ الرد كدور مكتمل؛ راجع السجلات للرسوم.",
+        );
   const upstreamFailure =
     requestFailureDestination(last?.error_code) === "upstream";
   const failureReason =
@@ -822,6 +851,7 @@ function PlaygroundView({
   const latestSaved = Boolean(
     last &&
     !error &&
+    !truncated &&
     turns.length &&
     turns[turns.length - 1].user === submittedPrompt &&
     turns[turns.length - 1].assistant === last.response_text,
@@ -1565,6 +1595,7 @@ function PlaygroundView({
                       {error && (
                         <p className="playground-chat-error">{failureReason}</p>
                       )}
+                      {truncated && <p role="status">{truncationHint}</p>}
                     </>
                   )}
                 </article>
@@ -1763,31 +1794,43 @@ function PlaygroundView({
             <>
               <div
                 role="status"
-                className={`verify-outcome ${error ? "is-error" : ""}`}
+                className={`verify-outcome ${error ? "is-error" : truncated ? "is-warning" : ""}`}
               >
-                {error ? <CircleAlert size={21} /> : <CheckCircle2 size={21} />}
+                {error || truncated ? (
+                  <CircleAlert size={21} />
+                ) : (
+                  <CheckCircle2 size={21} />
+                )}
                 <div>
                   <strong>
-                    {error
+                    {truncated
                       ? c(
-                          "接口调用未成功",
-                          "API call did not succeed",
-                          "لم ينجح استدعاء الواجهة",
+                          "请求已结束 · 输出达到上限",
+                          "Request ended · output limit reached",
+                          "انتهى الطلب · بلغ الإخراج الحد",
                         )
-                      : c(
-                          "接口调用成功 · 费用以调用日志为准",
-                          "API call succeeded · see logs for charges",
-                          "نجح الاستدعاء · راجع الرسوم في السجلات",
-                        )}
+                      : error
+                        ? c(
+                            "接口调用未成功",
+                            "API call did not succeed",
+                            "لم ينجح استدعاء الواجهة",
+                          )
+                        : c(
+                            "接口调用成功 · 费用以调用日志为准",
+                            "API call succeeded · see logs for charges",
+                            "نجح الاستدعاء · راجع الرسوم في السجلات",
+                          )}
                   </strong>
                   <p>
-                    {error
-                      ? failureReason
-                      : c(
-                          "此处仅显示接口响应。实际结算状态和费用请查看调用日志。",
-                          "This shows the API response only. Check request logs for settlement and charges.",
-                          "تظهر هنا استجابة الواجهة فقط. راجع السجلات للتسوية والرسوم.",
-                        )}
+                    {truncated
+                      ? truncationHint
+                      : error
+                        ? failureReason
+                        : c(
+                            "此处仅显示接口响应。实际结算状态和费用请查看调用日志。",
+                            "This shows the API response only. Check request logs for settlement and charges.",
+                            "تظهر هنا استجابة الواجهة فقط. راجع السجلات للتسوية والرسوم.",
+                          )}
                   </p>
                   {error && <p>{last.recovery_action}</p>}
                   {error && last.error_code && <code>{last.error_code}</code>}

@@ -174,6 +174,70 @@ describe("playground stream evidence", () => {
       () => {},
     );
     expect(result.complete).toBe(false);
+    expect(result.truncated).toBe(true);
     expect(result.inputTokens).toBeNull();
+  });
+  it.each([
+    [
+      "OpenAI",
+      'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+    ],
+    [
+      "Anthropic",
+      'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"partial"}}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}\n\ndata: {"type":"message_stop"}\n\n',
+    ],
+    [
+      "Gemini",
+      'data: {"candidates":[{"content":{"parts":[{"text":"partial"}]},"finishReason":"MAX_TOKENS"}]}\n\n',
+    ],
+    [
+      "Responses",
+      'data: {"type":"response.output_text.delta","delta":"partial"}\n\ndata: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}\n\n',
+    ],
+  ] as const)(
+    "retains terminal token-limit evidence for %s",
+    async (protocol, frames) => {
+      const result = await readGatewayStream(
+        response(frames),
+        protocol,
+        () => {},
+      );
+      expect(result).toMatchObject({
+        content: "partial",
+        complete: false,
+        truncated: true,
+      });
+    },
+  );
+  it("does not turn protocol errors, safety blocks or missing terminal frames into truncation", async () => {
+    for (const [protocol, frames] of [
+      [
+        "Gemini",
+        'data: {"promptFeedback":{"blockReason":"SAFETY"},"candidates":[{"finishReason":"MAX_TOKENS"}]}\n\n',
+      ],
+      [
+        "Responses",
+        'data: {"type":"response.incomplete","response":{"status":"incomplete","error":{"code":"upstream_error"},"incomplete_details":{"reason":"max_output_tokens"}}}\n\n',
+      ],
+      [
+        "OpenAI",
+        'data: {"choices":[{"finish_reason":"content_filter"}]}\n\ndata: [DONE]\n\n',
+      ],
+    ] as const) {
+      const result = await readGatewayStream(
+        response(frames),
+        protocol,
+        () => {},
+      );
+      expect(result.complete).toBe(false);
+      expect(result.truncated).not.toBe(true);
+    }
+    await expect(
+      readGatewayStream(
+        response('data: {"choices":[{"finish_reason":"length"}]}\n\n'),
+        "OpenAI",
+        () => {},
+      ),
+    ).rejects.toThrow("terminal event");
   });
 });

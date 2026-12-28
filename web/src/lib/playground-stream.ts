@@ -6,6 +6,7 @@ export type StreamSnapshot = {
   outputTokens: number | null;
   actualModel?: string;
   complete: boolean;
+  truncated?: boolean;
 };
 const object = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -85,10 +86,12 @@ export async function readGatewayStream(
   };
   let finishReason = "";
   let geminiFailed = false;
+  let geminiBlocked = false;
   for await (const frame of sseEvents(response.body)) {
     if (protocol === "OpenAI" && frame.data === "[DONE]") {
       if (!finishReason) throw Error("Stream ended without a finish reason");
       state.complete = finishReason === "stop";
+      if (finishReason === "length") state.truncated = true;
       onProgress({ ...state });
       return state;
     }
@@ -134,6 +137,7 @@ export async function readGatewayStream(
       if (blocked && blocked !== "BLOCK_REASON_UNSPECIFIED") {
         finishReason = String(blocked);
         geminiFailed = true;
+        geminiBlocked = true;
       }
       if (state.content.length > 4_194_304)
         throw Error("Stream response exceeds the display limit");
@@ -166,6 +170,13 @@ export async function readGatewayStream(
           type === "response.completed" &&
           payload.status === "completed" &&
           !payload.error;
+        if (
+          type === "response.incomplete" &&
+          payload.status === "incomplete" &&
+          !payload.error &&
+          object(payload.incomplete_details).reason === "max_output_tokens"
+        )
+          state.truncated = true;
         onProgress({ ...state });
         return state;
       }
@@ -198,6 +209,7 @@ export async function readGatewayStream(
       if (type === "message_stop") {
         if (!finishReason) throw Error("Stream ended without a finish reason");
         state.complete = ["end_turn", "stop_sequence"].includes(finishReason);
+        if (finishReason === "max_tokens") state.truncated = true;
         onProgress({ ...state });
         return state;
       }
@@ -224,6 +236,7 @@ export async function readGatewayStream(
   }
   if (protocol === "Gemini" && finishReason) {
     state.complete = finishReason === "STOP" && !geminiFailed;
+    if (finishReason === "MAX_TOKENS" && !geminiBlocked) state.truncated = true;
     onProgress({ ...state });
     return state;
   }

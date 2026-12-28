@@ -61,6 +61,7 @@ import {
 export type { RechargeOrder } from "./billing";
 
 export type PreviewRequest = Omit<RequestRecord, "source"> & {
+  response_truncated?: boolean;
   owner_id?: number;
   request_mode?: string;
   admission_evidence?: AdmissionEvidence;

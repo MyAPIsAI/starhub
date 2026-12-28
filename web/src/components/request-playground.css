@@ -191,6 +191,10 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.verify-outcome.is-warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
 .verify-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
