@@ -18,6 +18,9 @@ func normalizeChannelPresentation(ch *Channel) error {
 			return fmt.Errorf("%w: channel references must contain at most 128 characters without control characters", ErrChannelConfiguration)
 		}
 	}
+	if err := ch.TrafficPolicy.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrChannelConfiguration, err)
+	}
 	if !slices.Contains(ChannelCategories, ch.Category) {
 		return fmt.Errorf("%w: unsupported channel category", ErrChannelConfiguration)
 	}

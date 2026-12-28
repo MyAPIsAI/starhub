@@ -46,6 +46,7 @@ type Channel struct {
 	Vendor                 string                                 `gorm:"size:256;not null;default:''" json:"vendor"`
 	ExternalChannelID      string                                 `gorm:"size:128;not null;default:''" json:"external_channel_id"`
 	EndpointCode           string                                 `gorm:"size:128;not null;default:''" json:"endpoint_code"`
+	TrafficPolicy          common.ChannelTrafficPolicy            `gorm:"serializer:json;type:text" json:"traffic_policy"`
 	SupportedProtocols     []string                               `gorm:"serializer:json;type:text" json:"supported_protocols"`
 	BillingPolicy          common.ChannelBillingPolicy            `gorm:"serializer:json;type:text" json:"billing_policy"`
 	Type                   int                                    `gorm:"not null;default:1" json:"type"`
