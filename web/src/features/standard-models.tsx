@@ -63,6 +63,7 @@ type Draft = ModelTokenDraft & {
 export function StandardModels({ role: _role }: { role: number }) {
   const editorId = useId();
   const videoEditor = useRef<VideoPricingHandle>(null);
+  const [editingPrice, setEditingPrice] = useState(false);
   const [videoDraft, setVideoDraft] = useState<VideoPricingDraft | null>(null);
   const [videoAction, setVideoAction] = useState(emptyVideoAction);
   const [editorTab, setEditorTab] = useState("basic");
@@ -148,7 +149,8 @@ export function StandardModels({ role: _role }: { role: number }) {
     (JSON.stringify(draft.row) !==
       JSON.stringify(draft.original ?? emptyModelMetadata()) ||
       !validModelTokenInputs(draft.tokenInputs));
-  const dirty = metadataDirty || videoPolicyDraftDirty(videoDraft);
+  const dirty =
+    editingPrice || metadataDirty || videoPolicyDraftDirty(videoDraft);
   const closeEditor = () => {
     if (pending) return;
     if (dirty && !draft?.remove) setDiscard(true);
@@ -661,7 +663,8 @@ export function StandardModels({ role: _role }: { role: number }) {
               disabled={
                 videoTab
                   ? !videoAction.enabled
-                  : !valid ||
+                  : editingPrice ||
+                    !valid ||
                     !writable ||
                     conflict ||
                     pending ||
@@ -887,7 +890,10 @@ export function StandardModels({ role: _role }: { role: number }) {
                         model={draft.row.model}
                         showEditLink={false}
                       />
-                      <ServerTokenPricing model={draft.row.model} />
+                      <ServerTokenPricing
+                        model={draft.row.model}
+                        onEditing={setEditingPrice}
+                      />
                       <ModelBasePriceEstimate model={draft.row.model} />
                     </>
                   ) : (

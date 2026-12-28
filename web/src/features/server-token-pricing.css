@@ -143,3 +143,23 @@
   width: 100%;
   min-width: 0;
 }
+
+.stp-inline {
+  padding: 16px;
+  background: var(--subtle);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.stp-inline .stp-actions {
+  margin-top: 14px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.stp-inline summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.stp-inline p {
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
@@ -38,7 +38,25 @@ type Draft = {
   request: string;
   expression: string;
 };
-export function ServerTokenPricing({ model }: { model?: string } = {}) {
+function PricingSurface({
+  inline,
+  ...props
+}: ComponentProps<typeof Modal> & { inline: boolean }) {
+  if (!inline) return <Modal {...props} />;
+  if (!props.open) return null;
+  return (
+    <section className="stp-inline">
+      <h3>{props.title}</h3>
+      <p>{props.description}</p>
+      {props.children}
+      <div className="stp-actions">{props.footer}</div>
+    </section>
+  );
+}
+export function ServerTokenPricing({
+  model,
+  onEditing,
+}: { model?: string; onEditing?: (v: boolean) => void } = {}) {
   const { text } = useSettingsText();
   const role = useSystemAccess((s) => s.role),
     authenticated = useSystemAccess((s) => s.session.accountId !== null);
@@ -54,6 +72,10 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
     [notice, setNotice] = useState("");
   const [validatedExpression, setValidatedExpression] = useState("");
   const [outputDraft, setOutputDraft] = useState<string | null>(null);
+  useEffect(() => {
+    onEditing?.(!!draft);
+    return () => onEditing?.(false);
+  }, [!!draft, onEditing]);
   if (!allowed) return null;
   const data = query.isError ? undefined : query.data;
   const models = catalog.isError ? [] : (catalog.data?.models ?? []);
@@ -486,23 +508,26 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
             </p>
           ) : null}
           {notice && <p role="status">{notice}</p>}
-          <Button
-            disabled={
-              !writable ||
-              !models.some((row) => row.model === model) ||
-              ["myapis-auto", "veyra-auto"].includes(model)
-            }
-            onClick={() => begin(model)}
-          >
-            {text(
-              "编辑平台基准价",
-              "Edit platform base price",
-              "تحرير السعر الأساسي للمنصة",
-            )}
-          </Button>
+          {!draft && (
+            <Button
+              disabled={
+                !writable ||
+                !models.some((row) => row.model === model) ||
+                ["myapis-auto", "veyra-auto"].includes(model)
+              }
+              onClick={() => begin(model)}
+            >
+              {text(
+                "编辑平台基准价",
+                "Edit platform base price",
+                "تحرير السعر الأساسي للمنصة",
+              )}
+            </Button>
+          )}
         </>
       )}
-      <Modal
+      <PricingSurface
+        inline={!!model && !!onEditing}
         className="server-pricing-dialog"
         open={!!draft}
         onOpenChange={(open) => {
@@ -522,11 +547,7 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                   "Change actual request price",
                   "تغيير سعر الطلب الفعلي",
                 )
-              : text(
-                  "修改真实服务器倍率",
-                  "Change actual server ratios",
-                  "تغيير معاملات الخادم الفعلية",
-                )
+              : text("平台词元单价", "Platform token prices", "أسعار الرموز")
         }
         description={
           draft?.kind === "expression"
@@ -827,23 +848,6 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                     </label>
                     <label>
                       {text(
-                        "输出/输入倍率（非美元单价）",
-                        "Output/input ratio (not a USD price)",
-                        "معامل الإخراج/الإدخال (ليس سعرًا بالدولار)",
-                      )}
-                      <input
-                        dir="ltr"
-                        inputMode="decimal"
-                        maxLength={32}
-                        value={draft.completion}
-                        onChange={(e) => {
-                          setOutputDraft(null);
-                          setDraft({ ...draft, completion: e.target.value });
-                        }}
-                      />
-                    </label>
-                    <label>
-                      {text(
                         "输出单价 USD/百万词元（自动换算倍率）",
                         "Output USD/million tokens (converts to ratio)",
                         "الإخراج دولار/مليون رمز (يحوّل إلى معامل)",
@@ -872,6 +876,32 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
                         }}
                       />
                     </label>
+                    <details>
+                      <summary>
+                        {text(
+                          "高级 · 输出倍率",
+                          "Advanced · Output ratio",
+                          "متقدم · معامل الإخراج",
+                        )}
+                      </summary>
+                      <label>
+                        {text(
+                          "输出/输入倍率（非美元单价）",
+                          "Output/input ratio (not a USD price)",
+                          "معامل الإخراج/الإدخال (ليس سعرًا بالدولار)",
+                        )}
+                        <input
+                          dir="ltr"
+                          inputMode="decimal"
+                          maxLength={32}
+                          value={draft.completion}
+                          onChange={(e) => {
+                            setOutputDraft(null);
+                            setDraft({ ...draft, completion: e.target.value });
+                          }}
+                        />
+                      </label>
+                    </details>
                     <p role="status">
                       {text(
                         "输出单价 = 输入单价 × 输出/输入倍率。输入 8、倍率 28 表示输出 224 美元/百万词元；若目标输出为 28，请在输出单价框填写 28。",
@@ -902,7 +932,7 @@ export function ServerTokenPricing({ model }: { model?: string } = {}) {
             {error && <p role="alert">{error}</p>}
           </>
         )}
-      </Modal>
+      </PricingSurface>
     </section>
   );
 }
