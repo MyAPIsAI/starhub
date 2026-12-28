@@ -348,6 +348,7 @@ export default function RequestInspector({
                     trace_id: record.trace_id,
                     request_id: record.request_id,
                     billing_details: record.billing_details,
+                    billing_exemption: record.billing_exemption,
                     routing_trace: isOps ? record.routing_trace : undefined,
                     requested_model: record.requested_model ?? record.model,
                     actual_model:
@@ -393,6 +394,25 @@ export default function RequestInspector({
       {record && (
         <>
           {retryError && <p role="alert">{retryError}</p>}
+          {record.billing_exemption && (
+            <p className="request-billing-exemption" role="status">
+              {text(
+                "渠道策略免计费：",
+                "Waived by channel policy: ",
+                "أُعفيت الرسوم وفق سياسة القناة: ",
+              )}
+              {record.billing_exemption === "empty_response"
+                ? text("空响应", "empty response", "رد فارغ")
+                : record.billing_exemption === "content_filtered"
+                  ? text("内容被过滤", "content filtered", "المحتوى مُرشّح")
+                  : text("响应中途断开", "response interrupted", "انقطاع الرد")}
+              {text(
+                "。实扣为零，词元用量仍保留在记录中。",
+                ". Charged zero; token usage remains recorded.",
+                ". الرسوم صفر مع الاحتفاظ باستخدام الرموز.",
+              )}
+            </p>
+          )}
           <div className={`request-outcome ${failed ? "is-failed" : ""}`}>
             {failed ? <CircleAlert size={20} /> : <CheckCircle2 size={20} />}
             <h3>

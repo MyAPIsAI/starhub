@@ -2,6 +2,7 @@
  *  extracted to break the type dependency chain from lib/billing.ts
  *  and lib/product-preview.ts to the mock data module. */
 export interface RequestRecord {
+  billing_exemption?: "empty_response" | "content_filtered" | "interrupted";
   owner_reference?: string;
   owner_name?: string;
   channel_name?: string;

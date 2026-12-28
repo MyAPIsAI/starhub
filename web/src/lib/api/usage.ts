@@ -72,6 +72,7 @@ export interface UsageResponse {
 // --- Types matching the backend Log struct (model/log.go) ---
 
 export interface LogRow {
+  billing_exemption?: "empty_response" | "content_filtered" | "interrupted";
   log_reference?: string;
   owner_reference?: string;
   token_reference?: string;
@@ -347,6 +348,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
     key_id: canonicalReference(log.token_reference, log.token_id) ?? "",
     token_billing: tokenBillingFacts(log.billing_evidence),
     billing_details: log.billing_details,
+    billing_exemption: log.billing_exemption,
     pricing_revision: log.billing_details?.available
       ? log.billing_details.price_version
       : undefined,
@@ -358,6 +360,7 @@ export function adaptLogRow(log: LogRow): PreviewRequestLike {
 }
 
 export interface PreviewRequestLike {
+  billing_exemption?: "empty_response" | "content_filtered" | "interrupted";
   owner_reference?: string;
   owner_name?: string;
   channel_name?: string;

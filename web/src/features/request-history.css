@@ -324,3 +324,13 @@
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+.request-billing-exemption {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--brand-soft);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

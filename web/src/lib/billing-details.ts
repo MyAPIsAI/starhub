@@ -1,4 +1,5 @@
 export interface BillingDetails {
+  exemption_reason?: "empty_response" | "content_filtered" | "interrupted";
   video?: {
     matched_tier?: string;
     items?: {
