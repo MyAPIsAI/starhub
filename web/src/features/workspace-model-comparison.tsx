@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../components/ui/overlay";
 import { Button } from "../components/ui/button";
@@ -20,6 +21,7 @@ export function WorkspaceModelComparison({
   lang,
   onClose,
   onRemove,
+  onReplace,
   detailURL,
   state,
 }: {
@@ -28,6 +30,7 @@ export function WorkspaceModelComparison({
   lang: Language;
   onClose: () => void;
   onRemove: (id: string) => void;
+  onReplace: (id: string, replacement: string) => void;
   detailURL: (id: string) => string;
   state: unknown;
 }) {
@@ -37,6 +40,13 @@ export function WorkspaceModelComparison({
       ids.length >= 2,
       true,
     );
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const options = usePlazaModels(
+    { q: filter.trim() || undefined, group: group || undefined, page_size: 12 },
+    !!replacing,
+    true,
+  );
   const items =
     !query.isError && !query.isPending && !query.isFetching
       ? query.data?.items
@@ -59,6 +69,41 @@ export function WorkspaceModelComparison({
         <Button onClick={onClose}>{text("关闭", "Close", "إغلاق")}</Button>
       }
     >
+      {replacing && (
+        <div className="mwp-compare-picker">
+          <label>
+            {text("搜索替换模型", "Find a replacement", "البحث عن نموذج بديل")}{" "}
+            <input
+              className="input"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </label>
+          <Button size="small" onClick={() => setReplacing(null)}>
+            {text("取消替换", "Cancel replacement", "إلغاء الاستبدال")}
+          </Button>
+          <div aria-live="polite">
+            {options.isError
+              ? text("目录暂不可用", "Catalog unavailable", "الدليل غير متاح")
+              : options.isFetching
+                ? text("正在查找", "Searching", "جارٍ البحث")
+                : options.data?.items
+                    .filter((item) => !ids.includes(item.id))
+                    .map((item) => (
+                      <Button
+                        key={item.id}
+                        size="small"
+                        onClick={() => {
+                          onReplace(replacing, item.id);
+                          setReplacing(null);
+                        }}
+                      >
+                        {item.name} · <bdi>{item.id}</bdi>
+                      </Button>
+                    ))}
+          </div>
+        </div>
+      )}
       {ids.length < 2 ? (
         <p role="status">
           {text(
@@ -117,6 +162,15 @@ export function WorkspaceModelComparison({
                     </Link>
                     <button
                       type="button"
+                      onClick={() => {
+                        setReplacing(id);
+                        setFilter("");
+                      }}
+                    >
+                      {text("更换", "Replace", "استبدال")}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onRemove(id)}
                       aria-label={text(
                         `移出对比 ${id}`,
@@ -134,9 +188,14 @@ export function WorkspaceModelComparison({
               {[
                 "type",
                 "modalities",
+                "protocols",
+                "tags",
+                "maxOutput",
                 "context",
                 "price",
                 "cache",
+                "cache5m",
+                "cache1h",
                 "availability",
               ].map((kind) => (
                 <tr key={kind}>
@@ -148,6 +207,19 @@ export function WorkspaceModelComparison({
                           "输入 / 输出",
                           "Input / output",
                           "الإدخال / الإخراج",
+                        ),
+                        protocols: text("协议", "Protocols", "البروتوكولات"),
+                        tags: text("用途", "Uses", "الاستخدامات"),
+                        maxOutput: text("最大输出", "Max output", "أقصى إخراج"),
+                        cache5m: text(
+                          "5 分钟缓存写入（美元 / 百万）",
+                          "5-minute cache write (USD / 1M)",
+                          "تخزين 5 دقائق (دولار / مليون)",
+                        ),
+                        cache1h: text(
+                          "1 小时缓存写入（美元 / 百万）",
+                          "1-hour cache write (USD / 1M)",
+                          "تخزين ساعة (دولار / مليون)",
                         ),
                         context: text("上下文", "Context", "السياق"),
                         price: text(
@@ -176,6 +248,27 @@ export function WorkspaceModelComparison({
                           )
                         ) : kind === "type" ? (
                           modelTypeLabel(row.model_type, lang)
+                        ) : kind === "protocols" ? (
+                          row.protocols.join(" · ") || "—"
+                        ) : kind === "tags" ? (
+                          row.tags.join(" · ") || "—"
+                        ) : kind === "maxOutput" ? (
+                          row.max_output > 0 ? (
+                            formatTokenCount(row.max_output)
+                          ) : (
+                            "—"
+                          )
+                        ) : kind === "cache5m" || kind === "cache1h" ? (
+                          row.is_available &&
+                          row.pricing.mode === "per_token" ? (
+                            compactPlazaRate(
+                              kind === "cache5m"
+                                ? row.pricing.cache_write_5m_per_m
+                                : row.pricing.cache_write_1h_per_m,
+                            )
+                          ) : (
+                            "—"
+                          )
                         ) : kind === "modalities" ? (
                           <WorkspaceModalities
                             input={row.input_modalities}

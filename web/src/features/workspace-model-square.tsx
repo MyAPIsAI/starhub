@@ -230,6 +230,8 @@ export function WorkspaceModelSquare() {
       setMessage("");
     } else if (selected.length < MAX_MODEL_COMPARISON) {
       setSelected([...selected, id]);
+      if (selected.length === 1 && quoteGroup && !query.isError)
+        setComparisonOpen(true);
       setMessage("");
     } else
       setMessage(
@@ -777,6 +779,13 @@ export function WorkspaceModelSquare() {
           state={state}
           detailURL={detailURL}
           onClose={() => setComparisonOpen(false)}
+          onReplace={(id, replacement) =>
+            setSelected((previous) =>
+              previous.includes(replacement)
+                ? previous
+                : previous.map((value) => (value === id ? replacement : value)),
+            )
+          }
           onRemove={(id) =>
             setSelected(selected.filter((value) => value !== id))
           }

@@ -761,7 +761,7 @@
   margin-top: 0;
 }
 .mwp-comparison-dialog.task-dialog--wide {
-  width: min(1100px, calc(100vw - 40px));
+  width: min(980px, calc(100vw - 40px));
 }
 .mwp-comparison-scroll {
   overflow: auto;
@@ -938,4 +938,22 @@
 }
 .mwp-vendor-mark[data-accent="pink"] {
   background: #c64076;
+}
+
+.mwp-compare-picker {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  display: grid;
+  gap: 8px;
+}
+.mwp-compare-picker > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mwp-compare-picker label {
+  display: grid;
+  gap: 6px;
 }
