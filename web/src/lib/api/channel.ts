@@ -20,10 +20,12 @@ export function useChannelConfiguration() {
     queryFn: async ({ signal }) => {
       const result = await apiGet<{
         schema?: string;
+        traffic_schema?: string;
         billing_policies?: string[];
       }>("/api/channel/configuration", signal);
       if (
         result.schema !== "channel_configuration_v1" ||
+        result.traffic_schema !== "channel_traffic_v1" ||
         !["empty_response", "content_filtered", "interrupted"].every((id) =>
           result.billing_policies?.includes(id),
         )
@@ -72,6 +74,9 @@ export function fetchChannelModels(
 }
 
 export interface ChannelInput {
+  external_channel_id?: string;
+  endpoint_code?: string;
+  traffic_policy?: AdminChannel["traffic_policy"];
   category?: AdminChannel["category"];
   vendor?: string;
   supported_protocols?: string[];

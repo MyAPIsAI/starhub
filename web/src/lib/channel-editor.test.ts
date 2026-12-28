@@ -21,6 +21,16 @@ describe("channel editor drafts", () => {
       status: 2,
       priority: 9,
       weight: 4,
+      external_channel_id: "9007199254740993123",
+      endpoint_code: "glm-prod",
+      traffic_policy: {
+        max_concurrency: 2,
+        first_byte_timeout_ms: 1000,
+        total_timeout_ms: 5000,
+        slow_response_threshold_ms: 300,
+        slow_response_consecutive: 3,
+        cooldown_seconds: 20,
+      },
       task_plugin_id: 42,
     } as AdminChannel;
     expect(savedChannelDraft(saved)).toMatchObject({ ...saved, key: "" });

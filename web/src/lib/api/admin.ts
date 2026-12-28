@@ -98,6 +98,16 @@ export interface ChannelResourceState {
 }
 
 export interface AdminChannel {
+  external_channel_id?: string;
+  endpoint_code?: string;
+  traffic_policy?: {
+    max_concurrency: number;
+    first_byte_timeout_ms: number;
+    total_timeout_ms: number;
+    slow_response_threshold_ms: number;
+    slow_response_consecutive: number;
+    cooldown_seconds: number;
+  };
   category?: "" | "official" | "cloud" | "self_hosted" | "reseller";
   vendor?: string;
   supported_protocols?: string[] | null;

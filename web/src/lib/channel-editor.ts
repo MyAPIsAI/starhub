@@ -2,6 +2,16 @@ import type { AdminChannel } from "./api/admin";
 import type { ChannelInput } from "./api/channel";
 
 export const newChannelDraft = (type = 1): ChannelInput => ({
+  external_channel_id: "",
+  endpoint_code: "",
+  traffic_policy: {
+    max_concurrency: 0,
+    first_byte_timeout_ms: 0,
+    total_timeout_ms: 0,
+    slow_response_threshold_ms: 0,
+    slow_response_consecutive: 0,
+    cooldown_seconds: 0,
+  },
   category: "",
   vendor: "",
   supported_protocols: [
@@ -29,6 +39,12 @@ export const savedChannelDraft = (channel: AdminChannel): ChannelInput => ({
   ...newChannelDraft(channel.type),
   category: channel.category ?? "",
   vendor: channel.vendor ?? "",
+  external_channel_id: channel.external_channel_id ?? "",
+  endpoint_code: channel.endpoint_code ?? "",
+  traffic_policy: {
+    ...newChannelDraft().traffic_policy!,
+    ...channel.traffic_policy,
+  },
   supported_protocols: channel.supported_protocols?.length
     ? channel.supported_protocols
     : [
