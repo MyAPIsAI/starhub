@@ -567,13 +567,15 @@ try {
         await parent
           .getByRole("button", { name: "编辑平台基准价", exact: true })
           .click();
-        const nested = page.getByRole("dialog").last();
+        await expect(page.getByRole("dialog")).toHaveCount(1);
+        const nested = parent.locator(".stp-inline");
+        await capture(page, "inline-server-price", false);
         await nested
           .getByLabel("输入基准 USD/百万词元", { exact: true })
           .fill("3");
         await nested
-          .getByLabel("输出/输入倍率（非美元单价）", { exact: true })
-          .fill("2");
+          .getByLabel("输出单价 USD/百万词元（自动换算倍率）", { exact: true })
+          .fill("6");
         await nested
           .getByRole("button", { name: "预览服务器变更", exact: true })
           .click();
