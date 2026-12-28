@@ -470,6 +470,76 @@ export function BusinessReport() {
           </article>
         ))}
       </div>
+      <section
+        className="operations-card operations-outcomes"
+        aria-labelledby="operations-outcome-title"
+      >
+        <h2 id="operations-outcome-title">
+          {text(
+            "终态统计口径",
+            "Request outcome definitions",
+            "تعريف نتائج الطلبات",
+            "요청 결과 기준",
+          )}
+        </h2>
+        <dl>
+          {[
+            [
+              text(
+                "独立执行终态",
+                "Execution outcome",
+                "نتيجة التنفيذ",
+                "실행 결과",
+              ),
+              unavailable,
+            ],
+            [
+              text(
+                "记录成功 / 请求数",
+                "Recorded successes / requests",
+                "النجاحات المسجلة / الطلبات",
+                "기록된 성공 / 요청",
+              ),
+              data
+                ? `${number(data.usage.success)} / ${number(data.usage.requests)}`
+                : unavailable,
+            ],
+            [
+              text(
+                "独立交付终态",
+                "Delivery outcome",
+                "نتيجة التسليم",
+                "전달 결과",
+              ),
+              unavailable,
+            ],
+            [
+              text(
+                "独立结算终态",
+                "Settlement outcome",
+                "نتيجة التسوية",
+                "정산 결과",
+              ),
+              unavailable,
+            ],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <bdi>{value}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          {text(
+            "成功数来自当前筛选范围的请求日志。执行、交付和结算需要各自的终态记录。",
+            "Success counts use request logs within the selected range. Execution, delivery and settlement require separate terminal records.",
+            "يستخدم عدد النجاحات سجلات الطلبات في الفترة المحددة. يتطلب التنفيذ والتسليم والتسوية سجلات نهائية منفصلة.",
+            "성공 수는 선택한 기간의 요청 로그를 사용합니다. 실행, 전달 및 정산에는 별도의 종료 기록이 필요합니다.",
+          )}
+        </p>
+      </section>
       <article
         className="operations-card operations-trend"
         data-empty={Boolean(data && !data.usage.groups.length)}

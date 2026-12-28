@@ -491,3 +491,25 @@
     padding-inline: 4px;
   }
 }
+
+.operations-outcomes dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 12px;
+}
+.operations-outcomes dl > div {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--subtle);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.operations-outcomes dt,
+.operations-outcomes p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.operations-outcomes dd {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
