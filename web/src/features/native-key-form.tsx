@@ -1,3 +1,4 @@
+import { usePlazaFilters } from "../lib/api/plaza";
 import "./native-key-form.css";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -81,6 +82,11 @@ export function NativeKeyForm({
   const invalidName = submitted && !name.trim();
   const copyOwner = useCopyOwner(created);
   const groups = [...new Set(choices?.choices.map((c) => c.group) ?? [])];
+  const visibleGroups = usePlazaFilters();
+  const groupLabel = (id: string) =>
+    visibleGroups.isError
+      ? id
+      : visibleGroups.data?.groups?.find((g) => g.id === id)?.name || id;
   const effectiveGroup = groups.includes(group)
     ? group
     : !item
@@ -309,7 +315,7 @@ export function NativeKeyForm({
         <>
           {!created && (
             <div className="key-recap">
-              <span>{effectiveGroup || "—"}</span>
+              <span>{groupLabel(effectiveGroup) || "—"}</span>
               <span>
                 {c("授权模型", "Models", "النماذج")} · {selected.length}
               </span>
@@ -512,12 +518,12 @@ export function NativeKeyForm({
                 >
                   {!groups.includes(effectiveGroup) && (
                     <option value={effectiveGroup}>
-                      {effectiveGroup || "—"}
+                      {groupLabel(effectiveGroup) || "—"}
                     </option>
                   )}
                   {groups.map((g) => (
                     <option key={g} value={g}>
-                      {g}
+                      {groupLabel(g)}
                       {choices?.groups?.find((entry) => entry.group === g)
                         ? ` · ${choices.groups.find((entry) => entry.group === g)!.ratio}×`
                         : ""}
@@ -527,12 +533,50 @@ export function NativeKeyForm({
                     ?.filter((entry) => entry.state !== "available")
                     .map((entry) => (
                       <option key={entry.group} value={entry.group} disabled>
-                        {entry.group} · {entry.ratio}× ·{" "}
+                        {groupLabel(entry.group)} · {entry.ratio}× ·{" "}
                         {c("暂不可用", "Unavailable", "غير متاح")}
                       </option>
                     ))}
                 </select>
               </label>
+              {groups.length > 0 && (
+                <details className="native-key-models">
+                  <summary>
+                    {c("查看分组对比", "Compare groups", "مقارنة المجموعات")}
+                  </summary>
+                  {groups.map((id) => {
+                    const names = [
+                      ...new Set(
+                        choices?.choices
+                          .filter((x) => x.group === id)
+                          .map((x) => x.model),
+                      ),
+                    ];
+                    const rate = choices?.groups?.find(
+                      (x) => x.group === id,
+                    )?.ratio;
+                    return (
+                      <details
+                        key={id}
+                        style={{
+                          paddingBlock: 10,
+                          borderBottom: "1px solid var(--border)",
+                        }}
+                      >
+                        <summary>
+                          <bdi>{groupLabel(id)}</bdi> ·{" "}
+                          {rate == null ? "—" : rate + "×"} ·{" "}
+                          {c("可用模型", "Available models", "النماذج المتاحة")}{" "}
+                          ({names.length})
+                        </summary>
+                        <p dir="ltr" style={{ overflowWrap: "anywhere" }}>
+                          {names.join(" · ")}
+                        </p>
+                      </details>
+                    );
+                  })}
+                </details>
+              )}
               {!!choices?.groups?.some(
                 (entry) => entry.state !== "available",
               ) && (
@@ -549,7 +593,7 @@ export function NativeKeyForm({
                       .filter((entry) => entry.state !== "available")
                       .map((entry) => (
                         <li key={entry.group}>
-                          <bdi>{entry.group}</bdi>：
+                          <bdi>{groupLabel(entry.group)}</bdi>：
                           {entry.state === "not_authorized"
                             ? c(
                                 "当前账号未获此专用分组授权，请管理员添加账号 ID。",
