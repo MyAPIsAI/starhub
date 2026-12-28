@@ -1,3 +1,4 @@
+import { ModelListingControl } from "./model-listing-control";
 import "./system-alignment.css";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -691,7 +692,7 @@ export function StandardModels({ role: _role }: { role: number }) {
           </>
         }
       >
-        {draft && !draft.remove && !review && (
+        {draft && videoModel && !draft.remove && !review && (
           <div
             className="sm-editor-tabs"
             role="tablist"
@@ -832,9 +833,11 @@ export function StandardModels({ role: _role }: { role: number }) {
             </div>
           ) : (
             <div
-              role="tabpanel"
+              role={videoModel ? "tabpanel" : "group"}
               id={`${editorId}-panel`}
-              aria-labelledby={`${editorId}-${editorTab}`}
+              aria-labelledby={
+                videoModel ? `${editorId}-${editorTab}` : undefined
+              }
               tabIndex={0}
             >
               {videoModel && draft.original && (
@@ -848,7 +851,7 @@ export function StandardModels({ role: _role }: { role: number }) {
                   />
                 </div>
               )}
-              {editorTab === "basic" && (
+              {(!videoModel || editorTab === "basic") && (
                 <ModelBasicFields
                   row={draft.row}
                   existing={!!draft.original}
@@ -861,30 +864,86 @@ export function StandardModels({ role: _role }: { role: number }) {
                   onTokenInput={patchTokenInput}
                 />
               )}
-              {editorTab === "price" &&
-                !videoModel &&
-                (draft.original ? (
-                  <>
-                    <ModelPriceSummary
-                      model={draft.row.model}
-                      showEditLink={false}
-                    />
-                    <ServerTokenPricing model={draft.row.model} />
-                    <ModelBasePriceEstimate model={draft.row.model} />
-                  </>
-                ) : (
-                  <p>
+              {!videoModel && (
+                <section
+                  className="sm-price-section"
+                  ref={(node) => {
+                    if (node && editorTab === "price") {
+                      node.scrollIntoView({ block: "start" });
+                      setEditorTab("basic");
+                    }
+                  }}
+                >
+                  <h3>
                     {text(
-                      "请先保存模型，再配置平台计费价格。",
-                      "Save the model before configuring its platform prices.",
-                      "احفظ النموذج قبل ضبط أسعاره على المنصة.",
+                      "平台基准价",
+                      "Platform base price",
+                      "السعر الأساسي للمنصة",
                     )}
-                  </p>
-                ))}
-              {editorTab === "reference" && (
+                  </h3>
+                  {draft.original ? (
+                    <>
+                      <ModelPriceSummary
+                        model={draft.row.model}
+                        showEditLink={false}
+                      />
+                      <ServerTokenPricing model={draft.row.model} />
+                      <ModelBasePriceEstimate model={draft.row.model} />
+                    </>
+                  ) : (
+                    <p>
+                      {text(
+                        "请先保存模型，再配置平台计费价格。",
+                        "Save the model before configuring its platform prices.",
+                        "احفظ النموذج قبل ضبط أسعاره على المنصة.",
+                      )}
+                    </p>
+                  )}
+                  {draft.original && (
+                    <div className="sm-listing-line">
+                      <strong>{text("上架状态", "Listing", "الإدراج")}</strong>
+                      <ModelListingControl
+                        model={draft.original.model}
+                        writable={writable && !conflict && !pending}
+                      />
+                    </div>
+                  )}
+                </section>
+              )}
+              {!videoModel && (
+                <details
+                  className="sm-inline-fold"
+                  ref={(node) => {
+                    if (node && editorTab === "reference") {
+                      node.open = true;
+                      node.scrollIntoView({ block: "start" });
+                      setEditorTab("basic");
+                    }
+                  }}
+                >
+                  <summary>
+                    {text("官方参考价", "Official reference", "المرجع الرسمي")}
+                  </summary>
+                  <ModelOfficialPriceFields row={draft.row} patch={patch} />
+                </details>
+              )}
+              {videoModel && editorTab === "reference" && (
                 <ModelOfficialPriceFields row={draft.row} patch={patch} />
               )}
-              {editorTab === "history" &&
+              {!videoModel && draft.original && (
+                <details className="sm-inline-fold">
+                  <summary>
+                    {text("价格变更摘要", "Price changes", "تغييرات الأسعار")} ·{" "}
+                    {historyCount ?? "—"}
+                  </summary>
+                  <ModelPriceHistory
+                    model={draft.row.model}
+                    onCount={setHistoryCount}
+                  />
+                </details>
+              )}
+              {videoModel &&
+                editorTab === "history" &&
                 (draft.original ? (
                   <ModelPriceHistory
                     model={draft.row.model}

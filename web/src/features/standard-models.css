@@ -853,3 +853,26 @@
     width: 100%;
   }
 }
+
+.sm-price-section,
+.sm-inline-fold,
+.sm-listing-line {
+  border-top: 1px solid var(--border);
+  padding-block: 16px;
+  min-width: 0;
+}
+.sm-inline-fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.sm-listing-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sm-price-section h3 {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
