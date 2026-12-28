@@ -495,6 +495,7 @@ try {
       await row(ids[0]).locator(".sm-row-edit").click();
       await expect(parent.locator(".sm-price-section")).toBeVisible();
       await expect(parent.getByRole("tab")).toHaveCount(0);
+      await expect(parent.getByRole("switch")).toHaveCount(1);
       await parent
         .getByRole("button", { name: labels[0], exact: true })
         .click();

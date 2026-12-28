@@ -1,6 +1,5 @@
 import { ServerTimePricingEditor } from "./server-time-pricing";
 import { ServerTokenTimePricingEditor } from "./server-time-token-pricing";
-import { ModelListingControl } from "./model-listing-control";
 import "./system-alignment.css";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -884,13 +883,6 @@ export function StandardModels({ role: _role }: { role: number }) {
                     }
                   }}
                 >
-                  <h3>
-                    {text(
-                      "平台基准价",
-                      "Platform base price",
-                      "السعر الأساسي للمنصة",
-                    )}
-                  </h3>
                   {draft.original ? (
                     <>
                       <ModelPriceSummary
@@ -934,22 +926,22 @@ export function StandardModels({ role: _role }: { role: number }) {
                       </details>
                     </>
                   ) : (
-                    <p>
-                      {text(
-                        "请先保存模型，再配置平台计费价格。",
-                        "Save the model before configuring its platform prices.",
-                        "احفظ النموذج قبل ضبط أسعاره على المنصة.",
-                      )}
-                    </p>
-                  )}
-                  {draft.original && (
-                    <div className="sm-listing-line">
-                      <strong>{text("上架状态", "Listing", "الإدراج")}</strong>
-                      <ModelListingControl
-                        model={draft.original.model}
-                        writable={writable && !conflict && !pending}
-                      />
-                    </div>
+                    <>
+                      <h3>
+                        {text(
+                          "平台基准价",
+                          "Platform base price",
+                          "السعر الأساسي للمنصة",
+                        )}
+                      </h3>
+                      <p>
+                        {text(
+                          "请先保存模型，再配置平台计费价格。",
+                          "Save the model before configuring its platform prices.",
+                          "احفظ النموذج قبل ضبط أسعاره على المنصة.",
+                        )}
+                      </p>
+                    </>
                   )}
                 </section>
               )}

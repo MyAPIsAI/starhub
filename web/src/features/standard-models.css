@@ -855,8 +855,7 @@
 }
 
 .sm-price-section,
-.sm-inline-fold,
-.sm-listing-line {
+.sm-inline-fold {
   border-top: 1px solid var(--border);
   padding-block: 16px;
   min-width: 0;
@@ -865,12 +864,6 @@
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
-}
-.sm-listing-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 .sm-price-section h3 {
   font-size: 15px;
