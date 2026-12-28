@@ -305,7 +305,7 @@ func parseGeminiChatResponse(body []byte, synthesizeIDs bool, completion *Gemini
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid Gemini usage", ErrInvalidChatResponse)
 	}
-	ir := &ChatResponse{Usage: usage}
+	ir := &ChatResponse{Usage: usage, BillingOutput: GeminiResponseHasOutput(resp), BillingFiltered: completion.Blocked}
 	if completion.Blocked {
 		ir.FinishReason = "content_filter"
 		return ir, nil
@@ -381,9 +381,11 @@ func (c *GeminiCompletion) ParseStreamPayload(payload []byte) (*ChatStreamEvent,
 		return nil, err
 	}
 	ev := &ChatStreamEvent{
-		TextDelta:    resp.Text,
-		FinishReason: resp.FinishReason,
-		Usage:        resp.Usage,
+		BillingOutput:   resp.BillingOutput,
+		BillingFiltered: resp.BillingFiltered,
+		TextDelta:       resp.Text,
+		FinishReason:    resp.FinishReason,
+		Usage:           resp.Usage,
 	}
 	for i, call := range resp.ToolCalls {
 		ev.ToolCalls = append(ev.ToolCalls, ToolCallDelta{

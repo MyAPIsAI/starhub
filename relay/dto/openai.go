@@ -3,6 +3,7 @@ package dto
 import (
 	"encoding/json"
 	"fmt"
+	"starhub/common"
 	"strings"
 	"unicode/utf8"
 )
@@ -10,6 +11,7 @@ import (
 // openAIWireMessage mirrors the OpenAI message shape (content is either a
 // string or an array of typed parts).
 type openAIWireMessage struct {
+	Audio            json.RawMessage      `json:"audio,omitempty"`
 	Role             string               `json:"role"`
 	Content          json.RawMessage      `json:"content"`
 	Name             string               `json:"name,omitempty"`
@@ -373,6 +375,8 @@ func (counts OpenAIChoiceUsage) ParseResponse(body []byte) (*ChatResponse, error
 		if err := validateOpenAIResponseMessage(message, finish); err != nil {
 			return nil, err
 		}
+		ir.BillingOutput = ir.BillingOutput || openAIMessageHasOutput(message)
+		ir.BillingFiltered = ir.BillingFiltered || common.FilteredFinish(finish)
 		if i > 0 && (counts == nil || ir.Usage != nil) {
 			continue
 		}
@@ -440,6 +444,7 @@ func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEve
 			Index int `json:"index"`
 			Delta struct {
 				Refusal          string                 `json:"refusal"`
+				Audio            json.RawMessage        `json:"audio"`
 				Content          json.RawMessage        `json:"content"`
 				ReasoningContent json.RawMessage        `json:"reasoning_content"`
 				Reasoning        json.RawMessage        `json:"reasoning"`
@@ -463,6 +468,12 @@ func (counts OpenAIChoiceUsage) ParseStreamEvent(payload []byte) (*ChatStreamEve
 		}
 	}
 	out := &ChatStreamEvent{}
+	for _, choice := range chunk.Choices {
+		delta := choice.Delta
+		refusal := delta.Refusal
+		out.BillingOutput = out.BillingOutput || openAIMessageHasOutput(&openAIWireMessage{Content: delta.Content, Refusal: &refusal, ReasoningContent: delta.ReasoningContent, Reasoning: delta.Reasoning, Audio: delta.Audio}) || len(delta.ToolCalls) > 0
+		out.BillingFiltered = out.BillingFiltered || choice.Finish != nil && common.FilteredFinish(*choice.Finish)
+	}
 	if len(chunk.Choices) > 0 {
 		choice := chunk.Choices[0]
 		out.TextDelta = ContentText(choice.Delta.Content)

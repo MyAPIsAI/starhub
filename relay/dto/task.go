@@ -2,8 +2,11 @@ package dto
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
+
+var ErrEmptyTaskOutput = errors.New("successful task has no deliverable output")
 
 // Task statuses (submit-and-poll lifecycle, P3.3).
 const (
@@ -104,6 +107,7 @@ func ParseVideoTaskRequest(body []byte) (*TaskRequest, error) {
 
 // TaskResult is the normalized result of one upstream poll.
 type TaskResult struct {
+	FailureCode        string            `json:"failure_code,omitempty"`
 	BillingFacts       map[string]string `json:"billing_facts,omitempty"`
 	BillingFactError   string            `json:"billing_fact_error,omitempty"`
 	Seconds            int               `json:"seconds,omitempty"`
@@ -216,6 +220,7 @@ func ParseVideoTaskResult(body []byte) (*TaskResult, error) {
 	}
 	if resp.Error != nil {
 		out.FailReason = resp.Error.Message
+		out.FailureCode = resp.Error.Code
 		if out.Status != TaskStatusSucceeded {
 			out.Status = TaskStatusFailed
 		}

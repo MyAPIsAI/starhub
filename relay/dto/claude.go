@@ -13,6 +13,9 @@ import (
 type claudeWireBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text,omitempty"`
+	Thinking  string          `json:"thinking,omitempty"`
+	Signature string          `json:"signature,omitempty"`
+	Data      string          `json:"data,omitempty"`
 	Source    json.RawMessage `json:"source,omitempty"`
 	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name,omitempty"`
@@ -471,6 +474,7 @@ func ParseClaudeChatResponse(body []byte) (*ChatResponse, error) {
 	}
 	var sb strings.Builder
 	for _, b := range resp.Content {
+		ir.BillingOutput = ir.BillingOutput || claudeBlockHasOutput(b.Type, b.Text, b.Thinking, b.Signature, b.Data)
 		switch b.Type {
 		case "text":
 			sb.WriteString(b.Text)
@@ -488,7 +492,8 @@ func ParseClaudeChatResponse(body []byte) (*ChatResponse, error) {
 
 // ClaudeStreamEvent is one parsed Claude SSE event.
 type ClaudeStreamEvent struct {
-	Type string // message_start, content_block_delta, message_delta, message_stop, ...
+	BillingOutput bool
+	Type          string // message_start, content_block_delta, message_delta, message_stop, ...
 	// Filled per type:
 	Message     *claudeStreamMessage `json:"message,omitempty"`
 	TextDelta   string               // content_block_delta.delta.text
@@ -521,13 +526,19 @@ func ParseClaudeStreamEvent(payload []byte) (*ClaudeStreamEvent, error) {
 			Usage *ClaudeUsageFields `json:"usage"`
 		} `json:"message"`
 		ContentBlock *struct {
-			Type string `json:"type"`
-			ID   string `json:"id"`
-			Name string `json:"name"`
+			Type      string `json:"type"`
+			Text      string `json:"text"`
+			Thinking  string `json:"thinking"`
+			Signature string `json:"signature"`
+			Data      string `json:"data"`
+			ID        string `json:"id"`
+			Name      string `json:"name"`
 		} `json:"content_block"`
 		Delta *struct {
 			Type        string `json:"type"`
 			Text        string `json:"text"`
+			Thinking    string `json:"thinking"`
+			Signature   string `json:"signature"`
 			StopReason  string `json:"stop_reason"`
 			PartialJSON string `json:"partial_json"`
 		} `json:"delta"`
@@ -546,11 +557,15 @@ func ParseClaudeStreamEvent(payload []byte) (*ClaudeStreamEvent, error) {
 			}
 		}
 	case "content_block_start":
+		if b := ev.ContentBlock; b != nil {
+			out.BillingOutput = claudeBlockHasOutput(b.Type, b.Text, b.Thinking, b.Signature, b.Data)
+		}
 		if ev.ContentBlock != nil && ev.ContentBlock.Type == "tool_use" {
 			out.ToolID, out.ToolName = ev.ContentBlock.ID, ev.ContentBlock.Name
 		}
 	case "content_block_delta":
 		if ev.Delta != nil {
+			out.BillingOutput = strings.TrimSpace(ev.Delta.Text+ev.Delta.PartialJSON+ev.Delta.Thinking+ev.Delta.Signature) != ""
 			out.TextDelta = ev.Delta.Text
 			if ev.Delta.Type == "input_json_delta" {
 				out.JSONFragment = ev.Delta.PartialJSON

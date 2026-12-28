@@ -566,6 +566,7 @@ func ParseImageStreamEvent(eventName, payload []byte) (*ImageStreamEvent, error)
 // meta parsing scans it but never materializes it (P7.1 memory
 // discipline — the forwarding path already holds the payload bytes).
 type ImageStreamEventMeta struct {
+	ErrorCode    string
 	Type         string // image_generation.partial_image | image_generation.completed | error
 	OutputIndex  int
 	Usage        *ImageUsage
@@ -599,6 +600,7 @@ func ParseImageStreamEventMeta(eventName, payload []byte) (*ImageStreamEventMeta
 	if ev.Error != nil {
 		out.Type = "error"
 		out.ErrorMessage = ev.Error.Message
+		out.ErrorCode = ev.Error.Code
 	}
 	return out, nil
 }

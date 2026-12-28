@@ -108,12 +108,14 @@ type ChatRequest struct {
 
 // ChatResponse is the IR of a non-stream chat completion (single choice).
 type ChatResponse struct {
-	ID           string
-	Model        string
-	Text         string
-	ToolCalls    []ToolCall
-	FinishReason string // "stop", "length", "tool_calls", ...
-	Usage        *Usage
+	BillingOutput   bool `json:"-"`
+	BillingFiltered bool `json:"-"`
+	ID              string
+	Model           string
+	Text            string
+	ToolCalls       []ToolCall
+	FinishReason    string // "stop", "length", "tool_calls", ...
+	Usage           *Usage
 }
 
 // OutputText includes tool output in fallback accounting without JSON decoding.
@@ -156,11 +158,13 @@ type ToolCallDelta struct {
 // carries streamed tool invocations (grouped by Index); Usage snapshots
 // the latest usage report (the final snapshot settles the bill).
 type ChatStreamEvent struct {
-	ReasoningDelta string
-	TextDelta      string
-	FinishReason   string
-	Usage          *Usage
-	ToolCalls      []ToolCallDelta
+	BillingOutput   bool `json:"-"`
+	BillingFiltered bool `json:"-"`
+	ReasoningDelta  string
+	TextDelta       string
+	FinishReason    string
+	Usage           *Usage
+	ToolCalls       []ToolCallDelta
 }
 
 // PromptText concatenates the text of all messages (the billing estimate
