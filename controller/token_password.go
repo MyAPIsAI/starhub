@@ -124,11 +124,8 @@ func RevealToken(w http.ResponseWriter, r *http.Request) {
 		common.ApiError(w, 403, "account or key unavailable")
 		return
 	}
-	expires, ok := middleware.Sessions.TokenUnlockExpiry(middleware.SessionToken(r), user.ID, id, user.Password, tokenSecretFingerprint(token), time.Now())
-	if !ok {
-		common.ApiError(w, 403, "password verification required")
-		return
-	}
+	// Limit plaintext visibility in the browser without requiring another password.
+	expires := time.Now().Add(5 * time.Minute)
 	secret, err := common.Decrypt(token.Key)
 	if err != nil || secret == "" {
 		common.ApiError(w, 500, "key could not be decrypted")
