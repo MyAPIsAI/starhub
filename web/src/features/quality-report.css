@@ -176,7 +176,7 @@
 }
 .qr-table-scroll table {
   width: 100%;
-  min-width: 1230px;
+  min-width: 1040px;
   border-collapse: collapse;
   text-align: start;
   font-size: 12px;
@@ -226,7 +226,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  min-width: 380px;
+  min-width: 270px;
 }
 .qr-buckets > span {
   display: flex;
@@ -259,6 +259,11 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.qr-table-scroll .qr-state.is-unconfigured {
+  padding: 0;
+  background: transparent;
+  color: var(--secondary);
+}
 .qr-detail {
   display: inline-flex;
   align-items: center;
@@ -272,6 +277,18 @@
 }
 .qr-detail:hover {
   text-decoration: underline;
+}
+.qr-table-scroll .qr-detail-cell,
+.qr-table-scroll th:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background: var(--surface);
+  width: 80px;
+  text-align: end;
+}
+.qr-table-scroll th:last-child {
+  background: var(--subtle);
+  color: transparent;
 }
 .qr-detail:focus-visible {
   outline: 2px solid var(--brand);

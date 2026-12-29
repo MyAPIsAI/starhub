@@ -6,7 +6,6 @@ import {
   ChevronRight,
   BookOpen,
   CheckCircle2,
-  Layers3,
   Download,
   RefreshCw,
   RotateCw,
@@ -16,7 +15,6 @@ import { apiGet } from "../lib/api/http";
 import { useSessionQueryIdentity } from "../lib/system-access";
 import { successPercent } from "../lib/service-level";
 import {
-  qualityBucketNames,
   qualityCsv,
   qualityRowState,
   qualityStates,
@@ -30,6 +28,7 @@ import { Modal } from "../components/ui/overlay";
 import { useSettingsText } from "./settings-text";
 import { QualityUnitPage } from "./quality-unit-page";
 import {
+  qualitySeconds,
   qualityUnitID,
   qualityUnitURL,
   qualityUnitWindow,
@@ -113,7 +112,11 @@ function QualityReportView() {
     ),
     below: text("低于当前目标", "Below current target", "أقل من الهدف الحالي"),
     insufficient: text("样本不足", "Insufficient samples", "عينات غير كافية"),
-    unconfigured: text("目标未发布", "Target unpublished", "الهدف غير منشور"),
+    unconfigured: text(
+      "无公开目标",
+      "No published target",
+      "لا يوجد هدف منشور",
+    ),
   };
   const badge = (state: QualityState) => (
     <span className={`qr-state is-${state}`}>{states[state]}</span>
@@ -130,18 +133,32 @@ function QualityReportView() {
             : ">32,768";
   const buckets = (row: QualityRow) => (
     <div className="qr-buckets">
-      {qualityBucketNames.map((name) => {
-        const bucket = row.buckets.find((bucket) => bucket.name === name)!;
-        return (
-          <span
-            key={name}
-            title={`${bucketLabel(name)} · ${text("有效样本", "Valid samples", "العينات الصالحة")}: ${bucket.samples}`}
-          >
-            <small dir="ltr">{bucketLabel(name)}</small>
-            <bdi>{bucket.p95_ms === null ? "—" : `${bucket.p95_ms} ms`}</bdi>
-          </span>
-        );
-      })}
+      {(row.detail?.buckets ?? row.buckets)
+        .filter((bucket) => bucket.name !== "unknown" || bucket.samples > 0)
+        .map((bucket) => {
+          const name = bucket.name;
+          const label =
+            name === "0-2000"
+              ? "≤2K"
+              : name === "2001-32000"
+                ? "2K–32K"
+                : name === "32001+"
+                  ? ">32K"
+                  : bucketLabel(name);
+          return (
+            <span
+              key={name}
+              title={`${label} · ${text("有效样本", "Valid samples", "العينات الصالحة")}: ${bucket.samples}`}
+            >
+              <small dir="ltr">{label}</small>
+              <bdi>
+                {bucket.p95_ms === null
+                  ? "—"
+                  : `${qualitySeconds(bucket.p95_ms)} ${text("秒", "s", "ث")}`}
+              </bdi>
+            </span>
+          );
+        })}
     </div>
   );
   const detail = (row: QualityRow) => (
@@ -300,11 +317,7 @@ function QualityReportView() {
                 disabled={!data || !rows.length || query.isFetching}
               >
                 <Download size={14} />
-                {text(
-                  "导出筛选结果",
-                  "Export filtered results",
-                  "تصدير النتائج المصفاة",
-                )}
+                {text("导出报告", "Export report", "تصدير التقرير")}
               </Button>
               <Button
                 size="small"
@@ -553,9 +566,13 @@ function QualityReportView() {
                       text("重试成功", "Retry successes", "نجاحات الإعادة"),
                       text("状态", "Status", "الحالة"),
                       text("详情", "Details", "التفاصيل"),
-                    ].map((label) => (
-                      <th scope="col" key={label}>
-                        {label}
+                    ].map((label, index) => (
+                      <th
+                        scope="col"
+                        key={label}
+                        aria-label={index === 6 ? label : undefined}
+                      >
+                        {index === 6 ? null : label}
                       </th>
                     ))}
                   </tr>
@@ -565,10 +582,16 @@ function QualityReportView() {
                     <tr key={JSON.stringify([row.group, row.model])}>
                       <td>
                         <div className="qr-identity">
-                          <Layers3 size={22} />
+                          <span className="qr-model-avatar" aria-hidden="true">
+                            {(row.model || "?").slice(0, 1).toUpperCase()}
+                          </span>
                           <div>
                             <strong>{row.model || unknown}</strong>
-                            <small>{row.group || unknown}</small>
+                            <small>
+                              <span className="qr-group">
+                                {row.group || unknown}
+                              </span>
+                            </small>
                           </div>
                         </div>
                       </td>
@@ -576,16 +599,15 @@ function QualityReportView() {
                       <td>
                         <strong dir="ltr">{rate(row)}</strong>
                         <small>
-                          {text("目标 ≥", "Target ≥", "الهدف ≥")}{" "}
                           {row.target?.targets?.success_rate_ppm == null
-                            ? "—"
-                            : `${successPercent(row.target.targets.success_rate_ppm)}%`}
+                            ? states.unconfigured
+                            : `${text("目标 ≥", "Target ≥", "الهدف ≥")} ${successPercent(row.target.targets.success_rate_ppm)}%`}
                         </small>
                       </td>
                       <td>{buckets(row)}</td>
                       <td>{row.retry_success}</td>
                       <td>{badge(qualityRowState(row))}</td>
-                      <td>{detail(row)}</td>
+                      <td className="qr-detail-cell">{detail(row)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -596,7 +618,9 @@ function QualityReportView() {
                 <article key={JSON.stringify([row.group, row.model])}>
                   <header>
                     <div className="qr-identity">
-                      <Layers3 size={22} />
+                      <span className="qr-model-avatar" aria-hidden="true">
+                        {(row.model || "?").slice(0, 1).toUpperCase()}
+                      </span>
                       <div>
                         <strong>{row.model || unknown}</strong>
                         <small>{row.group || unknown}</small>
