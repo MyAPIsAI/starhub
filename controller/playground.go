@@ -101,7 +101,7 @@ func playgroundIdentity(w http.ResponseWriter, r *http.Request) (*model.User, *m
 	if observation := middleware.RequestObservation(r.Context()); observation != nil {
 		observation.Entry.TokenID, observation.Entry.TokenName = token.ID, token.Name
 	}
-	if !tokenReadable(token, time.Now()) {
+	if !tokenUsable(token, time.Now()) {
 		playgroundError(w, http.StatusForbidden, "key_unavailable", "account or key unavailable")
 		return nil, nil, false
 	}

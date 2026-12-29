@@ -37,7 +37,19 @@ func TestTokenRevealUsesOwnerSessionWithoutPasswordAndAuditsReads(t *testing.T) 
 	if w := request(otherSession, "reveal", ownerBody); w.Code != 200 {
 		t.Fatalf("another owner session required a password: %d %s", w.Code, w.Body)
 	}
-	for i := 0; i < 2; i++ {
+	expiredAt := time.Now().Add(-time.Hour).Unix()
+	for _, state := range []struct {
+		status    int
+		expiresAt int64
+	}{
+		{common.StatusEnabled, -1},
+		{common.StatusDisabled, -1},
+		{common.StatusEnabled, expiredAt},
+		{common.StatusDisabled, expiredAt},
+	} {
+		if err := model.UpdateTokenFields(token.ID, map[string]any{"status": state.status, "expired_time": state.expiresAt}); err != nil {
+			t.Fatal(err)
+		}
 		w := request(session, "reveal", ownerBody)
 		var data struct {
 			Key     string `json:"key"`
@@ -45,13 +57,13 @@ func TestTokenRevealUsesOwnerSessionWithoutPasswordAndAuditsReads(t *testing.T) 
 		}
 		decodeData(t, w, &data)
 		if w.Code != 200 || data.Key != token.PlaintextKey() || data.Expires <= time.Now().UnixMilli() || w.Header().Get("Cache-Control") != "private, no-store" {
-			t.Fatalf("authenticated read: %d %s", w.Code, w.Body)
+			t.Fatalf("authenticated read with key status %d and expiration %d: HTTP %d", state.status, state.expiresAt, w.Code)
 		}
 	}
 	var audits []model.AuditLog
 	model.DB.Find(&audits)
 	raw, _ := json.Marshal(audits)
-	if len(audits) != 3 || strings.Contains(string(raw), token.PlaintextKey()) || strings.Contains(string(raw), "secret") {
+	if len(audits) != 5 || strings.Contains(string(raw), token.PlaintextKey()) || strings.Contains(string(raw), "secret") {
 		t.Fatal("missing or sensitive reveal audit")
 	}
 	model.DB.Model(&model.User{}).Where("id = ?", u.ID).Update("deactivation_version", 1)
@@ -64,7 +76,7 @@ func TestTokenRevealUsesOwnerSessionWithoutPasswordAndAuditsReads(t *testing.T) 
 	}
 }
 
-func TestTokenRevealRejectsExpiredDisabledForeignAndCorruptCredentials(t *testing.T) {
+func TestTokenRevealRejectsForeignAndCorruptCredentials(t *testing.T) {
 	newTestDB(t)
 	u := newUser(t, "reveal-fences", common.RoleUser, 0)
 	token := mustToken(t, u.ID, 1)
@@ -79,20 +91,17 @@ func TestTokenRevealRejectsExpiredDisabledForeignAndCorruptCredentials(t *testin
 		return w
 	}
 	other := newUser(t, "reveal-other", common.RoleUser, 0)
-	model.UpdateTokenFields(token.ID, map[string]any{"user_id": other.ID})
+	if err := model.UpdateTokenFields(token.ID, map[string]any{
+		"user_id": other.ID, "status": common.StatusDisabled, "expired_time": time.Now().Add(-time.Hour).Unix(),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if w := read(); w.Code != 404 {
 		t.Fatal("another owner's key revealed")
 	}
-	model.UpdateTokenFields(token.ID, map[string]any{"user_id": u.ID, "expired_time": time.Now().Add(-time.Hour).Unix()})
-	if w := read(); w.Code != 403 {
-		t.Fatal("expired key revealed")
+	if err := model.UpdateTokenFields(token.ID, map[string]any{"user_id": u.ID, "key": "enc:broken"}); err != nil {
+		t.Fatal(err)
 	}
-	model.UpdateTokenFields(token.ID, map[string]any{"expired_time": int64(-1)})
-	model.UpdateTokenFields(token.ID, map[string]any{"status": 2})
-	if w := read(); w.Code != 403 {
-		t.Fatal("disabled key revealed")
-	}
-	model.UpdateTokenFields(token.ID, map[string]any{"status": 1, "key": "enc:broken"})
 	w := read()
 	if w.Code != 500 || strings.Contains(w.Body.String(), "enc:") {
 		t.Fatal("decryption failure exposed stored material")

@@ -75,7 +75,7 @@ func verifyTokenPassword(w http.ResponseWriter, r *http.Request, purpose string)
 	}
 	if purpose != "" {
 		granted := false
-		if tokenReadable(currentToken, time.Now()) {
+		if tokenUsable(currentToken, time.Now()) {
 			if purpose == "playground" {
 				granted = middleware.Sessions.UnlockPlaygroundToken(middleware.SessionToken(r), currentUser, id, playgroundTokenFingerprint(currentToken), time.Now())
 			} else {
@@ -93,7 +93,7 @@ func verifyTokenPassword(w http.ResponseWriter, r *http.Request, purpose string)
 func tokenSecretFingerprint(token *model.Token) string {
 	return common.HashKey(token.KeyHash + "|" + token.Key)
 }
-func tokenReadable(token *model.Token, now time.Time) bool {
+func tokenUsable(token *model.Token, now time.Time) bool {
 	return token.Status == common.StatusEnabled && (token.ExpiredTime <= 0 || now.Unix() < token.ExpiredTime)
 }
 
@@ -120,7 +120,9 @@ func RevealToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, err := model.GetUserByID(input.ExpectedUserID)
-	if err != nil || user.Status != common.StatusEnabled || !tokenReadable(token, time.Now()) {
+	// Availability limits gateway requests. Owners can read disabled and expired keys.
+	if err != nil || user.Status != common.StatusEnabled ||
+		(token.Status != common.StatusEnabled && token.Status != common.StatusDisabled) {
 		common.ApiError(w, 403, "account or key unavailable")
 		return
 	}

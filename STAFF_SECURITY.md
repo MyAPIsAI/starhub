@@ -69,10 +69,10 @@ passwords, factor secrets, codes or cookies are written to audit records.
 
 ## Playground key authorization
 
-A signed-in account can use its active keys in the playground and view or copy
-its complete keys without another password check. Every operation checks the
-current session, account status, key ownership, key status and expiration. Staff
-login and two-factor requirements still apply.
+A signed-in account can view or copy its keys, including disabled and expired keys,
+without another password check. These reads require a valid session and an enabled
+account that owns the key. Playground requests require an enabled, unexpired key.
+Staff login and two-factor requirements still apply.
 
 The browser sends a key ID and the session cookie to `/api/playground/{id}`
 endpoints. It does not read or persist the credential plaintext for playground

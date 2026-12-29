@@ -69,6 +69,9 @@ try {
         { language, width },
       );
       const secret = "sk-" + "A".repeat(48);
+      const expiredSecret = "sk-" + "C".repeat(48);
+      const disabledSecret = "sk-" + "B".repeat(48);
+      const credentials = { 1: secret, 2: expiredSecret, 3: disabledSecret };
       let tokenStatus = 1;
       let tokenRevision = "a".repeat(64);
       let failReveal = false;
@@ -203,9 +206,12 @@ try {
               period_total: 0,
               page_size: 20,
             };
-          } else if (path === "/api/token/1/unlock") {
+          } else if (
+            /^\/api\/token\/\d+\/(unlock|verify-password)$/.test(path)
+          ) {
             assert.fail("Key reads must not request password verification");
-          } else if (path === "/api/token/1/reveal") {
+          } else if (/^\/api\/token\/[123]\/reveal$/.test(path)) {
+            const id = Number(path.split("/")[3]);
             assert.equal(route.request().postDataJSON().expected_user_id, 1);
             if (failReveal)
               return route.fulfill({
@@ -214,8 +220,8 @@ try {
               });
             data = {
               user_id: 1,
-              token_id: 1,
-              key: secret,
+              token_id: id,
+              key: credentials[id],
               expires_at: await page.evaluate(() => Date.now() + 300000),
             };
           } else if (path === "/api/token/owned-action") {
@@ -276,6 +282,21 @@ try {
           path: `test-results/key-cards/password-removal-${language}-${width}.png`,
           fullPage: true,
         });
+        await expectDisabledStatus(3);
+        await expect(
+          row(2).locator(".key-status-pill.is-expired"),
+        ).toBeVisible();
+        for (const id of [2, 3]) {
+          const code = row(id).locator(".key-list-credential code");
+          await action(id, "copy").click();
+          await expect
+            .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+            .toBe(credentials[id]);
+          await expect(code).not.toHaveText(credentials[id]);
+          await choose(id, "reveal");
+          await expect(code).toHaveText(credentials[id]);
+          await expect(page.locator('input[type="password"]')).toHaveCount(0);
+        }
         await action(1, "copy").click();
         await expect
           .poll(() => page.evaluate(() => navigator.clipboard.readText()))
