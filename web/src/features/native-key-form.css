@@ -1,20 +1,229 @@
 .native-key-editor {
   --drawer-width: 600px;
 }
+.native-key-editor .drawer-header {
+  padding: 18px 24px 16px;
+  min-height: 80px;
+  align-items: flex-start;
+}
+.native-key-editor .drawer-header h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.native-key-editor .drawer-header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.native-key-editor .drawer-body {
+  padding: 0;
+  scrollbar-gutter: stable;
+}
 .native-key-editor fieldset {
-  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-.native-key-editor fieldset > :is(h3, p, details, div, .native-key-full) {
-  grid-column: 1/-1;
+.native-key-editor .native-key-section {
+  padding: 24px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
 }
-.native-key-editor fieldset > .native-key-name-field {
-  grid-column: auto;
+.native-key-editor :is(h3, .native-key-section-heading) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text);
+}
+.native-key-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: var(--subtle);
+  color: var(--text-secondary, var(--muted));
+  font-size: 12px;
+  font-weight: 500;
+}
+.native-key-editor .native-key-name-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  margin-inline-start: 32px;
+}
+.native-key-editor label {
   display: grid;
   gap: 8px;
+  font-size: 13px;
   align-content: start;
+  overflow-wrap: anywhere;
+}
+.native-key-editor :is(.input, .select-trigger) {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.native-key-editor .native-key-group > label {
+  margin-top: 8px;
+  margin-inline-start: 32px;
+}
+.native-key-editor .native-key-group-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  margin-inline-start: 32px;
+  font-size: 12px;
+}
+.native-key-editor .native-key-group-meta button {
+  min-height: 28px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.native-key-editor .native-key-group > details,
+.native-key-editor .native-key-group-comparison {
+  margin-top: 14px;
+  margin-inline-start: 32px;
+}
+.native-key-editor summary {
+  cursor: pointer;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.native-key-editor .native-key-group :is(ul, p) {
+  margin-block: 10px 0;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}
+.native-key-editor .native-key-models > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px 12px;
+  list-style: none;
+}
+.native-key-editor .native-key-models > summary::-webkit-details-marker {
+  display: none;
+}
+.native-key-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.native-key-expand-close,
+.native-key-models[open] .native-key-expand-open {
+  display: none;
+}
+.native-key-models[open] .native-key-expand-close {
+  display: inline;
+}
+.native-key-collapsed-summary {
+  grid-column: 1 / -1;
+  margin-inline-start: 32px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.native-key-editor .native-key-models[open] > summary {
+  margin-bottom: 16px;
+}
+.native-key-models[open] .native-key-collapsed-summary {
+  display: none;
+}
+.native-key-models[open] > summary svg {
+  transform: rotate(180deg);
+}
+.native-key-editor .native-key-models > :is(label, .cm-actions, .input) {
+  margin-top: 12px;
+}
+.native-key-editor .native-key-models > label:has(input[type="checkbox"]) {
+  padding: 8px 0;
+  margin: 0;
+}
+.native-key-editor .native-key-holder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  margin-inline-start: 32px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.native-key-editor .native-key-unsupported {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 12px;
+}
+.native-key-editor .native-key-holder p {
+  margin-inline-start: 32px;
+  font-size: 12px;
+}
+.native-key-editor .native-key-access {
+  padding-block: 20px;
+}
+.native-key-editor .native-key-access > summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+.native-key-editor p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.native-key-editor textarea {
+  min-height: 90px;
+}
+.native-key-editor .native-key-reload {
+  padding: 12px 24px;
+}
+.native-key-editor .native-key-reload button {
+  margin-top: 10px;
+}
+.native-key-form-content > :is(p, [role="alert"], .key-reuse),
+.native-key-editor .key-success {
+  margin: 16px 24px;
 }
 .native-key-editor .drawer-footer {
   flex-wrap: wrap;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 24px;
+  gap: 8px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+.native-key-editor .key-recap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  flex: 1 1 220px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.native-key-editor .key-recap > span + span::before {
+  content: "\00b7";
+  padding-inline: 4px;
 }
 .native-key-editor .native-key-form-error {
   flex-basis: 100%;
@@ -26,106 +235,26 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.native-key-editor h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0 0;
-  padding-block: 14px 0;
-  border-top: 1px solid var(--border);
-  font-size: 15px;
-  color: var(--text);
-}
-.native-key-editor label {
-  display: grid;
-  gap: 8px;
-  font-size: 13px;
-  align-content: start;
-}
-.native-key-editor .native-key-models {
-  padding: 22px 0 6px;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-}
-.native-key-editor .drawer-body {
-  padding-top: 14px;
-}
-.native-key-editor h3:first-child {
-  border-top: 0;
-}
-.native-key-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 20px;
-  block-size: 20px;
-  margin-inline-end: 8px;
-  border-radius: 50%;
-  background: var(--subtle);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.native-key-editor h3 .native-key-step {
-  margin-inline-end: 0;
-}
-.native-key-editor .native-key-models[open] > summary {
-  margin-bottom: 16px;
-}
-.native-key-editor .native-key-models > :is(label, .cm-actions) {
-  margin-top: 12px;
-}
-.native-key-editor .native-key-models h3 {
-  margin: 0;
-  padding-top: 0;
-}
-.native-key-editor .native-key-models > label {
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: var(--surface);
-  margin-top: 6px;
-}
-.native-key-editor p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.7;
-}
-.native-key-editor textarea {
-  min-height: 90px;
-}
-@media (max-width: 640px) {
-  .native-key-editor fieldset {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.native-key-editor summary {
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.native-key-editor .key-recap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  flex: 1 1 240px;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
 .native-key-editor fieldset :is(input, select, textarea, label, details) {
   min-width: 0;
   max-width: 100%;
 }
-.native-key-editor .drawer-footer {
-  max-height: 42dvh;
-  overflow: auto;
-  gap: 10px;
+.native-key-editor .native-key-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.native-key-editor .native-key-models > label {
-  overflow-wrap: anywhere;
+@media (max-width: 480px) {
+  .native-key-editor .native-key-section {
+    padding-inline: 16px;
+  }
+  .native-key-editor :is(.drawer-header, .drawer-footer) {
+    padding-inline: 16px;
+  }
+  .native-key-editor .key-recap {
+    flex-basis: 100%;
+  }
 }
