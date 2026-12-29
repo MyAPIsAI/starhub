@@ -71,8 +71,8 @@ try {
       const secret = "sk-" + "A".repeat(48);
       let tokenStatus = 1;
       let tokenRevision = "a".repeat(64);
-      let unlockedUntil = 0,
-        failKeys = false,
+      let failReveal = false;
+      let failKeys = false,
         foreignKeys = false,
         empty = false;
       let keyCount = 7,
@@ -204,27 +204,19 @@ try {
               page_size: 20,
             };
           } else if (path === "/api/token/1/unlock") {
-            const body = route.request().postDataJSON();
-            assert.equal(body.expected_user_id, 1);
-            if (body.password !== "FixturePassword94725")
-              return route.fulfill({
-                status: 403,
-                json: { success: false, message: "Invalid password" },
-              });
-            unlockedUntil = await page.evaluate(() => Date.now() + 300000);
-            data = { verified: true, user_id: 1, token_id: 1 };
+            assert.fail("Key reads must not request password verification");
           } else if (path === "/api/token/1/reveal") {
             assert.equal(route.request().postDataJSON().expected_user_id, 1);
-            if (unlockedUntil <= (await page.evaluate(() => Date.now())))
+            if (failReveal)
               return route.fulfill({
                 status: 403,
-                json: { success: false, message: "Verification required" },
+                json: { success: false, message: "Key unavailable" },
               });
             data = {
               user_id: 1,
               token_id: 1,
               key: secret,
-              expires_at: unlockedUntil,
+              expires_at: await page.evaluate(() => Date.now() + 300000),
             };
           } else if (path === "/api/token/owned-action") {
             const body = route.request().postDataJSON();
@@ -278,6 +270,60 @@ try {
       };
       await page.goto(`${base}/console/keys`);
       await row(1).waitFor();
+      if (process.env.KEY_PASSWORD_REMOVAL_ONLY === "1") {
+        await page.waitForFunction(() => document.fonts.status === "loaded");
+        await page.screenshot({
+          path: `test-results/key-cards/password-removal-${language}-${width}.png`,
+          fullPage: true,
+        });
+        await action(1, "copy").click();
+        await expect
+          .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+          .toBe(secret);
+        await expect(page.locator('input[type="password"]')).toHaveCount(0);
+        await expect(
+          row(1).locator(".key-list-credential code"),
+        ).not.toHaveText(secret);
+        await choose(1, "reveal");
+        await expect(row(1).locator(".key-list-credential code")).toHaveText(
+          secret,
+        );
+        await page.clock.fastForward(301000);
+        await expect(
+          row(1).locator(".key-list-credential code"),
+        ).not.toHaveText(secret);
+        await action(1, "copy").click();
+        await expect
+          .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+          .toBe(secret);
+        await expect(page.locator('input[type="password"]')).toHaveCount(0);
+        await expect(
+          row(1).locator(".key-list-credential code"),
+        ).not.toHaveText(secret);
+        failReveal = true;
+        await choose(1, "reveal");
+        await expect(page.locator(".key-task-error[role=alert]")).toBeVisible();
+        await expect(page.locator('input[type="password"]')).toHaveCount(0);
+        await expect(
+          row(1).locator(".key-list-credential code"),
+        ).not.toHaveText(secret);
+        failReveal = false;
+        await page.goto(`${base}/console/connect?key=1&model=fixture`);
+        const credentialDetails = page.locator(
+          ".access-config-fields + .access-details",
+        );
+        await credentialDetails.locator("summary").click();
+        await expect(page.locator('input[type="password"]')).toHaveCount(0);
+        await credentialDetails.locator("button").click();
+        await expect(page.locator(".access-check input")).toBeChecked();
+        assert.deepEqual(writes, []);
+        assert.deepEqual(errors, []);
+        console.log(
+          `PASS direct key copy, reveal, expiry and connection ${language} ${width}`,
+        );
+        await context.close();
+        continue;
+      }
       await expect(page.locator("[data-key-id]")).toHaveCount(7);
       assert.match(await page.locator(".key-count").innerText(), /7 \/ 200/);
       assert.match(
@@ -483,13 +529,7 @@ try {
       );
       await close();
       await action(1, "copy").click();
-      await page.locator("#key-auth-password").fill("wrong-fixture-password");
-      await page.getByRole("dialog").locator('button[type="submit"]').click();
-      await page.locator("#key-auth-error").waitFor();
-      assert.ok(!(await row(1).innerText()).includes(secret));
-      await page.locator("#key-auth-password").fill("FixturePassword94725");
-      await page.getByRole("dialog").locator('button[type="submit"]').click();
-      await page.locator(".overlay").waitFor({ state: "hidden" });
+      await expect(page.locator("#key-auth-password")).toHaveCount(0);
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
         .toBe(secret);
@@ -503,8 +543,10 @@ try {
         secret,
       );
       await action(1, "copy").click();
-      await page.locator("#key-auth-password").waitFor();
-      await close();
+      await expect(page.locator("#key-auth-password")).toHaveCount(0);
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(secret);
       assert.deepEqual(writes, []);
       await choose(1, "toggle");
       await expectDisabledStatus(1);

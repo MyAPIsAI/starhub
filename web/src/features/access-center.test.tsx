@@ -66,6 +66,11 @@ function render(model: string, protocol = "") {
 }
 
 describe("connection links respect authorized smart options", () => {
+  it("offers a direct full-key read without requesting an account password", () => {
+    const html = render("gpt-4.1");
+    expect(html).not.toContain('type="password"');
+    expect(html).not.toContain('id="connect-password"');
+  });
   beforeEach(() => {
     fixture.smartAccess = true;
     fixture.active = true;

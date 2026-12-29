@@ -10,7 +10,6 @@ import {
   Terminal,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/primitives";
 import { usePreferences } from "../lib/preferences";
 import { useTokenChoices } from "../lib/api/token-choices";
 import { useSessionQueryIdentity } from "../lib/system-access";
@@ -63,7 +62,7 @@ export default function AccessCenter({
 }: {
   plaintextKeys?: Record<string, string>;
   revealedKeys?: Record<string, number>;
-  onReveal?: (keyId: string, password: string) => Promise<boolean>;
+  onReveal?: (keyId: string) => Promise<boolean>;
   onCreate?: () => void;
 }) {
   const [params] = useSearchParams();
@@ -161,7 +160,6 @@ export default function AccessCenter({
       }).toString(),
     });
   const [includeSecret, setIncludeSecret] = useState(false);
-  const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const [copied, setCopied] = useState("");
@@ -336,11 +334,11 @@ export default function AccessCenter({
             <select
               id="connect-key"
               value={draft.key}
+              disabled={unlocking}
               onChange={(e) => {
                 const next = keys.find((item) => item.id === e.target.value);
                 chooseKey(e.target.value);
                 setIncludeSecret(false);
-                setPassword("");
                 update({
                   key: e.target.value,
                   model:
@@ -676,7 +674,7 @@ export default function AccessCenter({
                   <dd>
                     {includeSecret && unlocked
                       ? text(
-                          "已解锁的完整密钥",
+                          "已读取的完整密钥",
                           "Revealed full credential",
                           "مفتاح كامل مكشوف",
                         )
@@ -692,42 +690,18 @@ export default function AccessCenter({
                 <details className="access-details">
                   <summary>
                     {text(
-                      "需要完整密钥？解锁后加入配置",
-                      "Need the full credential? Unlock to include it",
+                      "需要完整密钥？读取后加入配置",
+                      "Need the full credential? Read it to include it",
                       "تحتاج المفتاح الكامل؟ افتحه لإضافته",
                     )}
                   </summary>
                   <div className="access-field">
-                    <label htmlFor="connect-password">
-                      {text(
-                        "当前账号密码",
-                        "Current account password",
-                        "كلمة مرور الحساب الحالية",
-                      )}
-                    </label>
-                    <Input
-                      id="connect-password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setUnlockError(false);
-                      }}
-                      autoComplete="current-password"
-                    />
-                    <small>
-                      {text(
-                        "使用当前平台账号密码。仅本次创建或重置后仍在内存中的密钥可解锁；旧密钥请使用已保存的原文，或返回密钥页重置。",
-                        "Use your current account password. Only a key created or reset in this session can be revealed; use your saved original key or reset it on the keys page.",
-                        "استخدم كلمة مرور حسابك الحالية. يمكن كشف مفتاح أُنشئ أو أُعيد تعيينه في هذه الجلسة فقط؛ استخدم نسختك المحفوظة أو أعد تعيينه.",
-                      )}
-                    </small>
                     {unlockError && (
                       <small role="alert">
                         {text(
-                          "当前密码验证失败；请重试，或返回登录页通过手机号找回。",
-                          "Password verification failed. Retry or recover through phone login.",
-                          "فشل التحقق. استخدم كلمة المرور التجريبية.",
+                          "无法读取密钥，请检查登录及密钥状态后重试。",
+                          "The key could not be read. Check your session and key status, then retry.",
+                          "تعذر قراءة المفتاح. تحقق من الجلسة وحالة المفتاح ثم أعد المحاولة.",
                         )}
                       </small>
                     )}
@@ -737,18 +711,17 @@ export default function AccessCenter({
                       disabled={unlocking || !key.active}
                       onClick={async () => {
                         setUnlocking(true);
-                        const ok = await unlock(key.id, password);
+                        const ok = await unlock(key.id);
                         setUnlocking(false);
                         setUnlockError(!ok);
                         if (ok) {
-                          setPassword("");
                           setIncludeSecret(true);
                           setClock(Date.now());
                         }
                       }}
                     >
                       {text(
-                        "解锁完整密钥",
+                        "读取完整密钥",
                         "Reveal full key",
                         "إظهار المفتاح الكامل",
                       )}
@@ -765,7 +738,7 @@ export default function AccessCenter({
                   />
                   <span>
                     {text(
-                      "在导出配置中包含已解锁的完整密钥",
+                      "在导出配置中包含已读取的完整密钥",
                       "Include the revealed full credential in exported configuration",
                       "تضمين المفتاح الكامل المكشوف في الإعداد",
                     )}

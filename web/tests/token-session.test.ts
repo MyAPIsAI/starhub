@@ -159,7 +159,7 @@ describe("session-bound password verification transport", () => {
 });
 
 describe("session-bound secret reads", () => {
-  it("reads an existing masked key only from a confirmed server grant", async () => {
+  it("reads an existing masked key directly through the current owner's session", async () => {
     const key = "sk-" + "a".repeat(48),
       expires = Date.now() + 290_000;
     fake.post.mockResolvedValue({
@@ -176,6 +176,21 @@ describe("session-bound secret reads", () => {
       { expected_user_id: 7 },
       { handleUnauthorizedLocally: true },
     );
+    expect(fake.post).toHaveBeenCalledTimes(1);
+  });
+  it("rejects unsafe key IDs before dispatch", async () => {
+    for (const id of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
+      await expect(
+        readTokenSecret(id, sessionQueryIdentity(fake.state)),
+      ).rejects.toThrow(/Invalid/);
+    expect(fake.post).not.toHaveBeenCalled();
+  });
+  it("clears a still-current expired session after a direct read fails", async () => {
+    fake.post.mockRejectedValue(new ApiError(401, "session expired"));
+    await expect(
+      readTokenSecret(2, sessionQueryIdentity(fake.state)),
+    ).rejects.toThrow(/session expired/);
+    expect(fake.signOut).toHaveBeenCalledExactlyOnceWith(null);
   });
   it("discards plaintext if the account changes while a read is pending", async () => {
     let finish!: (value: unknown) => void;

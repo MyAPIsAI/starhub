@@ -465,7 +465,7 @@
   "ipWhitelist": "IP Whitelist (Optional)",
   "ipWhitelistHint": "Supports IPv4, IPv6, CIDR. Up to 50 entries. Leave blank for unrestricted.",
   "keyRevealTitle": "API Key Created Successfully",
-  "keyRevealWarning": "Please copy and store your API key in a secure vault now. For security reasons, full plaintext keys cannot be retrieved directly from the list without re-authentication.",
+  "keyRevealWarning": "Copy and store your API key securely. The list hides the full key by default; you can view or copy it again while signed in.",
   "keyCopied": "Key copied to clipboard",
   "reRevealTitle": "Verify Password to View Key",
   "enterPasswordToReveal": "Verify your current account password to unlock the key material held by this page for 5 minutes. Full keys not captured here at creation or regeneration cannot be recovered.",

@@ -747,9 +747,9 @@ export default function KeyList({
       />
       <p className="key-list-footnote">
         {text(
-          "列表仅显示密钥首尾字符。查看或复制完整密钥需验证登录密码；消费金额来自服务端结算。",
-          "Keys are masked by default. Verify your password to reveal or copy a full key. Spending reflects server settlement.",
-          "تُعرض المفاتيح مخفية افتراضيًا. تحقّق من كلمة المرور لعرض المفتاح الكامل أو نسخه. يعكس الإنفاق التسوية على الخادم.",
+          "列表默认隐藏完整密钥，登录后可直接查看或复制；消费金额来自服务端结算。",
+          "Keys are masked by default. View or copy a full key while signed in. Spending reflects server settlement.",
+          "تُعرض المفاتيح مخفية افتراضيًا. يمكنك عرض المفتاح الكامل أو نسخه بعد تسجيل الدخول. يعكس الإنفاق التسوية على الخادم.",
         )}
       </p>
     </section>

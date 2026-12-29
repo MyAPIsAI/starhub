@@ -55,7 +55,6 @@ import { Input } from "../components/ui/primitives";
 import { Quickstart } from "../components/product-shell";
 import { copyText } from "../features/code-example";
 import { useCopyOwner } from "../lib/use-copy-owner";
-import type { CopyOptions } from "../lib/clipboard";
 import {
   useProductPreview,
   type PreviewKey,
@@ -92,7 +91,6 @@ import {
   useDeleteToken,
   useRegenerateToken,
   useUpdateToken,
-  verifyTokenPassword,
   readTokenSecret,
   readOwnedKeyReceipt,
 } from "../lib/api/tokens";
@@ -196,7 +194,7 @@ function ConsoleWorkspace() {
   // Keys, balance, and overview metrics come from backend API endpoints.
   // The demo store still owns requests (for non-overview sections),
   // ledger, exports, and demo-mode UI state.
-  // Plaintext stays in component memory only for the server's unlock window.
+  // Plaintext stays in component memory only for the server's display window.
   const [plaintextKeys, setPlaintextKeys] = useState<Record<string, string>>(
     {},
   );
@@ -207,6 +205,7 @@ function ConsoleWorkspace() {
   } = useBackendKeys(plaintextKeys);
   useTokenChoices();
   const [keyActionError, setKeyActionError] = useState("");
+  const [keySecretError, setKeySecretError] = useState("");
   const [keyOperation, setKeyOperation] = useState("");
   const keyActionPending = useRef(false);
   const keyWriteFailed = (error: unknown) => {
@@ -236,16 +235,6 @@ function ConsoleWorkspace() {
   } | null>(null);
   const copyOwner = useCopyOwner(regeneratedKey ?? section);
   const currentCopyKeys = useRef(keys);
-  const pendingSecretCopy = useRef<{
-    value: string;
-    options: CopyOptions;
-  } | null>(null);
-  useEffect(
-    () => () => {
-      pendingSecretCopy.current = null;
-    },
-    [copyOwner],
-  );
   currentCopyKeys.current = keys;
   const secretCopyOptions = (key: PreviewKey, expiresAt: number) => ({
     owner: copyOwner,
@@ -274,19 +263,16 @@ function ConsoleWorkspace() {
   const requestPage = useBackendRequests(20);
   const { rows: backendRequests, refetch: refreshRequests } = requestPage;
   const chooseKey = useProductPreview((s) => s.chooseKey);
-  // Password verification and every subsequent read are bound to this session.
+  // Every secret read is bound to the current authenticated session.
   const [revealedKeyIds, setRevealedKeyIds] = useState<Record<string, number>>(
     {},
   );
-  const verifyAndReveal = async (
-    keyId: string,
-    password: string,
-  ): Promise<boolean> => {
-    if (tokensError || !keys.some((key) => key.id === keyId)) return false;
+  const revealKey = async (keyId: string): Promise<boolean> => {
+    const key = keys.find((item) => item.id === keyId);
+    if (tokensError || !key) return false;
     try {
-      await verifyTokenPassword(Number(keyId), password, sessionScope);
       const secret = await readTokenSecret(Number(keyId), sessionScope);
-      if (!isCurrentSession()) return false;
+      if (!secretCopyOptions(key, secret.expiresAt).isCurrent()) return false;
       setPlaintextKeys((state) => ({ ...state, [keyId]: secret.key }));
       setRevealedKeyIds((state) => ({
         ...state,
@@ -396,17 +382,11 @@ function ConsoleWorkspace() {
     );
   };
 
-  // Key reveal with password
-  const [authRevealKeyId, setAuthRevealKeyId] = useState<string | null>(null);
-  const [authPassword, setAuthPassword] = useState("");
-  const [authKeyIntent, setAuthKeyIntent] = useState<KeySecretAction>("view");
+  // Key plaintext is read directly through the authenticated owner session.
+  const secretPending = useRef(false);
   const [visibleKeyIds, setVisibleKeyIds] = useState<Record<string, boolean>>(
     {},
   );
-  const [authError, setAuthError] = useState("");
-  const [authPending, setAuthPending] = useState(false);
-  const authPendingRef = useRef(false);
-  const authInput = useRef<HTMLInputElement>(null);
   const [keyConfirmation, setKeyConfirmation] = useState<{
     action: "delete" | "regenerate";
     key: PreviewKey;
@@ -436,105 +416,55 @@ function ConsoleWorkspace() {
   const isZeroBalance = balanceKnown && BigInt(balance) <= 0n;
 
   const requestKeySecret = async (key: PreviewKey, intent: KeySecretAction) => {
-    if (authPendingRef.current || !isCurrentSession()) return;
-    {
-      try {
-        const secret = await readTokenSecret(Number(key.id), sessionScope);
-        if (!isCurrentSession()) return;
-        setPlaintextKeys((state) => ({ ...state, [key.id]: secret.key }));
-        setRevealedKeyIds((state) => ({
-          ...state,
-          [key.id]: secret.expiresAt,
-        }));
-        if (intent === "view")
-          setVisibleKeyIds((visible) => ({ ...visible, [key.id]: true }));
-        else
-          void copyText(
-            secret.key,
-            t("keyCopied"),
-            t("copyFailed"),
-            secretCopyOptions(key, secret.expiresAt),
-          );
-        return;
-      } catch {
-        setRevealedKeyIds((state) => ({ ...state, [key.id]: 0 }));
-        setPlaintextKeys((state) => {
-          const next = { ...state };
-          delete next[key.id];
-          return next;
-        });
-      }
-    }
-    // A new unlock must not revive a previous reveal when the intent is copy.
-    setVisibleKeyIds((visible) => ({ ...visible, [key.id]: false }));
-    setAuthRevealKeyId(key.id);
-    setAuthKeyIntent(intent);
-    setAuthPassword("");
-    setAuthError("");
-  };
-
-  const handleRevealSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!authRevealKeyId || authPendingRef.current) return;
-    authPendingRef.current = true;
-    setAuthPending(true);
-    setAuthError("");
+    if (secretPending.current || !isCurrentSession()) return;
+    secretPending.current = true;
+    setKeySecretError("");
     try {
-      if (tokensError || !keys.some((key) => key.id === authRevealKeyId))
-        throw Error("The current account's API key could not be verified");
-      await verifyTokenPassword(
-        Number(authRevealKeyId),
-        authPassword,
-        sessionScope,
-      );
-      const secret = await readTokenSecret(
-        Number(authRevealKeyId),
-        sessionScope,
-      );
-      if (!isCurrentSession()) return;
-      setPlaintextKeys((state) => ({
+      const secret = await readTokenSecret(Number(key.id), sessionScope);
+      if (
+        !isCurrentSession() ||
+        !currentCopyKeys.current.some(
+          (current) =>
+            current.id === key.id &&
+            current.managementRevision === key.managementRevision,
+        )
+      )
+        return;
+      setPlaintextKeys((state) => ({ ...state, [key.id]: secret.key }));
+      setRevealedKeyIds((state) => ({
         ...state,
-        [authRevealKeyId]: secret.key,
+        [key.id]: secret.expiresAt,
       }));
-      setRevealedKeyIds((s) => ({
-        ...s,
-        [authRevealKeyId]: secret.expiresAt,
-      }));
-      if (authKeyIntent === "view")
-        setVisibleKeyIds((visible) => ({
-          ...visible,
-          [authRevealKeyId]: true,
-        }));
+      if (intent === "view")
+        setVisibleKeyIds((visible) => ({ ...visible, [key.id]: true }));
       else {
-        const key = keys.find((item) => item.id === authRevealKeyId)!;
-        // Open a possible manual copy dialog only after password focus returns.
-        pendingSecretCopy.current = {
-          value: secret.key,
-          options: secretCopyOptions(key, secret.expiresAt),
-        };
+        if (!(revealedKeyIds[key.id] > Date.now()))
+          setVisibleKeyIds((visible) => ({ ...visible, [key.id]: false }));
+        void copyText(
+          secret.key,
+          t("keyCopied"),
+          t("copyFailed"),
+          secretCopyOptions(key, secret.expiresAt),
+        );
       }
-      setAuthRevealKeyId(null);
-      setAuthPassword("");
-      setAuthError("");
-    } catch (error) {
-      setAuthError(
-        error instanceof ApiError && error.status === 403
-          ? t("invalidPassword")
-          : error instanceof ApiError && error.status === 429
-            ? c(
-                "验证次数过多，请稍后重试。",
-                "Too many verification attempts. Try again later.",
-                "محاولات تحقق كثيرة. حاول لاحقًا.",
-              )
-            : c(
-                "未能确认验证结果，请重试；登录状态或密钥变化后请重新打开。",
-                "Verification could not be confirmed. Retry, or reopen after a session or key change.",
-                "تعذر تأكيد التحقق. أعد المحاولة أو افتح النافذة مجددًا بعد تغيير الجلسة أو المفتاح.",
-              ),
+    } catch {
+      if (!isCurrentSession()) return;
+      setRevealedKeyIds((state) => ({ ...state, [key.id]: 0 }));
+      setPlaintextKeys((state) => {
+        const next = { ...state };
+        delete next[key.id];
+        return next;
+      });
+      setVisibleKeyIds((visible) => ({ ...visible, [key.id]: false }));
+      setKeySecretError(
+        c(
+          "无法读取密钥，请检查登录及密钥状态后重试。",
+          "The key could not be read. Check your session and key status, then retry.",
+          "تعذر قراءة المفتاح. تحقق من الجلسة وحالة المفتاح ثم أعد المحاولة.",
+        ),
       );
     } finally {
-      authPendingRef.current = false;
-      setAuthPending(false);
+      secretPending.current = false;
     }
   };
 
@@ -738,7 +668,7 @@ function ConsoleWorkspace() {
             key={location.key}
             plaintextKeys={plaintextKeys}
             revealedKeys={revealedKeyIds}
-            onReveal={verifyAndReveal}
+            onReveal={revealKey}
             onCreate={() => setCreateOpen(true)}
           />
         )}
@@ -797,6 +727,11 @@ function ConsoleWorkspace() {
                 )}
               </Button>
             )}
+          </div>
+        )}
+        {section === "keys" && keySecretError && (
+          <div className="key-task-error" role="alert">
+            {keySecretError}
           </div>
         )}
         {/* SECTION: KEYS */}
@@ -1108,99 +1043,6 @@ function ConsoleWorkspace() {
           <AccountCenter onDeactivate={() => setDeactivateOpen(true)} />
         )}
       </main>
-
-      {/* Password Re-Verification Modal for Revealing Key (KEY-4, Decision #68) */}
-      <Modal
-        size="compact"
-        initialFocus={authInput}
-        open={!!authRevealKeyId}
-        preventOutsideClose={authPending}
-        onOpenChange={(v) => {
-          if (!v && !authPendingRef.current) {
-            setAuthRevealKeyId(null);
-            setAuthPassword("");
-            setAuthError("");
-          }
-        }}
-        title={t("reRevealTitle")}
-        onAfterClose={() => {
-          const pending = pendingSecretCopy.current;
-          pendingSecretCopy.current = null;
-          if (pending) {
-            pending.options.returnFocus?.()?.focus({ preventScroll: true });
-            void copyText(
-              pending.value,
-              t("keyCopied"),
-              t("copyFailed"),
-              pending.options,
-            );
-          }
-        }}
-        description={t("enterPasswordToReveal")}
-      >
-        <form
-          onSubmit={handleRevealSubmit}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)",
-          }}
-        >
-          {authError && (
-            <div
-              id="key-auth-error"
-              role="alert"
-              style={{
-                padding: "var(--space-3)",
-                background: "var(--danger-soft)",
-                color: "var(--danger)",
-                borderRadius: "var(--radius-md)",
-                fontSize: "var(--text-xs)",
-              }}
-            >
-              {authError}
-            </div>
-          )}
-          <div>
-            <label
-              htmlFor="key-auth-password"
-              style={{
-                display: "block",
-                fontSize: "var(--text-xs)",
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              {t("password")}
-            </label>
-            <Input
-              id="key-auth-password"
-              ref={authInput}
-              autoComplete="current-password"
-              type="password"
-              placeholder={c(
-                "输入当前账号密码",
-                "Enter your current account password",
-                "أدخل كلمة مرور حسابك الحالية",
-              )}
-              value={authPassword}
-              disabled={authPending}
-              aria-invalid={Boolean(authError)}
-              aria-describedby={authError ? "key-auth-error" : undefined}
-              onChange={(e) => setAuthPassword(e.target.value)}
-              required
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={authPending}
-            aria-busy={authPending}
-          >
-            {t("unlockKey")}
-          </Button>
-        </form>
-      </Modal>
 
       {/* Key details retain authorization and quota context outside the list. */}
       <Drawer
@@ -1602,9 +1444,9 @@ function ConsoleWorkspace() {
         size="wide"
         title={c("密钥已重置", "Key regenerated", "تم تجديد المفتاح")}
         description={c(
-          "旧密钥已立即失效，请将新密钥更新到使用它的应用。以后可验证当前密码再次查看。",
-          "The old key is invalid. Update your apps with the new key. Verify your current password to view it again later.",
-          "المفتاح القديم غير صالح. حدّث تطبيقاتك بالمفتاح الجديد. يمكنك عرضه لاحقًا بعد التحقق بكلمة مرورك الحالية.",
+          "旧密钥已立即失效，请将新密钥更新到使用它的应用。以后可登录后再次查看或复制。",
+          "The old key is invalid. Update your apps with the new key. You can view or copy it again while signed in.",
+          "المفتاح القديم غير صالح. حدّث تطبيقاتك بالمفتاح الجديد. يمكنك عرضه أو نسخه لاحقًا بعد تسجيل الدخول.",
         )}
         footer={
           <Button variant="primary" onClick={() => setRegeneratedKey(null)}>

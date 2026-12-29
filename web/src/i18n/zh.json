@@ -465,7 +465,7 @@
   "ipWhitelist": "IP 白名单（可选）",
   "ipWhitelistHint": "支持 IPv4、IPv6、CIDR 掩码，最多 50 条。留空表示不限制来源 IP。",
   "keyRevealTitle": "访问密钥已创建",
-  "keyRevealWarning": "请立即复制并妥善保管您的密钥。出于安全合规要求，关闭窗口后列表将自动隐藏明文，再次查看须重新验证账号密码。",
+  "keyRevealWarning": "请复制并妥善保管您的密钥。列表默认隐藏完整密钥，登录后可直接再次查看或复制。",
   "keyCopied": "密钥已成功复制到剪贴板",
   "reRevealTitle": "安全验证：查看密钥",
   "enterPasswordToReveal": "请输入当前登录账号的密码。验证通过后，可在 5 分钟内查看或复制本页持有的密钥内容；创建或重置时未保存在本页的完整密钥无法恢复。",

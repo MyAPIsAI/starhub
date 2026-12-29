@@ -125,7 +125,7 @@ const newTranslations = {
   ipWhitelist: { en: "IP Whitelist (Optional)", zh: "IP 白名单（可选）", ar: "القائمة البيضاء لعناوين IP (اختياري)" },
   ipWhitelistHint: { en: "Supports IPv4, IPv6, CIDR. Up to 50 entries. Leave blank for unrestricted.", zh: "支持 IPv4、IPv6、CIDR 掩码，最多 50 条。留空表示不限制来源 IP。", ar: "يدعم IPv4 و IPv6 و CIDR. حتى 50 عنوان. اتركه فارغاً لعدم التقييد." },
   keyRevealTitle: { en: "API Key Created Successfully", zh: "API Key 创建成功", ar: "تم إنشاء مفتاح API بنجاح" },
-  keyRevealWarning: { en: "Please copy and store your API key in a secure vault now. For security reasons, full plaintext keys cannot be retrieved directly from the list without re-authentication.", zh: "请立即复制并妥善保管您的密钥。出于安全合规要求，关闭窗口后列表将自动隐藏明文，再次查看须重新验证账号密码。", ar: "يرجى نسخ مفتاح API وحفظه في مكان آمن الآن. لأسباب أمنية، لا يمكن استرجاع المفتاح الصريح مباشرة دون إعادة التحقق." },
+  keyRevealWarning: { en: "Copy and store your API key securely. The list hides the full key by default; you can view or copy it again while signed in.", zh: "请复制并妥善保管您的密钥。列表默认隐藏完整密钥，登录后可直接再次查看或复制。", ar: "انسخ مفتاح API واحفظه بأمان. تخفي القائمة المفتاح الكامل افتراضيًا ويمكنك عرضه أو نسخه مجددًا بعد تسجيل الدخول." },
   keyCopied: { en: "Key copied to clipboard", zh: "密钥已成功复制到剪贴板", ar: "تم نسخ المفتاح إلى الحافظة" },
   reRevealTitle: { en: "Re-authenticate to View Secret Key", zh: "安全验证：查看完整密钥", ar: "إعادة المصادقة لعرض المفتاح السري" },
   enterPasswordToReveal: { en: "Enter your account password to decrypt and view the full key. Access is granted for 5 minutes and audited.", zh: "请输入您的账号密码以解密查看完整 Key。验证通过后将开启 5 分钟免密查看窗口，且此操作将记录审计日志。", ar: "أدخل كلمة مرور حسابك لفك التشفير وعرض المفتاح الكامل. يتم منح الوصول لمدة 5 دقائق ويتم تدقيقه." },

@@ -3,7 +3,7 @@
 //
 // Key behavior:
 //   - List responses mask credentials. Create/regenerate return plaintext;
-//     later reads require a password-verified, session-bound unlock.
+//     later reads require the current owner's authenticated session.
 //   - Update and delete return { success: true } with NO data field.
 //     Mutations invalidate the token list query instead of optimistic
 //     updates.  (B5)
@@ -155,11 +155,21 @@ export async function readTokenSecret(
   identity: ReturnType<typeof sessionQueryIdentity>,
 ): Promise<{ key: string; expiresAt: number }> {
   assertTokenSession(identity);
-  const result = await apiPost<Record<string, unknown>>(
-    `/api/token/${tokenID}/reveal`,
-    { expected_user_id: identity[1] },
-    { handleUnauthorizedLocally: true },
-  );
+  if (!Number.isSafeInteger(tokenID) || tokenID <= 0)
+    throw Error("Invalid API key ID");
+  let result: Record<string, unknown>;
+  try {
+    result = await apiPost<Record<string, unknown>>(
+      `/api/token/${tokenID}/reveal`,
+      { expected_user_id: identity[1] },
+      { handleUnauthorizedLocally: true },
+    );
+  } catch (error) {
+    assertTokenSession(identity);
+    if (error instanceof ApiError && error.status === 401)
+      useSystemAccess.getState().setSession(null);
+    throw error;
+  }
   assertTokenSession(identity);
   if (
     result.user_id !== identity[1] ||
