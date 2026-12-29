@@ -212,15 +212,7 @@ try {
               unlocked,
             };
           else if (path === "/api/playground/1/unlock") {
-            const body = route.request().postDataJSON();
-            assert.equal(body.expected_user_id, 1);
-            if (body.password !== "FixturePassword94725")
-              return route.fulfill({
-                status: 403,
-                json: { success: false, message: "Invalid password" },
-              });
-            unlocked = true;
-            data = { verified: true, user_id: 1, token_id: 1 };
+            assert.fail("Playground must not request password verification");
           } else if (
             path.startsWith("/api/playground/") &&
             route.request().method() === "POST"
@@ -323,7 +315,8 @@ try {
         await page.locator("#verify-prompt").fill(text);
         await page.locator("#verify-prompt").press("Enter");
         await expect.poll(() => calls.length).toBe(before + 1);
-        await expect(sendButton).toBeEnabled();
+        await expect(page.locator("[data-stop-stream]")).toHaveCount(0);
+        await expect(page.locator("#verify-prompt")).toBeEnabled();
       };
       await page.goto(`${origin}/console/playground`);
       await page.locator("#verify-prompt").waitFor();
@@ -413,15 +406,8 @@ try {
         continue;
       }
       await openSettings();
-      await page.locator(".playground-key-unlock").click();
-      await expect(page.locator("#verify-password")).toBeFocused();
-      await page.locator("#verify-password").fill("wrong-fixture-password");
-      await page.locator(".verify-unlock button").click();
-      await page.locator("#verify-unlock-error").waitFor();
-      assert.ok(await sendButton.isDisabled());
-      await page.locator("#verify-password").fill("FixturePassword94725");
-      await page.locator(".verify-unlock button").click();
-      await page.locator(".verify-unlock").waitFor({ state: "hidden" });
+      await expect(page.locator(".playground-key-unlock")).toHaveCount(0);
+      await expect(page.locator("#verify-password")).toHaveCount(0);
       await expect(page.locator("#verify-model")).toHaveValue("gpt-4.1");
       await expect(
         page.locator('#verify-model option[value="doubao-seedance-2.0"]'),
@@ -643,7 +629,7 @@ try {
       );
       assert.deepEqual(errors, []);
       console.log(
-        `PASS playground layout ${language} ${width}: panes, keyboard, unlock, protocols, history, tabs, failures and ownership`,
+        `PASS playground layout ${language} ${width}: panes, keyboard, direct calls, protocols, history, tabs, failures and ownership`,
       );
       await context.close();
     }

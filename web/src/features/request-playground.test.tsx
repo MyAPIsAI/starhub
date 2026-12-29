@@ -65,8 +65,6 @@ vi.mock("../lib/api/token-choices", async (importOriginal) => ({
   }),
 }));
 vi.mock("../lib/api/playground", () => ({
-  usePlaygroundGrant: () => ({ data: { unlocked: false }, isError: false }),
-  unlockPlaygroundKey: vi.fn(),
   sendPlaygroundRequest: vi.fn(),
 }));
 vi.mock("../lib/api/money-wallet", () => ({
@@ -368,14 +366,13 @@ describe("playground smart entry matching", () => {
       expect(html).not.toContain("Copy command");
     },
   );
-  it("requires unlocking a masked key instead of simulating a request", () => {
+  it("uses a masked owned key without password verification or simulation", () => {
     const html = render("glm-5.2");
-    expect(html).toContain('class="playground-key-unlock"');
+    expect(html).not.toContain('class="playground-key-unlock"');
     expect(html).not.toContain('id="verify-password"');
-    expect(html).toContain("Unlock the key before sending");
+    expect(html).not.toContain("Unlock the key before sending");
     expect(html).not.toContain("SIMULATION");
     expect(html).not.toContain("will simulate");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Send request/);
   });
   it("does not use demo model choices when the backend catalog is unavailable", () => {
     fixture.choicesError = true;

@@ -41,11 +41,7 @@ import { resolveVendor, type LogsResponse } from "../lib/api/usage";
 import { apiGet } from "../lib/api/http";
 import { findClientModel } from "../lib/client-config";
 import { readResponsesGatewayResponse } from "../lib/responses-response";
-import {
-  usePlaygroundGrant,
-  unlockPlaygroundKey,
-  sendPlaygroundRequest,
-} from "../lib/api/playground";
+import { sendPlaygroundRequest } from "../lib/api/playground";
 import { readGeminiGatewayResponse } from "../lib/gemini-response";
 import { type DemoRequest, type DemoProtocol } from "../lib/request-contract";
 import { PlaygroundRequestCode } from "./playground-request-code";
@@ -249,10 +245,6 @@ function PlaygroundView({
   const [settlement, setSettlement] = useState<
     "checking" | "unconfirmed" | null
   >(null);
-  const [password, setPassword] = useState("");
-  const [unlockOpen, setUnlockOpen] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
-  const [unlockError, setUnlockError] = useState("");
   const [relayResult, setRelayResult] = useState<PreviewRequest | null>(null);
   const last = relayResult;
   const operation = useRef(0);
@@ -341,12 +333,6 @@ function PlaygroundView({
           "اختر نموذج محادثة هنا. لإنشاء فيديو، اضبط تسعير الفيديو أولاً ثم أرسل مهمة إلى /v1/video/generations.",
         );
   const selectedModel = findClientModel(options, model);
-  const grant = usePlaygroundGrant(
-    currentKey ? Number(currentKey.id) : undefined,
-    currentKey?.managementRevision,
-  );
-  const unlocked =
-    currentKey?.active && !grant.isError && grant.data?.unlocked === true;
   const isCurrentSession = () =>
     scope === JSON.stringify(sessionQueryIdentity(useSystemAccess.getState()));
   useEffect(() => {
@@ -356,10 +342,6 @@ function PlaygroundView({
   }, [keyId, model, currentKey, options, choicesQuery.isPending]);
   useEffect(() => {
     operation.current++;
-    setPassword("");
-    setUnlockOpen(false);
-    setUnlockError("");
-    setUnlocking(false);
   }, [keyId]);
   const request: DemoRequest = {
     stream:
@@ -469,54 +451,12 @@ function PlaygroundView({
     },
     [],
   );
-  const unlock = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (
-      !currentKey?.active ||
-      !password ||
-      unlocking ||
-      pending.current ||
-      !isCurrentSession()
-    )
-      return;
-    const attempt = ++operation.current;
-    const input = password;
-    setPassword("");
-    setUnlocking(true);
-    setUnlockError("");
-    try {
-      await unlockPlaygroundKey(Number(currentKey.id), input, identity);
-      const confirmed = (await grant.refetch()).data?.unlocked === true;
-      if (attempt !== operation.current || !isCurrentSession()) return;
-      if (!confirmed)
-        setUnlockError(
-          c(
-            "验证失败，请检查当前账号密码、登录状态及密钥状态后重试。",
-            "Verification failed. Check your account password, session and key status, then retry.",
-            "فشل التحقق. تحقق من كلمة مرور الحساب والجلسة وحالة المفتاح ثم أعد المحاولة.",
-          ),
-        );
-    } catch {
-      if (attempt === operation.current && isCurrentSession())
-        setUnlockError(
-          c(
-            "暂时无法解锁密钥，请重试。",
-            "The key could not be unlocked. Please retry.",
-            "تعذر فتح المفتاح. أعد المحاولة.",
-          ),
-        );
-    } finally {
-      if (attempt === operation.current && isCurrentSession())
-        setUnlocking(false);
-    }
-  };
   const send = async () => {
     if (
       blocked ||
       !currentKey?.active ||
       !prompt.trim() ||
       !selectedModel ||
-      !unlocked ||
       pending.current ||
       !isCurrentSession()
     )
@@ -606,15 +546,7 @@ function PlaygroundView({
       if (!active()) return;
       if (!res.ok) {
         const errMsg =
-          data?.error?.message ??
-          (data?.message === "playground_unlock_required"
-            ? c(
-                "密钥需要重新解锁，请验证当前账号密码。",
-                "Unlock this key again with your current account password.",
-                "افتح المفتاح مجددًا بكلمة مرور حسابك الحالية.",
-              )
-            : data?.message) ??
-          `HTTP ${res.status}`;
+          data?.error?.message ?? data?.message ?? `HTTP ${res.status}`;
         setRelayResult({
           source: "api",
           trace_id: trace,
@@ -763,7 +695,6 @@ function PlaygroundView({
     } finally {
       if (active()) {
         setSettlement("checking");
-        void grant.refetch();
         let confirmed = false;
         try {
           // A response can finish before the server commits settlement and its log.
@@ -979,102 +910,9 @@ function PlaygroundView({
                   {currentKey && (
                     <div className="playground-key-meta">
                       <TierBadge id={currentKey.tier} />
-                      {unlocked ? (
-                        <span className="playground-key-verified">
-                          <CheckCircle2 size={12} aria-hidden="true" />
-                          {c("已验证", "Verified", "تم التحقق")}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="playground-key-unlock"
-                          aria-expanded={unlockOpen}
-                          aria-controls={
-                            unlockOpen ? "playground-key-unlock" : undefined
-                          }
-                          disabled={
-                            busy ||
-                            unlocking ||
-                            grant.isPending ||
-                            !currentKey.active
-                          }
-                          onClick={() => {
-                            setUnlockOpen(!unlockOpen);
-                            setPassword("");
-                            setUnlockError("");
-                          }}
-                        >
-                          {c("验证并使用", "Verify and use", "تحقق واستخدم")}
-                        </button>
-                      )}
                     </div>
                   )}
 
-                  {currentKey && grant.isPending && (
-                    <p role="status" className="verify-hint">
-                      {c(
-                        "正在确认解锁状态…",
-                        "Checking key unlock…",
-                        "جارٍ التحقق من فتح المفتاح…",
-                      )}
-                    </p>
-                  )}
-                  {currentKey &&
-                    !unlocked &&
-                    !grant.isPending &&
-                    unlockOpen && (
-                      <form
-                        id="playground-key-unlock"
-                        className="verify-unlock"
-                        onSubmit={unlock}
-                      >
-                        <Field
-                          id="verify-password"
-                          label={c(
-                            "当前账号密码",
-                            "Current account password",
-                            "كلمة مرور الحساب الحالية",
-                          )}
-                        >
-                          <Input
-                            id="verify-password"
-                            type="password"
-                            autoFocus
-                            autoComplete="current-password"
-                            value={password}
-                            onChange={(event) =>
-                              setPassword(event.target.value)
-                            }
-                            disabled={busy || unlocking || !currentKey.active}
-                            aria-invalid={Boolean(unlockError)}
-                            aria-describedby={
-                              unlockError ? "verify-unlock-error" : undefined
-                            }
-                            required
-                          />
-                        </Field>
-                        <Button
-                          type="submit"
-                          disabled={
-                            busy || unlocking || !password || !currentKey.active
-                          }
-                          aria-busy={unlocking}
-                        >
-                          {unlocking
-                            ? c("正在验证…", "Verifying…", "جارٍ التحقق…")
-                            : c("解锁密钥", "Unlock key", "فتح المفتاح")}
-                        </Button>
-                        {unlockError && (
-                          <p
-                            id="verify-unlock-error"
-                            className="verify-unlock-error"
-                            role="alert"
-                          >
-                            {unlockError}
-                          </p>
-                        )}
-                      </form>
-                    )}
                   {choicesQuery.isError && (
                     <p role="alert" className="verify-hint">
                       {c(
@@ -1418,9 +1256,9 @@ function PlaygroundView({
                 </strong>
                 <p>
                   {c(
-                    "使用已创建的密钥发送真实网关请求，按实际用量计费。每把密钥验证一次账号密码，在当前登录会话内持续可用，刷新或切页无需重复验证；登出、会话过期、改密或密钥变更后需重新解锁。",
-                    "Send real gateway requests; usage charges apply. Unlock each key once per login session, including after refresh or navigation. Sign-out, session expiry, password changes or key changes require a new unlock.",
-                    "أرسل طلبات فعلية برسوم الاستخدام. افتح كل مفتاح مرة لكل جلسة دخول، حتى بعد التحديث والتنقل. يلزم فتحه مجددًا بعد الخروج أو انتهاء الجلسة أو تغيير كلمة المرور أو المفتاح.",
+                    "登录后选择自己的有效密钥即可发送真实网关请求，无需再次验证密码，按实际用量计费。调用仍受密钥授权、IP 限制及额度约束。",
+                    "Select an active key owned by your signed-in account to send real gateway requests without another password check. Usage charges, key permissions, IP restrictions and quotas apply.",
+                    "اختر مفتاحًا نشطًا تملكه بعد تسجيل الدخول لإرسال طلبات فعلية دون تحقق إضافي بكلمة المرور. تُطبق رسوم الاستخدام وأذونات المفتاح وقيود IP والحصص.",
                   )}
                 </p>
               </div>
@@ -1523,9 +1361,9 @@ function PlaygroundView({
               </h2>
               <p>
                 {c(
-                  "选择示例或输入消息，验证密钥后发送。",
-                  "Choose a prompt or enter a message, then verify your key to send.",
-                  "اختر مثالًا أو أدخل رسالة، ثم تحقق من المفتاح للإرسال.",
+                  "选择有效密钥和模型，输入消息即可发送。",
+                  "Select an active key and model, then enter a message to send.",
+                  "اختر مفتاحًا نشطًا ونموذجًا، ثم أدخل رسالة وأرسلها.",
                 )}
               </p>
               <div className="verify-presets">
@@ -1679,8 +1517,7 @@ function PlaygroundView({
                   blocked ||
                   !currentKey?.active ||
                   !prompt.trim() ||
-                  !selectedModel ||
-                  !unlocked
+                  !selectedModel
                 }
                 onClick={send}
                 aria-label={c("发送请求", "Send request", "إرسال الطلب")}
@@ -1703,23 +1540,17 @@ function PlaygroundView({
             {!blocked && (
               <div className="playground-composer-note">
                 <span>
-                  {!unlocked
-                    ? c(
-                        "请先解锁密钥，再发送请求",
-                        "Unlock the key before sending",
-                        "افتح المفتاح قبل الإرسال",
-                      )
-                    : c(
-                        contentAllowed
-                          ? "切换密钥可恢复会话，按地区策略保留"
-                          : "离开页面后不保留会话",
-                        contentAllowed
-                          ? "Switch keys to restore conversations; regional retention applies"
-                          : "Conversation is not kept after leaving this page",
-                        contentAllowed
-                          ? "بدّل المفتاح لاستعادة المحادثات؛ تسري سياسة الاحتفاظ الإقليمية"
-                          : "لا تُحفظ المحادثة بعد مغادرة الصفحة",
-                      )}
+                  {c(
+                    contentAllowed
+                      ? "切换密钥可恢复会话，按地区策略保留"
+                      : "离开页面后不保留会话",
+                    contentAllowed
+                      ? "Switch keys to restore conversations; regional retention applies"
+                      : "Conversation is not kept after leaving this page",
+                    contentAllowed
+                      ? "بدّل المفتاح لاستعادة المحادثات؛ تسري سياسة الاحتفاظ الإقليمية"
+                      : "لا تُحفظ المحادثة بعد مغادرة الصفحة",
+                  )}
                 </span>
                 <span>
                   {c(
