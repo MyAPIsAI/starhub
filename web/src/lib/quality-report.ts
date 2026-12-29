@@ -1,4 +1,9 @@
 import { readServiceLevel, type ServiceLevel } from "./service-level";
+import {
+  qualityDetailBucketNames,
+  readQualityUnitDetail,
+  type QualityUnitDetail,
+} from "./quality-unit";
 export const qualityStates = [
   "pass",
   "below",
@@ -28,6 +33,7 @@ export interface QualityRow {
   success_state: QualityState;
   duration_state: QualityState;
   buckets: { name: string; samples: number; p95_ms: number | null }[];
+  detail?: QualityUnitDetail;
 }
 export interface QualityReportData {
   from: number;
@@ -131,6 +137,8 @@ export function readQualityReport(
     }
     if (samples > parsed.success)
       throw Error("Inconsistent first-content samples");
+    if (parsed.detail !== undefined)
+      readQualityUnitDetail(parsed.detail, parsed, from, until);
     observed += parsed.requests + parsed.historical + parsed.rejected;
     if (observed > 100000)
       throw Error("Quality report exceeds its record limit");
@@ -189,6 +197,11 @@ export function qualityCsv(report: QualityReportData, rows: QualityRow[]) {
       `first_content_${name}_samples`,
       `first_content_${name}_p95_ms`,
     ]),
+    "detail_schema",
+    ...qualityDetailBucketNames.flatMap((name) => [
+      `ttft_${name}_samples`,
+      `ttft_${name}_p95_ms`,
+    ]),
   ];
   const cells: unknown[][] = [
     headers,
@@ -212,6 +225,13 @@ export function qualityCsv(report: QualityReportData, rows: QualityRow[]) {
       row.duration_state,
       ...qualityBucketNames.flatMap((name) => {
         const bucket = row.buckets.find((bucket) => bucket.name === name);
+        return [bucket?.samples, bucket?.p95_ms];
+      }),
+      row.detail?.schema,
+      ...qualityDetailBucketNames.flatMap((name) => {
+        const bucket = row.detail?.buckets.find(
+          (bucket) => bucket.name === name,
+        );
         return [bucket?.samples, bucket?.p95_ms];
       }),
     ]),
