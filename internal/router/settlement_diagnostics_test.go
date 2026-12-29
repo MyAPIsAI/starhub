@@ -22,7 +22,6 @@ func TestSettlementRetriesOnlyFrozenTransactionsAndPersistsSafeFailures(t *testi
 	for _, mode := range []string{"transient", "permanent", "persistent-busy", "connection", "timeout"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newPlaygroundFixture(t)
-			f.unlock(t)
 			const callback = "test:settlement-diagnostics"
 			var attempts atomic.Int32
 			if err := model.DB.Callback().Create().Before("gorm:create").Register(callback, func(tx *gorm.DB) {

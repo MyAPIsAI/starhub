@@ -98,17 +98,6 @@ func (f *playgroundFixture) path(action string) string {
 	return fmt.Sprintf("/api/playground/%d/%s", f.token.ID, action)
 }
 
-func (f *playgroundFixture) unlock(t *testing.T) {
-	t.Helper()
-	w := f.call("POST", f.path("unlock"), fmt.Sprintf(`{"expected_user_id":%d,"password":"PlaygroundFixture92"}`, f.user.ID), f.session)
-	if w.Code != 200 {
-		t.Fatalf("unlock: %d %s", w.Code, w.Body)
-	}
-	if strings.Contains(w.Body.String(), f.token.PlaintextKey()) || strings.Contains(w.Body.String(), f.token.Key) {
-		t.Fatal("unlock disclosed credentials")
-	}
-}
-
 const playgroundChatBody = `{"model":"playground-model","messages":[{"role":"user","content":"Hi"}],"max_tokens":32}`
 
 func TestPlaygroundRejectsVideoBeforeChargingOrForwarding(t *testing.T) {
@@ -116,7 +105,6 @@ func TestPlaygroundRejectsVideoBeforeChargingOrForwarding(t *testing.T) {
 	if err := model.UpsertModelMeta(&model.ModelMeta{Model: "playground-model", ModelType: "video"}); err != nil {
 		t.Fatal(err)
 	}
-	f.unlock(t)
 	for _, action := range []string{"chat/completions", "messages", "responses", "gemini/playground-model:generateContent"} {
 		w := f.call("POST", f.path(action), playgroundChatBody, f.session)
 		if w.Code != 400 || !strings.Contains(w.Body.String(), "/v1/video/generations") {
@@ -134,14 +122,6 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, ""); w.Code != 401 {
 		t.Fatalf("anonymous: %d", w.Code)
 	}
-	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session); w.Code != 403 {
-		t.Fatalf("locked: %d", w.Code)
-	}
-	wrong := fmt.Sprintf(`{"expected_user_id":%d,"password":"wrong"}`, f.user.ID)
-	if w := f.call("POST", f.path("unlock"), wrong, f.session); w.Code != 403 {
-		t.Fatalf("wrong password: %d", w.Code)
-	}
-	f.unlock(t)
 	for _, tc := range []struct{ action, body string }{
 		{"chat/completions", playgroundChatBody},
 		{"responses", `{"model":"playground-model","input":"Hi","max_output_tokens":32}`},
@@ -170,12 +150,10 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 		t.Fatalf("model allowlist: %d %s", w.Code, w.Body)
 	}
 	model.UpdateTokenFields(f.token.ID, map[string]any{"allow_ips": "192.0.2.1"})
-	f.unlock(t)
 	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session); w.Code != 403 || !strings.Contains(w.Body.String(), "ip_not_allowed") {
 		t.Fatalf("IP allowlist: %d %s", w.Code, w.Body)
 	}
 	model.UpdateTokenFields(f.token.ID, map[string]any{"allow_ips": "", "remain_quota": int64(0), "remain_quota_remainder_nano": int64(0)})
-	f.unlock(t)
 	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session); w.Code != 403 || !strings.Contains(w.Body.String(), "token_quota_exhausted") {
 		t.Fatalf("quota: %d %s", w.Code, w.Body)
 	}
@@ -184,24 +162,16 @@ func TestPlaygroundUsesExistingRelayAuthorizationAndBilling(t *testing.T) {
 	}
 }
 
-func TestPlaygroundGrantDoesNotAuthorizeSecretReadsOrOtherSessions(t *testing.T) {
+func TestPlaygroundOwnerSessionsNeedNoPasswordAndCannotAccessOtherOwners(t *testing.T) {
 	f := newPlaygroundFixture(t)
-	f.unlock(t)
 	ownerBody := fmt.Sprintf(`{"expected_user_id":%d}`, f.user.ID)
-	if w := f.call("POST", fmt.Sprintf("/api/token/%d/reveal", f.token.ID), ownerBody, f.session); w.Code != 403 {
-		t.Fatal("playground unlock authorized a secret read")
+	if w := f.call("POST", fmt.Sprintf("/api/token/%d/reveal", f.token.ID), ownerBody, f.session); w.Code != 200 {
+		t.Fatalf("owner secret read required a password: %d %s", w.Code, w.Body)
 	}
 	otherSession := middleware.Sessions.CreateConfirmed(f.user, time.Hour, "", "other")
 	defer middleware.Sessions.Remove(otherSession)
-	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, otherSession); w.Code != 403 {
-		t.Fatal("grant crossed sessions")
-	}
-	otherToken := &model.Token{UserID: f.user.ID, Name: "other", Status: 1, RemainQuota: 1000, ExpiredTime: -1}
-	if err := model.InsertToken(otherToken); err != nil {
-		t.Fatal(err)
-	}
-	if w := f.call("POST", fmt.Sprintf("/api/playground/%d/chat/completions", otherToken.ID), playgroundChatBody, f.session); w.Code != 403 {
-		t.Fatal("grant crossed keys")
+	if w := f.call("POST", f.path("chat/completions"), playgroundChatBody, otherSession); w.Code != 200 {
+		t.Fatalf("owner session required an unlock: %d %s", w.Code, w.Body)
 	}
 	otherUser := &model.User{Username: "other-owner", Password: f.user.Password, Role: 100, Status: 1, Group: "default", AffCode: common.GenerateAffCode(), AdminPasswordChangedAt: time.Now().Unix()}
 	if err := model.CreateUser(otherUser); err != nil {
@@ -212,28 +182,30 @@ func TestPlaygroundGrantDoesNotAuthorizeSecretReadsOrOtherSessions(t *testing.T)
 	rootSession := middleware.Sessions.CreateConfirmed(otherUser, time.Hour, "", "root")
 	defer middleware.Sessions.Remove(rootSession)
 	middleware.Sessions.SkipStaffTwoFA(rootSession, otherUser)
-	if w := f.call("GET", f.path("status"), "", rootSession); w.Code != 404 {
-		t.Fatalf("root read another owner's key: %d", w.Code)
+	for _, action := range []string{"status", "chat/completions"} {
+		method, body := "GET", ""
+		if action != "status" {
+			method, body = "POST", playgroundChatBody
+		}
+		if w := f.call(method, f.path(action), body, rootSession); w.Code != 404 {
+			t.Fatalf("root accessed another owner's key: %d", w.Code)
+		}
 	}
-	if f.hits.Load() != 0 {
-		t.Fatal("unverified request reached upstream")
+	if w := f.call("POST", fmt.Sprintf("/api/token/%d/reveal", f.token.ID), fmt.Sprintf(`{"expected_user_id":%d}`, otherUser.ID), rootSession); w.Code != 404 {
+		t.Fatalf("root revealed another owner's key: %d", w.Code)
+	}
+	if f.hits.Load() != 1 {
+		t.Fatal("foreign request reached upstream")
 	}
 }
 
-func TestPlaygroundRevokesGrantsWhenSecurityStateChanges(t *testing.T) {
-	for _, change := range []string{"password", "reset", "disabled", "expired", "deleted", "logout", "account disabled", "generation"} {
+func TestPlaygroundRejectsUnavailableKeysAndSessions(t *testing.T) {
+	for _, change := range []string{"disabled", "expired", "deleted", "logout", "account disabled", "generation"} {
 		t.Run(change, func(t *testing.T) {
 			f := newPlaygroundFixture(t)
-			f.unlock(t)
 			switch change {
-			case "password":
-				hash, _ := common.HashPassword("ChangedFixture93")
-				model.DB.Model(f.user).Update("password", hash)
-			case "reset":
-				model.UpdateTokenFields(f.token.ID, map[string]any{"key_hash": "rotated"})
 			case "disabled":
 				model.UpdateTokenFields(f.token.ID, map[string]any{"status": 2})
-				model.UpdateTokenFields(f.token.ID, map[string]any{"status": 1})
 			case "expired":
 				model.UpdateTokenFields(f.token.ID, map[string]any{"expired_time": time.Now().Add(-time.Hour).Unix()})
 			case "deleted":
@@ -253,27 +225,22 @@ func TestPlaygroundRevokesGrantsWhenSecurityStateChanges(t *testing.T) {
 	}
 }
 
-func TestPlaygroundSecretRevealGrantRemainsSeparate(t *testing.T) {
+func TestPlaygroundStatusNeedsNoPasswordGrant(t *testing.T) {
 	f := newPlaygroundFixture(t)
-	w := f.call("POST", fmt.Sprintf("/api/token/%d/unlock", f.token.ID), fmt.Sprintf(`{"expected_user_id":%d,"password":"PlaygroundFixture92"}`, f.user.ID), f.session)
-	if w.Code != 200 {
-		t.Fatal(w.Body.String())
-	}
-	w = f.call("GET", f.path("status"), "", f.session)
+	w := f.call("GET", f.path("status"), "", f.session)
 	var result struct {
 		Data struct {
 			Unlocked bool `json:"unlocked"`
 		} `json:"data"`
 	}
 	json.Unmarshal(w.Body.Bytes(), &result)
-	if w.Code != 200 || result.Data.Unlocked {
-		t.Fatal("short secret grant authorized session-long playground use")
+	if w.Code != 200 || !result.Data.Unlocked {
+		t.Fatalf("active owned key not ready: %d %s", w.Code, w.Body)
 	}
 }
 
 func TestPlaygroundEnforcesBrowserAndOwnerBoundaries(t *testing.T) {
 	f := newPlaygroundFixture(t)
-	f.unlock(t)
 	for _, tc := range []struct {
 		name, origin, expectedOwner string
 		status                      int
@@ -290,7 +257,7 @@ func TestPlaygroundEnforcesBrowserAndOwnerBoundaries(t *testing.T) {
 			if tc.expectedOwner != "" {
 				r.Header.Set("X-StarHub-Expected-User-ID", tc.expectedOwner)
 			}
-			// Client-supplied credentials must never override the unlocked key.
+			// Client-supplied credentials must never override the selected key.
 			r.Header.Set("Authorization", "Bearer invalid-client-key")
 			r.Header.Set("X-Api-Key", "invalid-client-key")
 			r.Header.Set("X-Goog-Api-Key", "invalid-client-key")

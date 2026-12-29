@@ -113,20 +113,15 @@ func PlaygroundTokenStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	unlocked := middleware.Sessions.PlaygroundTokenUnlocked(middleware.SessionToken(r), user, token.ID, playgroundTokenFingerprint(token), time.Now())
-	common.ApiSuccess(w, map[string]any{"user_id": user.ID, "token_id": token.ID, "unlocked": unlocked})
+	common.ApiSuccess(w, map[string]any{"user_id": user.ID, "token_id": token.ID, "unlocked": true})
 }
 
-// PlaygroundRelay admits a session-owned grant before entering the complete
+// PlaygroundRelay admits a session-owned key before entering the complete
 // API-key relay chain. Client credentials cannot select a different key.
 func PlaygroundRelay(next http.Handler, relayPath string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, token, ok := playgroundIdentity(w, r)
+		_, token, ok := playgroundIdentity(w, r)
 		if !ok {
-			return
-		}
-		if !middleware.Sessions.PlaygroundTokenUnlocked(middleware.SessionToken(r), user, token.ID, playgroundTokenFingerprint(token), time.Now()) {
-			playgroundError(w, http.StatusForbidden, "playground_unlock_required", "playground_unlock_required")
 			return
 		}
 		secret, err := common.Decrypt(token.Key)

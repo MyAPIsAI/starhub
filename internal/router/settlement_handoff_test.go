@@ -18,7 +18,6 @@ func TestFreezeFailureRetainsExecutedBillForRecoveryOrReview(t *testing.T) {
 	for _, mode := range []string{"journal", "both-stores-fail"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newPlaygroundFixture(t)
-			f.unlock(t)
 			dir := filepath.Join(t.TempDir(), "settlements")
 			t.Setenv("STARHUB_SETTLEMENT_JOURNAL_DIR", dir)
 			blocked := filepath.Join(t.TempDir(), "not-a-directory")
@@ -88,7 +87,6 @@ func TestFreezeFailureRetainsExecutedBillForRecoveryOrReview(t *testing.T) {
 
 func TestRecoveryStorageFailureRejectsBeforePaidSend(t *testing.T) {
 	f := newPlaygroundFixture(t)
-	f.unlock(t)
 	blocked := filepath.Join(t.TempDir(), "blocked")
 	if err := os.WriteFile(blocked, []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)

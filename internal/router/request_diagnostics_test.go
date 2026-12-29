@@ -43,12 +43,13 @@ func TestRequestDiagnosticsSurviveProtocolEncoding(t *testing.T) {
 			}
 		})
 	}
+	model.UpdateTokenFields(f.token.ID, map[string]any{"status": 2})
 	w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session)
 	var entry model.Log
 	if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
 		t.Fatal(err)
 	}
-	if w.Code != 403 || entry.ErrorCode != "playground_unlock_required" || f.hits.Load() != 0 {
+	if w.Code != 403 || entry.ErrorCode != "key_unavailable" || f.hits.Load() != 0 {
 		t.Fatalf("Playground diagnostics: %d %+v", w.Code, entry)
 	}
 }
@@ -58,7 +59,6 @@ func TestEarlyQuotaExhaustionDoesNotInventReservationEvidence(t *testing.T) {
 	if err := model.DB.Model(&model.Token{}).Where("id = ?", f.token.ID).UpdateColumn("remain_quota", 0).Error; err != nil {
 		t.Fatal(err)
 	}
-	f.unlock(t)
 	w := f.call("POST", f.path("chat/completions"), playgroundChatBody, f.session)
 	var entry model.Log
 	if err := model.DB.Where("request_id = ?", w.Header().Get("X-StarHub-Request-Id")).First(&entry).Error; err != nil {
@@ -71,7 +71,6 @@ func TestEarlyQuotaExhaustionDoesNotInventReservationEvidence(t *testing.T) {
 
 func TestAdmissionEvidenceIsHistoricalAndOwnerScoped(t *testing.T) {
 	f := newPlaygroundFixture(t)
-	f.unlock(t)
 	hold := common.NewNanoReservationID()
 	if err := model.ReserveQuota(f.user.ID, f.token.ID, false, 1999999999, hold); err != nil {
 		t.Fatal(err)
@@ -132,6 +131,7 @@ func TestPlaygroundStorageFailureDoesNotBecomeNotFound(t *testing.T) {
 
 func TestPlaygroundRejectedCallsRetainOnlyAuthenticatedOwnership(t *testing.T) {
 	f := newPlaygroundFixture(t)
+	model.UpdateTokenFields(f.token.ID, map[string]any{"status": 2})
 	other := &model.User{Username: "private-owner", Password: f.user.Password, Role: 1, Status: 1, Group: "default", AffCode: common.GenerateAffCode()}
 	if err := model.CreateUser(other); err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestPlaygroundRejectedCallsRetainOnlyAuthenticatedOwnership(t *testing.T) {
 		status                             int
 		userID, tokenID                    int64
 	}{
-		{"locked", f.path("chat/completions"), f.session, "", 403, f.user.ID, f.token.ID},
+		{"disabled", f.path("chat/completions"), f.session, "", 403, f.user.ID, f.token.ID},
 		{"foreign", fmt.Sprintf("/api/playground/%d/chat/completions", foreign.ID), f.session, "", 404, f.user.ID, 0},
 		{"missing", "/api/playground/999999/chat/completions", f.session, "", 404, f.user.ID, 0},
 		{"anonymous", f.path("chat/completions"), "", "", 401, 0, 0},
