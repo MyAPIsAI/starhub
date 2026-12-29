@@ -69,19 +69,20 @@ passwords, factor secrets, codes or cookies are written to audit records.
 
 ## Playground key authorization
 
-Each key is unlocked for playground use after password verification within the
-current login session. Refreshing the page or navigating away preserves this
-server-side grant. Other keys and other login sessions require their own unlock.
-Logout, session expiration or revocation, a password change, or a key management
-change invalidates the grant. Restarting the backend also clears these in-memory
-sessions and grants.
+A signed-in account can use its active keys in the playground and view or copy
+its complete keys without another password check. Every operation checks the
+current session, account status, key ownership, key status and expiration. Staff
+login and two-factor requirements still apply.
 
 The browser sends a key ID and the session cookie to `/api/playground/{id}`
 endpoints. It does not read or persist the credential plaintext for playground
-requests. Every call verifies ownership and the grant, then uses the existing
-relay authentication, model permissions, IP restrictions, rate limits and billing.
-Viewing or copying the full key still requires the separate five-minute reveal
-authorization; a playground grant cannot authorize a credential read.
+requests. Calls use the existing relay authentication, model permissions, IP
+restrictions, rate limits and billing. Key reveals are audited and never cached;
+plaintext is hidden again after the five-minute browser display window.
+
+The legacy password verification and unlock endpoints remain available for API
+compatibility, but their grants are no longer required by key reveals or playground
+calls. The console does not call them for either workflow.
 
 ## Verification
 
