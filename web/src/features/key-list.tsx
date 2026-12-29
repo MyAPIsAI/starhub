@@ -2,7 +2,7 @@ import { ConfirmDialog } from "../components/ui/overlay";
 import "./system-alignment.css";
 import { useConsoleTime } from "../components/console-time";
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Circle,
@@ -10,16 +10,10 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Pause,
-  Play,
   Plus,
-  RotateCcw,
-  Trash2,
+  RefreshCw,
   Search,
   ArrowDownWideNarrow,
-  Pencil,
-  Plug,
-  List,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { TierBadge } from "../components/tier-badge";
@@ -128,11 +122,7 @@ function KeyActionsMenu({
   text,
   onDetails,
   onEdit,
-  onConnect,
-  onReveal,
   usable,
-  visible,
-  onToggle,
   onRegenerate,
   onDelete,
   onDebug,
@@ -141,11 +131,7 @@ function KeyActionsMenu({
   text: Text;
   onDetails: KeyAction;
   onEdit: KeyAction;
-  onConnect: KeyAction;
-  onReveal: KeyAction;
   usable: boolean;
-  visible: boolean;
-  onToggle: KeyAction;
   onRegenerate: KeyAction;
   onDelete: KeyAction;
   onDebug: KeyAction;
@@ -164,56 +150,29 @@ function KeyActionsMenu({
         menuClassName="key-more-menu"
         actions={[
           {
-            label: text("编辑密钥", "Edit key", "تعديل المفتاح"),
-            icon: <Pencil size={15} />,
+            label: text("详情", "Details", "التفاصيل"),
+            data: { "data-key-action": "details" },
+            run: () => onDetails(item),
+          },
+          {
+            label: text("编辑", "Edit", "تعديل"),
             data: { "data-key-action": "edit" },
             run: () => onEdit(item),
           },
           {
-            label: text("获取接入配置", "Connection setup", "إعداد الاتصال"),
-            icon: <Plug size={15} />,
-            data: { "data-key-action": "connect" },
-            disabled: !usable,
-            run: () => onConnect(item),
-          },
-          {
-            label: visible
-              ? text("隐藏密钥", "Hide key", "إخفاء المفتاح")
-              : text("查看完整密钥", "Reveal full key", "عرض المفتاح الكامل"),
-            icon: visible ? <EyeOff size={15} /> : <Eye size={15} />,
-            data: { "data-key-action": "reveal" },
-            run: () => onReveal(item),
-          },
-          {
-            label: text("调试", "Test", "اختبار"),
-            icon: <Play size={15} />,
+            label: text("进入调试台", "Open playground", "فتح بيئة التجربة"),
             data: { "data-key-action": "debug" },
             disabled: !usable,
             run: () => onDebug(item),
           },
           {
-            label: text("密钥详情", "Key details", "تفاصيل المفتاح"),
-            icon: <List size={15} />,
-            data: { "data-key-action": "details" },
-            run: () => onDetails(item),
-          },
-          {
-            label: item.active
-              ? text("停用密钥", "Disable key", "تعطيل المفتاح")
-              : text("启用密钥", "Enable key", "تفعيل المفتاح"),
-            icon: item.active ? <Pause size={15} /> : <Play size={15} />,
-            data: { "data-key-action": "toggle" },
-            run: () => onToggle(item),
-          },
-          {
-            label: text("重置密钥", "Regenerate key", "تجديد المفتاح"),
-            icon: <RotateCcw size={15} />,
+            label: text("轮换密钥", "Rotate key", "تدوير المفتاح"),
             data: { "data-key-action": "regenerate" },
+            danger: true,
             run: () => onRegenerate(item),
           },
           {
-            label: text("删除密钥", "Delete key", "حذف المفتاح"),
-            icon: <Trash2 size={15} />,
+            label: text("删除", "Delete", "حذف"),
             data: { "data-key-action": "delete" },
             danger: true,
             run: () => onDelete(item),
@@ -230,9 +189,9 @@ export default function KeyList({
   visibleKeyIds,
   now,
   onCreate,
+  onRefresh,
   onDetails,
   onEdit,
-  onConnect,
   onToggle,
   onRegenerate,
   onDelete,
@@ -244,9 +203,9 @@ export default function KeyList({
   visibleKeyIds: Record<string, boolean>;
   now: number;
   onCreate: () => void;
+  onRefresh: () => Promise<void>;
   onDetails: KeyAction;
   onEdit: KeyAction;
-  onConnect: KeyAction;
   onToggle: KeyAction;
   onRegenerate: KeyAction;
   onDelete: KeyAction;
@@ -267,6 +226,29 @@ export default function KeyList({
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("default");
   const [metric, setMetric] = useState<"requests" | "spend">("spend");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const refreshPending = useRef(false);
+  const refresh = async () => {
+    if (refreshPending.current) return;
+    refreshPending.current = true;
+    setRefreshing(true);
+    setRefreshError("");
+    try {
+      await onRefresh();
+    } catch {
+      setRefreshError(
+        text(
+          "密钥刷新失败，请重试。",
+          "Could not refresh keys. Try again.",
+          "تعذر تحديث المفاتيح. حاول مجددًا.",
+        ),
+      );
+    } finally {
+      refreshPending.current = false;
+      setRefreshing(false);
+    }
+  };
   const recentLabel =
     metric === "requests"
       ? text("近 7 天调用", "7-day requests", "طلبات 7 أيام")
@@ -312,10 +294,27 @@ export default function KeyList({
             )}
           </p>
         </div>
-        <Button variant="primary" onClick={onCreate}>
-          <Plus size={15} />
-          {text("创建密钥", "Create key", "إنشاء مفتاح")}
-        </Button>
+        <div className="key-header-actions">
+          <Button
+            size="icon"
+            className="key-refresh"
+            aria-label={text("刷新密钥", "Refresh keys", "تحديث المفاتيح")}
+            title={text("刷新密钥", "Refresh keys", "تحديث المفاتيح")}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={() => void refresh()}
+          >
+            <RefreshCw
+              size={16}
+              className={refreshing ? "spin" : undefined}
+              aria-hidden="true"
+            />
+          </Button>
+          <Button variant="primary" onClick={onCreate}>
+            <Plus size={15} />
+            {text("创建密钥", "Create key", "إنشاء مفتاح")}
+          </Button>
+        </div>
       </header>
       <div className="key-card-filters">
         <div className="key-search">
@@ -414,14 +413,20 @@ export default function KeyList({
               </option>
             </select>
           </details>
-          <span className="key-count">
-            <bdi dir="ltr">
-              {keys.length} / {MAX_KEYS_PER_ACCOUNT}
-            </bdi>{" "}
-            {text("把", "keys", "مفتاح")}
+          <span
+            className="key-count"
+            title={`${keys.length} / ${MAX_KEYS_PER_ACCOUNT}`}
+          >
+            <bdi dir="ltr">{visibleKeys.length}</bdi>{" "}
+            {text("把密钥", "keys", "مفتاح")}
           </span>
         </div>
       </div>
+      {refreshError && (
+        <p role="alert" className="key-refresh-error">
+          {refreshError}
+        </p>
+      )}
       {!keys.length ? (
         <div className="key-list-empty">
           <KeyRound size={28} />
@@ -507,6 +512,35 @@ export default function KeyList({
                             {visible ? item.keySecret : item.keyMasked}
                           </code>
                           <div className="key-secret-actions">
+                            <button
+                              type="button"
+                              data-key-action="reveal"
+                              aria-label={`${visible ? text("隐藏密钥", "Hide key", "إخفاء المفتاح") : text("查看完整密钥", "Reveal full key", "عرض المفتاح الكامل")} ${item.name}`}
+                              title={
+                                visible
+                                  ? text(
+                                      "隐藏密钥",
+                                      "Hide key",
+                                      "إخفاء المفتاح",
+                                    )
+                                  : text(
+                                      "查看完整密钥",
+                                      "Reveal full key",
+                                      "عرض المفتاح الكامل",
+                                    )
+                              }
+                              onClick={() =>
+                                visible
+                                  ? onHide(item.id)
+                                  : onSecret(item, "view")
+                              }
+                            >
+                              {visible ? (
+                                <EyeOff size={13} />
+                              ) : (
+                                <Eye size={13} />
+                              )}
+                            </button>
                             <button
                               type="button"
                               data-key-action="copy"
@@ -654,13 +688,7 @@ export default function KeyList({
                           text={text}
                           onDetails={onDetails}
                           onEdit={onEdit}
-                          onConnect={onConnect}
                           usable={usable}
-                          visible={visible}
-                          onReveal={() =>
-                            visible ? onHide(item.id) : onSecret(item, "view")
-                          }
-                          onToggle={onToggle}
                           onRegenerate={onRegenerate}
                           onDelete={onDelete}
                         />

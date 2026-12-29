@@ -263,7 +263,7 @@ try {
         await expect(badge.locator("svg")).toBeVisible();
       };
       const action = (id, name) =>
-        ["more", "copy", "usage", "quota", "status"].includes(name)
+        ["more", "copy", "reveal", "usage", "quota", "status"].includes(name)
           ? row(id).locator(`[data-key-action="${name}"]`)
           : page.getByRole("menu").locator(`[data-key-action="${name}"]`);
       const close = async () => {
@@ -271,6 +271,25 @@ try {
         await page.locator(".overlay").waitFor({ state: "hidden" });
       };
       const choose = async (id, name) => {
+        if (name === "reveal") {
+          await action(id, name).click();
+          return;
+        }
+        if (name === "connect") {
+          await choose(id, "details");
+          await page.locator('[data-key-action="connect"]').click();
+          return;
+        }
+        if (name === "toggle") {
+          await row(id).getByRole("switch").click();
+          await page
+            .getByRole("alertdialog")
+            .getByRole("button", {
+              name: /确认变更|Confirm change|تأكيد التغيير/,
+            })
+            .click();
+          return;
+        }
         await action(id, "more").click();
         await action(id, name).click();
       };

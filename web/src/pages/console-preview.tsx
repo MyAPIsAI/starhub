@@ -17,6 +17,7 @@ import {
 } from "../lib/workspace-routes";
 import { WorkspaceLayout } from "../components/workspace-layout";
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import BillingCenter from "../features/billing-center";
 import AccountCenter from "../features/account-center";
@@ -174,6 +175,7 @@ export default function ConsolePreview() {
 }
 
 function ConsoleWorkspace() {
+  const queryClient = useQueryClient();
   const [requestReplayError, setRequestReplayError] = useState("");
   const { t, i18n } = useTranslation();
   const c = (zh: string, en: string, ar: string) =>
@@ -202,6 +204,7 @@ function ConsoleWorkspace() {
     keys,
     loading: tokensLoading,
     error: tokensError,
+    refetch: refetchTokens,
   } = useBackendKeys(plaintextKeys);
   useTokenChoices();
   const [keyActionError, setKeyActionError] = useState("");
@@ -758,6 +761,9 @@ function ConsoleWorkspace() {
                   "تحقق من الاتصال أو سجّل الدخول مجددًا.",
                 )}
               </p>
+              <Button onClick={() => void refetchTokens()}>
+                {c("重试", "Retry", "إعادة المحاولة")}
+              </Button>
             </div>
           ) : (
             <KeyList
@@ -766,12 +772,16 @@ function ConsoleWorkspace() {
               visibleKeyIds={visibleKeyIds}
               now={keyDisplayNow}
               onCreate={() => setCreateOpen(true)}
+              onRefresh={async () => {
+                await Promise.all([
+                  refetchTokens({ throwOnError: true }),
+                  queryClient.invalidateQueries({
+                    queryKey: ["owned-token-usage", sessionScope],
+                  }),
+                ]);
+              }}
               onDetails={(key) => setUsageKeyId(key.id)}
               onEdit={setEditingKey}
-              onConnect={(key) => {
-                chooseKey(key.id);
-                navigate(`/console/connect?key=${encodeURIComponent(key.id)}`);
-              }}
               onToggle={(key) => {
                 if (keyActionPending.current) return;
                 keyActionPending.current = true;
@@ -1060,6 +1070,29 @@ function ConsoleWorkspace() {
           "Review credential status, spending limits and access scope.",
           "راجع حالة بيانات الاعتماد وحدود الإنفاق ونطاق الصلاحيات.",
         )}
+        footer={
+          usageKey && (
+            <Button
+              data-key-action="connect"
+              disabled={
+                !usageKey.active ||
+                Boolean(
+                  usageKey.validUntil &&
+                  Date.parse(usageKey.validUntil) <= keyDisplayNow,
+                )
+              }
+              onClick={() => {
+                chooseKey(usageKey.id);
+                setUsageKeyId(null);
+                navigate(
+                  `/console/connect?key=${encodeURIComponent(usageKey.id)}`,
+                );
+              }}
+            >
+              {c("获取接入配置", "Connection setup", "إعداد الاتصال")}
+            </Button>
+          )
+        }
       >
         {usageKey && (
           <KeyDetails
