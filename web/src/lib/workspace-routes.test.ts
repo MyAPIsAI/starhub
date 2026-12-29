@@ -10,6 +10,10 @@ describe("workspace routes", () => {
     expect(consoleSection("/console/system/unknown")).toBeNull();
     expect(consoleSection("/console-other")).toBeNull();
     expect(consoleSection("/preview/console/keys")).toBe("keys");
+    expect(
+      consoleSection("/console/quality/qu_1F9B54Z2F8BMNATMMFFTG3FH7V"),
+    ).toBe("service-quality");
+    expect(consoleSection("/console/quality/qu_test/extra")).toBeNull();
   });
   it("preserves opaque query parameters and fragments", () => {
     expect(

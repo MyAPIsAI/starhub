@@ -46,7 +46,7 @@ try {
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:`test-results/quality-report/${language}-${width}.png`});
  const request=page.waitForRequest(req=>new URL(req.url()).pathname==='/api/log'&&new URL(req.url()).searchParams.has('actual_model'));
- await page.locator('.qr-unit-detail a').click();
+ await page.locator('.qr-conclusion .qr-detail').click();
  const url=new URL((await request).url());
  assert.equal(url.searchParams.get('actual_model'),'actual');assert.equal(url.searchParams.get('exact_group'),'frozen');assert.equal(url.searchParams.get('scope'),'mine');
  assert.deepEqual(errors,[]);console.log(`PASS quality report ${language} ${width}`);await page.close();

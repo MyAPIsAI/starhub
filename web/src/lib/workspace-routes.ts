@@ -40,6 +40,7 @@ export function consoleSection(pathname: string): string | null {
   const page = pathname
     .replace(/^\/(?:preview\/)?console\/?/, "")
     .replace(/\/$/, "");
+  if (/^quality\/qu_[A-Za-z0-9_-]+$/.test(page)) return "service-quality";
   return Object.hasOwn(consolePages, page) ? consolePages[page] : null;
 }
 

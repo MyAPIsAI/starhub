@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
-  ArrowRight,
+  ChevronRight,
   BookOpen,
   CheckCircle2,
-  Download,
   Layers3,
+  Download,
   RefreshCw,
   RotateCw,
   TriangleAlert,
@@ -18,7 +18,6 @@ import { successPercent } from "../lib/service-level";
 import {
   qualityBucketNames,
   qualityCsv,
-  qualityLogURL,
   qualityRowState,
   qualityStates,
   readQualityReport,
@@ -29,6 +28,12 @@ import {
 import { Button } from "../components/ui/button";
 import { Modal } from "../components/ui/overlay";
 import { useSettingsText } from "./settings-text";
+import { QualityUnitPage } from "./quality-unit-page";
+import {
+  qualityUnitID,
+  qualityUnitURL,
+  qualityUnitWindow,
+} from "../lib/quality-unit";
 import "./quality-report.css";
 
 const utcDay = () => Math.floor(Date.now() / 86400000) * 86400;
@@ -43,6 +48,11 @@ export function QualityReport() {
 function QualityReportView() {
   const { text } = useSettingsText();
   const identity = useSessionQueryIdentity();
+  const location = useLocation();
+  const unitID = location.pathname.match(
+    /\/quality\/(qu_[A-Za-z0-9_-]+)\/?$/,
+  )?.[1];
+  const unitWindow = unitID ? qualityUnitWindow(location.search) : null;
   const [today, setToday] = useState(utcDay),
     [period, setPeriod] = useState("30d");
   const [customFrom, setCustomFrom] = useState(() => date(today - 6 * 86400)),
@@ -50,19 +60,21 @@ function QualityReportView() {
   const [group, setGroup] = useState(""),
     [status, setStatus] = useState(""),
     [guide, setGuide] = useState(false),
-    [selectedKey, setSelectedKey] = useState<string | null>(null),
     [exportError, setExportError] = useState(false);
-  const from =
-    period === "custom"
+  const from = unitWindow
+    ? unitWindow.from
+    : period === "custom"
       ? Date.parse(customFrom + "T00:00:00Z") / 1000
       : period === "month"
         ? Date.parse(date(today).slice(0, 7) + "-01T00:00:00Z") / 1000
         : today - (period === "7d" ? 6 : 29) * 86400;
-  const until =
-    period === "custom"
+  const until = unitWindow
+    ? unitWindow.until
+    : period === "custom"
       ? Date.parse(customUntil + "T00:00:00Z") / 1000
       : today + 86400;
   const valid =
+    unitWindow !== undefined &&
     Number.isSafeInteger(from) &&
     Number.isSafeInteger(until) &&
     from >= 0 &&
@@ -84,9 +96,6 @@ function QualityReportView() {
       ),
   });
   const data = query.error || !valid ? undefined : query.data;
-  useEffect(() => {
-    if (query.error) setSelectedKey(null);
-  }, [query.error]);
   const rows =
     data?.rows.filter(
       (row) =>
@@ -94,9 +103,7 @@ function QualityReportView() {
         (!status || qualityRowState(row) === status),
     ) ?? [];
   const summary = summarizeQualityRows(rows);
-  const selected = data?.rows.find(
-    (row) => JSON.stringify([row.group, row.model]) === selectedKey,
-  );
+  const selected = data?.rows.find((row) => qualityUnitID(row) === unitID);
   const unknown = text("未知", "Unknown", "غير معروف");
   const states: Record<QualityState, string> = {
     pass: text(
@@ -138,22 +145,23 @@ function QualityReportView() {
     </div>
   );
   const detail = (row: QualityRow) => (
-    <Button
-      variant="ghost"
-      size="small"
+    <Link
       className="qr-detail"
-      onClick={() => setSelectedKey(JSON.stringify([row.group, row.model]))}
+      to={qualityUnitURL({ from, until }, row)}
       aria-label={`${row.model || unknown} · ${row.group || unknown} · ${text("详情", "Details", "التفاصيل")}`}
     >
       {text("详情", "Details", "التفاصيل")}
-      <ArrowRight size={14} />
-    </Button>
+      <ChevronRight size={14} />
+    </Link>
   );
-  const exportRows = () => {
-    if (!data || !rows.length || query.isFetching) return;
+  const exportRows = (unit?: QualityRow) => {
+    const exportable = unit ? [unit] : rows;
+    if (!data || !exportable.length || query.isFetching) return;
     try {
       const url = URL.createObjectURL(
-        new Blob([qualityCsv(data, rows)], { type: "text/csv;charset=utf-8" }),
+        new Blob([qualityCsv(data, exportable)], {
+          type: "text/csv;charset=utf-8",
+        }),
       );
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -169,310 +177,424 @@ function QualityReportView() {
   };
   if (identity[1] === null) return null;
   return (
-    <section className="quality-report quality-dashboard">
-      <header className="qr-heading">
-        <div>
-          <h1>{text("服务质量", "Service quality", "جودة الخدمة")}</h1>
-        </div>
-        <div className="qr-actions">
-          <div
-            className="qr-periods"
-            role="group"
-            aria-label={text("质量统计周期", "Quality period", "فترة الجودة")}
-          >
-            {[
-              ["30d", text("近 30 天", "Last 30 days", "آخر 30 يومًا")],
-              ["7d", text("近 7 天", "Last 7 days", "آخر 7 أيام")],
-              ["month", text("本月", "This month", "هذا الشهر")],
-              ["custom", text("自定义", "Custom", "مخصص")],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                aria-pressed={period === value}
+    <section
+      className={`quality-report ${unitID ? "quality-unit-page" : "quality-dashboard"}`}
+    >
+      {unitID ? (
+        <>
+          {exportError && (
+            <p role="alert">
+              {text(
+                "导出失败，请重试。",
+                "Export failed. Retry.",
+                "فشل التصدير. أعد المحاولة.",
+              )}
+            </p>
+          )}
+          {selected && data ? (
+            <QualityUnitPage
+              key={unitID}
+              row={selected}
+              report={data}
+              onGuide={() => setGuide(true)}
+              onExport={() => exportRows(selected)}
+              exporting={query.isFetching}
+            />
+          ) : (
+            <div
+              className="qr-unit-unavailable"
+              role={query.isPending && valid ? "status" : "alert"}
+            >
+              <h1>
+                {query.isPending && valid
+                  ? text(
+                      "正在读取质量统计…",
+                      "Loading quality statistics…",
+                      "جارٍ تحميل إحصاءات الجودة…",
+                    )
+                  : !valid
+                    ? text(
+                        "统计日期范围无效",
+                        "Invalid statistics window",
+                        "فترة الإحصاء غير صالحة",
+                      )
+                    : query.error
+                      ? text(
+                          "质量统计不可用",
+                          "Quality statistics unavailable",
+                          "إحصاءات الجودة غير متاحة",
+                        )
+                      : text(
+                          "此周期没有对应统计单元",
+                          "No matching unit in this window",
+                          "لا توجد وحدة مطابقة في هذه الفترة",
+                        )}
+              </h1>
+              <p>
+                {text(
+                  "统计仅限当前账号；请返回列表选择单元，或重新读取。",
+                  "Statistics are limited to your account. Select a unit from the list or retry.",
+                  "الإحصاءات مقتصرة على حسابك. اختر وحدة من القائمة أو أعد المحاولة.",
+                )}
+              </p>
+              <Link className="qr-detail" to="/console/quality">
+                {text(
+                  "返回服务质量",
+                  "Back to service quality",
+                  "العودة إلى جودة الخدمة",
+                )}
+              </Link>
+              {valid && (
+                <Button
+                  size="small"
+                  disabled={query.isFetching}
+                  onClick={() => void query.refetch()}
+                >
+                  {text("重试", "Retry", "إعادة المحاولة")}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <header className="qr-heading">
+            <div>
+              <h1>{text("服务质量", "Service quality", "جودة الخدمة")}</h1>
+            </div>
+            <div className="qr-actions">
+              <div
+                className="qr-periods"
+                role="group"
+                aria-label={text(
+                  "质量统计周期",
+                  "Quality period",
+                  "فترة الجودة",
+                )}
+              >
+                {[
+                  ["30d", text("近 30 天", "Last 30 days", "آخر 30 يومًا")],
+                  ["7d", text("近 7 天", "Last 7 days", "آخر 7 أيام")],
+                  ["month", text("本月", "This month", "هذا الشهر")],
+                  ["custom", text("自定义", "Custom", "مخصص")],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    aria-pressed={period === value}
+                    onClick={() => {
+                      setPeriod(value);
+                      setExportError(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Button size="small" onClick={() => setGuide(true)}>
+                <BookOpen size={14} />
+                {text("指标说明", "Metric guide", "دليل المقاييس")}
+              </Button>
+              <Button
+                size="small"
+                onClick={() => exportRows()}
+                disabled={!data || !rows.length || query.isFetching}
+              >
+                <Download size={14} />
+                {text(
+                  "导出筛选结果",
+                  "Export filtered results",
+                  "تصدير النتائج المصفاة",
+                )}
+              </Button>
+              <Button
+                size="small"
+                variant="ghost"
+                aria-label={text(
+                  "刷新质量报表",
+                  "Refresh quality report",
+                  "تحديث تقرير الجودة",
+                )}
+                disabled={!valid || query.isFetching}
                 onClick={() => {
-                  setPeriod(value);
-                  setSelectedKey(null);
-                  setExportError(false);
+                  const now = utcDay();
+                  if (now !== today && period !== "custom") setToday(now);
+                  else void query.refetch();
                 }}
               >
-                {label}
-              </button>
+                <RefreshCw size={14} />
+              </Button>
+            </div>
+          </header>
+          {period === "custom" && (
+            <div className="qr-dates">
+              <label>
+                {text(
+                  "开始日期（UTC）",
+                  "Start date (UTC)",
+                  "تاريخ البداية (UTC)",
+                )}
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(event) => {
+                    setCustomFrom(event.target.value);
+                  }}
+                />
+              </label>
+              <label>
+                {text(
+                  "结束日期（不含，UTC）",
+                  "End date (exclusive, UTC)",
+                  "تاريخ النهاية (غير مشمول، UTC)",
+                )}
+                <input
+                  type="date"
+                  value={customUntil}
+                  onChange={(event) => {
+                    setCustomUntil(event.target.value);
+                  }}
+                />
+              </label>
+            </div>
+          )}
+          {!valid && (
+            <p role="alert">
+              {text(
+                "请选择不超过 31 天的有效 UTC 窗口。",
+                "Choose a valid UTC window of at most 31 days.",
+                "اختر نطاق UTC صالحًا لا يتجاوز 31 يومًا.",
+              )}
+            </p>
+          )}
+          {query.error && valid && (
+            <p role="alert">
+              {text(
+                "质量统计不可用，请刷新或缩小日期范围。",
+                "Quality statistics unavailable. Refresh or narrow the date range.",
+                "إحصاءات الجودة غير متاحة. حدّث أو ضيّق نطاق التاريخ.",
+              )}
+            </p>
+          )}
+          {valid && query.isPending && (
+            <p role="status">
+              {text(
+                "正在读取质量统计…",
+                "Loading quality statistics…",
+                "جارٍ تحميل إحصاءات الجودة…",
+              )}
+            </p>
+          )}
+          {exportError && (
+            <p role="alert">
+              {text(
+                "导出失败，请重试。",
+                "Export failed. Retry.",
+                "فشل التصدير. أعد المحاولة.",
+              )}
+            </p>
+          )}
+          <div className="qr-kpis">
+            {[
+              {
+                Icon: Activity,
+                label: text(
+                  "当前筛选成功率",
+                  "Filtered success rate",
+                  "معدل نجاح النتائج",
+                ),
+                value: data
+                  ? summary.rate === null
+                    ? "—"
+                    : `${(summary.rate * 100).toFixed(2)}%`
+                  : "—",
+                sub: text(
+                  `${summary.requests} 次实际上游请求`,
+                  `${summary.requests} observed upstream requests`,
+                  `${summary.requests} طلب مرصود للخادم المنبع`,
+                ),
+              },
+              {
+                Icon: RotateCw,
+                label: text(
+                  "重试后成功",
+                  "Successful after retries",
+                  "نجح بعد إعادة المحاولة",
+                ),
+                value: data ? String(summary.retries) : "—",
+                sub: text(
+                  "多次实际尝试后完成",
+                  "Completed after multiple attempts",
+                  "اكتمل بعد عدة محاولات",
+                ),
+              },
+              {
+                Icon: CheckCircle2,
+                label: text(
+                  "达标单元",
+                  "Units meeting targets",
+                  "وحدات تحقق الأهداف",
+                ),
+                value: data
+                  ? `${summary.pass} / ${summary.pass + summary.below}`
+                  : "—",
+                sub: text(
+                  `${summary.unassessed} 个单元未判定`,
+                  `${summary.unassessed} unassessed units`,
+                  `${summary.unassessed} وحدة غير مقيّمة`,
+                ),
+              },
+              {
+                Icon: TriangleAlert,
+                label: text("需要关注", "Needs attention", "تحتاج متابعة"),
+                value: data ? String(summary.below) : "—",
+                sub: text(
+                  "已发布目标未达到",
+                  "Below published targets",
+                  "أقل من الأهداف المنشورة",
+                ),
+              },
+            ].map(({ Icon, label, value, sub }) => (
+              <article key={label} className="qr-kpi">
+                <div>
+                  <span>
+                    <Icon size={16} />
+                  </span>
+                  {label}
+                </div>
+                <strong dir="ltr">{value}</strong>
+                <small>{data ? sub : "—"}</small>
+              </article>
             ))}
           </div>
-          <Button size="small" onClick={() => setGuide(true)}>
-            <BookOpen size={14} />
-            {text("指标说明", "Metric guide", "دليل المقاييس")}
-          </Button>
-          <Button
-            size="small"
-            onClick={exportRows}
-            disabled={!data || !rows.length || query.isFetching}
-          >
-            <Download size={14} />
-            {text(
-              "导出筛选结果",
-              "Export filtered results",
-              "تصدير النتائج المصفاة",
-            )}
-          </Button>
-          <Button
-            size="small"
-            variant="ghost"
-            aria-label={text(
-              "刷新质量报表",
-              "Refresh quality report",
-              "تحديث تقرير الجودة",
-            )}
-            disabled={!valid || query.isFetching}
-            onClick={() => {
-              const now = utcDay();
-              if (now !== today && period !== "custom") setToday(now);
-              else void query.refetch();
-            }}
-          >
-            <RefreshCw size={14} />
-          </Button>
-        </div>
-      </header>
-      {period === "custom" && (
-        <div className="qr-dates">
-          <label>
-            {text("开始日期（UTC）", "Start date (UTC)", "تاريخ البداية (UTC)")}
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(event) => {
-                setCustomFrom(event.target.value);
-                setSelectedKey(null);
-              }}
-            />
-          </label>
-          <label>
-            {text(
-              "结束日期（不含，UTC）",
-              "End date (exclusive, UTC)",
-              "تاريخ النهاية (غير مشمول، UTC)",
-            )}
-            <input
-              type="date"
-              value={customUntil}
-              onChange={(event) => {
-                setCustomUntil(event.target.value);
-                setSelectedKey(null);
-              }}
-            />
-          </label>
-        </div>
-      )}
-      {!valid && (
-        <p role="alert">
-          {text(
-            "请选择不超过 31 天的有效 UTC 窗口。",
-            "Choose a valid UTC window of at most 31 days.",
-            "اختر نطاق UTC صالحًا لا يتجاوز 31 يومًا.",
-          )}
-        </p>
-      )}
-      {query.error && valid && (
-        <p role="alert">
-          {text(
-            "质量统计不可用，请刷新或缩小日期范围。",
-            "Quality statistics unavailable. Refresh or narrow the date range.",
-            "إحصاءات الجودة غير متاحة. حدّث أو ضيّق نطاق التاريخ.",
-          )}
-        </p>
-      )}
-      {valid && query.isPending && (
-        <p role="status">
-          {text(
-            "正在读取质量统计…",
-            "Loading quality statistics…",
-            "جارٍ تحميل إحصاءات الجودة…",
-          )}
-        </p>
-      )}
-      {exportError && (
-        <p role="alert">
-          {text(
-            "导出失败，请重试。",
-            "Export failed. Retry.",
-            "فشل التصدير. أعد المحاولة.",
-          )}
-        </p>
-      )}
-      <div className="qr-kpis">
-        {[
-          {
-            Icon: Activity,
-            label: text(
-              "当前筛选成功率",
-              "Filtered success rate",
-              "معدل نجاح النتائج",
-            ),
-            value: data
-              ? summary.rate === null
-                ? "—"
-                : `${(summary.rate * 100).toFixed(2)}%`
-              : "—",
-            sub: text(
-              `${summary.requests} 次实际上游请求`,
-              `${summary.requests} observed upstream requests`,
-              `${summary.requests} طلب مرصود للخادم المنبع`,
-            ),
-          },
-          {
-            Icon: RotateCw,
-            label: text(
-              "重试后成功",
-              "Successful after retries",
-              "نجح بعد إعادة المحاولة",
-            ),
-            value: data ? String(summary.retries) : "—",
-            sub: text(
-              "多次实际尝试后完成",
-              "Completed after multiple attempts",
-              "اكتمل بعد عدة محاولات",
-            ),
-          },
-          {
-            Icon: CheckCircle2,
-            label: text(
-              "达标单元",
-              "Units meeting targets",
-              "وحدات تحقق الأهداف",
-            ),
-            value: data
-              ? `${summary.pass} / ${summary.pass + summary.below}`
-              : "—",
-            sub: text(
-              `${summary.unassessed} 个单元未判定`,
-              `${summary.unassessed} unassessed units`,
-              `${summary.unassessed} وحدة غير مقيّمة`,
-            ),
-          },
-          {
-            Icon: TriangleAlert,
-            label: text("需要关注", "Needs attention", "تحتاج متابعة"),
-            value: data ? String(summary.below) : "—",
-            sub: text(
-              "已发布目标未达到",
-              "Below published targets",
-              "أقل من الأهداف المنشورة",
-            ),
-          },
-        ].map(({ Icon, label, value, sub }) => (
-          <article key={label} className="qr-kpi">
+          <div className="qr-unit-heading">
             <div>
-              <span>
-                <Icon size={16} />
-              </span>
-              {label}
+              <h2>{text("统计单元", "Statistical units", "وحدات الإحصاء")}</h2>
+              <p className="qr-window" dir="ltr">
+                {valid
+                  ? `${date(from)} — ${date(until)} · UTC · ${text("结束不含", "End exclusive", "النهاية غير مشمولة")}`
+                  : "—"}
+              </p>
             </div>
-            <strong dir="ltr">{value}</strong>
-            <small>{data ? sub : "—"}</small>
-          </article>
-        ))}
-      </div>
-      <div className="qr-unit-heading">
-        <div>
-          <h2>{text("统计单元", "Statistical units", "وحدات الإحصاء")}</h2>
-          <p className="qr-window" dir="ltr">
-            {valid
-              ? `${date(from)} — ${date(until)} · UTC · ${text("结束不含", "End exclusive", "النهاية غير مشمولة")}`
-              : "—"}
-          </p>
-        </div>
-        <div className="qr-filters">
-          <select
-            aria-label={text(
-              "质量分组筛选",
-              "Quality group filter",
-              "تصفية مجموعة الجودة",
-            )}
-            value={group}
-            onChange={(event) => {
-              setGroup(event.target.value);
-              setSelectedKey(null);
-            }}
-          >
-            <option value="">
-              {text("全部分组", "All groups", "كل المجموعات")}
-            </option>
-            {[
-              ...new Set([
-                ...(data?.rows.map((row) => row.group) ?? []),
-                ...(group ? [JSON.parse(group) as string] : []),
-              ]),
-            ].map((value) => (
-              <option value={JSON.stringify(value)} key={value}>
-                {value || unknown}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={text(
-              "质量状态筛选",
-              "Quality status filter",
-              "تصفية حالة الجودة",
-            )}
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setSelectedKey(null);
-            }}
-          >
-            <option value="">
-              {text("全部状态", "All statuses", "كل الحالات")}
-            </option>
-            {qualityStates.map((value) => (
-              <option key={value} value={value}>
-                {states[value]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="qr-table-card">
-        <div
-          className="qr-table-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label={text(
-            "质量统计单元表格",
-            "Quality unit table",
-            "جدول وحدات الجودة",
-          )}
-        >
-          <table>
-            <thead>
-              <tr>
+            <div className="qr-filters">
+              <select
+                aria-label={text(
+                  "质量分组筛选",
+                  "Quality group filter",
+                  "تصفية مجموعة الجودة",
+                )}
+                value={group}
+                onChange={(event) => {
+                  setGroup(event.target.value);
+                }}
+              >
+                <option value="">
+                  {text("全部分组", "All groups", "كل المجموعات")}
+                </option>
                 {[
-                  text(
-                    "服务分组 × 模型",
-                    "Service group × model",
-                    "مجموعة الخدمة × النموذج",
-                  ),
-                  text("请求量", "Requests", "الطلبات"),
-                  text("成功率", "Success rate", "معدل النجاح"),
-                  text(
-                    "首词 P95 · 按输入长度",
-                    "First-content P95 · input length",
-                    "أول محتوى P95 · طول الإدخال",
-                  ),
-                  text("重试成功", "Retry successes", "نجاحات الإعادة"),
-                  text("状态", "Status", "الحالة"),
-                  text("详情", "Details", "التفاصيل"),
-                ].map((label) => (
-                  <th scope="col" key={label}>
-                    {label}
-                  </th>
+                  ...new Set([
+                    ...(data?.rows.map((row) => row.group) ?? []),
+                    ...(group ? [JSON.parse(group) as string] : []),
+                  ]),
+                ].map((value) => (
+                  <option value={JSON.stringify(value)} key={value}>
+                    {value || unknown}
+                  </option>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </select>
+              <select
+                aria-label={text(
+                  "质量状态筛选",
+                  "Quality status filter",
+                  "تصفية حالة الجودة",
+                )}
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                }}
+              >
+                <option value="">
+                  {text("全部状态", "All statuses", "كل الحالات")}
+                </option>
+                {qualityStates.map((value) => (
+                  <option key={value} value={value}>
+                    {states[value]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="qr-table-card">
+            <div
+              className="qr-table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label={text(
+                "质量统计单元表格",
+                "Quality unit table",
+                "جدول وحدات الجودة",
+              )}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      text(
+                        "服务分组 × 模型",
+                        "Service group × model",
+                        "مجموعة الخدمة × النموذج",
+                      ),
+                      text("请求量", "Requests", "الطلبات"),
+                      text("成功率", "Success rate", "معدل النجاح"),
+                      text(
+                        "首词 P95 · 按输入长度",
+                        "First-content P95 · input length",
+                        "أول محتوى P95 · طول الإدخال",
+                      ),
+                      text("重试成功", "Retry successes", "نجاحات الإعادة"),
+                      text("状态", "Status", "الحالة"),
+                      text("详情", "Details", "التفاصيل"),
+                    ].map((label) => (
+                      <th scope="col" key={label}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={JSON.stringify([row.group, row.model])}>
+                      <td>
+                        <div className="qr-identity">
+                          <Layers3 size={22} />
+                          <div>
+                            <strong>{row.model || unknown}</strong>
+                            <small>{row.group || unknown}</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{row.requests}</td>
+                      <td>
+                        <strong dir="ltr">{rate(row)}</strong>
+                        <small>
+                          {text("目标 ≥", "Target ≥", "الهدف ≥")}{" "}
+                          {row.target?.targets?.success_rate_ppm == null
+                            ? "—"
+                            : `${successPercent(row.target.targets.success_rate_ppm)}%`}
+                        </small>
+                      </td>
+                      <td>{buckets(row)}</td>
+                      <td>{row.retry_success}</td>
+                      <td>{badge(qualityRowState(row))}</td>
+                      <td>{detail(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="qr-mobile-units">
               {rows.map((row) => (
-                <tr key={JSON.stringify([row.group, row.model])}>
-                  <td>
+                <article key={JSON.stringify([row.group, row.model])}>
+                  <header>
                     <div className="qr-identity">
                       <Layers3 size={22} />
                       <div>
@@ -480,99 +602,70 @@ function QualityReportView() {
                         <small>{row.group || unknown}</small>
                       </div>
                     </div>
-                  </td>
-                  <td>{row.requests}</td>
-                  <td>
-                    <strong dir="ltr">{rate(row)}</strong>
-                    <small>
-                      {text("目标 ≥", "Target ≥", "الهدف ≥")}{" "}
-                      {row.target?.targets?.success_rate_ppm == null
-                        ? "—"
-                        : `${successPercent(row.target.targets.success_rate_ppm)}%`}
-                    </small>
-                  </td>
-                  <td>{buckets(row)}</td>
-                  <td>{row.retry_success}</td>
-                  <td>{badge(qualityRowState(row))}</td>
-                  <td>{detail(row)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="qr-mobile-units">
-          {rows.map((row) => (
-            <article key={JSON.stringify([row.group, row.model])}>
-              <header>
-                <div className="qr-identity">
-                  <Layers3 size={22} />
-                  <div>
-                    <strong>{row.model || unknown}</strong>
-                    <small>{row.group || unknown}</small>
+                    {badge(qualityRowState(row))}
+                  </header>
+                  <div className="qr-mobile-values">
+                    <span>
+                      {text("成功率", "Success rate", "معدل النجاح")}{" "}
+                      <strong dir="ltr">{rate(row)}</strong>
+                    </span>
+                    <span>
+                      {row.requests} {text("次请求", "requests", "طلب")}
+                    </span>
+                    <span>
+                      {text("重试成功", "Retry successes", "نجاحات الإعادة")}{" "}
+                      {row.retry_success}
+                    </span>
                   </div>
-                </div>
-                {badge(qualityRowState(row))}
-              </header>
-              <div className="qr-mobile-values">
-                <span>
-                  {text("成功率", "Success rate", "معدل النجاح")}{" "}
-                  <strong dir="ltr">{rate(row)}</strong>
-                </span>
-                <span>
-                  {row.requests} {text("次请求", "requests", "طلب")}
-                </span>
-                <span>
-                  {text("重试成功", "Retry successes", "نجاحات الإعادة")}{" "}
-                  {row.retry_success}
-                </span>
+                  {buckets(row)}
+                  <footer>{detail(row)}</footer>
+                </article>
+              ))}
+            </div>
+            {data && !rows.length && (
+              <div className="qr-empty" role="status">
+                <strong>
+                  {text(
+                    "没有匹配的质量单元",
+                    "No matching quality units",
+                    "لا توجد وحدات جودة مطابقة",
+                  )}
+                </strong>
+                <p>
+                  {text(
+                    "尝试调整周期或清空分组、状态筛选。",
+                    "Try another period or clear the group and status filters.",
+                    "جرّب فترة أخرى أو امسح تصفية المجموعة والحالة.",
+                  )}
+                </p>
+                {(group || status) && (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setGroup("");
+                      setStatus("");
+                    }}
+                  >
+                    {text("清空筛选", "Clear filters", "مسح عوامل التصفية")}
+                  </Button>
+                )}
               </div>
-              {buckets(row)}
-              <footer>{detail(row)}</footer>
-            </article>
-          ))}
-        </div>
-        {data && !rows.length && (
-          <div className="qr-empty" role="status">
-            <strong>
-              {text(
-                "没有匹配的质量单元",
-                "No matching quality units",
-                "لا توجد وحدات جودة مطابقة",
-              )}
-            </strong>
-            <p>
-              {text(
-                "尝试调整周期或清空分组、状态筛选。",
-                "Try another period or clear the group and status filters.",
-                "جرّب فترة أخرى أو امسح تصفية المجموعة والحالة.",
-              )}
-            </p>
-            {(group || status) && (
-              <Button
-                size="small"
-                onClick={() => {
-                  setGroup("");
-                  setStatus("");
-                }}
-              >
-                {text("清空筛选", "Clear filters", "مسح عوامل التصفية")}
-              </Button>
             )}
           </div>
-        )}
-      </div>
-      <p className="qr-footnote">
-        {text(
-          "服务分组 × 实际模型 · UTC 完成时间。",
-          "Service group × actual model · UTC completion time. ",
-          "مجموعة الخدمة × النموذج الفعلي · وقت الاكتمال UTC. ",
-        )}
-        {text(
-          "仅当前账号；首词按真实输入分桶，未知输入单列。判定采用当前发布目标，至少 20 个有效样本；没有已发布的首词目标。",
-          "Current account only. First content uses observed input buckets, with unknown input separate. Comparisons use current published targets and at least 20 valid samples; no first-content target is published.",
-          "للحساب الحالي فقط. يُصنف أول محتوى حسب الإدخال المرصود مع فصل المجهول. تُستخدم الأهداف المنشورة الحالية و20 عينة صالحة على الأقل؛ لا يوجد هدف منشور لأول محتوى.",
-        )}
-      </p>
+          <p className="qr-footnote">
+            {text(
+              "服务分组 × 实际模型 · UTC 完成时间。",
+              "Service group × actual model · UTC completion time. ",
+              "مجموعة الخدمة × النموذج الفعلي · وقت الاكتمال UTC. ",
+            )}
+            {text(
+              "仅当前账号；首词按真实输入分桶，未知输入单列。判定采用当前发布目标，至少 20 个有效样本；没有已发布的首词目标。",
+              "Current account only. First content uses observed input buckets, with unknown input separate. Comparisons use current published targets and at least 20 valid samples; no first-content target is published.",
+              "للحساب الحالي فقط. يُصنف أول محتوى حسب الإدخال المرصود مع فصل المجهول. تُستخدم الأهداف المنشورة الحالية و20 عينة صالحة على الأقل؛ لا يوجد هدف منشور لأول محتوى.",
+            )}
+          </p>
+        </>
+      )}
       <Modal
         open={guide}
         onOpenChange={setGuide}
@@ -617,92 +710,6 @@ function QualityReportView() {
             )}
           </p>
         </div>
-      </Modal>
-      <Modal
-        open={Boolean(selected && valid && data)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedKey(null);
-        }}
-        title={text(
-          "质量单元详情",
-          "Quality unit details",
-          "تفاصيل وحدة الجودة",
-        )}
-        description={
-          selected
-            ? `${selected.group || unknown} · ${selected.model || unknown}`
-            : ""
-        }
-        size="wide"
-      >
-        {selected && data && (
-          <div className="qr-unit-detail">
-            <div className="qr-detail-summary">
-              <strong dir="ltr">
-                {rate(selected)} ({selected.success}/{selected.requests})
-              </strong>
-              {badge(qualityRowState(selected))}
-            </div>
-            <p>
-              {text(
-                "重试成功 / 取消 / 历史未知 / 未发送",
-                "Retry successes / cancelled / unknown history / unsent",
-                "نجاحات الإعادة / ملغى / سجل مجهول / غير مرسل",
-              )}
-              : {selected.retry_success} / {selected.cancelled} /{" "}
-              {selected.historical} / {selected.rejected}
-            </p>
-            <p>
-              {text(
-                "成功率目标 / 结果 / 当前版本",
-                "Success target / result / current revision",
-                "هدف النجاح / النتيجة / المراجعة الحالية",
-              )}
-              :{" "}
-              {selected.target?.targets?.success_rate_ppm == null
-                ? "—"
-                : `${successPercent(selected.target.targets.success_rate_ppm)}%`}{" "}
-              · {states[selected.success_state]} · v
-              {selected.target?.revision ?? "—"}
-            </p>
-            <p>
-              {text(
-                "总耗时 P95 / 目标 / 有效样本",
-                "Response duration P95 / target / valid samples",
-                "مدة الاستجابة P95 / الهدف / العينات الصالحة",
-              )}
-              : {selected.duration_p95_ms ?? "—"} ms /{" "}
-              {selected.target?.targets?.p95_latency_ms ?? "—"} ms /{" "}
-              {selected.duration_samples} · {states[selected.duration_state]}
-            </p>
-            <h3>
-              {text("首词延迟分桶", "First-content buckets", "فئات أول محتوى")}
-            </h3>
-            {buckets(selected)}
-            <p>
-              {text(
-                "分桶有效样本",
-                "Valid samples by bucket",
-                "العينات الصالحة حسب الفئة",
-              )}
-              :{" "}
-              {selected.buckets
-                .map(
-                  (bucket) => `${bucketLabel(bucket.name)}: ${bucket.samples}`,
-                )
-                .join(" · ")}
-            </p>
-            <Button asChild>
-              <Link to={qualityLogURL(data, selected)}>
-                {text(
-                  "查看该组模型的全部匹配记录",
-                  "View all matching group/model records",
-                  "عرض كل السجلات المطابقة للمجموعة والنموذج",
-                )}
-              </Link>
-            </Button>
-          </div>
-        )}
       </Modal>
     </section>
   );

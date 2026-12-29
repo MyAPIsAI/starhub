@@ -260,9 +260,44 @@
   color: var(--danger);
 }
 .qr-detail {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 0;
   color: var(--brand);
   white-space: nowrap;
   gap: 5px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.qr-detail:hover {
+  text-decoration: underline;
+}
+.qr-detail:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.qr-model-avatar {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--brand);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+}
+.qr-group {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: var(--subtle);
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.5;
 }
 [dir="rtl"] .qr-detail svg {
   transform: rotate(180deg);

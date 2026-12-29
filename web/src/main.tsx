@@ -90,7 +90,11 @@ function RouteContext() {
   useEffect(() => {
     let key = "pHome";
     if (pathname.includes("design-system")) key = "designSystem";
-    else if (pathname.includes("service-quality")) key = "navServiceQuality";
+    else if (
+      pathname.includes("service-quality") ||
+      /^\/console\/quality(?:\/|$)/.test(pathname)
+    )
+      key = "navServiceQuality";
     else if (pathname.includes("smart-routing")) key = "navSmartRouting";
     else if (pathname.endsWith("/billing/recharge")) key = "recharge";
     else if (pathname.endsWith("/billing")) key = "billingTitle";
